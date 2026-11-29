@@ -1,0 +1,15 @@
+{
+  "version": "1.7.0",
+  "deploymentId": "launch-and-own-academy",
+  "createdAt": "2026-11-29T21:29:11.079Z",
+  "installDir": "/opt/360ws/clients/docker-app/launch-and-own-academy",
+  "domain": "academy.360web.cloud",
+  "httpPort": 8041,
+  "useHttps": true,
+  "autoSsl": false,
+  "useExternalDb": false,
+  "orgSlug": "launch-and-own",
+  "channel": "stable",
+  "edition": "community",
+  "pinnedImage": "ghcr.io/learnhouse/app:1.4.5"
+}

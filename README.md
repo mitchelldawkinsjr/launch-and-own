@@ -1,5 +1,7 @@
 # Launch & Own
 
+Academy LMS (LearnHouse): [docs/academy-deploy.md](docs/academy-deploy.md).
+
 **Describe it. Launch it. Own it.**
 
 Launch & Own is a customer-owned website launch and maintenance platform with **two first-class entry points**: a planned ChatGPT conversational builder/manager and a standalone web onboarding experience for ZIP uploads or manual site creation. Both use the same GitHub/Cloudflare account ownership, preview, approval and publication backend.
