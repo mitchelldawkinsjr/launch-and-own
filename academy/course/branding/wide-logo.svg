@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="200" viewBox="0 0 800 200" role="img" aria-label="Launch and Own Academy">
+  <rect width="800" height="200" fill="#0c0e16"/>
+  <rect x="32" y="56" width="12" height="88" fill="#2563eb"/>
+  <text x="60" y="100" fill="#e1e2ed" font-family="Arial, Helvetica, sans-serif" font-size="42" font-weight="700">Launch &amp; Own</text>
+  <text x="60" y="142" fill="#b4c5ff" font-family="Arial, Helvetica, sans-serif" font-size="28" font-weight="600">Academy</text>
+  <text x="520" y="118" fill="#9aa3b2" font-family="Arial, Helvetica, sans-serif" font-size="16">Build it. Launch it. Own it.</text>
+</svg>

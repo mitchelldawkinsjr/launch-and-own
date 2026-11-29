@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Launch and Own">
+  <rect width="64" height="64" fill="#0c0e16"/>
+  <rect x="10" y="12" width="6" height="40" fill="#2563eb"/>
+  <text x="22" y="42" fill="#e1e2ed" font-family="Arial, Helvetica, sans-serif" font-size="26" font-weight="700">L</text>
+</svg>

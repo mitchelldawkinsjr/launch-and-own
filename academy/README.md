@@ -32,3 +32,13 @@ LEARNHOUSE_ADMIN_PASSWORD='…' npx learnhouse@latest setup --ci \
 ```
 
 Then adapted for mitch-cloud (`360ws-network`, loopback publish, stable volume names).
+
+## Course content
+
+See [course/README.md](course/README.md). Seed with:
+
+```bash
+ACADEMY_ADMIN_PASSWORD='…' python3 academy/scripts/seed-course.py
+```
+
+Live course (after seed): https://academy.360web.cloud/dash/courses

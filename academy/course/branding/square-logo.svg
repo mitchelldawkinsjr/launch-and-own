@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Launch and Own Academy">
+  <rect width="512" height="512" fill="#0c0e16"/>
+  <rect x="64" y="96" width="24" height="320" fill="#2563eb"/>
+  <text x="112" y="230" fill="#e1e2ed" font-family="Arial, Helvetica, sans-serif" font-size="64" font-weight="700">L&amp;O</text>
+  <text x="112" y="300" fill="#b4c5ff" font-family="Arial, Helvetica, sans-serif" font-size="42" font-weight="600">Academy</text>
+</svg>

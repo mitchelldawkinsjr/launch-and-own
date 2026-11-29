@@ -39,3 +39,7 @@ Backup with `npx learnhouse backup` from an install that points at this director
 - Health: `GET /api/v1/health` (API reachable + DB).
 - First login: `LEARNHOUSE_INITIAL_ADMIN_EMAIL` / `LEARNHOUSE_INITIAL_ADMIN_PASSWORD` from `.env`.
 - Do not combine Jitsi on this host without a capacity check (see Academy master plan).
+
+## Course pack
+
+Content lives in `academy/course/` (22 lessons, 4 chapters). Seed or refresh with `academy/scripts/seed-course.py` (see `academy/course/README.md`). Branding SVGs are placeholders — export PNG and upload under Organization → Branding.

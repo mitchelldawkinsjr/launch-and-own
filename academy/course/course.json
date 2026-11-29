@@ -1,0 +1,320 @@
+{
+  "name": "Launch & Own Academy",
+  "description": "Build it. Launch it. Own it. \u2014 free DIY path to a customer-owned website.",
+  "about": "Launch & Own Academy is the public educational layer for 360 Web Solutions. Each lesson pairs a short demonstration with a practical exercise. YouTube videos are the canonical media once published; until then, lesson pages and onboard.360web.cloud carry the walkthrough. AI lessons (16\u201319) stay unpublished until the product gate clears.",
+  "public": true,
+  "learnings": [
+    "Own your website files, source history, and hosting accounts",
+    "Import a supported static ZIP and deploy with GitHub + Cloudflare",
+    "Add a contact form, basic analytics, and safe update habits",
+    "Choose DIY or guided help without baking temporary prices into evergreen lessons"
+  ],
+  "tags": [
+    "website",
+    "diy",
+    "cloudflare",
+    "github",
+    "ownership"
+  ],
+  "org_slug": "launch-and-own",
+  "chapters": [
+    {
+      "id": "ch-01-roadmap",
+      "name": "1. Roadmap & accounts",
+      "description": "Understand the path, ownership, content prep, and free accounts (lessons 1\u20137).",
+      "lessons": [
+        "L01",
+        "L02",
+        "L03",
+        "L04",
+        "L05",
+        "L06",
+        "L07"
+      ]
+    },
+    {
+      "id": "ch-02-launch",
+      "name": "2. Import & launch",
+      "description": "Import a ZIP, connect GitHub and Cloudflare, deploy, and attach a domain (lessons 8\u201312).",
+      "lessons": [
+        "L08",
+        "L09",
+        "L10",
+        "L11",
+        "L12"
+      ]
+    },
+    {
+      "id": "ch-03-operate",
+      "name": "3. Forms, analytics & ownership",
+      "description": "Forms, analytics, updates, troubleshooting, handoff, and DIY vs guided help (lessons 13\u201315, 20\u201322).",
+      "lessons": [
+        "L13",
+        "L14",
+        "L15",
+        "L20",
+        "L21",
+        "L22"
+      ]
+    },
+    {
+      "id": "ch-04-ai",
+      "name": "4. Customer-owned AI (after release)",
+      "description": "Ship only after the AI feature gate. Assistant, theme, copy edits, review and rollback (lessons 16\u201319).",
+      "lessons": [
+        "L16",
+        "L17",
+        "L18",
+        "L19"
+      ]
+    }
+  ],
+  "lessons": [
+    {
+      "id": "L01",
+      "title": "Launch a Website for Free: The Roadmap",
+      "objective": "Understand the path and its costs",
+      "practice": "Identify the three accounts/assets and choose DIY or guided help.",
+      "release_gate": "Core QA",
+      "youtube_id": "",
+      "status": "not recorded",
+      "markdown_file": "lessons/L01.md",
+      "published_default": true
+    },
+    {
+      "id": "L02",
+      "title": "What It Means to Own Your Website",
+      "objective": "Distinguish source, domain and hosting ownership",
+      "practice": "Write down who owns each account; save an offline backup.",
+      "release_gate": "Core QA",
+      "youtube_id": "",
+      "status": "not recorded",
+      "markdown_file": "lessons/L02.md",
+      "published_default": true
+    },
+    {
+      "id": "L03",
+      "title": "Prepare Your Business Website Content",
+      "objective": "Gather inputs before building",
+      "practice": "Prepare copy, licensed images, contact details and a primary CTA.",
+      "release_gate": "Core QA",
+      "youtube_id": "",
+      "status": "not recorded",
+      "markdown_file": "lessons/L03.md",
+      "published_default": true
+    },
+    {
+      "id": "L04",
+      "title": "Build a Business Website With AI",
+      "objective": "Generate an exportable static site",
+      "practice": "Have working static files or use the supplied demo ZIP.",
+      "release_gate": "Core QA",
+      "youtube_id": "",
+      "status": "not recorded",
+      "markdown_file": "lessons/L04.md",
+      "published_default": true
+    },
+    {
+      "id": "L05",
+      "title": "Export and Check Your Website ZIP",
+      "objective": "Recognize a deployable static archive",
+      "practice": "ZIP has expected entry point and assets; preview works.",
+      "release_gate": "Core QA",
+      "youtube_id": "",
+      "status": "not recorded",
+      "markdown_file": "lessons/L05.md",
+      "published_default": true
+    },
+    {
+      "id": "L06",
+      "title": "Create Your Free GitHub Account",
+      "objective": "Prepare a customer-owned source account",
+      "practice": "Sign in and confirm account ownership and MFA.",
+      "release_gate": "Core QA",
+      "youtube_id": "",
+      "status": "not recorded",
+      "markdown_file": "lessons/L06.md",
+      "published_default": true
+    },
+    {
+      "id": "L07",
+      "title": "Create Your Free Cloudflare Account",
+      "objective": "Prepare customer-owned hosting",
+      "practice": "Sign in to the correct Cloudflare account.",
+      "release_gate": "Core QA",
+      "youtube_id": "",
+      "status": "not recorded",
+      "markdown_file": "lessons/L07.md",
+      "published_default": true
+    },
+    {
+      "id": "L08",
+      "title": "Start Launch & Own and Import a ZIP",
+      "objective": "Validate and preview an import",
+      "practice": "Supported import and working preview; otherwise follow the fallback.",
+      "release_gate": "Core QA",
+      "youtube_id": "",
+      "status": "not recorded",
+      "markdown_file": "lessons/L08.md",
+      "published_default": true
+    },
+    {
+      "id": "L09",
+      "title": "Connect GitHub to Launch & Own",
+      "objective": "Authorize only intended repo access",
+      "practice": "Correct repo and owner visible; no credentials recorded.",
+      "release_gate": "Core QA",
+      "youtube_id": "",
+      "status": "not recorded",
+      "markdown_file": "lessons/L09.md",
+      "published_default": true
+    },
+    {
+      "id": "L10",
+      "title": "Connect Cloudflare and Hosting",
+      "objective": "Authorize or configure the supported deploy path",
+      "practice": "Correct project, repo and production branch selected.",
+      "release_gate": "Core QA",
+      "youtube_id": "",
+      "status": "not recorded",
+      "markdown_file": "lessons/L10.md",
+      "published_default": true
+    },
+    {
+      "id": "L11",
+      "title": "Deploy Your Website and Go Live",
+      "objective": "Complete the deployment and verify the URL",
+      "practice": "Provider URL returns the right site, HTTPS and mobile navigation work.",
+      "release_gate": "Core QA",
+      "youtube_id": "",
+      "status": "not recorded",
+      "markdown_file": "lessons/L11.md",
+      "published_default": true
+    },
+    {
+      "id": "L12",
+      "title": "Buy and Connect a Custom Domain",
+      "objective": "Attach a business-owned domain safely",
+      "practice": "Correct domain serves HTTPS; existing email still works.",
+      "release_gate": "Core QA",
+      "youtube_id": "",
+      "status": "not recorded",
+      "markdown_file": "lessons/L12.md",
+      "published_default": true
+    },
+    {
+      "id": "L13",
+      "title": "Add a Working Contact Form",
+      "objective": "Connect form storage and validate submission",
+      "practice": "Test submission stored; bad input rejected; spam protection checked.",
+      "release_gate": "Core QA",
+      "youtube_id": "",
+      "status": "not recorded",
+      "markdown_file": "lessons/L13.md",
+      "published_default": true
+    },
+    {
+      "id": "L14",
+      "title": "Set Up Website Analytics",
+      "objective": "Understand basic traffic and privacy",
+      "practice": "Analytics configured and test event/visit verified when available.",
+      "release_gate": "Core QA",
+      "youtube_id": "",
+      "status": "not recorded",
+      "markdown_file": "lessons/L14.md",
+      "published_default": true
+    },
+    {
+      "id": "L15",
+      "title": "Update Your Website Without Starting Over",
+      "objective": "Make a small source-controlled edit",
+      "practice": "Headline changed; commit/history and live page verified.",
+      "release_gate": "Core QA",
+      "youtube_id": "",
+      "status": "not recorded",
+      "markdown_file": "lessons/L15.md",
+      "published_default": true
+    },
+    {
+      "id": "L16",
+      "title": "Set Up Your Customer-Owned AI Website Assistant",
+      "objective": "Explain customer-owned AI provisioning",
+      "practice": "Released feature only: customer owns Worker, permissions are scoped, revoke works.",
+      "release_gate": "AI release required",
+      "youtube_id": "",
+      "status": "not recorded",
+      "markdown_file": "lessons/L16.md",
+      "published_default": false
+    },
+    {
+      "id": "L17",
+      "title": "Change Your Website Theme With AI",
+      "objective": "Request and preview an allowlisted theme edit",
+      "practice": "Released only: approved diff equals published commit; old version recoverable.",
+      "release_gate": "AI release required",
+      "youtube_id": "",
+      "status": "not recorded",
+      "markdown_file": "lessons/L17.md",
+      "published_default": false
+    },
+    {
+      "id": "L18",
+      "title": "Edit Headlines and Business Details With AI",
+      "objective": "Update text without fabricating claims",
+      "practice": "Released only: intended text changed and unrelated content unchanged.",
+      "release_gate": "AI release required",
+      "youtube_id": "",
+      "status": "not recorded",
+      "markdown_file": "lessons/L18.md",
+      "published_default": false
+    },
+    {
+      "id": "L19",
+      "title": "Review, Reject and Roll Back Website Changes",
+      "objective": "Recover safely from an unwanted change",
+      "practice": "Released only: rejection unchanged; revert synchronizes source and live site.",
+      "release_gate": "AI release required",
+      "youtube_id": "",
+      "status": "not recorded",
+      "markdown_file": "lessons/L19.md",
+      "published_default": false
+    },
+    {
+      "id": "L20",
+      "title": "Troubleshoot a Failed Website Launch",
+      "objective": "Diagnose common failures",
+      "practice": "Resolve seeded failure; capture redacted support details.",
+      "release_gate": "Core QA",
+      "youtube_id": "",
+      "status": "not recorded",
+      "markdown_file": "lessons/L20.md",
+      "published_default": true
+    },
+    {
+      "id": "L21",
+      "title": "Website Ownership and Handoff Checklist",
+      "objective": "Confirm independent control and backups",
+      "practice": "Customer independently controls source, hosting, domain if used, and form storage.",
+      "release_gate": "Core QA",
+      "youtube_id": "",
+      "status": "not recorded",
+      "markdown_file": "lessons/L21.md",
+      "published_default": true
+    },
+    {
+      "id": "L22",
+      "title": "Choose DIY or Guided Website Launch Help",
+      "objective": "Explain support options without temporary prices",
+      "practice": "Choose next path; use current landing page rather than a temporary price in narration.",
+      "release_gate": "Core QA",
+      "youtube_id": "",
+      "status": "not recorded",
+      "markdown_file": "lessons/L22.md",
+      "published_default": true
+    }
+  ],
+  "cta": {
+    "diy_url": "https://onboard.360web.cloud/",
+    "help_label": "Need help? View live workshop options on the current landing page."
+  }
+}
