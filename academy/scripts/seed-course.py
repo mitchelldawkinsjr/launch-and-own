@@ -177,6 +177,9 @@ def markdown_to_tiptap(md: str) -> dict:
         elif line.startswith("### "):
             flush_lists()
             nodes.append(heading(3, line[4:].strip()))
+        elif line.startswith("- ☐ "):
+            flush_tasks()
+            bullets.append(line[2:].strip())
         elif line.startswith("- [ ] "):
             flush_bullets()
             tasks.append((False, line[6:].strip()))
@@ -269,7 +272,7 @@ def main() -> None:
                 "POST",
                 "/api/v1/activities/",
                 data={
-                    "name": f"{lesson_id}: {lesson['title']}",
+                    "name": f"{lesson_id} overview — {lesson['title']}",
                     "chapter_id": chapter_id,
                     "activity_type": "TYPE_DYNAMIC",
                     "activity_sub_type": "SUBTYPE_DYNAMIC_PAGE",
