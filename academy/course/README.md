@@ -5,7 +5,7 @@ Ready-to-seed content for https://academy.360web.cloud.
 | Path | Purpose |
 | --- | --- |
 | `course.json` | Course metadata, 4 chapters, 22 lessons |
-| `lessons/L01.md` … `L22.md` | Learner pages (objective, steps, practice, checklist) |
+| `lessons/L01.md` … `L22.md` | Learner pages (summary paragraph from script, YouTube slot, steps, practice, checklist) |
 | `branding/*.svg` | Placeholder logos (export PNG for LearnHouse upload) |
 
 ## Chapters
