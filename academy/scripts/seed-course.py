@@ -128,12 +128,27 @@ def bullet_list(items: list[str]) -> dict:
     }
 
 
+def task_list(items: list[tuple[bool, str]]) -> dict:
+    return {
+        "type": "taskList",
+        "content": [
+            {
+                "type": "taskItem",
+                "attrs": {"checked": checked},
+                "content": [paragraph(label)],
+            }
+            for checked, label in items
+        ],
+    }
+
+
 def markdown_to_tiptap(md: str) -> dict:
     """Minimal markdown → TipTap converter for our generated lesson pages."""
     nodes: list[dict] = []
     lines = md.splitlines()
     i = 0
     bullets: list[str] = []
+    tasks: list[tuple[bool, str]] = []
 
     def flush_bullets():
         nonlocal bullets
@@ -141,28 +156,44 @@ def markdown_to_tiptap(md: str) -> dict:
             nodes.append(bullet_list(bullets))
             bullets = []
 
+    def flush_tasks():
+        nonlocal tasks
+        if tasks:
+            nodes.append(task_list(tasks))
+            tasks = []
+
+    def flush_lists():
+        flush_bullets()
+        flush_tasks()
+
     while i < len(lines):
         line = lines[i]
         if line.startswith("# "):
-            flush_bullets()
+            flush_lists()
             nodes.append(heading(1, line[2:].strip()))
         elif line.startswith("## "):
-            flush_bullets()
+            flush_lists()
             nodes.append(heading(2, line[3:].strip()))
         elif line.startswith("### "):
-            flush_bullets()
+            flush_lists()
             nodes.append(heading(3, line[4:].strip()))
+        elif line.startswith("- [ ] "):
+            flush_bullets()
+            tasks.append((False, line[6:].strip()))
+        elif line.startswith("- [x] ") or line.startswith("- [X] "):
+            flush_bullets()
+            tasks.append((True, line[6:].strip()))
         elif line.startswith("- "):
-            bullets.append(line[2:].strip().lstrip("[ ]").strip())
+            flush_tasks()
+            bullets.append(line[2:].strip())
         elif line.strip() == "":
-            flush_bullets()
+            flush_lists()
         else:
-            flush_bullets()
-            # soft-handle bold markers
+            flush_lists()
             text = line.replace("**", "")
             nodes.append(paragraph(text))
         i += 1
-    flush_bullets()
+    flush_lists()
     if not nodes:
         nodes.append(paragraph(""))
     return {"type": "doc", "content": nodes}
