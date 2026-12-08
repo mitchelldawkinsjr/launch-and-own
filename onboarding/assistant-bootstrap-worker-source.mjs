@@ -63,7 +63,8 @@ async function verifyAccessJwt(token, env, now) {
   const seconds = Math.floor(now / 1000);
   const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
   if (claims.iss !== 'https://' + env.ACCESS_TEAM_DOMAIN || !audiences.includes(env.ACCESS_AUD)) return null;
-  if (typeof claims.exp !== 'number' || claims.exp <= seconds) return null;
+  if (typeof claims.exp !== 'number' || !Number.isFinite(claims.exp) || claims.exp <= seconds ||
+      (claims.nbf != null && (typeof claims.nbf !== 'number' || !Number.isFinite(claims.nbf) || claims.nbf > seconds))) return null;
   if (typeof claims.sub !== 'string' || !claims.sub) return null;
   return claims;
 }
@@ -94,7 +95,7 @@ export default {
       });
     // A single-purpose identity bridge; all other routes remain fail closed.
     if (url.pathname === '/setup/verify-owner' && env.SETUP_OWNER_CHALLENGE && !env.OWNER_SUB) {
-      if (!env.DB || !env.KEK || !env.SETUP_OWNER_EMAIL ||
+      if (!env.DB || typeof env.KEK !== 'string' || env.KEK.length < 32 || !env.SETUP_OWNER_EMAIL ||
           !/^[a-f0-9]{64}$/.test(env.SETUP_OWNER_CHALLENGE) ||
           !/^[a-z0-9][a-z0-9-]*\.cloudflareaccess\.com$/.test(env.ACCESS_TEAM_DOMAIN || '') ||
           !/^[a-f0-9]{64}$/.test(env.ACCESS_AUD || '') ||
