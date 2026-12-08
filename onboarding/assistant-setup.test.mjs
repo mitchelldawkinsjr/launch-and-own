@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  assistantScopes, assistantScopesGranted, toolkitAssistantCta
+  assistantScopes, assistantScopesGranted, toolkitAssistantCta, assistantInstallRepoId, finishAssistantInstall, createAssistantSetupRoutes
 } from './assistant-setup.mjs';
 import {
   assistantBootstrapEnabled, createAssistantBootstrapStore
 } from './assistant-bootstrap-store.mjs';
 import {
   accessGuideMarkup, assistantResourceNames, consentMarkup, createAssistantResources,
-  githubAppGuideMarkup
+  githubAppGuideMarkup, installGuideMarkup
 } from './assistant-bootstrap.mjs';
 import { ASSISTANT_BOOTSTRAP_WORKER_SOURCE } from './assistant-bootstrap-worker-source.mjs';
 import { cloudflareScopes } from './worker.mjs';
@@ -303,4 +303,111 @@ test('createAssistantResources reuses an existing Worker instead of failing', as
   assert.equal(result.workerName, 'lo-assistant-site');
   assert.equal(putCount, 0, 'existing Worker is reused, not re-uploaded');
   assert.deepEqual(result.createdThisRun, []);
+});
+
+
+test('assistant install uses verified launch repository id, not client-supplied identity', () => {
+  assert.equal(assistantInstallRepoId({ repository_id: 42 }), '42');
+  assert.equal(assistantInstallRepoId({ repository_id: '42' }, '42'), '42');
+  assert.equal(assistantInstallRepoId({ repository_id: 42 }, '43'), null);
+  assert.equal(assistantInstallRepoId({ repository_id: 42 }, ''), null);
+  assert.equal(assistantInstallRepoId({ repository_id: 42 }, '042'), null);
+  assert.equal(assistantInstallRepoId({ repository_id: 0 }), null);
+  assert.equal(assistantInstallRepoId({ repository_id: Number.MAX_SAFE_INTEGER + 1 }), null);
+  assert.equal(assistantInstallRepoId({}), null);
+  assert.equal(assistantInstallRepoId(null), null);
+});
+
+test('install guide asks only for remaining installation id', () => {
+  const html = installGuideMarkup({ appSlug: 'ada-assistant', websiteRepo: 'ada/esp-site' });
+  assert.match(html, /Only select repositories/);
+  assert.match(html, /ada\/esp-site/);
+  assert.match(html, /installation ID below/);
+  assert.doesNotMatch(html, /repository numeric id below/i);
+});
+
+
+test('combined assistant install persists connection before deployment', async () => {
+  const calls = [];
+  const result = await finishAssistantInstall({
+    connect: async () => { calls.push('connect'); },
+    checkpoint: async () => { calls.push('checkpoint'); return true; },
+    deploy: async () => { calls.push('deploy'); },
+    shouldDeploy: true
+  });
+  assert.deepEqual(calls, ['connect', 'checkpoint', 'deploy']);
+  assert.equal(result.status, 'deployed');
+});
+
+test('legacy connect-only flow does not deploy; failed checkpoint prevents deploy', async () => {
+  let deployments = 0;
+  const options = {connect: async () => {}, checkpoint: async () => true, deploy: async () => { deployments++; }};
+  assert.equal((await finishAssistantInstall({...options, shouldDeploy: false})).status, 'connected');
+  await assert.rejects(finishAssistantInstall({...options, shouldDeploy: true, checkpoint: async () => null}), /assistant_install_checkpoint_failed/);
+  await assert.rejects(finishAssistantInstall({...options, shouldDeploy: true, connect: async () => {throw Error('connection_failed');}}), /connection_failed/);
+  assert.equal(deployments, 0);
+});
+
+test('deployment failure leaves a recoverable connection checkpoint', async () => {
+  let connected = false, checkpointed = false;
+  const result = await finishAssistantInstall({
+    connect: async () => { connected = true; },
+    checkpoint: async () => { checkpointed = connected; return checkpointed; },
+    deploy: async () => { throw Error('provider failed'); },
+    shouldDeploy: true
+  });
+  assert.equal(result.status, 'deployment_retry_required');
+  assert.equal(checkpointed, true);
+});
+
+
+function installRouteFixture({failDeploy=false, step='install'}={}) {
+  const job = {id:'11111111-1111-1111-1111-111111111111',status:'live',repository_id:42,github_login:'ada',site_slug:'site'};
+  const env={OPTION_ASSISTANT_BOOTSTRAP_ENABLED:'true'};
+  const current={cloudflare_account_id:'a'.repeat(32),cloudflare_assistant_grant:1,csrf:'csrf'};
+  let state={step,workerName:'lo-assistant-site',d1Id:'11111111-1111-1111-1111-111111111111',workerOrigin:'https://lo-assistant-site.acct.workers.dev',upstreamSha:'a'.repeat(40),createdThisRun:[{id:'gh_app_id',name:'7'}]};
+  const calls=[];
+  const routes=createAssistantSetupRoutes({
+    view:(title,html)=>({title,html}),fail:(message,status=400)=>({message,status}),
+    escape:s=>String(s),button:(path,label)=>'<button>'+label+'</button>',
+    assertCsrf:()=>{},formData:async r=>new URLSearchParams(await r.text()),
+    now:()=>0,redirect:location=>({location}),
+    readOwnedJob:async()=>job,makeStore:()=>({
+      read:async()=>state,advance:async(id,patch)=>{calls.push('checkpoint');state={...state,...patch};return state;}
+    }),
+    freshToken:async()=> 'mock-token',
+    connectInstall:async args=>{calls.push('connect');assert.equal(args.repoId,'42');},
+    deployUI:async()=>{calls.push('deploy');if(failDeploy)throw Error('mock');}
+  });
+  const request=fields=>new Request('https://onboard.example/assistant-setup/install',{
+    method:'POST',body:new URLSearchParams({id:job.id,installation_id:'99',...fields})
+  });
+  return {routes,env,current,job,calls,request,getState:()=>state};
+}
+test('install route removes repo input and blocks a tampered legacy repository ID',async()=>{
+  const f=installRouteFixture();
+  const page=await f.routes.page(f.env,f.current,new Request('https://onboard.example/assistant-setup?id='+f.job.id));
+  assert.match(page.html,/Connect and deploy assistant/);
+  assert.doesNotMatch(page.html,/name="repo_id"/);
+  const bad=await f.routes.install(f.request({repo_id:'43',deploy_ui:'1'}),f.env,f.current);
+  assert.equal(bad.status,403);
+  assert.deepEqual(f.calls,[]);
+  const ok=await f.routes.install(f.request({deploy_ui:'1'}),f.env,f.current);
+  assert.deepEqual(f.calls,['connect','checkpoint','deploy']);
+  assert.equal(f.getState().step,'ready');
+  assert.match(ok.location,/assistant-setup\?id=/);
+});
+test('install route keeps retryable checkpoint when UI deployment fails; query cannot assert success',async()=>{
+  const f=installRouteFixture({failDeploy:true});
+  const out=await f.routes.install(f.request({deploy_ui:'1'}),f.env,f.current);
+  assert.match(out.message,/retry the UI deployment/);
+  assert.equal(f.getState().step,'ready');
+  const page=await f.routes.page(f.env,f.current,new Request('https://onboard.example/assistant-setup?id='+f.job.id+'&deployed=1'));
+  assert.match(page.html,/Open and verify your assistant/);
+  assert.doesNotMatch(page.html,/Assistant UI deployed\.|Your assistant is ready/);
+});
+test('legacy install route preserves connection-only consent',async()=>{
+  const f=installRouteFixture();
+  await f.routes.install(f.request({repo_id:'42'}),f.env,f.current);
+  assert.deepEqual(f.calls,['connect','checkpoint']);
 });
