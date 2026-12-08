@@ -441,9 +441,10 @@ async function selectAccount(request,env,current){
     pagesDenied=true;
   }
   const updated=await env.DB.prepare(`UPDATE onboarding_sessions SET
-    authorization_epoch=authorization_epoch+(cloudflare_account_id IS NOT ?), cloudflare_account_id=?
+    authorization_epoch=authorization_epoch+(cloudflare_account_id IS NOT ?),
+    cloudflare_assistant_access_until=CASE WHEN cloudflare_account_id IS NOT ? THEN 0 ELSE cloudflare_assistant_access_until END, cloudflare_account_id=?
     WHERE id_hash=? AND authorization_epoch=? AND expires_at>? RETURNING id_hash`)
-    .bind(accountId,accountId,current.hash,current.authorization_epoch,now()).first();
+    .bind(accountId,accountId,accountId,current.hash,current.authorization_epoch,now()).first();
   if(!updated)throw Error('Cloudflare authorization changed while selecting the account');
   recordFunnel(env,'account_selected',{country:countryFromRequest(request),path:'/account'});
   return redirect(pagesDenied?pagesAccessPath:'/');
