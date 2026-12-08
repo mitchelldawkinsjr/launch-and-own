@@ -1,7 +1,7 @@
 // Gated M3-B hosted Access integration. All provider mutations are explicit
 // CSRF-protected POSTs. The write grant is short-lived and never refreshed.
 import { assistantResourceNames, prepareAssistantOwnerChallenge, readAssistantOwnerChallenge, applyAccessVars, assertAutomaticAccessTarget } from './assistant-bootstrap.mjs';
-import { discoverAssistantAccess, planAssistantAccess, accessPlanDigest, executeApprovedAssistantAccess } from './assistant-access-discovery.mjs';
+import { discoverAssistantAccess, planAssistantAccess, accessPlanDigest, executeApprovedAssistantAccess, verifyApprovedAssistantAccess } from './assistant-access-discovery.mjs';
 
 const HEX = /^[a-f0-9]{64}$/;
 const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
@@ -95,7 +95,7 @@ function targetFor(job,current,state) {
 
 export function createAutomaticAccessFlow({
   makeLedger=createAccessAutomationStore, readIdentity=ownerEmail, discover=discoverAssistantAccess,
-  execute=executeApprovedAssistantAccess, assertTarget=assertAutomaticAccessTarget,
+  execute=executeApprovedAssistantAccess, verifyPolicy=verifyApprovedAssistantAccess, assertTarget=assertAutomaticAccessTarget,
   prepare=prepareAssistantOwnerChallenge, readProof=readAssistantOwnerChallenge, finalize=applyAccessVars,
   fetchFn=fetch, clock=()=>Math.floor(Date.now()/1000)
 }={}) {
@@ -107,6 +107,16 @@ export function createAutomaticAccessFlow({
     const plan=planAssistantAccess({...target,ownerEmail:email,discovery});
     if(plan.status!=='review_required')return {status:discovery.status};
     return {status:'review_required',email,plan,digest:await accessPlanDigest(plan)};
+  }
+  async function reverify({job,current,state,token,row}) {
+    const target=targetFor(job,current,state);
+    const email=await readIdentity(token,fetchFn);
+    const found=await discover({...target,token,fetchFn});
+    const plan=planAssistantAccess({...target,ownerEmail:email,discovery:{...found,status:'no_exact_app'}});
+    if(found.status!=='existing_app'||found.appId!==row.app_id||found.aud!==row.aud||found.teamDomain!==row.team_domain||
+       plan.status!=='review_required'||await accessPlanDigest(plan)!==row.digest)return null;
+    const verified=await verifyPolicy({...target,ownerEmail:email,token,appId:row.app_id,plan,fetchFn});
+    return verified?.aud===row.aud?email:null;
   }
   return {
     async page({env,job,current,state,token}) {
@@ -135,14 +145,8 @@ export function createAutomaticAccessFlow({
       const row=await ledger.read();
       if(!row||!['policy_verified','identity_pending'].includes(row.status))return 'approval_required';
       if(row.status==='identity_pending'&&row.expires_at>clock())return 'identity_pending';
-      // Re-read exact plan policy before binding identity; an account email change
-      // must not silently change the previously approved policy.
-      const email=await readIdentity(token,fetchFn);
-      const target=targetFor(job,current,state);
-      const found=await discover({...target,token,fetchFn});
-      const expected=planAssistantAccess({...target,ownerEmail:email,discovery:{...found,status:'no_exact_app'}});
-      if(found.status!=='existing_app'||found.appId!==row.app_id||found.aud!==row.aud||found.teamDomain!==row.team_domain||
-         expected.status!=='review_required'||await accessPlanDigest(expected)!==row.digest)return 'needs_reconciliation';
+      const email=await reverify({job,current,state,token,row});
+      if(!email)return 'needs_reconciliation';
       await assertTarget({state,job,cloudflareToken:token,fetchFn});
       const bytes=crypto.getRandomValues(new Uint8Array(32));
       const challenge=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
@@ -159,6 +163,7 @@ export function createAutomaticAccessFlow({
       const ledger=makeLedger(env,current,state);
       const row=await ledger.read();
       if(!row||row.status!=='identity_pending'||row.expires_at<=clock())return 'identity_expired';
+      if(!await reverify({job,current,state,token,row}))return 'needs_reconciliation';
       const sub=await readProof({state,job,cloudflareToken:token,challenge:row.challenge,expiresAt:row.expires_at,fetchFn});
       if(!sub)return 'identity_pending';
       if(!await ledger.transition('identity_pending','identity_finalizing'))return 'approval_required';
