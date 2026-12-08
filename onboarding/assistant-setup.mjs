@@ -20,10 +20,14 @@ const manifestPilot = env => env.OPTION_ASSISTANT_MANIFEST_HANDOFF_ENABLED === '
 const handoffStarted = state => Boolean(state?.manifestHandoff && state.manifestHandoff !== 'none');
 
 export function assistantScopes(env) {
-  return env.OPTION_ASSISTANT_BOOTSTRAP_ENABLED === 'true'
-    ? String(env.CF_ASSISTANT_SCOPES || '').trim().split(/\s+/)
-      .filter(scope => scope === 'workers-scripts.admin' || /^[a-z0-9-]+\.(?:read|write)$/.test(scope))
-    : [];
+  if (env.OPTION_ASSISTANT_BOOTSTRAP_ENABLED !== 'true') return [];
+  const base = String(env.CF_ASSISTANT_SCOPES || '').trim().split(/\s+/)
+    .filter(scope => scope === 'workers-scripts.admin' || /^[a-z0-9-]+\.(?:read|write)$/.test(scope));
+  // Read-only Access discovery is incremental and opt-in. Never request
+  // Access write scopes for the existing guided/manual installation.
+  const discovery = env.OPTION_ASSISTANT_ACCESS_DISCOVERY_ENABLED === 'true'
+    ? ['access-org.read', 'access-app.read'] : [];
+  return [...new Set([...base, ...discovery])];
 }
 
 export function assistantScopesGranted(env, scope) {
