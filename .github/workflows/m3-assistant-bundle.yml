@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: f086b7ac969be9f45d30b7f13e01c513e5ac5db5
+          ref: 25949649aa778dc02dbb63b4c5aa818ce6223057
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -24,6 +24,7 @@ jobs:
         run: |
           npm install --no-save --package-lock=false wrangler@4.168.0
           ./node_modules/.bin/wrangler --version
+          node --test assistant/setup/customer-manifest.test.mjs
           node scripts/bundle-assistant-app.mjs
           node --check onboarding/assistant-app-bundle-source.mjs
       - name: Verify and emit candidate (source only, no credentials)
@@ -35,7 +36,7 @@ jobs:
           if (!source.includes('manifest_context_invalid') || !source.includes('CUSTOMER_MANIFEST_SETUP')) throw Error('manifest route missing');
           const file=readFileSync('onboarding/assistant-app-bundle-source.mjs');
           const hash=b=>createHash('sha256').update(b).digest('hex');
-          console.log('M3_SOURCE_SHA f086b7ac969be9f45d30b7f13e01c513e5ac5db5');
+          console.log('M3_SOURCE_SHA 25949649aa778dc02dbb63b4c5aa818ce6223057');
           console.log('M3_BUNDLE_SHA256 '+hash(source));
           console.log('M3_FILE_SHA256 '+hash(file));
           const encoded=file.toString('base64');
