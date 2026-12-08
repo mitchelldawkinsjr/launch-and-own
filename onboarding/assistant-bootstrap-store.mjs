@@ -17,6 +17,7 @@ function toRow(r) {
     siteSlug: r.site_slug,
     runId: r.run_id,
     step: r.step,
+    manifestHandoff: r.manifest_handoff || 'none',
     assistantRepo: r.assistant_repo || null,
     workerName: r.worker_name || null,
     d1Id: r.d1_id || null,
@@ -54,6 +55,24 @@ export function createAssistantBootstrapStore(env, current) {
         'ON CONFLICT(job_id) DO NOTHING'
       ).bind(jobId, ...owner, siteSlug, runId, 'consent', upstreamSha, time, time).run();
       return this.read(jobId);
+    },
+    // One-shot, owner/account/run-scoped claim. A partial provider write is
+    // ambiguous; never automatically repeat deployment or fall back to PEM.
+    async claimManifestHandoff(jobId, runId) {
+      if (typeof runId !== 'string' || !runId) return false;
+      const result = await env.DB.prepare(
+        "UPDATE onboarding_assistant_bootstrap SET manifest_handoff='deploying', updated_at=? WHERE " +
+        scope + " AND run_id=? AND step='github_app' AND manifest_handoff='none'"
+      ).bind(Math.floor(Date.now()/1000),jobId,...owner,runId).run();
+      return result?.meta?.changes === 1;
+    },
+    async finishManifestHandoff(jobId, runId, status) {
+      if (!['deployed','needs_reconciliation'].includes(status)) return false;
+      const result=await env.DB.prepare(
+        'UPDATE onboarding_assistant_bootstrap SET manifest_handoff=?, updated_at=? WHERE ' +
+        scope + " AND run_id=? AND step='github_app' AND manifest_handoff='deploying'"
+      ).bind(status,Math.floor(Date.now()/1000),jobId,...owner,runId).run();
+      return result?.meta?.changes === 1;
     },
     async advance(jobId, { step, assistantRepo, workerName, d1Id, workerOrigin, createdThisRun, errorCode } = {}) {
       if (!STEPS.has(step)) return null;
