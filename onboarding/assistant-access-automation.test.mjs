@@ -61,6 +61,10 @@ test('durable ledger rejects wrong owner/run, duplicate approval and stale autho
   assert.equal(await refreshed.transition('policy_verified','identity_preparing',{challenge:'c'.repeat(64),expiresAt:now+300}),true);
   assert.equal(await refreshed.transition('policy_verified','identity_preparing',{challenge:'d'.repeat(64),expiresAt:now+300}),false);
   assert.equal((await ledger.read()).challenge,'c'.repeat(64));
+  assert.equal(await refreshed.transition('identity_preparing','identity_pending'),true);
+  assert.equal(await refreshed.transition('identity_pending','identity_finalizing',{expectedChallenge:'d'.repeat(64)}),false);
+  assert.equal(await refreshed.transition('identity_pending','identity_preparing',{challenge:'d'.repeat(64),expiresAt:now+400,expectedChallenge:'c'.repeat(64)}),false);
+  assert.equal(await refreshed.transition('identity_pending','identity_finalizing',{expectedChallenge:'c'.repeat(64)}),true);
   sql.close();
 });
 

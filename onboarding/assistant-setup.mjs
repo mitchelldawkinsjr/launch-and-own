@@ -221,6 +221,9 @@ export function createAssistantSetupRoutes({
     const granted = Number(current.cloudflare_assistant_grant) === 1;
 
     if (state.step === 'access') {
+      if (env.OPTION_ASSISTANT_ACCESS_AUTOMATION_ENABLED !== 'true' && state.jobId && state.runId &&
+          await createAccessAutomationStore(env,current,state).read())
+        return automaticAccessPage(env,current,job,state,{status:'domain_configuration_required'},back);
       if (env.OPTION_ASSISTANT_ACCESS_AUTOMATION_ENABLED === 'true') {
         if(!automaticAccessEnabled(env))return automaticAccessPage(env,current,job,state,{status:'domain_configuration_required'},back);
         if(!hasAutomaticAccessGrant(env,current,now()))return automaticAccessPage(env,current,job,state,{status:'grant_required'},back);

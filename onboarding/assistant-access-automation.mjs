@@ -58,7 +58,7 @@ export function createAccessAutomationStore(env, current, state) {
         .bind(status,appId,teamDomain||null,aud||null,clock(),...args,digest,before,appId).run();
       return r?.meta?.changes===1;
     },
-    async transition(from,to,{challenge=null,expiresAt=null}={}) {
+    async transition(from,to,{challenge=null,expiresAt=null,expectedChallenge=null}={}) {
       const allowed=new Set(['creating:needs_reconciliation','created_unverified:needs_reconciliation',
         'policy_verified:identity_preparing','identity_pending:identity_preparing',
         'identity_preparing:identity_pending','identity_preparing:needs_reconciliation',
@@ -66,10 +66,13 @@ export function createAccessAutomationStore(env, current, state) {
       if(!allowed.has(from+':'+to)) return false;
       if(to==='identity_preparing'&&(!HEX.test(challenge||'')||!Number.isSafeInteger(expiresAt)))return false;
       const needsGrant=['identity_preparing','identity_finalizing'].includes(to);
+      if(from==='identity_pending'&&(!HEX.test(expectedChallenge||'')))return false;
+      const proofFence=from==='identity_pending'?" AND challenge=? AND expires_at"+(to==='identity_finalizing'?'>?':'<=?'):"";
+      const proofArgs=from==='identity_pending'?[expectedChallenge,clock()]:[];
       const fence=needsGrant?" AND EXISTS (SELECT 1 FROM onboarding_sessions WHERE id_hash=? AND github_user_id=? AND cloudflare_account_id=? AND authorization_epoch=? AND cloudflare_assistant_grant=1 AND cloudflare_assistant_access_until>? AND cloudflare_token_expires_at>? AND expires_at>?)":"";
       const grantArgs=needsGrant?[current.hash,current.github_user_id,current.cloudflare_account_id,current.authorization_epoch,clock()+90,clock()+90,clock()]:[];
-      const r=await env.DB.prepare("UPDATE onboarding_assistant_access_automation SET status=?,challenge=COALESCE(?,challenge),expires_at=COALESCE(?,expires_at),updated_at=? WHERE "+where+" AND status=?"+fence)
-        .bind(to,challenge,expiresAt,clock(),...args,from,...grantArgs).run();
+      const r=await env.DB.prepare("UPDATE onboarding_assistant_access_automation SET status=?,challenge=COALESCE(?,challenge),expires_at=COALESCE(?,expires_at),updated_at=? WHERE "+where+" AND status=?"+fence+proofFence)
+        .bind(to,challenge,expiresAt,clock(),...args,from,...grantArgs,...proofArgs).run();
       return r?.meta?.changes===1;
     }
   };
@@ -154,7 +157,7 @@ export function createAutomaticAccessFlow({
       const bytes=crypto.getRandomValues(new Uint8Array(32));
       const challenge=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
       const expiresAt=clock()+600;
-      if(!await ledger.transition(row.status,'identity_preparing',{challenge,expiresAt}))return 'approval_required';
+      if(!await ledger.transition(row.status,'identity_preparing',{challenge,expiresAt,expectedChallenge:row.challenge}))return 'approval_required';
       try {
         await prepare({state,job,cloudflareToken:token,teamDomain:row.team_domain,aud:row.aud,ownerEmail:email,challenge,expiresAt,fetchFn});
         if(!await ledger.transition('identity_preparing','identity_pending'))return 'needs_reconciliation';
@@ -170,7 +173,7 @@ export function createAutomaticAccessFlow({
       if(!email)return 'needs_reconciliation';
       const sub=await readProof({state,job,cloudflareToken:token,challenge:row.challenge,expiresAt:row.expires_at,ownerEmail:email,teamDomain:row.team_domain,aud:row.aud,fetchFn});
       if(!sub)return 'identity_pending';
-      if(!await ledger.transition('identity_pending','identity_finalizing'))return 'approval_required';
+      if(!await ledger.transition('identity_pending','identity_finalizing',{expectedChallenge:row.challenge}))return 'approval_required';
       try{
         await finalize({accountId:current.cloudflare_account_id,workerName:state.workerName,d1Id:state.d1Id,
           cloudflareToken:token,teamDomain:row.team_domain,aud:row.aud,ownerSub:sub,origin:state.workerOrigin,
