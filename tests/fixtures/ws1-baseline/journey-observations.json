@@ -1,0 +1,98 @@
+{
+  "v": 1,
+  "recordedAt": "2026-12-07",
+  "baselineCommit": "260fba5a040bd6b7e2c68e13c3e65cb2e553d71a",
+  "sources": [
+    "tests/onboarding-mock.spec.mjs (simulated provider recording)",
+    "onboarding/worker.mjs (hosted route and control trace)",
+    "onboarding/post-launch-options.mjs (optional service control trace)",
+    "onboarding/assistant-setup.mjs (assistant bootstrap control trace)",
+    "docs/contracts/WS1-BASELINE.md (owner journey measurement)"
+  ],
+  "journeys": {
+    "zip_launch.browser_mock": {
+      "requiredClicks": 5,
+      "optionalClicks": 1,
+      "providerApprovals": 0,
+      "manualInputs": 2,
+      "effort": 7
+    },
+    "zip_launch.first_time_hosted": {
+      "requiredClicks": 8,
+      "optionalClicks": 2,
+      "providerApprovals": 3,
+      "manualInputs": 5,
+      "effort": 16
+    },
+    "forms.first_time_owner": {
+      "requiredClicks": 6,
+      "providerApprovals": 1,
+      "manualInputs": 3,
+      "effort": 10
+    },
+    "domain.first_time_owner": {
+      "requiredClicks": 3,
+      "providerApprovals": 0,
+      "manualInputs": 2,
+      "effort": 5
+    },
+    "redirects.first_time_owner": {
+      "requiredClicks": 3,
+      "providerApprovals": 0,
+      "manualInputs": 1,
+      "effort": 4
+    },
+    "email_routing.first_time_owner": {
+      "requiredClicks": 3,
+      "providerApprovals": 0,
+      "manualInputs": 2,
+      "effort": 5
+    },
+    "analytics.included_at_launch": {
+      "requiredClicks": 0,
+      "providerApprovals": 0,
+      "manualInputs": 0,
+      "effort": 0
+    },
+    "previews.first_time_owner": {
+      "requiredClicks": 2,
+      "providerApprovals": 0,
+      "manualInputs": 2,
+      "effort": 4
+    },
+    "assistant.first_time_owner_hosted_bootstrap": {
+      "requiredClicks": 9,
+      "providerApprovals": 2,
+      "manualInputs": 3,
+      "effort": 14
+    }
+  },
+  "providerMutations": {
+    "zip_launch.five_file_fresh_site_with_analytics": {
+      "valueWrites": 8,
+      "githubFileCommits": 5,
+      "operations": [
+        "POST /user/repos",
+        "PUT /contents/public/index.html",
+        "PUT /contents/public/about.html",
+        "PUT /contents/public/services.html",
+        "PUT /contents/public/contact.html",
+        "PUT /contents/public/styles.css",
+        "POST /rum/site_info",
+        "POST /pages/projects"
+      ]
+    }
+  },
+  "releaseExpectations": {
+    "zip_launch": {
+      "implementation": "deployed",
+      "availability": "hosted_beta",
+      "verification": "owner_live"
+    },
+    "assistant": {
+      "implementation": "merged",
+      "availability": "not_available",
+      "verification": "ci_only"
+    }
+  }
+}
