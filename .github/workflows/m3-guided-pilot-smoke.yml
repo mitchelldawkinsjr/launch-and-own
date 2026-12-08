@@ -1,0 +1,20 @@
+name: M3 guided pilot live smoke
+on:
+  push:
+    branches: [release/m3-guided-pilot-build]
+    paths: [.github/workflows/m3-guided-pilot-smoke.yml]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 75c7a19fb44d675e0fd963d8f5b0cc4577f5e705
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - run: npm run qa:public-smoke
