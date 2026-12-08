@@ -868,3 +868,23 @@ test('incremental consent: purpose=assistant asks only when bootstrap flag is on
   assert.equal(scopesOf(off).includes('workers-scripts.admin'),false);
  }finally{globalThis.fetch=originalFetch}
 });
+
+
+test('assistant OAuth discovery uses registered read scopes and explains provider rejection',async()=>{
+ const h=harness();globalThis.fetch=h.fetchFn;
+ try{
+  Object.assign(h.env,{OPTION_ASSISTANT_BOOTSTRAP_ENABLED:'true',OPTION_ASSISTANT_ACCESS_DISCOVERY_ENABLED:'true',CF_ASSISTANT_SCOPES:'d1.write workers-scripts.admin ai.write'});
+  const {cookie}=await connectTenant(h);
+  const start=await h.request('/connect/cloudflare?purpose=assistant',{cookie});
+  const location=new URL(start.headers.get('location'));
+  const scopes=location.searchParams.get('scope').split(' ');
+  assert.ok(scopes.includes('access-org.read')&&scopes.includes('access.read'));
+  assert.ok(!scopes.includes('access-app.read')&&!scopes.includes('access.write'));
+  const response=await h.request('/oauth/cloudflare/callback?error=invalid_scope&error_description=UNTRUSTED_PROVIDER_TEXT&state='+location.searchParams.get('state'),{cookie});
+  assert.equal(response.status,400);
+  const body=await response.text();
+  assert.match(body,/Cloudflare rejected a permission requested by Launch &amp; Own/);
+  assert.doesNotMatch(body,/UNTRUSTED_PROVIDER_TEXT|authorization was cancelled/);
+  assert.equal(h.sqlite.prepare('SELECT cloudflare_assistant_grant AS g FROM onboarding_sessions').get().g,0);
+ }finally{globalThis.fetch=originalFetch}
+});
