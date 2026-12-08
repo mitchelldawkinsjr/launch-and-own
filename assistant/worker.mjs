@@ -5,6 +5,7 @@ import { DEFAULT_DAILY_NEURONS, usedNeurons } from './budget.mjs';
 import { mintInstallationToken } from './github-app.mjs';
 import { ImportedEditError } from '../imported/errors.mjs';
 import { editRoute } from './edit-flow.mjs';
+import { manifestEnabled, customerManifestContext, manifestRuntimeEnv, customerManifestRoute } from './setup/customer-manifest-route.mjs';
 
 const HEADERS = {
   'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer',
@@ -84,6 +85,14 @@ export async function handle(request, env, { fetchFn = fetch, now = () => Date.n
   }
 
   const csrf = await csrfToken(env, claims.sub);
+  let manifest = null;
+  if (manifestEnabled(env)) {
+    try {
+      manifest = await customerManifestContext(env, url, claims.sub);
+    } catch {
+      return send(503, 'Assistant setup unavailable');
+    }
+  }
   let form = null;
   if (request.method === 'POST') {
     // Access + CSRF gate the owner. Reject a cross-site Origin when present; absence is OK
@@ -99,14 +108,23 @@ export async function handle(request, env, { fetchFn = fetch, now = () => Date.n
     if ((!got || got === 'null') && refererHost && !hostOk(refererHost))
       return send(403, 'Forbidden (origin). Got referer ' + refererHost + '; expected ' + allowed + '.');
     if (url.pathname === '/visual-preview') {
+      if (manifest && manifest.current.status !== 'installed') return send(503, 'Assistant setup incomplete');
+      if (manifest) env = manifestRuntimeEnv(env, manifest);
       const edit = await editRoute(request, url, null, env, { sub: claims.sub, csrf, fetchFn, now: now() });
       return edit || send(404, 'Not found');
     }
     form = await request.formData().catch(() => null);
     if (!form || !constantTimeEqual(form.get('csrf'), csrf))
       return send(403, 'Forbidden (csrf). Reload the assistant home page and try again.');
-    if (url.pathname === '/self-check') return asJson(200, await selfCheck(env, fetchFn));
+
   } else if (request.method !== 'GET') return send(405, 'Method not allowed');
+
+  if (manifest) {
+    const response = await customerManifestRoute(request, url, form, manifest, { csrf, fetchFn, now: now() });
+    if (response) return response;
+    try { env = manifestRuntimeEnv(env, manifest); } catch { return send(503, 'Assistant setup incomplete'); }
+  }
+  if (request.method === 'POST' && url.pathname === '/self-check') return asJson(200, await selfCheck(env, fetchFn));
 
   if (request.method === 'GET' && url.pathname.startsWith('/site-editor/') && env.ASSETS?.fetch) {
     const relative = url.pathname.slice('/site-editor'.length);
