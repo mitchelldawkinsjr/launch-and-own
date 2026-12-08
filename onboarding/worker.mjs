@@ -54,6 +54,7 @@ import {recordFunnel,countryFromRequest} from './funnel-analytics.mjs';
 import {
   assistantScopes,assistantScopesGranted,createAssistantSetupRoutes,toolkitAssistantCta
 } from './assistant-setup.mjs';
+import { automaticAccessEnabled, automaticAccessGrantUntil } from './assistant-access-automation.mjs';
 
 const COOKIE_SESSION='__Host-esp_session';
 const COOKIE_LOGIN='__Host-esp_login';
@@ -110,7 +111,7 @@ async function session(request,env){
   const record=await env.DB.prepare(`SELECT id_hash, github_user_id, github_login, github_token_ct,
     github_refresh_token_ct, github_token_expires_at, github_refresh_expires_at, cloudflare_token_ct,
     cloudflare_refresh_token_ct, cloudflare_token_expires_at, cloudflare_refresh_expires_at,
-    cloudflare_account_id, cloudflare_forms_grant, cloudflare_assistant_grant, csrf_ct, expires_at, authorization_epoch FROM onboarding_sessions
+    cloudflare_account_id, cloudflare_forms_grant, cloudflare_assistant_grant, cloudflare_assistant_access_until, csrf_ct, expires_at, authorization_epoch FROM onboarding_sessions
     WHERE id_hash=? AND expires_at>?`).bind(hash,now()).first();
   if(!record)return null;
   const csrf=await unseal(env.TOKEN_ENCRYPTION_KEY,record.csrf_ct,'csrf:'+hash);
@@ -247,18 +248,22 @@ async function cloudflareCallback(request,env,current){
   }
   const {verifier,purpose}=await consumeFlow(env,{provider:'cloudflare',binding:current.hash,state:url.searchParams.get('state')});
   const token=await completeCloudflareOAuth({clientId:env.CF_CLIENT_ID,clientSecret:env.CF_CLIENT_SECRET,redirectUri:baseUrl(env)+'/oauth/cloudflare/callback',code:url.searchParams.get('code'),receivedState:url.searchParams.get('state'),expectedState:url.searchParams.get('state'),codeVerifier:verifier});
-  const encrypted=await encryptGrant({grant:token,provider:'cloudflare',sessionHash:current.hash,encryptionKey:env.TOKEN_ENCRYPTION_KEY});
+  const automatic=purpose==='assistant'&&automaticAccessEnabled(env);
+  const accessUntil=automatic?automaticAccessGrantUntil(env,token,now()):0;
+  // Never retain an elevated refresh credential for automatic Access setup.
+  const grant=automatic?{...token,refresh_token:undefined,refresh_token_expires_in:undefined,refresh_expires_in:undefined}:token;
+  const encrypted=await encryptGrant({grant,provider:'cloudflare',sessionHash:current.hash,encryptionKey:env.TOKEN_ENCRYPTION_KEY});
   const formsGrant=purpose==='forms'&&formsScopesGranted(env,token.scope)?1:0;
   const assistantGrant=purpose==='assistant'&&assistantScopesGranted(env,token.scope)?1:0;
   // Incremental consent keeps the selected account; only a full Cloudflare reconnect clears it.
   const keepAccount=purpose==='forms'||purpose==='assistant';
   const updated=await env.DB.prepare(`UPDATE onboarding_sessions SET cloudflare_token_ct=?, cloudflare_refresh_token_ct=?,
     cloudflare_token_expires_at=?, cloudflare_refresh_expires_at=?, cloudflare_refresh_locked_until=NULL,
-    cloudflare_account_id=${keepAccount?'cloudflare_account_id':'NULL'}, cloudflare_forms_grant=?, cloudflare_assistant_grant=?,
+    cloudflare_account_id=${keepAccount?'cloudflare_account_id':'NULL'}, cloudflare_forms_grant=?, cloudflare_assistant_grant=?, cloudflare_assistant_access_until=?,
     authorization_epoch=authorization_epoch+1
     WHERE id_hash=? AND authorization_epoch=? AND expires_at>? RETURNING id_hash`)
     .bind(encrypted.accessCipher,encrypted.refreshCipher,encrypted.accessExpiresAt,encrypted.refreshExpiresAt,
-      formsGrant,assistantGrant,current.hash,current.authorization_epoch,now()).first();
+      formsGrant,assistantGrant,accessUntil,current.hash,current.authorization_epoch,now()).first();
   if(!updated)throw Error('Cloudflare authorization changed while connecting');
   if(purpose==='sign_in')recordFunnel(env,'cloudflare_ok',{country:countryFromRequest(request),path:'/oauth/cloudflare/callback'});
   if(purpose==='assistant'){
