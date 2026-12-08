@@ -9,6 +9,10 @@
 // reconciled through observation, a replay refusal, and an uninstall that
 // deletes only the approved dispositions. Every step asserts its honest
 // outcome and the process exits non-zero on the first dishonest one.
+//
+// Every engine call is awaited (the engine persists through the injected
+// store), and every authorization presents the exact approval envelope the
+// job's recorded review built — the same envelope the owner decided on.
 
 import {
   assertCheckpointRedacted
@@ -59,22 +63,25 @@ phase('a zip launch job runs the common phases to live');
   const manifest = makeManifest('zip_launch');
   const jobId = JOB_IDS.zip;
 
-  const pre = h.engine.preflightJob({ jobId, manifest, snapshot: makeSnapshot() });
+  const pre = await h.engine.preflightJob({ jobId, manifest, snapshot: makeSnapshot() });
   check('preflight is ready and the job seeds at preflight_ready',
     pre.report.status === 'ready' && pre.checkpoint.phase === 'preflight_ready',
     'phase ' + pre.checkpoint.phase);
 
   const consent = h.consentFor(manifest);
-  const review = h.engine.reviewJob({
+  const review = await h.engine.reviewJob({
     jobId, manifest, preflight: pre.report, approvalId: APPROVAL_IDS.zip, consent
   });
-  check('review records the plan digest and the consent digests',
+  check('review records the plan, consent and the exact envelope it built',
     review.checkpoint.planDigest === review.plan.planDigest &&
-    review.checkpoint.consentDigests.scope === consent.records.scope.digest,
+    review.checkpoint.consentDigests.scope === consent.records.scope.digest &&
+    review.checkpoint.reviewApprovalId === APPROVAL_IDS.zip &&
+    review.checkpoint.reviewApprovalDigest === review.approvalRequest.approvalDigest,
     review.checkpoint.phase);
 
-  const approval = h.approve(manifest, pre.report, APPROVAL_IDS.zip);
-  const auth = h.engine.authorizeJob({
+  // The owner decision is accepted only as the envelope the review built.
+  const approval = review.approvalRequest;
+  const auth = await h.engine.authorizeJob({
     jobId, manifest, preflight: pre.report, approval, consent, expected: h.expected()
   });
   check('authorization binds the plan to the execution before consuming the approval',
@@ -112,11 +119,13 @@ phase('a crash mid-run resumes without re-dispatching terminal resources');
   const h = createEngineHarness({});
   const manifest = makeManifest('zip_launch');
   const jobId = 'ws4-demo-crash-resume';
-  const pre = h.engine.preflightJob({ jobId, manifest, snapshot: makeSnapshot() });
+  const pre = await h.engine.preflightJob({ jobId, manifest, snapshot: makeSnapshot() });
   const consent = h.consentFor(manifest);
-  h.engine.reviewJob({ jobId, manifest, preflight: pre.report, approvalId: APPROVAL_IDS.alt, consent });
-  const approval = h.approve(manifest, pre.report, APPROVAL_IDS.alt);
-  const auth = h.engine.authorizeJob({
+  const review = await h.engine.reviewJob({
+    jobId, manifest, preflight: pre.report, approvalId: APPROVAL_IDS.alt, consent
+  });
+  const approval = review.approvalRequest;
+  const auth = await h.engine.authorizeJob({
     jobId, manifest, preflight: pre.report, approval, consent, expected: h.expected()
   });
 
@@ -156,11 +165,13 @@ phase('an ambiguous provider response is reconciled by observation, not guesswor
   });
   const manifest = makeManifest('zip_launch');
   const jobId = 'ws4-demo-ambiguous';
-  const pre = h.engine.preflightJob({ jobId, manifest, snapshot: makeSnapshot() });
+  const pre = await h.engine.preflightJob({ jobId, manifest, snapshot: makeSnapshot() });
   const consent = h.consentFor(manifest);
-  h.engine.reviewJob({ jobId, manifest, preflight: pre.report, approvalId: APPROVAL_IDS.zip, consent });
-  const approval = h.approve(manifest, pre.report, APPROVAL_IDS.zip);
-  const auth = h.engine.authorizeJob({
+  const review = await h.engine.reviewJob({
+    jobId, manifest, preflight: pre.report, approvalId: APPROVAL_IDS.zip, consent
+  });
+  const approval = review.approvalRequest;
+  const auth = await h.engine.authorizeJob({
     jobId, manifest, preflight: pre.report, approval, consent, expected: h.expected()
   });
 
@@ -213,28 +224,31 @@ phase('one approval cannot start a second execution');
   const h = createEngineHarness({});
   const manifest = makeManifest('zip_launch');
   const first = 'ws4-demo-replay-a';
-  const pre = h.engine.preflightJob({ jobId: first, manifest, snapshot: makeSnapshot() });
+  const pre = await h.engine.preflightJob({ jobId: first, manifest, snapshot: makeSnapshot() });
   const consent = h.consentFor(manifest);
-  h.engine.reviewJob({ jobId: first, manifest, preflight: pre.report, approvalId: APPROVAL_IDS.zip, consent });
-  const approval = h.approve(manifest, pre.report, APPROVAL_IDS.zip);
-  const auth = h.engine.authorizeJob({
+  const review = await h.engine.reviewJob({
+    jobId: first, manifest, preflight: pre.report, approvalId: APPROVAL_IDS.zip, consent
+  });
+  const approval = review.approvalRequest;
+  const auth = await h.engine.authorizeJob({
     jobId: first, manifest, preflight: pre.report, approval, consent, expected: h.expected()
   });
 
   const second = 'ws4-demo-replay-b';
-  const pre2 = h.engine.preflightJob({ jobId: second, manifest, snapshot: makeSnapshot() });
-  h.engine.reviewJob({ jobId: second, manifest, preflight: pre2.report, approvalId: APPROVAL_IDS.zip, consent });
-  try {
-    h.engine.authorizeJob({
-      jobId: second, manifest, preflight: pre2.report, approval, consent, expected: h.expected()
-    });
-    check('the replayed approval is refused', false, 'authorized unexpectedly');
-  } catch (error) {
-    check('the replayed approval is refused and recorded on the second job',
-      error.code === 'approval_consumed' &&
-      h.store.readJob(second).lastCode === 'approval_consumed',
-      'refused with ' + error.code);
-  }
+  const pre2 = await h.engine.preflightJob({ jobId: second, manifest, snapshot: makeSnapshot() });
+  const review2 = await h.engine.reviewJob({
+    jobId: second, manifest, preflight: pre2.report, approvalId: APPROVAL_IDS.zip, consent
+  });
+  // The second job reviews the same decision, but its review built its own
+  // envelope: the first job's envelope was never shown to this owner.
+  await refuse(h.engine.authorizeJob({
+    jobId: second, manifest, preflight: pre2.report, approval, consent, expected: h.expected()
+  }), 'review_binding_mismatch', 'the replayed envelope is not the one this review built');
+  check('the refusal is recorded on the second job and nothing was consumed',
+    h.store.readJob(second).lastCode === 'review_binding_mismatch' &&
+    h.store.readJob(second).approvalDigest === null,
+    'phase ' + h.store.readJob(second).phase);
+  void review2;
 
   const run = await h.engine.runJob({
     jobId: first, manifest, preflight: pre.report, approval,
@@ -250,13 +264,15 @@ phase('a reviewed-cost service runs the same path with its cost consent');
   const h = createEngineHarness({});
   const manifest = makeManifest('forms');
   const jobId = JOB_IDS.forms;
-  const pre = h.engine.preflightJob({ jobId, manifest, snapshot: makeSnapshot() });
+  const pre = await h.engine.preflightJob({ jobId, manifest, snapshot: makeSnapshot() });
   const consent = h.consentFor(manifest, {
     ...formsConsentInputs(), costAcknowledgement: true, privacyAcknowledgement: true
   });
-  h.engine.reviewJob({ jobId, manifest, preflight: pre.report, approvalId: APPROVAL_IDS.forms, consent });
-  const approval = h.approve(manifest, pre.report, APPROVAL_IDS.forms);
-  const auth = h.engine.authorizeJob({
+  const review = await h.engine.reviewJob({
+    jobId, manifest, preflight: pre.report, approvalId: APPROVAL_IDS.forms, consent
+  });
+  const approval = review.approvalRequest;
+  const auth = await h.engine.authorizeJob({
     jobId, manifest, preflight: pre.report, approval, consent, expected: h.expected()
   });
   const run = await h.engine.runJob({
@@ -279,14 +295,16 @@ phase('an uninstall deletes only the approved dispositions, in reverse order');
   const h = createEngineHarness({});
   const base = makeManifest('zip_launch');
   const baseJob = 'ws4-demo-uninstall-base';
-  const basePre = h.engine.preflightJob({ jobId: baseJob, manifest: base, snapshot: makeSnapshot() });
+  const basePre = await h.engine.preflightJob({
+    jobId: baseJob, manifest: base, snapshot: makeSnapshot()
+  });
   const baseConsent = h.consentFor(base);
-  h.engine.reviewJob({
+  const baseReview = await h.engine.reviewJob({
     jobId: baseJob, manifest: base, preflight: basePre.report,
     approvalId: APPROVAL_IDS.zip, consent: baseConsent
   });
-  const baseApproval = h.approve(base, basePre.report, APPROVAL_IDS.zip);
-  const baseAuth = h.engine.authorizeJob({
+  const baseApproval = baseReview.approvalRequest;
+  const baseAuth = await h.engine.authorizeJob({
     jobId: baseJob, manifest: base, preflight: basePre.report,
     approval: baseApproval, consent: baseConsent, expected: h.expected()
   });
@@ -306,9 +324,9 @@ phase('an uninstall deletes only the approved dispositions, in reverse order');
     approvalDigest: baseApproval.approvalDigest
   });
   const jobId = JOB_IDS.uninstall;
-  const pre = h.engine.preflightJob({ jobId, manifest: uninstall, snapshot: makeSnapshot() });
+  const pre = await h.engine.preflightJob({ jobId, manifest: uninstall, snapshot: makeSnapshot() });
   const consent = h.consentFor(uninstall);
-  const review = h.engine.reviewJob({
+  const review = await h.engine.reviewJob({
     jobId, manifest: uninstall, preflight: pre.report,
     approvalId: APPROVAL_IDS.uninstall, consent, baseManifest: base
   });
@@ -318,8 +336,8 @@ phase('an uninstall deletes only the approved dispositions, in reverse order');
     [...review.plan.retained].join(',') === 'files,repository',
     'steps ' + review.plan.steps.map(step => step.resourceKey).join(', '));
 
-  const approval = h.approve(uninstall, pre.report, APPROVAL_IDS.uninstall, base);
-  const auth = h.engine.authorizeJob({
+  const approval = review.approvalRequest;
+  const auth = await h.engine.authorizeJob({
     jobId, manifest: uninstall, preflight: pre.report, approval, consent,
     expected: h.expected(), baseManifest: base
   });

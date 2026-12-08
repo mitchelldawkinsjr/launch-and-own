@@ -22,6 +22,7 @@ import { fail } from './errors.mjs';
 
 export const RECEIPT_KIND = 'launch-and-own-provisioning-receipt';
 export const AMBIGUOUS_REASON = 'the provider response was not observed';
+export const INFLIGHT_REASON = 'the adapter call was in flight when the process stopped';
 
 // Refusals that mean "the owner must re-authorize" (session, tenant, grant or
 // evidence problems) are distinguished from refusals that mean "the world
@@ -36,8 +37,16 @@ const REAUTHORIZE_CODES = new Set([
   'preflight_stale', 'capability_changed'
 ]);
 
-export function refusalAction(code) {
-  return REAUTHORIZE_CODES.has(code) ? 'reauthorize' : 'fail';
+export function refusalAction(code, details = undefined) {
+  if (REAUTHORIZE_CODES.has(code)) return 'reauthorize';
+  // WS3 wraps some refusals (permit/execution validation) with its own code
+  // while naming the underlying condition in details.code — an expired
+  // execution or approval inside a refused permit is still a reauthorization
+  // problem, not a job failure.
+  if (details && typeof details.code === 'string' && REAUTHORIZE_CODES.has(details.code)) {
+    return 'reauthorize';
+  }
+  return 'fail';
 }
 
 export function adapterContext({ manifest, approval, resourceKey, baseManifest } = {}) {
@@ -86,7 +95,8 @@ export function adapterContext({ manifest, approval, resourceKey, baseManifest }
 
 export function receiptEnvelope({
   manifest, approval, resourceKey, operationId, identityDigest, idempotencyKey,
-  receiptId, attempt, result, startedAt, finishedAt, ambiguousReason = null
+  receiptId, attempt, result, startedAt, finishedAt, ambiguousReason = null,
+  targetProvider = null
 } = {}) {
   const normalized = validateManifest(manifest);
   if (!Number.isSafeInteger(startedAt) || !Number.isSafeInteger(finishedAt) ||
@@ -94,6 +104,13 @@ export function receiptEnvelope({
     fail('invalid_receipt', 'Receipt timestamps are invalid');
   }
   const outcome = result.outcome;
+  // An ambiguous removal may still name its target: `targetProvider` is the
+  // immutable provider identity of the validated application receipt for this
+  // resource, recorded before dispatch so a conclusive absence can settle the
+  // attempt even when the transport died before any response was observed.
+  const provider = outcome === 'unknown' && result.provider === null && targetProvider
+    ? targetProvider
+    : result.provider;
   const reason = outcome === 'unknown'
     ? (typeof ambiguousReason === 'string' && ambiguousReason.length >= 4
         ? ambiguousReason
@@ -112,7 +129,7 @@ export function receiptEnvelope({
     attempt,
     identityDigest,
     idempotencyKey,
-    provider: result.provider,
+    provider,
     outcome,
     output: result.output,
     error: result.error,

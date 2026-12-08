@@ -45,6 +45,7 @@ export {
   REVIEW_VERSION,
   REVIEW_KIND,
   DEFAULT_APPROVAL_LIFETIME_SECONDS,
+  assertConsentBound,
   assertConsentRecordsReady,
   buildConsentRecords,
   buildReviewBundle,
@@ -53,6 +54,7 @@ export {
 
 export {
   AMBIGUOUS_REASON,
+  INFLIGHT_REASON,
   adapterContext,
   attemptNonce,
   attemptReceiptId,

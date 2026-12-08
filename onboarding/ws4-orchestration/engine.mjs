@@ -7,55 +7,70 @@
 //
 //   preflight      WS2 `buildPreflightReport` over a fenced capability snapshot
 //   review         WS2 approval request + WS3 scope/cost/privacy consent copy
-//                  + the redacted mutation-plan preview
+//                  bound to the reviewed manifest + the redacted plan preview;
+//                  the exact approval envelope the owner decided on is
+//                  returned and its linkage persisted on the checkpoint
 //   authorization  WS2 `verifyApproval`, WS3 `assertExecutionIssuable` and
-//                  `buildApprovedExecution`; the exact owner-bound plan is
-//                  bound to that execution before the approval is consumed
-//   dispatch       WS3 `verifyLiveFence` -> `buildWritePermit` (one open permit
-//                  per operation) -> WS2 `invokeAdapter` -> one WS2 receipt per
-//                  attempt, persisted through the store
-//   verification   `verifyReceiptChain` complete + an adapter `observe`
-//                  read-back of every plan resource before `live`
+//                  `buildApprovedExecution`; the presented envelope must be
+//                  the one the recorded review built, the consent must be
+//                  WS3-derived for this manifest and ready, and the exact
+//                  owner-bound plan is bound to the execution before the
+//                  approval is consumed atomically with the execution and
+//                  checkpoint (`startExecution`)
+//   dispatch       per step, at that step's own clock time: WS3
+//                  `verifyLiveFence` -> `buildWritePermit` -> WS3
+//                  `assertWritePermit` at fresh time over fresh evidence ->
+//                  permit-id consumption -> one in-flight WS2 receipt persisted
+//                  BEFORE the adapter call -> WS2 `invokeAdapter` -> the
+//                  receipt resolved to the observed outcome
+//   verification   every plan resource read back and compared against the
+//                  terminal receipt of the approved run — immutable provider
+//                  id, output digest and the pinned deployment revision —
+//                  before `live`
 //
-// Retry, resume and reconciliation are properties of that loop, not separate
-// code paths: a resume re-derives the receipt chain and dispatches only what
-// the chain still owes; a retryable known failure re-attempts under a fresh
-// permit; an ambiguous (`unknown`) outcome blocks every further write until
-// `reconcileJob` resolves it through the adapter's `observe`. An adapter call
-// that throws — transport drop, evicted worker, or a result the WS2 validator
-// refuses — is recorded `unknown`, never `failed`: the provider state is
-// genuinely unobserved.
+// Nothing persisted is authority: the manifest, approval, preflight and
+// execution envelopes are re-presented on every call and re-bound to the
+// checkpoint's digests.
 //
-// Permit-ledger policy (the seam M0 leaves to this layer, documented here so
-// no other stream has to re-decide it): WS3 issues one permit per operation
-// while an attempt is unresolved — two open permits for the same execution
-// operation are a replay and are refused. A new permit for the same operation
-// may be minted only after the previous attempt's receipt records a KNOWN
-// failed outcome, and each re-issue is a new attempt number in the receipt
-// chain, where WS2's `duplicate_application` guard keeps at most one terminal
-// application. A receipt that is still `unknown` blocks re-issue absolutely.
+// Durable persistence is awaited through the store interface, so a wiring
+// binding to real storage inherits the same recovery rules the memory
+// implementation rehearses. Every adapter attempt is crash-safe in this
+// order: the in-flight `unknown` receipt (carrying the pre-bound removal
+// target for deletes) is persisted before the permit is issued and before the
+// adapter is called, so a process that dies mid-write leaves a reconcilable
+// receipt and no open permit — recovery is by observation, never a guess.
+//
+// Retry, resume, reauthorization and reconciliation are properties of one
+// loop. A resume re-derives the receipt chain and dispatches only what it
+// still owes; steps whose attempts ended terminal under a superseded approval
+// of the same job are carried forward with their provenance instead of being
+// re-dispatched. A retryable known failure re-attempts under a fresh permit
+// as a new attempt number. An ambiguous (`unknown`) outcome blocks every
+// further write until `reconcileJob` resolves it through the adapter's
+// `observe`.
+//
+// Permit-ledger policy (the seam M0 leaves to this layer): one open permit
+// per execution operation; a new permit only after the previous attempt's
+// receipt records a known failed outcome; an unresolved `unknown` blocks
+// re-issue absolutely. Open permits left by an interrupted process are healed
+// from the persisted receipts before any dispatch.
 //
 // Job phases are WS2 lifecycle states and move only through WS2-checked
 // transitions. A provision job seeds at `draft`; an update or uninstall job
-// seeds at `live` (its service is live) and moves `live -> updating ->
-// provisioning -> pending_deployment -> live` or `live -> uninstalling ->
-// uninstalled`. WS2's `reconciling` state cannot return to `uninstalling`, so
-// an uninstall job records its reconciliation obligation in the receipt chain
-// and `nextAction` while staying in `uninstalling`; the chain blocks further
-// writes either way.
-//
-// The engine holds no authority of its own: the manifest, approval, preflight
-// and execution envelopes are passed in on every call and re-bound to the
-// checkpoint's digests, so nothing persisted is ever trusted as authority.
+// seeds at `live`. WS2's `reconciling` state cannot return to `uninstalling`,
+// so an uninstall job records its reconciliation obligation in the receipt
+// chain and `nextAction` while staying in `uninstalling`; the chain blocks
+// further writes either way.
 
 import {
   buildPreflightReport,
   canTransition,
   deepFreeze,
   digestOf,
+  getOperation,
   getService,
-  manifestDigest,
   validateManifest,
+  validateReceipt,
   verifyApproval,
   verifyReceiptChain,
   invokeAdapter
@@ -63,14 +78,21 @@ import {
 import {
   assertExecutionIssuable,
   assertPermitIssuable,
+  assertWritePermit,
   buildApprovedExecution,
   buildWritePermit,
   verifyLiveFence
 } from '../../src/ws3-security/index.mjs';
-import { advanceCheckpoint, newCheckpoint, isJobId, validateCheckpoint } from './checkpoints.mjs';
+import { advanceCheckpoint, newCheckpoint, isJobId, validateCheckpoint, stepStateFor } from './checkpoints.mjs';
 import { buildMutationPlan, bindMutationPlan, validateMutationPlan, mutationStepFor } from './plans.mjs';
-import { assertConsentRecordsReady, buildReviewBundle, consentDigestsOf } from './review.mjs';
 import {
+  assertConsentBound,
+  assertConsentRecordsReady,
+  buildReviewBundle,
+  consentDigestsOf
+} from './review.mjs';
+import {
+  INFLIGHT_REASON,
   adapterContext,
   attemptNonce,
   attemptReceiptId,
@@ -84,13 +106,33 @@ export const ENGINE_VERSION = 1;
 
 const DECISION_SEED_PHASES = Object.freeze({ provision: 'draft', update: 'live', uninstall: 'live' });
 const RUNNABLE_FROM = Object.freeze(['queued', 'provisioning', 'uninstalling', 'updating', 'failed']);
+// Reconciliation is owed wherever an interrupted write could have landed:
+// the write phases themselves, not only the `reconciling` projection. The
+// receipt chain — not the phase — decides whether anything is ambiguous.
+const RECONCILE_FROM = Object.freeze(['reconciling', 'uninstalling', 'provisioning', 'updating']);
 const TERMINAL_APPLY = Object.freeze(['applied', 'reused']);
 const TERMINAL_UNINSTALL = Object.freeze(['deleted', 'retained', 'manual', 'cascade', 'skipped']);
+const COMPLETE_APPLY = Object.freeze(['applied', 'reused']);
+const HISTORY_KEYS = Object.freeze(['manifest', 'approval']);
 
 function isPlainObject(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const prototype = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
+}
+
+function validateHistory(history) {
+  if (history === undefined || history === null) return [];
+  if (!Array.isArray(history)) fail('invalid_history', 'history must be an array of phases');
+  const phases = [];
+  for (const [index, entry] of history.entries()) {
+    if (!isPlainObject(entry) ||
+        Object.keys(entry).sort().join(',') !== [...HISTORY_KEYS].sort().join(',')) {
+      fail('invalid_history', 'history[' + index + '] must be {manifest, approval}');
+    }
+    phases.push({ manifest: entry.manifest, approval: entry.approval });
+  }
+  return phases;
 }
 
 export function createProvisioningEngine({ registry, store, collectEvidence, now } = {}) {
@@ -117,9 +159,9 @@ export function createProvisioningEngine({ registry, store, collectEvidence, now
     return value;
   };
 
-  function loadJob(jobId) {
+  async function loadJob(jobId) {
     if (!isJobId(jobId)) fail('job_unknown', 'Unknown job ' + String(jobId));
-    const checkpoint = store.readJob(jobId);
+    const checkpoint = await store.readJob(jobId);
     if (!checkpoint) fail('job_unknown', 'Unknown job ' + String(jobId));
     return validateCheckpoint(checkpoint);
   }
@@ -161,15 +203,15 @@ export function createProvisioningEngine({ registry, store, collectEvidence, now
   // screen shows the honest last state. A session, tenant, grant or evidence
   // refusal moves the job to the WS2 recovery state `needs_reauthorization`;
   // every other refusal keeps its phase and stops for an owner decision.
-  function recordRefusal(checkpoint, error, at) {
+  async function recordRefusal(checkpoint, error, at) {
     if (!checkpoint) throw error;
     try {
       const reauthorize = Boolean(error) && typeof error.code === 'string' &&
-        refusalAction(error.code) === 'reauthorize';
+        refusalAction(error.code, error.details) === 'reauthorize';
       const target = reauthorize && canTransition(checkpoint.phase, 'needs_reauthorization')
         ? 'needs_reauthorization'
         : checkpoint.phase;
-      store.saveJob(advanceCheckpoint(checkpoint, {
+      await store.saveJob(advanceCheckpoint(checkpoint, {
         to: target, now: at, lastCode: error.code,
         nextAction: reauthorize ? 'reauthorize' : 'owner_decision'
       }));
@@ -190,30 +232,144 @@ export function createProvisioningEngine({ registry, store, collectEvidence, now
     return validateMutationPlan(plan);
   }
 
-  // The receipt chain spans the base phase too (update/uninstall), so base
-  // receipts are routed in beside the current approval's receipts; the chain
-  // itself sorts each receipt to the approval it names.
-  function chainFor({ manifest, approval, baseManifest, baseApproval, at }) {
-    const receipts = [
-      ...(baseApproval ? store.receiptsForApproval(baseApproval.approvalDigest) : []),
-      ...store.receiptsForApproval(approval.approvalDigest)
-    ];
+  // The approvals whose receipts one chain view covers: the current approval,
+  // the optional lifecycle base and every supplied history phase. The job's
+  // own superseded approvals are deliberately absent — their receipts are
+  // carried state, not chain phases, and the WS2 verifier would refuse them.
+  function chainApprovalDigests({ approval, baseApproval, history }) {
+    const digests = [approval.approvalDigest];
+    if (baseApproval) digests.push(baseApproval.approvalDigest);
+    for (const phase of history) digests.push(phase.approval.approvalDigest);
+    return [...new Set(digests)];
+  }
+
+  async function chainFor({ manifest, approval, baseManifest, baseApproval, history, at }) {
+    const phases = history ?? [];
+    const receipts = [];
+    for (const digest of chainApprovalDigests({ approval, baseApproval, history: phases })) {
+      receipts.push(...await store.receiptsForApproval(digest));
+    }
+    // An empty history is the absence of one. WS2's verifier treats a
+    // supplied history as the whole chain, so a base-only update or uninstall
+    // must pass no history at all, not `[]`.
     return verifyReceiptChain({
-      manifest, approval, receipts, baseManifest, baseApproval, now: at
+      manifest, approval, receipts, baseManifest, baseApproval,
+      ...(phases.length ? { history: phases } : {}), now: at
     });
   }
 
-  function stepsFromChain(plan, chain, permitAttempts) {
+  // Verified attempts and ownership provenance carried forward from the
+  // previous execution(s) of this same reviewed job: every terminal receipt
+  // recorded under a superseded approval, re-validated against the manifest
+  // it still belongs to. These steps are never re-dispatched.
+  async function carriedFor({ checkpoint, manifest, baseManifest }) {
+    const carried = new Map();
+    for (const digest of checkpoint.priorApprovalDigests) {
+      for (const receipt of await store.receiptsForApproval(digest)) {
+        if (!['applied', 'reused', 'deleted'].includes(receipt.outcome)) continue;
+        const validated = validateReceipt(receipt, { manifest, baseManifest });
+        const existing = carried.get(receipt.resourceKey);
+        if (!existing || receipt.startedAt > existing.startedAt ||
+            (receipt.startedAt === existing.startedAt && receipt.attempt > existing.attempt)) {
+          carried.set(receipt.resourceKey, validated);
+        }
+      }
+    }
+    return carried;
+  }
+
+  // An open permit whose attempt already persisted a receipt is the residue
+  // of an interrupted process, not an in-flight attempt: complete it from the
+  // receipt's truth so the ledger no longer blocks recovery.
+  async function healOpenPermits({ checkpoint, approval, baseApproval, history }) {
+    const openKeys = await store.openPermitKeys();
+    if (!openKeys.length) return;
+    const digests = [
+      ...chainApprovalDigests({ approval, baseApproval, history }),
+      ...checkpoint.priorApprovalDigests
+    ];
+    const receipts = [];
+    for (const digest of [...new Set(digests)]) {
+      receipts.push(...await store.receiptsForApproval(digest));
+    }
+    for (const key of openKeys) {
+      const entry = await store.permitEntry(key);
+      if (!entry || entry.receiptId !== null) continue;
+      const [, resourceKey, operationId] = key.split(':');
+      const receipt = receipts.find(candidate =>
+        candidate.resourceKey === resourceKey && candidate.operationId === operationId &&
+        candidate.attempt === entry.attempt);
+      if (receipt) {
+        await store.completePermitAttempt({ key, receiptId: receipt.receiptId, outcome: receipt.outcome });
+      }
+    }
+  }
+
+  // The latest terminal receipt for a resource across every approval this
+  // job's evidence covers — the provenance a verification or a reauthorization
+  // carries forward.
+  async function terminalReceiptFor({ digestSet, resourceKey, before = undefined }) {
+    let best = null;
+    for (const digest of digestSet) {
+      for (const receipt of await store.receiptsForApproval(digest)) {
+        if (receipt.resourceKey !== resourceKey) continue;
+        if (!TERMINAL_APPLY.includes(receipt.outcome)) continue;
+        if (before !== undefined && receipt.startedAt >= before) continue;
+        if (!best || receipt.startedAt > best.startedAt ||
+            (receipt.startedAt === best.startedAt && receipt.attempt > best.attempt)) {
+          best = receipt;
+        }
+      }
+    }
+    return best;
+  }
+
+  async function nextAttemptFor({ approval, resourceKey, operationId }) {
+    let max = 0;
+    for (const receipt of await store.receiptsForApproval(approval.approvalDigest)) {
+      if (receipt.resourceKey === resourceKey && receipt.operationId === operationId &&
+          receipt.attempt > max) {
+        max = receipt.attempt;
+      }
+    }
+    return max + 1;
+  }
+
+  // The highest recorded attempt per plan resource under the current approval:
+  // the persisted receipts are the attempt ledger, so a stored step always
+  // shows the attempt that actually produced its outcome.
+  async function attemptMapFor({ approval, plan }) {
+    const attempts = {};
+    for (const receipt of await store.receiptsForApproval(approval.approvalDigest)) {
+      const current = attempts[receipt.resourceKey] ?? 0;
+      if (receipt.attempt > current) attempts[receipt.resourceKey] = receipt.attempt;
+    }
+    return attempts;
+  }
+
+  // The owner-facing step view: carried provenance first, then the chain's
+  // own state, with attempt numbers from the persisted receipts.
+  function mergedSteps({ plan, chain, carried, attempts }) {
     return plan.steps.map(step => {
+      const carriedReceipt = carried.get(step.resourceKey);
+      if (carriedReceipt) {
+        return stepStateFor(step.resourceKey, step.operationId,
+          carriedReceipt.outcome, carriedReceipt.attempt, carriedReceipt.receiptId);
+      }
       const state = chain.resources[step.resourceKey];
-      const entry = permitAttempts(step.resourceKey, step.operationId);
-      return deepFreeze({
-        resourceKey: step.resourceKey,
-        operationId: step.operationId,
-        state: state?.state ?? 'pending',
-        attempt: entry?.attempt ?? 0,
-        receiptId: state?.receipts?.at(-1) ?? null
-      });
+      return stepStateFor(step.resourceKey, step.operationId,
+        state?.state ?? 'pending', attempts[step.resourceKey] ?? 0,
+        state?.receipts?.at(-1) ?? null);
+    });
+  }
+
+  function mergedComplete({ plan, chain, carried }) {
+    if (!chain.ok || chain.requiresReconciliation.length) return false;
+    const completeStates = chain.decision === 'uninstall' ? ['deleted'] : COMPLETE_APPLY;
+    return plan.steps.every(step => {
+      if (carried.has(step.resourceKey)) return true;
+      const state = chain.resources[step.resourceKey];
+      return Boolean(state) && completeStates.includes(state.state);
     });
   }
 
@@ -225,7 +381,7 @@ export function createProvisioningEngine({ registry, store, collectEvidence, now
 
   // ---------------------------------------------------------------- preflight
 
-  function preflightJob({ jobId, manifest, snapshot } = {}) {
+  async function preflightJob({ jobId, manifest, snapshot } = {}) {
     const at = time();
     const normalized = validateManifest(manifest);
     getService(normalized.service);
@@ -247,49 +403,79 @@ export function createProvisioningEngine({ registry, store, collectEvidence, now
     if (seed === 'draft' && ['ready', 'needs_manual_step'].includes(report.status)) {
       checkpoint = advanceCheckpoint(checkpoint, { to: 'preflight_ready', now: at });
     }
-    store.saveJob(checkpoint);
+    await store.saveJob(checkpoint);
     return deepFreeze({ checkpoint, report });
   }
 
   // ------------------------------------------------------------------- review
 
-  function reviewJob({
+  async function reviewJob({
     jobId, manifest, preflight, approvalId, consent, baseManifest, currentManifest,
     lifetimeSeconds
   } = {}) {
     const at = time();
-    let checkpoint = loadJob(jobId);
+    let checkpoint = await loadJob(jobId);
     requireNotExpired(checkpoint, at);
     const normalized = bind(checkpoint, { manifest, preflight });
-    const expectedPhase = normalized.kind === 'provision' ? 'preflight_ready' : 'live';
-    if (checkpoint.phase !== expectedPhase) {
+    // The consent must be WS3's own derivation for this exact manifest before
+    // anything is recorded — a well-shaped bundle built for another service,
+    // tenant or manifest is refused here, not at authorization time.
+    assertConsentBound(consent, normalized, { now: at });
+    const digests = consentDigestsOf(consent);
+    const reviewPhases = normalized.kind === 'provision'
+      ? ['preflight_ready', 'awaiting_approval', 'needs_reauthorization']
+      : ['live', 'needs_reauthorization'];
+    if (!reviewPhases.includes(checkpoint.phase)) {
       fail('phase_mismatch', 'The job is not awaiting a review (phase ' + checkpoint.phase + ')');
     }
-    const digests = consentDigestsOf(consent);
+    const reReview = checkpoint.planDigest !== null;
     const plan = planFor({ manifest: normalized, preflight, baseManifest, currentManifest });
-    const bundle = buildReviewBundle({
+    if (reReview && plan.planDigest !== checkpoint.planDigest) {
+      fail('plan_changed', 'A replacement decision must cover the plan the owner already reviewed');
+    }
+    const { bundle, approvalRequest } = buildReviewBundle({
       manifest: normalized, preflight, plan, consent, approvalId, issuedAt: at,
       baseManifest, ...(lifetimeSeconds ? { lifetimeSeconds } : {})
     });
+    // A replacement decision records a fresh review binding: the exact
+    // envelope this review built replaces the previous one, and the consent
+    // the owner re-saw replaces the recorded digests. When the job already
+    // started an execution, that execution is dead the moment its decision is
+    // replaced: its approval joins the carried history and the execution
+    // binding clears, so a stored row never claims an execution under an
+    // envelope no review of this job shows. A superseding provision review
+    // keeps the recovery phase — it is a reauthorization, not a first review.
+    const superseding = checkpoint.executionId !== null;
     checkpoint = advanceCheckpoint(checkpoint, {
-      to: normalized.kind === 'provision' ? 'awaiting_approval' : 'live',
+      to: normalized.kind === 'provision' && !superseding
+        ? 'awaiting_approval'
+        : checkpoint.phase,
       now: at,
       nextAction: 'await_approval',
       planDigest: plan.planDigest,
-      consentDigests: digests
+      consentDigests: digests,
+      reviewApprovalId: approvalRequest.approvalId,
+      reviewApprovalDigest: approvalRequest.approvalDigest,
+      reviewExpiresAt: approvalRequest.expiresAt,
+      ...(superseding ? {
+        executionId: null,
+        approvalDigest: null,
+        priorApprovalDigests: deepFreeze(
+          [...checkpoint.priorApprovalDigests, checkpoint.approvalDigest])
+      } : {})
     });
-    store.saveJob(checkpoint);
-    return deepFreeze({ checkpoint, bundle, plan });
+    await store.saveJob(checkpoint);
+    return deepFreeze({ checkpoint, bundle, plan, approvalRequest });
   }
 
   // ----------------------------------------------------------- authorization
 
-  function authorizeJob({
+  async function authorizeJob({
     jobId, manifest, preflight, approval, expected, consent,
     baseManifest, currentManifest
   } = {}) {
     const at = time();
-    let checkpoint = loadJob(jobId);
+    let checkpoint = await loadJob(jobId);
     requireNotExpired(checkpoint, at);
     try {
       // The approval and session are not bound here: at authorization time
@@ -307,28 +493,44 @@ export function createProvisioningEngine({ registry, store, collectEvidence, now
           !['live', 'needs_reauthorization'].includes(checkpoint.phase)) {
         fail('phase_mismatch', 'Only a live service can be updated or uninstalled');
       }
-      if (consent) {
-        assertConsentRecordsReady(consent);
-        const digests = consentDigestsOf(consent);
-        if (digests.scope !== checkpoint.consentDigests.scope ||
-            digests.cost !== checkpoint.consentDigests.cost ||
-            digests.privacy !== checkpoint.consentDigests.privacy) {
-          fail('consent_changed', 'The consent records differ from the ones the owner reviewed');
-        }
-      } else if (checkpoint.consentDigests.scope === null) {
-        fail('consent_required', 'This job never completed a review; there is nothing to authorize');
+
+      // Consent is required, trusted and ready: WS3 must have derived it for
+      // this manifest and the owner must have acknowledged what the policy
+      // demands. A saved scope digest alone can never authorize a write.
+      if (!consent) {
+        fail('consent_required', 'Authorization needs the consent records the owner reviewed');
+      }
+      assertConsentBound(consent, normalized, { now: at });
+      assertConsentRecordsReady(consent);
+      const digests = consentDigestsOf(consent);
+      if (digests.scope !== checkpoint.consentDigests.scope ||
+          digests.cost !== checkpoint.consentDigests.cost ||
+          digests.privacy !== checkpoint.consentDigests.privacy) {
+        fail('consent_changed', 'The consent records differ from the ones the owner reviewed');
+      }
+
+      // The accepted decision is the one the recorded review built. Any other
+      // valid WS2 envelope for the same manifest — however well-formed — was
+      // never shown to this job's owner.
+      if (checkpoint.reviewApprovalDigest === null) {
+        fail('review_missing', 'This job has no recorded review to authorize');
+      }
+      if (approval.approvalId !== checkpoint.reviewApprovalId ||
+          approval.approvalDigest !== checkpoint.reviewApprovalDigest) {
+        fail('review_binding_mismatch',
+          'The presented approval is not the envelope this job reviewed');
       }
 
       const verified = verifyApproval({
         approval, manifest: normalized, preflight, now: at,
-        consumedApprovalIds: store.consumedApprovals(), baseManifest
+        consumedApprovalIds: await store.consumedApprovals(), baseManifest
       });
       if (!verified.ok) {
         fail(verified.code, 'The owner approval was refused: ' + verified.code,
           { code: verified.code, detail: verified.detail });
       }
       assertExecutionIssuable({
-        approval, consumedApprovalIds: store.consumedApprovals()
+        approval, consumedApprovalIds: await store.consumedApprovals()
       });
       const execution = buildApprovedExecution({
         approval, manifest: normalized, preflight, baseManifest, now: at
@@ -342,11 +544,24 @@ export function createProvisioningEngine({ registry, store, collectEvidence, now
       const binding = bindMutationPlan(plan, { approval, execution });
       requirePlanDigest(plan, checkpoint);
 
-      store.consumeApproval(approval.approvalId);
-      store.recordExecution(execution, {
-        approval, manifest: normalized, preflight, baseManifest, now: at
+      // Carried provenance: steps that ended terminal under a superseded
+      // approval of this job keep their outcome, attempt and receipt instead
+      // of being reset to pending; only the remaining writes are owed.
+      const carried = await carriedFor({ checkpoint, manifest: normalized, baseManifest });
+      const steps = plan.steps.map(step => {
+        const carriedReceipt = carried.get(step.resourceKey);
+        if (carriedReceipt) {
+          return stepStateFor(step.resourceKey, step.operationId,
+            carriedReceipt.outcome, carriedReceipt.attempt, carriedReceipt.receiptId);
+        }
+        return stepStateFor(step.resourceKey, step.operationId, 'pending', 0, null);
       });
 
+      // Phase routing follows the WS2 machine exactly: a provision decision
+      // moves awaiting_approval -> approved -> queued; an update or uninstall
+      // decision starts from a live service and moves live -> updating /
+      // live -> uninstalling. A re-authorization recovers through the WS2
+      // recovery arcs, and the dead approval joins the carried history.
       const authorized = deepFreeze({
         approvalDigest: approval.approvalDigest,
         executionId: execution.executionId,
@@ -354,22 +569,11 @@ export function createProvisioningEngine({ registry, store, collectEvidence, now
           epoch: expected.authorizationEpoch,
           sessionHash: expected.sessionHash
         },
-        steps: plan.steps.map(step => deepFreeze({
-          resourceKey: step.resourceKey,
-          operationId: step.operationId,
-          state: 'pending',
-          attempt: 0,
-          receiptId: null
-        }))
+        steps,
+        ...(reauthorizing && checkpoint.approvalDigest !== null ? {
+          priorApprovalDigests: deepFreeze([...checkpoint.priorApprovalDigests, checkpoint.approvalDigest])
+        } : {})
       });
-
-      // Phase routing follows the WS2 machine exactly: a provision decision
-      // moves awaiting_approval -> approved -> queued; an update or uninstall
-      // decision starts from a live service and moves live -> updating /
-      // live -> uninstalling (the `approved` review state is only reachable
-      // from `awaiting_approval`). A re-authorization recovers through the
-      // WS2 recovery arcs: needs_reauthorization -> awaiting_approval ->
-      // approved -> queued, or directly back to uninstalling.
       if (reauthorizing) {
         if (normalized.kind === 'uninstall') {
           checkpoint = advanceCheckpoint(checkpoint, {
@@ -393,10 +597,16 @@ export function createProvisioningEngine({ registry, store, collectEvidence, now
           now: at, nextAction: 'apply', ...authorized
         });
       }
-      store.saveJob(checkpoint);
+
+      // One atomic store operation consumes the approval, records the
+      // execution and saves the authorized checkpoint — or nothing at all.
+      await store.startExecution({
+        approval, execution, checkpoint,
+        manifest: normalized, preflight, baseManifest, now: at
+      });
       return deepFreeze({ checkpoint, execution, plan, binding, reauthorizing });
     } catch (error) {
-      recordRefusal(checkpoint, error, at);
+      await recordRefusal(checkpoint, error, time());
     }
   }
 
@@ -404,14 +614,14 @@ export function createProvisioningEngine({ registry, store, collectEvidence, now
 
   async function runJob({
     jobId, manifest, preflight, approval, execution, expected,
-    baseManifest, baseApproval, currentManifest, stopAfter = null
+    baseManifest, baseApproval, currentManifest, history, stopAfter = null
   } = {}) {
-    const at = time();
-    let checkpoint = loadJob(jobId);
-    requireNotExpired(checkpoint, at);
+    let checkpoint = await loadJob(jobId);
+    requireNotExpired(checkpoint, time());
     try {
       bind(checkpoint, { manifest, preflight, approval, execution, expected });
       const normalized = validateManifest(manifest);
+      const phases = validateHistory(history);
       if (checkpoint.executionId === null) {
         fail('job_not_authorized', 'The job has no approved execution to run');
       }
@@ -423,38 +633,26 @@ export function createProvisioningEngine({ registry, store, collectEvidence, now
       }
       const plan = requirePlanDigest(
         planFor({ manifest: normalized, preflight, baseManifest, currentManifest }), checkpoint);
+      const carried = await carriedFor({ checkpoint, manifest: normalized, baseManifest });
+      await healOpenPermits({ checkpoint, approval, baseApproval, history: phases });
 
       const startPhase = normalized.kind === 'uninstall' ? 'uninstalling' : 'provisioning';
       if (checkpoint.phase !== startPhase) {
         checkpoint = advanceCheckpoint(checkpoint, {
-          to: startPhase, now: at, nextAction: 'apply', lastCode: null
+          to: startPhase, now: time(), nextAction: 'apply', lastCode: null
         });
+        await store.saveJob(checkpoint);
       }
 
       const permitKey = step =>
         execution.executionId + ':' + step.resourceKey + ':' + step.operationId;
-      const permitAttempts = (resourceKey, operationId) =>
-        store.permitEntry(execution.executionId + ':' + resourceKey + ':' + operationId);
 
+      // One adapter attempt, safe to interrupt at any point. The in-flight
+      // receipt is persisted before the permit and before the call, so a
+      // process death leaves a reconcilable receipt — never a stranded open
+      // permit pretending an attempt never happened.
       const dispatch = async (step, chain) => {
-        const state = chain.resources[step.resourceKey];
-        if (state && (TERMINAL_APPLY.includes(state.state) ||
-            TERMINAL_UNINSTALL.includes(state.state))) {
-          return { skipped: true };
-        }
-        if (state?.state === 'unknown') {
-          return { blocked: 'reconcile' };
-        }
-        if (state?.state === 'failed' && !state.retryable) {
-          return { blocked: 'not_retryable' };
-        }
-        const entry = permitAttempts(step.resourceKey, step.operationId);
-        if (entry && !entry.receiptId) {
-          fail('permit_already_issued',
-            'An attempt for ' + step.resourceKey + ' is still open; this is a replay, not a retry');
-        }
-        const attempt = entry ? entry.attempt + 1 : 1;
-
+        const at = time();
         const evidence = await collectEvidence({
           manifest: normalized, baseManifest,
           resourceKey: step.resourceKey, operationId: step.operationId, at
@@ -473,8 +671,21 @@ export function createProvisioningEngine({ registry, store, collectEvidence, now
         registry.assertOperationAllowed(step.provider, step.operationId);
         assertPermitIssuable({
           execution, resourceKey: step.resourceKey, operationId: step.operationId,
-          issuedPermitKeys: store.openPermitKeys()
+          issuedPermitKeys: await store.openPermitKeys()
         });
+        const attempt = await nextAttemptFor({
+          approval, resourceKey: step.resourceKey, operationId: step.operationId
+        });
+        const receiptId = attemptReceiptId({
+          executionId: execution.executionId, resourceKey: step.resourceKey,
+          operationId: step.operationId, attempt
+        });
+        // A removal attempt is bound to the immutable provider identity its
+        // validated application receipt recorded, so a conclusive absence can
+        // settle the attempt even if the transport died silently.
+        const boundTarget = getOperation(step.operationId).effect === 'delete'
+          ? chain.resources[step.resourceKey]?.provider ?? null
+          : null;
         const permit = buildWritePermit({
           manifest: normalized, approval, preflight, execution,
           live: evidence, expected, resourceKey: step.resourceKey,
@@ -485,13 +696,36 @@ export function createProvisioningEngine({ registry, store, collectEvidence, now
           }),
           now: at, baseManifest
         });
-        store.issuePermit({ key: permitKey(step), permit, attempt });
-        store.consumePermitId(permit.permitId);
+        const inflight = receiptEnvelope({
+          manifest: normalized, approval,
+          resourceKey: step.resourceKey, operationId: step.operationId,
+          identityDigest: step.identityDigest, idempotencyKey: step.idempotencyKey,
+          receiptId, attempt,
+          result: deepFreeze({ outcome: 'unknown', provider: boundTarget, output: null, error: null }),
+          startedAt: at, finishedAt: at,
+          ambiguousReason: INFLIGHT_REASON,
+          ...(boundTarget ? { targetProvider: boundTarget } : {})
+        });
+        await store.appendReceipt(inflight, { manifest: normalized, baseManifest });
+        await store.issuePermit({ key: permitKey(step), permit, attempt });
+
+        // Verified single-use consumption at the current clock, over the
+        // evidence just collected: an approval or live fence that expired
+        // while earlier steps ran cannot pass a stale entry-time check.
+        assertWritePermit({
+          permit, manifest: normalized, approval, preflight, execution,
+          live: evidence, now: time(),
+          consumedPermitIds: await store.consumedPermitIds(),
+          approvalConsumed: true, baseManifest
+        });
+        await store.consumePermitId(permit.permitId);
+        await store.completePermitAttempt({
+          key: permitKey(step), receiptId, outcome: 'unknown'
+        });
 
         const context = adapterContext({
           manifest: normalized, approval, resourceKey: step.resourceKey, baseManifest
         });
-        const startedAt = time();
         let result;
         let ambiguousReason = null;
         try {
@@ -507,28 +741,24 @@ export function createProvisioningEngine({ registry, store, collectEvidence, now
           ambiguousReason = error && typeof error.code === 'string'
             ? 'the provider response was not observed: ' + error.code
             : null;
-          result = deepFreeze({ outcome: 'unknown', provider: null, output: null, error: null });
+          result = deepFreeze({ outcome: 'unknown', provider: boundTarget, output: null, error: null });
         }
-        const finishedAt = time();
-        const receipt = receiptEnvelope({
+        const final = receiptEnvelope({
           manifest: normalized, approval,
           resourceKey: step.resourceKey, operationId: step.operationId,
           identityDigest: step.identityDigest, idempotencyKey: step.idempotencyKey,
-          receiptId: attemptReceiptId({
-            executionId: execution.executionId, resourceKey: step.resourceKey,
-            operationId: step.operationId, attempt
-          }),
-          attempt, result, startedAt, finishedAt, ambiguousReason
+          receiptId, attempt, result,
+          startedAt: at, finishedAt: time(), ambiguousReason,
+          ...(boundTarget ? { targetProvider: boundTarget } : {})
         });
-        store.appendReceipt(receipt, { manifest: normalized, baseManifest });
-        store.completePermitAttempt({
-          key: permitKey(step), receiptId: receipt.receiptId, outcome: receipt.outcome
-        });
-        return { receipt, attempt };
+        await store.resolveReceipt(final, { manifest: normalized, baseManifest });
+        return { receipt: final, attempt };
       };
 
       const dispatched = [];
-      let chain = chainFor({ manifest: normalized, approval, baseManifest, baseApproval, at });
+      let chain = await chainFor({
+        manifest: normalized, approval, baseManifest, baseApproval, history: phases, at: time()
+      });
       if (!chain.ok) {
         fail('receipt_chain_invalid',
           'The recorded receipts do not validate: ' + (chain.codes[0]?.code ?? 'unknown'),
@@ -537,84 +767,92 @@ export function createProvisioningEngine({ registry, store, collectEvidence, now
       if (chain.requiresReconciliation.length) {
         checkpoint = advanceCheckpoint(checkpoint, {
           to: normalized.kind === 'uninstall' ? 'uninstalling' : 'reconciling',
-          now: at, lastCode: 'reconcile_required', nextAction: 'reconcile',
-          steps: stepsFromChain(plan, chain, permitAttempts)
+          now: time(), lastCode: 'reconcile_required', nextAction: 'reconcile',
+          steps: mergedSteps({ plan, chain, carried,
+            attempts: await attemptMapFor({ approval, plan }) })
         });
-        store.saveJob(checkpoint);
+        await store.saveJob(checkpoint);
         return deepFreeze({ checkpoint, chain, dispatched: [], blocked: 'reconcile' });
       }
 
-      const blockedAt = (blocked, lastCode, nextAction) => {
+      const blockedAt = async (blocked, lastCode, nextAction, freshChain) => {
         checkpoint = advanceCheckpoint(checkpoint, {
           to: blocked, now: time(), lastCode, nextAction,
-          steps: stepsFromChain(plan, chain, permitAttempts)
+          steps: mergedSteps({ plan, chain: freshChain, carried,
+            attempts: await attemptMapFor({ approval, plan }) })
         });
-        store.saveJob(checkpoint);
-        return deepFreeze({ checkpoint, chain, dispatched, blocked });
+        await store.saveJob(checkpoint);
+        return deepFreeze({ checkpoint, chain: freshChain, dispatched, blocked });
       };
 
       for (const step of plan.steps) {
-        const outcome = await dispatch(step, chain);
-        if (outcome.skipped) continue;
-        if (outcome.blocked) {
-          if (outcome.blocked === 'reconcile') {
-            return blockedAt(
-              normalized.kind === 'uninstall' ? 'uninstalling' : 'reconciling',
-              'reconcile_required', 'reconcile');
-          }
-          return blockedAt('failed', 'step_not_retryable', 'owner_decision');
-        }
-
-        const { receipt, attempt } = outcome;
-        checkpoint = advanceCheckpoint(checkpoint, {
-          to: startPhase, now: receipt.finishedAt, nextAction: 'apply',
-          steps: checkpoint.steps.map(existing =>
-            existing.resourceKey === step.resourceKey
-              ? deepFreeze({
-                resourceKey: step.resourceKey,
-                operationId: step.operationId,
-                state: receipt.outcome,
-                attempt,
-                receiptId: receipt.receiptId
-              })
-              : existing)
-        });
-        store.saveJob(checkpoint);
-        dispatched.push(step.resourceKey);
-
-        if (receipt.outcome === 'unknown') {
-          return blockedAt(
+        const carriedReceipt = carried.get(step.resourceKey);
+        if (carriedReceipt) continue;
+        const state = chain.resources[step.resourceKey];
+        if (state && TERMINAL_APPLY.includes(state.state)) continue;
+        if (state && TERMINAL_UNINSTALL.includes(state.state)) continue;
+        if (state?.state === 'unknown') {
+          return await blockedAt(
             normalized.kind === 'uninstall' ? 'uninstalling' : 'reconciling',
-            'reconcile_required', 'reconcile');
+            'reconcile_required', 'reconcile', chain);
         }
-        if (receipt.outcome === 'failed') {
-          return blockedAt('failed',
-            receipt.error?.code ?? 'provider_write_failed',
-            receipt.error?.retryable === true ? 'resume' : 'owner_decision');
+        if (state?.state === 'failed' && !state.retryable) {
+          return await blockedAt('failed', 'step_not_retryable', 'owner_decision', chain);
+        }
+        const openEntry = await store.permitEntry(permitKey(step));
+        if (openEntry && !openEntry.receiptId) {
+          fail('permit_already_issued',
+            'An attempt for ' + step.resourceKey + ' is still open; this is a replay, not a retry');
         }
 
-        chain = chainFor({
-          manifest: normalized, approval, baseManifest, baseApproval, at: receipt.finishedAt
+        const outcome = await dispatch(step, chain);
+        dispatched.push(step.resourceKey);
+        const { receipt } = outcome;
+
+        // The persisted step state is derived from the receipts as they now
+        // stand — including the attempt just made — never from the chain as
+        // it stood before the attempt.
+        chain = await chainFor({
+          manifest: normalized, approval, baseManifest, baseApproval,
+          history: phases, at: receipt.finishedAt
         });
         if (!chain.ok) {
           fail('receipt_chain_invalid',
             'The recorded receipts do not validate: ' + (chain.codes[0]?.code ?? 'unknown'),
             { codes: chain.codes });
         }
+        checkpoint = advanceCheckpoint(checkpoint, {
+          to: startPhase, now: receipt.finishedAt, nextAction: 'apply',
+          steps: mergedSteps({ plan, chain, carried,
+            attempts: await attemptMapFor({ approval, plan }) })
+        });
+        await store.saveJob(checkpoint);
+
+        if (receipt.outcome === 'unknown') {
+          return await blockedAt(
+            normalized.kind === 'uninstall' ? 'uninstalling' : 'reconciling',
+            'reconcile_required', 'reconcile', chain);
+        }
+        if (receipt.outcome === 'failed') {
+          return await blockedAt('failed',
+            receipt.error?.code ?? 'provider_write_failed',
+            receipt.error?.retryable === true ? 'resume' : 'owner_decision', chain);
+        }
 
         if (stopAfter !== null && dispatched.length >= stopAfter) {
           checkpoint = advanceCheckpoint(checkpoint, {
             to: startPhase, now: time(), nextAction: 'resume'
           });
-          store.saveJob(checkpoint);
+          await store.saveJob(checkpoint);
           return deepFreeze({ checkpoint, chain, dispatched, stopped: true });
         }
       }
 
-      // The completion phase is only honest when the chain itself is
-      // complete: an update whose base receipts are absent, or a resource
-      // whose terminal outcome never landed, refuses instead of "finishing".
-      if (!chain.complete) {
+      // The completion phase is only honest when every plan step is terminal
+      // in the merged view of the chain and the carried provenance: an update
+      // whose base receipts are absent, or a resource whose terminal outcome
+      // never landed, refuses instead of "finishing".
+      if (!mergedComplete({ plan, chain, carried })) {
         fail('receipt_chain_incomplete',
           'The receipt chain is not complete enough to finish this job',
           { codes: chain.codes, resumeFrom: chain.resumeFrom });
@@ -625,17 +863,19 @@ export function createProvisioningEngine({ registry, store, collectEvidence, now
         to: completePhase, now: time(),
         nextAction: normalized.kind === 'uninstall' ? 'none' : 'verify',
         lastCode: null,
-        steps: stepsFromChain(plan, chain, permitAttempts)
+        steps: mergedSteps({ plan, chain, carried,
+          attempts: await attemptMapFor({ approval, plan }) })
       });
-      store.saveJob(checkpoint);
+      await store.saveJob(checkpoint);
       return deepFreeze({ checkpoint, chain, dispatched });
     } catch (error) {
-      recordRefusal(checkpoint, error, time());
+      await recordRefusal(checkpoint, error, time());
     }
   }
 
-  // A resume is a run: the same loop, the same chain-driven skips. The name
-  // exists so callers and logs say what they mean.
+  // A resume is a run: the same loop, the same chain-driven skips and the
+  // same carried provenance. The name exists so callers and logs say what
+  // they mean.
   function resumeJob(input) {
     return runJob(input);
   }
@@ -643,18 +883,21 @@ export function createProvisioningEngine({ registry, store, collectEvidence, now
   // ------------------------------------------------------------ reconcile
 
   async function reconcileJob({
-    jobId, manifest, preflight, approval, baseManifest, baseApproval, currentManifest
+    jobId, manifest, preflight, approval, baseManifest, baseApproval, currentManifest, history
   } = {}) {
-    const at = time();
-    let checkpoint = loadJob(jobId);
-    requireNotExpired(checkpoint, at);
+    let checkpoint = await loadJob(jobId);
+    requireNotExpired(checkpoint, time());
     try {
       bind(checkpoint, { manifest, preflight, approval });
       const normalized = validateManifest(manifest);
-      if (checkpoint.phase !== 'reconciling' && checkpoint.phase !== 'uninstalling') {
-        fail('reconcile_not_needed', 'The job is not reconciling (phase ' + checkpoint.phase + ')');
+      const phases = validateHistory(history);
+      if (!RECONCILE_FROM.includes(checkpoint.phase)) {
+        fail('reconcile_not_needed',
+          'The job owes no reconciliation from phase ' + checkpoint.phase);
       }
-      const chain = chainFor({ manifest: normalized, approval, baseManifest, baseApproval, at });
+      const chain = await chainFor({
+        manifest: normalized, approval, baseManifest, baseApproval, history: phases, at: time()
+      });
       if (!chain.requiresReconciliation.length) {
         fail('reconcile_not_needed', 'No recorded outcome is ambiguous');
       }
@@ -663,66 +906,98 @@ export function createProvisioningEngine({ registry, store, collectEvidence, now
 
       // Reconciliation is a read-back; it never dispatches a write, so no
       // permit and no live fence are involved.
+      const digestSet = [
+        ...chainApprovalDigests({ approval, baseApproval, history: phases }),
+        ...checkpoint.priorApprovalDigests
+      ];
       const resolved = [];
       const inconclusive = [];
+      const unresolved = [];
       for (const key of chain.requiresReconciliation) {
         const step = mutationStepFor(plan, key);
         if (!step) fail('reconcile_step_unknown', 'No plan step for the ambiguous resource ' + key);
-        const receipts = store.receiptsForApproval(approval.approvalDigest)
+        const receipts = (await store.receiptsForApproval(approval.approvalDigest))
           .filter(receipt => receipt.resourceKey === key && receipt.outcome === 'unknown');
         const receipt = receipts.at(-1);
         if (!receipt) fail('reconcile_not_needed', 'No ambiguous receipt for ' + key);
         const adapter = registry.adapterFor(step.provider);
+        // The last verified state before the attempt: the honest dividing
+        // line between "the approved change is not in effect" and "someone
+        // changed this resource, not provably this attempt".
+        const priorReceipt = await terminalReceiptFor({
+          digestSet: [...new Set(digestSet)], resourceKey: key, before: receipt.startedAt
+        });
         const outcome = await reconcileUnknownAttempt({
-          manifest: normalized, approval, baseManifest, receipt, adapter, observedAt: time()
+          manifest: normalized, approval, baseManifest, receipt, adapter,
+          observedAt: time(), ...(priorReceipt ? { priorReceipt } : {})
         });
         if (outcome.status === 'resolved') {
-          store.resolveReceipt(outcome.receipt, { manifest: normalized, baseManifest });
+          await store.resolveReceipt(outcome.receipt, { manifest: normalized, baseManifest });
           resolved.push(key);
+        } else if (outcome.status === 'unresolved') {
+          unresolved.push(key);
         } else {
           inconclusive.push(key);
         }
+      }
+      if (unresolved.length) {
+        checkpoint = advanceCheckpoint(checkpoint, {
+          to: checkpoint.phase, now: time(),
+          lastCode: 'reconcile_unresolved', nextAction: 'owner_decision'
+        });
+        await store.saveJob(checkpoint);
+        return deepFreeze({ checkpoint, resolved, inconclusive, unresolved });
       }
       if (inconclusive.length) {
         checkpoint = advanceCheckpoint(checkpoint, {
           to: checkpoint.phase, now: time(),
           lastCode: 'reconcile_inconclusive', nextAction: 'reconcile'
         });
-        store.saveJob(checkpoint);
-        return deepFreeze({ checkpoint, resolved, inconclusive });
+        await store.saveJob(checkpoint);
+        return deepFreeze({ checkpoint, resolved, inconclusive, unresolved });
       }
       const resumePhase = normalized.kind === 'uninstall' ? 'uninstalling' : 'provisioning';
       checkpoint = advanceCheckpoint(checkpoint, {
         to: resumePhase, now: time(), lastCode: null, nextAction: 'resume'
       });
-      store.saveJob(checkpoint);
-      return deepFreeze({ checkpoint, resolved, inconclusive });
+      await store.saveJob(checkpoint);
+      return deepFreeze({ checkpoint, resolved, inconclusive, unresolved });
     } catch (error) {
-      recordRefusal(checkpoint, error, time());
+      await recordRefusal(checkpoint, error, time());
     }
   }
 
   // ----------------------------------------------------------- verification
 
   async function verifyJob({
-    jobId, manifest, preflight, approval, baseManifest, baseApproval, currentManifest
+    jobId, manifest, preflight, approval, baseManifest, baseApproval, currentManifest, history
   } = {}) {
-    const at = time();
-    let checkpoint = loadJob(jobId);
-    requireNotExpired(checkpoint, at);
+    let checkpoint = await loadJob(jobId);
+    requireNotExpired(checkpoint, time());
     try {
       bind(checkpoint, { manifest, preflight, approval });
       const normalized = validateManifest(manifest);
+      const phases = validateHistory(history);
       if (checkpoint.phase !== 'pending_deployment') {
         fail('phase_mismatch',
           'Only a job with every write applied can be verified (phase ' + checkpoint.phase + ')');
       }
-      const chain = chainFor({ manifest: normalized, approval, baseManifest, baseApproval, at });
-      if (!chain.complete) {
-        fail('receipt_chain_incomplete', 'The receipt chain is not complete enough to verify');
+      const chain = await chainFor({
+        manifest: normalized, approval, baseManifest, baseApproval, history: phases, at: time()
+      });
+      if (!chain.ok) {
+        fail('receipt_chain_invalid', 'The recorded receipts do not validate');
       }
       const plan = requirePlanDigest(
         planFor({ manifest: normalized, preflight, baseManifest, currentManifest }), checkpoint);
+      const carried = await carriedFor({ checkpoint, manifest: normalized, baseManifest });
+      if (!mergedComplete({ plan, chain, carried })) {
+        fail('receipt_chain_incomplete', 'The receipt chain is not complete enough to verify');
+      }
+      const digestSet = [
+        ...chainApprovalDigests({ approval, baseApproval, history: phases }),
+        ...checkpoint.priorApprovalDigests
+      ];
 
       const observations = [];
       for (const step of plan.steps) {
@@ -738,7 +1013,7 @@ export function createProvisioningEngine({ registry, store, collectEvidence, now
             to: 'pending_deployment', now: time(),
             lastCode: 'verification_inconclusive', nextAction: 'verify'
           });
-          store.saveJob(checkpoint);
+          await store.saveJob(checkpoint);
           return deepFreeze({
             checkpoint, verified: false, code: 'verification_inconclusive', observations
           });
@@ -753,18 +1028,50 @@ export function createProvisioningEngine({ registry, store, collectEvidence, now
             to: 'failed', now: time(),
             lastCode: 'verification_not_observed', nextAction: 'owner_decision'
           });
-          store.saveJob(checkpoint);
+          await store.saveJob(checkpoint);
           throw error;
         }
-        observations.push(deepFreeze({ resourceKey: step.resourceKey, found: true }));
+        // The read-back must match the exact resource the approved run
+        // created: the immutable provider id, the recorded output digest and,
+        // where the run pinned a deployment revision (a GitHub commit SHA),
+        // that revision — presence alone proves nothing.
+        const provenance = await terminalReceiptFor({
+          digestSet: [...new Set(digestSet)], resourceKey: step.resourceKey
+        });
+        if (!provenance ||
+            !observation.provider ||
+            observation.provider.resourceId !== provenance.provider.resourceId ||
+            observation.provider.resourceName !== provenance.provider.resourceName ||
+            !observation.output ||
+            observation.output.digest !== provenance.output.digest ||
+            (provenance.output.revision !== null &&
+              observation.output.revision !== provenance.output.revision)) {
+          const error = new OrchestrationError('verification_mismatch',
+            'The read-back of ' + step.resourceKey +
+              ' does not match the resource and revision the approved run recorded',
+            { resourceKey: step.resourceKey });
+          checkpoint = advanceCheckpoint(checkpoint, {
+            to: 'failed', now: time(),
+            lastCode: 'verification_mismatch', nextAction: 'owner_decision'
+          });
+          await store.saveJob(checkpoint);
+          throw error;
+        }
+        observations.push(deepFreeze({
+          resourceKey: step.resourceKey,
+          found: true,
+          providerResourceId: observation.provider.resourceId,
+          outputDigest: observation.output.digest,
+          ...(observation.output.revision !== null ? { revision: observation.output.revision } : {})
+        }));
       }
       checkpoint = advanceCheckpoint(checkpoint, {
         to: 'live', now: time(), nextAction: 'none', lastCode: null
       });
-      store.saveJob(checkpoint);
+      await store.saveJob(checkpoint);
       return deepFreeze({ checkpoint, verified: true, observations });
     } catch (error) {
-      recordRefusal(checkpoint, error, time());
+      await recordRefusal(checkpoint, error, time());
     }
   }
 
@@ -777,6 +1084,6 @@ export function createProvisioningEngine({ registry, store, collectEvidence, now
     resumeJob,
     reconcileJob,
     verifyJob,
-    readJob: jobId => store.readJob(jobId)
+    readJob: async jobId => store.readJob(jobId)
   });
 }

@@ -386,3 +386,54 @@ test('the saved checkpoint is redacted by the checkpoint contract', () => {
   assert.equal(serialized.includes('expectedHeadOid'), false);
   assert.equal(serialized.includes('willow-owner'), false);
 });
+
+test('starting an approved execution is atomic: approval, execution and checkpoint together', () => {
+  const store = createMemoryJobStore();
+  const { manifest, preflight, approval, execution } = pieces();
+  const checkpoint = newCheckpoint({
+    jobId: JOB_ID + '-atomic',
+    service: manifest.service,
+    decision: 'provision',
+    fence: manifest.fence,
+    manifest,
+    capabilityDigest: preflight.digest,
+    phase: 'preflight_ready',
+    issuedAt: NOW + 2
+  });
+  const awaiting = advanceCheckpoint(checkpoint, {
+    to: 'awaiting_approval', now: NOW + 2, nextAction: 'await_approval',
+    consentDigests: { scope: 'a'.repeat(64), cost: 'b'.repeat(64), privacy: 'c'.repeat(64) },
+    reviewApprovalId: approval.approvalId,
+    reviewApprovalDigest: approval.approvalDigest,
+    reviewExpiresAt: approval.expiresAt
+  });
+  const authorized = advanceCheckpoint(awaiting, {
+    to: 'approved', now: NOW + 3, nextAction: 'apply',
+    approvalDigest: approval.approvalDigest,
+    executionId: execution.executionId
+  });
+  const queued = advanceCheckpoint(authorized, { to: 'queued', now: NOW + 3, nextAction: 'apply' });
+
+  store.startExecution({
+    approval, execution, checkpoint: queued,
+    manifest, preflight, now: NOW + 3
+  });
+  assert.equal(store.consumedApprovals().includes(APPROVAL_ID), true);
+  assert.equal(store.findExecution(execution.executionId) !== null, true);
+  assert.equal(store.readJob(queued.jobId).phase, 'queued');
+
+  // A second start of the same approval consumes nothing and records nothing.
+  throwsCode(() => store.startExecution({
+    approval, execution, checkpoint: queued, manifest, preflight, now: NOW + 4
+  }), 'approval_consumed');
+  assert.equal(store.consumedApprovals().length, 1);
+  assert.equal([...store.consumedApprovals()].filter(id => id === APPROVAL_ID).length, 1);
+
+  // A foreign execution starts nothing: no consumption, no row.
+  const foreign = { ...execution, executionId: 'e'.repeat(32) };
+  throwsCode(() => store.startExecution({
+    approval, execution: foreign, checkpoint: queued, manifest, preflight, now: NOW + 4
+  }), 'invalid_execution');
+  assert.equal(store.findExecution(foreign.executionId), null);
+  assert.equal(store.consumedApprovals().length, 1);
+});

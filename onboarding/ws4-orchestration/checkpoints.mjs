@@ -42,6 +42,7 @@ const CHECKPOINT_KEYS = Object.freeze([
   'v', 'kind', 'jobId', 'service', 'decision', 'fenceDigest', 'siteId', 'phase',
   'manifestDigest', 'approvalDigest', 'capabilityDigest', 'executionId',
   'sessionFacts', 'consentDigests', 'planDigest', 'steps',
+  'reviewApprovalId', 'reviewApprovalDigest', 'reviewExpiresAt', 'priorApprovalDigests',
   'issuedAt', 'updatedAt', 'expiresAt', 'lastCode', 'nextAction'
 ]);
 const STEP_KEYS = Object.freeze(['resourceKey', 'operationId', 'state', 'attempt', 'receiptId']);
@@ -134,6 +135,32 @@ export function validateCheckpoint(checkpoint) {
       (typeof checkpoint.executionId !== 'string' || !/^[a-f0-9]{32}$/.test(checkpoint.executionId))) {
     fail('invalid_checkpoint', 'executionId must be 32 lowercase hex or null');
   }
+  // The review binding: the exact approval request the owner decided on. An
+  // authorized checkpoint must prove its approval is the one its review
+  // built, so a stored row cannot claim an execution under an envelope no
+  // review ever showed.
+  if (checkpoint.reviewApprovalId !== null &&
+      (typeof checkpoint.reviewApprovalId !== 'string' || !/^[a-f0-9]{32}$/.test(checkpoint.reviewApprovalId))) {
+    fail('invalid_checkpoint', 'reviewApprovalId must be 32 lowercase hex or null');
+  }
+  if (checkpoint.reviewApprovalDigest !== null) {
+    assertDigestField(checkpoint.reviewApprovalDigest, 'invalid_checkpoint');
+    if (checkpoint.reviewApprovalId === null) {
+      fail('invalid_checkpoint', 'A recorded review names its approval id');
+    }
+    if (!Number.isSafeInteger(checkpoint.reviewExpiresAt) || checkpoint.reviewExpiresAt < 1) {
+      fail('invalid_checkpoint', 'A recorded review names its approval expiry');
+    }
+  } else if (checkpoint.reviewApprovalId !== null || checkpoint.reviewExpiresAt !== null) {
+    fail('invalid_checkpoint', 'A review binding is all or nothing');
+  }
+  if (!Array.isArray(checkpoint.priorApprovalDigests) ||
+      checkpoint.priorApprovalDigests.length > 16) {
+    fail('invalid_checkpoint', 'priorApprovalDigests is a bounded array of digests');
+  }
+  for (const digest of checkpoint.priorApprovalDigests) {
+    assertDigestField(digest, 'invalid_checkpoint');
+  }
   if (!exactKeys(checkpoint.sessionFacts, SESSION_FACTS_KEYS) ||
       !Number.isSafeInteger(checkpoint.sessionFacts.epoch) ||
       checkpoint.sessionFacts.epoch < 0 ||
@@ -171,6 +198,10 @@ export function validateCheckpoint(checkpoint) {
     // execution without the consent digests the owner saw is refused here,
     // not only on the path that built it.
     fail('invalid_checkpoint', 'An authorized checkpoint records its consent digests');
+  }
+  if (checkpoint.executionId !== null && checkpoint.approvalDigest !== checkpoint.reviewApprovalDigest) {
+    fail('invalid_checkpoint',
+      'An authorized checkpoint was approved by the exact envelope its review built');
   }
   return deepFreeze({ ...checkpoint, steps });
 }
@@ -214,6 +245,10 @@ export function newCheckpoint({
     consentDigests: { scope: null, cost: null, privacy: null },
     planDigest: null,
     steps: [],
+    reviewApprovalId: null,
+    reviewApprovalDigest: null,
+    reviewExpiresAt: null,
+    priorApprovalDigests: [],
     issuedAt,
     updatedAt: issuedAt,
     expiresAt: issuedAt + ttlSeconds,
@@ -228,7 +263,9 @@ export function newCheckpoint({
 export function advanceCheckpoint(checkpoint, {
   to, now, nextAction = null, lastCode = undefined, steps = null,
   approvalDigest = undefined, executionId = undefined, planDigest = undefined,
-  sessionFacts = undefined, consentDigests = undefined
+  sessionFacts = undefined, consentDigests = undefined,
+  reviewApprovalId = undefined, reviewApprovalDigest = undefined,
+  reviewExpiresAt = undefined, priorApprovalDigests = undefined
 } = {}) {
   const current = validateCheckpoint(checkpoint);
   if (!Number.isSafeInteger(now) || now < 1) {
@@ -249,7 +286,11 @@ export function advanceCheckpoint(checkpoint, {
     ...(executionId !== undefined ? { executionId } : {}),
     ...(planDigest !== undefined ? { planDigest } : {}),
     ...(sessionFacts !== undefined ? { sessionFacts } : {}),
-    ...(consentDigests !== undefined ? { consentDigests } : {})
+    ...(consentDigests !== undefined ? { consentDigests } : {}),
+    ...(reviewApprovalId !== undefined ? { reviewApprovalId } : {}),
+    ...(reviewApprovalDigest !== undefined ? { reviewApprovalDigest } : {}),
+    ...(reviewExpiresAt !== undefined ? { reviewExpiresAt } : {}),
+    ...(priorApprovalDigests !== undefined ? { priorApprovalDigests } : {})
   });
   return validateCheckpoint(updated);
 }

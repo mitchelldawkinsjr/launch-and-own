@@ -10,7 +10,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  buildApprovalRequest,
   buildPreflightReport,
   manifestDigest,
   validateManifest
@@ -99,7 +98,7 @@ test('a consent record with the wrong shape is refused', () => {
 test('the review bundle shows exactly the envelope the server will build', () => {
   const { manifest, preflight, plan } = zipReviewPieces();
   const consent = buildConsentRecords({ manifest, now: NOW + 2 });
-  const bundle = buildReviewBundle({
+  const { bundle, approvalRequest } = buildReviewBundle({
     manifest, preflight, plan, consent, approvalId: APPROVAL_ID, issuedAt: NOW + 2
   });
   assert.equal(bundle.kind, 'launch-and-own-provisioning-review');
@@ -109,10 +108,8 @@ test('the review bundle shows exactly the envelope the server will build', () =>
   assert.deepEqual(Object.keys(bundle.consent).sort(), ['cost', 'privacy', 'scope']);
   // The owner approves the exact envelope: same manifest, preflight and id
   // produce the same approval digest the bundle displayed.
-  const approval = buildApprovalRequest({
-    manifest, preflight, approvalId: APPROVAL_ID, issuedAt: NOW + 2, expiresAt: NOW + 2 + 600
-  });
-  assert.equal(bundle.approvalDigest, approval.approvalDigest);
+  assert.equal(bundle.approvalDigest, approvalRequest.approvalDigest);
+  assert.equal(bundle.expiresAt, approvalRequest.expiresAt);
   assert.equal(bundle.reviewDigest.length, 64);
 });
 
@@ -149,7 +146,7 @@ test('an uninstall review threads the base manifest into its approval scope', ()
   const preflight = buildPreflightReport({ manifest, capabilitySnapshot: makeSnapshot(), now: NOW + 1 });
   const plan = buildMutationPlan({ manifest, preflight, baseManifest: base });
   const consent = buildConsentRecords({ manifest, now: NOW + 2 });
-  const bundle = buildReviewBundle({
+  const { bundle } = buildReviewBundle({
     manifest, preflight, plan, consent, approvalId: APPROVAL_ID, issuedAt: NOW + 2, baseManifest: base
   });
   assert.equal(bundle.decision, 'uninstall');
@@ -163,7 +160,7 @@ test('an uninstall review threads the base manifest into its approval scope', ()
 test('the bundle never carries manifest params or fence identities', () => {
   const { manifest, preflight, plan } = zipReviewPieces();
   const consent = buildConsentRecords({ manifest, now: NOW + 2 });
-  const bundle = buildReviewBundle({
+  const { bundle } = buildReviewBundle({
     manifest, preflight, plan, consent, approvalId: APPROVAL_ID, issuedAt: NOW + 2
   });
   const serialized = JSON.stringify(bundle);

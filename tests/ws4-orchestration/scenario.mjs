@@ -15,7 +15,6 @@
 import {
   OPERATION_IDS,
   OPERATIONS,
-  buildApprovalRequest,
   createInertAdapter,
   getService,
   resourceIdentity,
@@ -193,6 +192,15 @@ export function createMockAdapter(provider, { id = 'mock-' + provider, outcomes 
             error: null
           };
         }
+        if (scripted === 'throw_after_delete') {
+          // The removal landed and the transport died before any response:
+          // the provider never reported anything.
+          if (record) record.deleted = true;
+          throw new Error('mock transport dropped after the removal landed');
+        }
+        if (scripted === 'throw') {
+          throw new Error('mock transport dropped before the provider responded');
+        }
         if (!record || record.deleted) {
           return {
             outcome: 'failed', provider: null, output: null,
@@ -255,6 +263,17 @@ export function createMockEvidenceCollector({ github, cloudflare, overrides = {}
       appliedServices: overrides.appliedServices,
       baseManifest: overrides.baseManifest ?? baseManifest
     });
+    // A clock that jumps past an approval's lifetime must still produce
+    // evidence whose own session and grants are alive, so a mid-run expiry
+    // test can name exactly what it wants to see expire.
+    if (overrides.sessionExpiresAt !== undefined) {
+      base.session.expiresAt = overrides.sessionExpiresAt;
+    }
+    if (overrides.grantExpiresAt !== undefined) {
+      for (const provider of Object.keys(base.grants)) {
+        base.grants[provider].expiresAt = overrides.grantExpiresAt;
+      }
+    }
     base.resources = service.resources
       .filter(descriptor => !descriptor.manual)
       .filter(descriptor => manifest.resources.some(entry => entry.key === descriptor.key))
@@ -312,8 +331,7 @@ export function clock(startingAt = NOW) {
 // A wired engine harness: the same pieces the wiring stream injects (registry,
 // store, clock, evidence collector), plus the two wiring-stream actions the
 // engine itself never performs — building the consent records for the review
-// screen and building the WS2 approval envelope after the owner approves the
-// reviewed bundle.
+// screen and presenting the approval envelope the recorded review built.
 //
 // `session` is the mutable live-session state the mock collector reads on
 // every call, so a test can re-key the account mid-flow exactly like the real
@@ -339,14 +357,6 @@ export function createEngineHarness({ github, cloudflare, overrides = {}, startA
     sessionHash: session.sessionHash
   });
 
-  // The owner approved the reviewed bundle; the trusted server builds the
-  // matching WS2 approval envelope for the exact same manifest.
-  const approve = (manifest, preflight, approvalId, baseManifest = undefined) =>
-    buildApprovalRequest({
-      manifest, preflight, approvalId,
-      issuedAt: now(), expiresAt: now() + 600, baseManifest
-    });
-
   const consentFor = (manifest, extra = {}) => buildConsentRecords({
     manifest,
     now: now(),
@@ -356,7 +366,7 @@ export function createEngineHarness({ github, cloudflare, overrides = {}, startA
     ...(extra.privacyAcknowledgement ? { privacyAcknowledgement: true } : {})
   });
 
-  return { engine, store, now, github: gh, cloudflare: cf, session, expected, approve, consentFor };
+  return { engine, store, now, github: gh, cloudflare: cf, session, expected, consentFor };
 }
 
 // The standard consent inputs for a reviewed service (WS3 §7): fresh plan

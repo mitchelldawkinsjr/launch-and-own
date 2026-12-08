@@ -126,7 +126,7 @@ test('a create that landed before an ambiguous response reconciles as applied in
   assert.equal(resolved.provider.resourceName, 'esp-willow-studio-site');
   assert.equal(typeof resolved.output.digest, 'string');
   assert.equal(resolved.error, null);
-  assert.deepEqual(resolved.reconcile, { required: false, reason: 'observation confirmed the write landed' });
+  assert.deepEqual(resolved.reconcile, { required: false, reason: 'observation confirmed the write landed with the expected resource state' });
   assert.equal(resolved.finishedAt, NOW + 60);
   assert.equal(resolved.startedAt, receipt.startedAt);
 });
@@ -348,4 +348,184 @@ test('reconciliation refuses a receipt that names another operation or identity'
     assert.equal(error.code, 'receipt_identity_mismatch');
     return true;
   });
+});
+
+// A tampered observation: the same WS2 adapter shape, an observe that does not
+// tell the truth a reconciliation can act on.
+function tamperObserve(adapter, operationId, override) {
+  const implementation = adapter.adapter.implementations[operationId];
+  return Object.freeze({
+    ...adapter.adapter,
+    implementations: Object.freeze({
+      ...adapter.adapter.implementations,
+      [operationId]: Object.freeze({ ...implementation, observe: async () => override })
+    })
+  });
+}
+
+test('a create whose read-back cannot prove the expected state stays unresolved', async () => {
+  const pieces = provisionPieces();
+  const cloudflare = createMockAdapter('cloudflare', {
+    outcomes: { 'cloudflare.pages.project.create': ['unknown_applied'] }
+  });
+  const context = adapterContext({
+    manifest: pieces.manifest, approval: pieces.approval, resourceKey: 'pages_project'
+  });
+  const result = await invokeAdapter(cloudflare.adapter, {
+    method: 'apply', context, manifest: pieces.manifest, approval: pieces.approval
+  });
+  const receipt = receiptEnvelope({
+    manifest: pieces.manifest, approval: pieces.approval,
+    resourceKey: 'pages_project', operationId: context.operationId,
+    identityDigest: context.identity.identityDigest,
+    idempotencyKey: context.identity.idempotencyKey,
+    receiptId: 'ws4-reconcile-noout', attempt: 1,
+    result, startedAt: NOW + 10, finishedAt: NOW + 20
+  });
+
+  // Found, but with no readable output: no digest may be manufactured from
+  // the provider identity, so nothing is resolved.
+  const noOutput = await reconcileUnknownAttempt({
+    manifest: pieces.manifest, approval: pieces.approval, receipt,
+    adapter: tamperObserve(cloudflare, context.operationId, {
+      found: true,
+      provider: { provider: 'cloudflare', resourceId: 'res-x', resourceName: context.identity.providerName },
+      output: null, error: null
+    }), observedAt: NOW + 60
+  });
+  assert.equal(noOutput.status, 'unresolved');
+  assert.equal(noOutput.receipt, null);
+
+  // Found under another name: the WS2 adapter validator refuses the
+  // observation before reconciliation can even consider it — a mis-named
+  // read-back is never usable evidence.
+  await assert.rejects(reconcileUnknownAttempt({
+    manifest: pieces.manifest, approval: pieces.approval, receipt,
+    adapter: tamperObserve(cloudflare, context.operationId, {
+      found: true,
+      provider: { provider: 'cloudflare', resourceId: 'res-x', resourceName: 'another-tenant-site' },
+      output: { digest: 'a'.repeat(64), revision: null }, error: null
+    }), observedAt: NOW + 60
+  }), error => {
+    assert.equal(error.code, 'invalid_adapter_result');
+    return true;
+  });
+});
+
+test('a mutation whose read-back shows the pre-attempt state resolves as a retryable unchanged write', async () => {
+  const pieces = provisionPieces();
+  const github = createMockAdapter('github', {
+    outcomes: { 'github.files.commit': ['applied', 'unknown'] }
+  });
+  const context = adapterContext({
+    manifest: pieces.manifest, approval: pieces.approval, resourceKey: 'files'
+  });
+  // The last verified state: one applied commit before the ambiguous attempt.
+  const first = await invokeAdapter(github.adapter, {
+    method: 'apply', context, manifest: pieces.manifest, approval: pieces.approval
+  });
+  const priorReceipt = receiptEnvelope({
+    manifest: pieces.manifest, approval: pieces.approval,
+    resourceKey: 'files', operationId: context.operationId,
+    identityDigest: context.identity.identityDigest,
+    idempotencyKey: context.identity.idempotencyKey,
+    receiptId: 'ws4-reconcile-prior1', attempt: 1,
+    result: first, startedAt: NOW + 5, finishedAt: NOW + 8
+  });
+  // The ambiguous attempt: the transport died before the provider responded,
+  // and the read-back still shows the pre-attempt commit.
+  const second = await invokeAdapter(github.adapter, {
+    method: 'apply', context, manifest: pieces.manifest, approval: pieces.approval
+  });
+  assert.equal(second.outcome, 'unknown');
+  const receipt = receiptEnvelope({
+    manifest: pieces.manifest, approval: pieces.approval,
+    resourceKey: 'files', operationId: context.operationId,
+    identityDigest: context.identity.identityDigest,
+    idempotencyKey: context.identity.idempotencyKey,
+    receiptId: 'ws4-reconcile-mut1', attempt: 2,
+    result: second, startedAt: NOW + 10, finishedAt: NOW + 20
+  });
+
+  const outcome = await reconcileUnknownAttempt({
+    manifest: pieces.manifest, approval: pieces.approval, receipt,
+    adapter: github.adapter, observedAt: NOW + 60, priorReceipt
+  });
+  assert.equal(outcome.status, 'resolved');
+  assert.equal(outcome.outcome, 'failed');
+  assert.deepEqual(outcome.receipt.error, { code: 'provider_write_unchanged', retryable: true });
+  assert.equal(outcome.receipt.outcome, 'failed');
+});
+
+test('a mutation whose read-back moved past the prior state stays unresolved', async () => {
+  const pieces = provisionPieces();
+  const github = createMockAdapter('github', {
+    outcomes: { 'github.files.commit': ['applied', 'unknown'] }
+  });
+  const context = adapterContext({
+    manifest: pieces.manifest, approval: pieces.approval, resourceKey: 'files'
+  });
+  const first = await invokeAdapter(github.adapter, {
+    method: 'apply', context, manifest: pieces.manifest, approval: pieces.approval
+  });
+  const priorReceipt = receiptEnvelope({
+    manifest: pieces.manifest, approval: pieces.approval,
+    resourceKey: 'files', operationId: context.operationId,
+    identityDigest: context.identity.identityDigest,
+    idempotencyKey: context.identity.idempotencyKey,
+    receiptId: 'ws4-reconcile-prior2', attempt: 1,
+    result: first, startedAt: NOW + 5, finishedAt: NOW + 8
+  });
+  const second = await invokeAdapter(github.adapter, {
+    method: 'apply', context, manifest: pieces.manifest, approval: pieces.approval
+  });
+  const receipt = receiptEnvelope({
+    manifest: pieces.manifest, approval: pieces.approval,
+    resourceKey: 'files', operationId: context.operationId,
+    identityDigest: context.identity.identityDigest,
+    idempotencyKey: context.identity.idempotencyKey,
+    receiptId: 'ws4-reconcile-mut2', attempt: 2,
+    result: second, startedAt: NOW + 10, finishedAt: NOW + 20
+  });
+
+  // Someone changed the resource — a mutation target exists before the
+  // attempt, so read-back cannot attribute the change to this attempt.
+  const outcome = await reconcileUnknownAttempt({
+    manifest: pieces.manifest, approval: pieces.approval, receipt,
+    adapter: tamperObserve(github, context.operationId, {
+      found: true,
+      provider: { provider: 'github', resourceId: 'res-y', resourceName: context.identity.providerName },
+      output: { digest: 'b'.repeat(64), revision: 'rev-someone-else' }, error: null
+    }), observedAt: NOW + 60, priorReceipt
+  });
+  assert.equal(outcome.status, 'unresolved');
+  assert.equal(outcome.code, 'reconcile_unresolved');
+  assert.equal(outcome.receipt, null);
+});
+
+test('a mutation with no verified prior state stays unresolved even when found', async () => {
+  const pieces = provisionPieces();
+  const github = createMockAdapter('github', {
+    outcomes: { 'github.files.commit': ['unknown_applied'] }
+  });
+  const context = adapterContext({
+    manifest: pieces.manifest, approval: pieces.approval, resourceKey: 'files'
+  });
+  const result = await invokeAdapter(github.adapter, {
+    method: 'apply', context, manifest: pieces.manifest, approval: pieces.approval
+  });
+  const receipt = receiptEnvelope({
+    manifest: pieces.manifest, approval: pieces.approval,
+    resourceKey: 'files', operationId: context.operationId,
+    identityDigest: context.identity.identityDigest,
+    idempotencyKey: context.identity.idempotencyKey,
+    receiptId: 'ws4-reconcile-mut3', attempt: 1,
+    result, startedAt: NOW + 10, finishedAt: NOW + 20
+  });
+  const outcome = await reconcileUnknownAttempt({
+    manifest: pieces.manifest, approval: pieces.approval, receipt,
+    adapter: github.adapter, observedAt: NOW + 60
+  });
+  assert.equal(outcome.status, 'unresolved');
+  assert.equal(outcome.receipt, null);
 });

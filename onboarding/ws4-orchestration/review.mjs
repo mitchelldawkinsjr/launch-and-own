@@ -110,6 +110,84 @@ export function buildConsentRecords({
   });
 }
 
+// The binding proof for finding "consent drafts with the right digest shape":
+// consent is only usable when WS3 itself derives the exact records for the
+// reviewed manifest, tenant and service. Scope and privacy copies are
+// deterministic from the manifest, so they are recomputed here and must match
+// byte for byte. The cost and privacy reviews are digest-verified envelopes
+// (a tampered review cannot re-derive its own digest), the cost review names
+// the executing account when a plan was measured, and every record must name
+// the reviewed service. A consent bundle built for another manifest, tenant
+// or service is refused before any review or authorization records it.
+export function assertConsentBound(consent, manifest, { now } = {}) {
+  const normalized = validateManifest(manifest);
+  if (!isPlainObject(consent) || !isPlainObject(consent.records) || !isPlainObject(consent.reviews)) {
+    fail('invalid_consent_record', 'Consent records with their reviews are required');
+  }
+  const at = now ?? Math.floor(Date.now() / 1000);
+  if (!Number.isSafeInteger(at) || at < 1) {
+    fail('invalid_review_time', 'now must be an epoch second');
+  }
+  const serviceId = normalized.service;
+  getService(serviceId);
+
+  const scope = scopeConsentCopy(serviceId, planScopeRequest({ serviceId }));
+  if (!isPlainObject(consent.records.scope?.record) ||
+      digestOf(consent.records.scope.record) !== digestOf(scope) ||
+      consent.records.scope.digest !== digestOf(scope)) {
+    fail('consent_not_bound', 'The scope consent was not derived for this service');
+  }
+
+  const facts = normalized.facts;
+  const privacyReview = planPrivacyReview({
+    serviceId,
+    classification: facts.dataClassification,
+    retentionDays: facts.retentionDays,
+    deletionPlan: facts.deletionPlan ?? 'none',
+    acknowledged: consent.records.privacy?.record?.acknowledged === true,
+    now: at
+  });
+  const privacy = privacyConsentCopy(privacyReview);
+  if (!isPlainObject(consent.records.privacy?.record) ||
+      digestOf(consent.records.privacy.record) !== digestOf(privacy) ||
+      consent.records.privacy.digest !== digestOf(privacy)) {
+    fail('consent_not_bound', 'The privacy consent was not derived for this manifest');
+  }
+  const recordedPrivacyReview = consent.reviews.privacy;
+  if (!isPlainObject(recordedPrivacyReview) ||
+      recordedPrivacyReview.serviceId !== serviceId ||
+      recordedPrivacyReview.classification !== facts.dataClassification ||
+      recordedPrivacyReview.retentionDays !== facts.retentionDays ||
+      recordedPrivacyReview.deletionPlan !== (facts.deletionPlan ?? 'none')) {
+    fail('consent_not_bound', 'The privacy review does not describe this manifest');
+  }
+  const { digest: privacyDigest, ...privacyPayload } = recordedPrivacyReview;
+  if (!isDigest(privacyDigest) || digestOf(privacyPayload) !== privacyDigest) {
+    fail('invalid_consent_record', 'The privacy review does not match its own digest');
+  }
+
+  const costRecord = consent.records.cost?.record;
+  if (!isPlainObject(costRecord) || costRecord.serviceId !== serviceId ||
+      consent.records.cost.digest !== digestOf(costRecord)) {
+    fail('consent_not_bound', 'The cost consent was not derived for this service');
+  }
+  const costReview = consent.reviews.cost;
+  if (!isPlainObject(costReview) || costReview.serviceId !== serviceId) {
+    fail('consent_not_bound', 'The cost review does not describe this service');
+  }
+  const { digest: costDigest, ...costPayload } = costReview;
+  if (!isDigest(costDigest) || digestOf(costPayload) !== costDigest) {
+    fail('invalid_consent_record', 'The cost review does not match its own digest');
+  }
+  if (costReview.acknowledged !== costRecord.acknowledged) {
+    fail('invalid_consent_record', 'The cost consent and its review disagree on acknowledgement');
+  }
+  if (costReview.plan && costReview.plan.accountId !== normalized.fence.account.accountId) {
+    fail('consent_not_bound', 'The cost review measured another account than the manifest fence');
+  }
+  return true;
+}
+
 // The wiring stream calls this before accepting an owner decision: the consent
 // records must be ready (acknowledged where the policy requires it) or the
 // approval cannot start an execution.
@@ -193,5 +271,12 @@ export function buildReviewBundle({
     manualSteps: approvalRequest.manualSteps
   });
   assertNoCredentialMaterial(payload, '$review');
-  return deepFreeze({ ...payload, reviewDigest: digestOf(payload) });
+  // The exact envelope the owner decided on travels with the bundle, so the
+  // authorization phase can bind the accepted decision to the review that
+  // showed it instead of accepting any other valid envelope for the same
+  // manifest.
+  return deepFreeze({
+    bundle: deepFreeze({ ...payload, reviewDigest: digestOf(payload) }),
+    approvalRequest
+  });
 }

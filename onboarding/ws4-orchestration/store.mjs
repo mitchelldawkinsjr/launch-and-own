@@ -132,6 +132,47 @@ export function createMemoryJobStore() {
     return executions.get(executionId) ?? null;
   }
 
+  // Start an approved execution atomically: consume the approval, record the
+  // execution and save the authorized checkpoint in ONE store operation, or
+  // nothing at all. The memory implementation validates all three writes
+  // before mutating any state; a durable binding performs them in a single
+  // transaction, so a crash can never leave a consumed approval without its
+  // execution and checkpoint (or the reverse).
+  function startExecution({ approval, execution, checkpoint, manifest, preflight, baseManifest, now } = {}) {
+    if (!execution || execution.kind !== EXECUTION_KIND) {
+      fail('invalid_execution', 'Only an approved execution can start');
+    }
+    if (typeof approval?.approvalId !== 'string' || !/^[a-f0-9]{32}$/.test(approval.approvalId)) {
+      fail('invalid_approval', 'approvalId must be 32 lowercase hex characters');
+    }
+    if (!Number.isSafeInteger(now) || now < 1) {
+      fail('invalid_execution', 'Starting an execution needs the current epoch second');
+    }
+    const normalizedCheckpoint = validateCheckpoint(checkpoint);
+    assertCheckpointRedacted(normalizedCheckpoint);
+    if (!verifyExecution({ execution, approval, manifest, preflight, baseManifest, now }).ok) {
+      // verifyExecution rebuilds the envelope from the approval it names; a
+      // tampered or foreign execution cannot be recorded even if the caller
+      // trusts it.
+      fail('invalid_execution', 'Only a verifiable approved execution can start');
+    }
+    if (consumedApprovals.includes(approval.approvalId)) {
+      fail('approval_consumed', 'This approval already started an execution');
+    }
+    if (executions.has(execution.executionId)) {
+      fail('store_execution_duplicate', 'Execution ' + execution.executionId + ' already exists');
+    }
+    // Every check passed: mutate.
+    consumedApprovals.push(approval.approvalId);
+    executions.set(execution.executionId, deepFreeze(execution));
+    jobs.set(normalizedCheckpoint.jobId, normalizedCheckpoint);
+    return deepFreeze({
+      checkpoint: jobs.get(normalizedCheckpoint.jobId),
+      execution: executions.get(execution.executionId),
+      consumedApprovals: deepFreeze([...consumedApprovals])
+    });
+  }
+
   function issuePermit({ key, permit, attempt }) {
     if (typeof key !== 'string' || !PERMIT_KEY.test(key)) {
       fail('invalid_permit_ledger', 'The permit ledger key is malformed');
@@ -206,7 +247,7 @@ export function createMemoryJobStore() {
     saveJob, readJob,
     appendReceipt, receiptsForApproval, resolveReceipt,
     consumeApproval, consumedApprovals: consumedApprovalList,
-    recordExecution, findExecution,
+    recordExecution, findExecution, startExecution,
     issuePermit, completePermitAttempt, openPermitKeys, permitEntry,
     consumePermitId, consumedPermitIds: consumedPermitIdList,
     snapshot() {
