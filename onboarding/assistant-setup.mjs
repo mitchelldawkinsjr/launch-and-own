@@ -28,6 +28,15 @@ export function assistantScopesGranted(env, scope) {
   return assistantScopes(env).every(s => granted.has(s));
 }
 
+// The owned launch record, not submitted form data, defines the repository binding.
+export function assistantInstallRepoId(job, submittedRepoId = null) {
+  const id = String(job?.repository_id ?? '');
+  if (!/^[1-9]\d*$/.test(id) ||
+      (typeof job.repository_id === 'number' && !Number.isSafeInteger(job.repository_id))) return null;
+  if (submittedRepoId !== null && submittedRepoId !== id) return null;
+  return id;
+}
+
 function websiteRepoForJob(job) {
   const login = job.github_login;
   const slug = job.site_slug;
@@ -78,7 +87,7 @@ function progress(currentStep) {
     ['access', 'Access'],
     ['github_app', 'GitHub App'],
     ['install', 'Install App'],
-    ['ready', 'Ready']
+    ['ready', 'Open & verify']
   ];
   const at = stepOrder(currentStep === 'failed' ? 'create' : currentStep);
   return '<style>' + PROGRESS_CSS + '</style><ol class="asst-progress" aria-label="Assistant setup progress">' +
@@ -216,16 +225,15 @@ export function createAssistantSetupRoutes({ view, fail, escape, button, assertC
             '<input type="hidden" name="id" value="' + escape(job.id) + '">' +
             '<p><label>Installation id<br><input name="installation_id" required pattern="[0-9]+" inputmode="numeric" autocomplete="off"></label>' +
             '<span class="muted"> Number at the end of <code>github.com/settings/installations/…</code></span></p>' +
-            '<p><label>Website repository id<br><input name="repo_id" required pattern="[0-9]+" value="' +
-            escape(String(job.repository_id)) + '" inputmode="numeric" autocomplete="off"></label></p>' +
-            '<p class="tk-actions"><button type="submit">Finish setup</button></p></form>'
+            '<p>Connected website: <code>' + escape(websiteRepo) + '</code>. Its repository ID is already known.</p>' +
+            '<p>The next action connects your GitHub App and deploys the assistant UI with Workers AI enabled and the existing daily AI budget. You pay any provider charges in your account.</p>' +
+            '<p class="tk-actions"><button type="submit" name="deploy_ui" value="1">Connect and deploy assistant</button></p></form>'
           : '') + back);
     }
 
     if (state.step === 'ready') {
       const readyUrl = new URL(request.url);
       const repair = readyUrl.searchParams.get('repair') === 'access';
-      const justDeployed = readyUrl.searchParams.get('deployed') === '1';
       if (repair) {
         return view('Repair Access',
           progress('ready') +
@@ -246,18 +254,15 @@ export function createAssistantSetupRoutes({ view, fail, escape, button, assertC
               '<p class="tk-actions"><button type="submit">Save Access settings</button></p></form>'
             : '') + back);
       }
-      return view('Assistant ready',
+      return view('Open and verify assistant',
         progress('ready') +
-        '<h2>Your assistant is ready</h2>' +
+        '<h2>Open and verify your assistant</h2>' +
         assistantUrlLine(state.workerOrigin, escape) +
-        (justDeployed
-          ? '<div class="lo-callout lo-callout-ok" role="status"><strong>Assistant UI deployed.</strong> ' +
-            'Open your assistant, sign in through Access, and use the describe-a-change box (or Advanced).</div>'
-          : '<p>Open it in your browser. Launch &amp; Own does not proxy this UI.</p>' +
-            '<p>Deploy the full assistant app to get the <strong>describe a change</strong> box (Workers AI) plus Advanced edits on that URL.</p>') +
+        '<p>GitHub App settings are saved. Open your assistant, sign in through Access and run its self-check to verify the website connection. Launch &amp; Own does not proxy this UI.</p>' +
+        '<p>If the full editor is not available yet, use the deployment action below. A setup record or URL alone does not prove the assistant is working.</p>' +
         (granted
           ? button('/assistant-setup/deploy-app',
-            justDeployed ? 'Redeploy assistant UI' : 'Deploy assistant UI', current.csrf,
+            'Deploy or retry assistant UI', current.csrf,
             '<input type="hidden" name="id" value="' + escape(job.id) + '">')
           : assistantGrantMissing(job.id, escape)) +
         '<p class="tk-actions"><a class="btn-secondary btn" href="' + escape(state.workerOrigin) +
@@ -450,7 +455,7 @@ export function createAssistantSetupRoutes({ view, fail, escape, button, assertC
       console.error(JSON.stringify({ event: 'assistant_bootstrap_upgrade_failed', code }));
       return fail('Could not deploy the assistant UI (' + code + ').');
     }
-    return redirect('/assistant-setup?id=' + encodeURIComponent(loaded.job.id) + '&deployed=1');
+    return redirect('/assistant-setup?id=' + encodeURIComponent(loaded.job.id));
   }
 
   async function install(request, env, current) {
@@ -466,10 +471,11 @@ export function createAssistantSetupRoutes({ view, fail, escape, button, assertC
     if (!state || state.step !== 'install' || !state.workerName || !state.d1Id)
       return fail('Save the GitHub App before installing it.');
     const installationId = String(form.get('installation_id') || '').trim();
-    const repoId = String(form.get('repo_id') || '').trim();
+    const repoId = assistantInstallRepoId(loaded.job, form.get('repo_id'));
     const appId = String((state.createdThisRun || []).find(x => x.id === 'gh_app_id')?.name || '').trim();
-    if (!/^\d+$/.test(installationId) || !/^\d+$/.test(repoId) || !/^\d+$/.test(appId))
-      return fail('Installation id, repository id and App id are required.');
+    if (!repoId) return fail('The repository must match the verified website.', 403);
+    if (!/^\d+$/.test(installationId) || !/^\d+$/.test(appId))
+      return fail('Installation id and App id are required.');
     try {
       const cfToken = await getFreshAccessToken({ env, session: current, provider: 'cloudflare' });
       await applyGithubInstall({
@@ -482,7 +488,26 @@ export function createAssistantSetupRoutes({ view, fail, escape, button, assertC
         upstreamSha: state.upstreamSha,
         websiteRepo: websiteRepoForJob(loaded.job)
       });
-      await store.advance(loaded.job.id, { step: 'ready' });
+      const saved = await store.advance(loaded.job.id, { step: 'ready' });
+      if (!saved) throw Error('assistant_install_checkpoint_failed');
+      // Only the combined button grants the additional deployment action.
+      // Older clients can still connect first and use the existing deploy route.
+      if (form.get('deploy_ui') === '1') {
+        try {
+          await upgradeAssistantApp({
+            accountId: current.cloudflare_account_id,
+            workerName: state.workerName,
+            d1Id: state.d1Id,
+            cloudflareToken: cfToken,
+            origin: state.workerOrigin,
+            upstreamSha: state.upstreamSha,
+            websiteRepo: websiteRepoForJob(loaded.job)
+          });
+        } catch {
+          // Keep the connection checkpoint. Retrying the deploy does not repeat installation.
+          return fail('GitHub App settings saved, but assistant UI deployment did not complete. Return to assistant setup and retry the UI deployment.');
+        }
+      }
     } catch (error) {
       const code = String(error?.message || 'install_failed').slice(0, 80);
       console.error(JSON.stringify({ event: 'assistant_bootstrap_install_failed', code }));
