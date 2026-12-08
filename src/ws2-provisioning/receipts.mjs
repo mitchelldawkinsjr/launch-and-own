@@ -378,7 +378,7 @@ function resolvePhases({ normalized, approval, baseManifest, baseApproval, histo
 }
 
 function analyzePhase({
-  manifest, approval, receipts, previousManifest, priorStates, now
+  manifest, approval, receipts, previousManifest, priorStates, approvalOrder, now
 }) {
   const service = getService(manifest.service);
   const graph = buildResourceGraph(manifest);
@@ -409,7 +409,9 @@ function analyzePhase({
       }));
     }
   });
-  normalizedReceipts.sort(receiptOrder);
+  normalizedReceipts.sort((a, b) =>
+    approvalOrder.indexOf(a.approvalDigest) - approvalOrder.indexOf(b.approvalDigest) ||
+    receiptOrder(a, b));
 
   const seenReceiptIds = new Set();
   for (const receipt of normalizedReceipts) {
@@ -421,7 +423,7 @@ function analyzePhase({
 
   const byResource = new Map();
   for (const receipt of normalizedReceipts) {
-    if (receipt.approvalDigest !== approval.approvalDigest) {
+    if (!approvalOrder.includes(receipt.approvalDigest)) {
       codes.push(Object.freeze({
         code: 'receipt_gate_changed',
         detail: receipt.resourceKey + ': receipt belongs to another approval'
@@ -488,7 +490,7 @@ function analyzePhase({
     }
 
     const list = byResource.get(key) ?? [];
-    const attempts = list.map(receipt => receipt.attempt);
+    const attempts = list.map(receipt => receipt.approvalDigest + ':' + receipt.attempt);
     if (new Set(attempts).size !== attempts.length) {
       codes.push(Object.freeze({ code: 'duplicate_attempt', detail: key }));
     }
@@ -592,7 +594,7 @@ function analyzePhase({
 }
 
 export function verifyReceiptChain({
-  manifest, approval, receipts, baseManifest, baseApproval, history,
+  manifest, approval, receipts, baseManifest, baseApproval, history, supersededApprovals = {},
   now = Math.floor(Date.now() / 1000)
 } = {}) {
   const normalized = validateManifest(manifest);
@@ -604,11 +606,26 @@ export function verifyReceiptChain({
   }
   const phases = resolvePhases({ normalized, approval, baseManifest, baseApproval, history });
 
+  // A trusted execution ledger may supply earlier approvals of the same
+  // logical phase. Keep the original receipt provenance and attempt numbers.
+  const phaseByApproval = new Map();
+  const approvalOrderByPhase = new Map();
+  for (const phase of phases) {
+    const digest = phase.approval.approvalDigest;
+    const order = [...(supersededApprovals[digest] ?? []), digest];
+    for (const attemptApproval of order) {
+      if (!isDigest(attemptApproval) || phaseByApproval.has(attemptApproval)) {
+        fail('invalid_history', 'An approval can belong to only one receipt history phase');
+      }
+      phaseByApproval.set(attemptApproval, phase);
+    }
+    approvalOrderByPhase.set(phase, order);
+  }
   const phaseReceipts = new Map(phases.map(phase => [phase, [...phase.receipts]]));
   const codes = [];
   for (const receipt of receipts) {
     const digest = isPlainObject(receipt) ? receipt.approvalDigest : null;
-    const phase = phases.find(candidate => candidate.approval?.approvalDigest === digest);
+    const phase = phaseByApproval.get(digest);
     if (!phase) {
       codes.push(Object.freeze({
         code: 'receipt_gate_changed',
@@ -628,6 +645,7 @@ export function verifyReceiptChain({
   let allComplete = true;
   let receiptCount = 0;
   let final = null;
+  let historyComplete = true;
   for (const [index, phase] of phases.entries()) {
     const result = analyzePhase({
       manifest: phase.manifest,
@@ -635,10 +653,12 @@ export function verifyReceiptChain({
       receipts: phaseReceipts.get(phase),
       previousManifest: index > 0 ? phases[index - 1].manifest : null,
       priorStates,
+      approvalOrder: approvalOrderByPhase.get(phase),
       now
     });
     codes.push(...result.codes);
     allComplete = allComplete && result.complete;
+    if (index < phases.length - 1) historyComplete &&= result.complete;
     receiptCount += result.receiptCount;
     priorStates = new Map(Object.entries(result.states));
     final = result;
@@ -650,6 +670,7 @@ export function verifyReceiptChain({
     decision: normalized.kind,
     ok: codes.length === 0,
     complete: allComplete && codes.length === 0,
+    historyComplete,
     codes: Object.freeze(codes),
     resources: Object.freeze(final.states),
     resumeFrom: Object.freeze(final.resumeFrom),
