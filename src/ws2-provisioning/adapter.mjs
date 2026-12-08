@@ -16,7 +16,7 @@ import { OPERATION_IDS, OPERATIONS, getOperation } from './operations.mjs';
 import { assertOperationParams } from './operations.mjs';
 import { validateManifest, assertNoCredentialMaterial } from './manifest.mjs';
 import { getService } from './services.mjs';
-import { isIdentity, resourceIdentity } from './identity.mjs';
+import { isIdentity, resourceIdentity, sameFence } from './identity.mjs';
 
 export const ADAPTER_VERSION = 1;
 export const ADAPTER_METHODS = Object.freeze(['preflight', 'apply', 'observe', 'remove']);
@@ -34,7 +34,10 @@ const PROVIDER_KEYS = Object.freeze(['provider', 'resourceId', 'resourceName']);
 const OUTPUT_KEYS = Object.freeze(['digest', 'revision']);
 const ERROR_KEYS = Object.freeze(['code', 'retryable']);
 const OBSERVATION_STATES = Object.freeze(['satisfied', 'missing', 'unknown', 'manual']);
-const OPAQUE = /^[A-Za-z0-9._:/#-]{1,200}$/;
+// Accepts every character a catalogue name template can generate — including
+// the `@` of an email-routing rule — and nothing else. URLs are refused
+// separately by the credential scan before this class is reached.
+const OPAQUE = /^[A-Za-z0-9._:/#@-]{1,200}$/;
 const ERROR_CODE = /^[a-z][a-z0-9_:-]{2,80}$/;
 const REVISION = /^[A-Za-z0-9._:-]{1,128}$/;
 const PROVIDERS = Object.freeze(['github', 'cloudflare']);
@@ -328,9 +331,30 @@ export function assertAdapterContext(context, { manifest, adapter, baseManifest,
     fail('invalid_adapter_context', 'Adapter context is bound to another manifest');
   }
 
-  const source = normalized.kind === 'uninstall' ? validateManifest(baseManifest) : normalized;
-  if (normalized.kind === 'uninstall' && !baseManifest) {
-    fail('invalid_adapter_context', 'An uninstall adapter context needs the base manifest');
+  // An uninstall context derives its removal target from a base manifest, so
+  // that base is bound to the approved uninstall before anything is derived
+  // from it: digest, service and tenant fence must all match. A base from
+  // another site or service would otherwise steer a genuine approval at
+  // someone else's resource.
+  let source = normalized;
+  if (normalized.kind === 'uninstall') {
+    if (!baseManifest) {
+      fail('invalid_adapter_context', 'An uninstall adapter context needs the base manifest');
+    }
+    const base = validateManifest(baseManifest);
+    if (base.kind === 'uninstall') {
+      fail('invalid_adapter_context', 'An uninstall base manifest cannot itself be an uninstall');
+    }
+    if (base.service !== normalized.service) {
+      fail('invalid_adapter_context', 'The uninstall base manifest names another service');
+    }
+    if (!sameFence(base.fence, normalized.fence)) {
+      fail('invalid_adapter_context', 'The uninstall base manifest belongs to another tenant fence');
+    }
+    if (digestOf(base) !== normalized.base.manifestDigest) {
+      fail('invalid_adapter_context', 'The uninstall base manifest is not the approved base');
+    }
+    source = base;
   }
   const service = getService(normalized.service);
   const descriptor = service.resources.find(resource => resource.key === context.identity.resourceKey);
@@ -381,6 +405,18 @@ export function assertAdapterContext(context, { manifest, adapter, baseManifest,
         approval.manifestDigest !== context.manifestDigest ||
         approval.decision !== normalized.kind) {
       fail('invalid_adapter_context', 'Adapter context does not match the approved envelope');
+    }
+    if (normalized.kind === 'uninstall') {
+      // The removal target must be the one the owner approved: bind the
+      // derived identity to the resource entry inside the approval envelope,
+      // not just to the manifest digests.
+      const scoped = Array.isArray(approval.scope?.resources)
+        ? approval.scope.resources.find(item => item?.key === descriptor.key)
+        : null;
+      if (!scoped || scoped.identityDigest !== context.identity.identityDigest ||
+          scoped.providerName !== context.identity.providerName) {
+        fail('invalid_adapter_context', 'The removal target is outside the approved uninstall scope');
+      }
     }
   }
   return true;

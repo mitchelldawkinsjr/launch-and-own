@@ -257,11 +257,17 @@ export function buildUninstallPlan({
   }
 
   // Uninstall is a tenant-wide operation. Fenced service state names which
-  // services are active; a prerequisite cannot be removed while an active
-  // dependent still uses it. A reviewed removal scope may include those
-  // dependents, but only in reverse dependency order.
+  // services are active. A prerequisite cannot be removed while an active
+  // dependent still uses it, and a caller-supplied removal order proves
+  // intent, not completion: nothing in the approval envelope binds it. Each
+  // dependent is uninstalled first, under its own approval; the trusted
+  // service state is re-read before this plan is built.
   if (!serviceState || typeof serviceState !== 'object' || Array.isArray(serviceState)) {
     fail('service_state_required', 'Uninstall needs fenced service dependency state');
+  }
+  if (Object.keys(serviceState).sort().join(',') !== 'activeServices,fence') {
+    fail('invalid_service_state',
+      'serviceState has exactly fence and activeServices; a removal order is not part of the contract');
   }
   const stateFence = validateFence(serviceState.fence);
   if (!sameFence(stateFence, normalized.fence)) {
@@ -277,34 +283,13 @@ export function buildUninstallPlan({
   if (!activeServices.includes(base.service)) {
     fail('service_not_active', 'The uninstall service is not active in the supplied state');
   }
-  const removalScope = serviceState.removalScope ?? [base.service];
-  if (!Array.isArray(removalScope) || removalScope.some(id => typeof id !== 'string') ||
-      new Set(removalScope).size !== removalScope.length || !removalScope.includes(base.service)) {
-    fail('invalid_service_state', 'removalScope must be a unique array of service ids including this service');
-  }
-  for (const id of removalScope) {
-    getService(id);
-    if (!activeServices.includes(id)) {
-      fail('service_not_active', 'removalScope names a service that is not active: ' + id);
-    }
-  }
   const activeDependents = activeServices
     .filter(id => id !== base.service && transitiveDependencies(id).includes(base.service))
     .sort();
-  const unhandled = activeDependents.filter(id => !removalScope.includes(id));
-  if (unhandled.length) {
+  if (activeDependents.length) {
     fail('active_dependents',
-      'Cannot remove ' + base.service + ' while active services still depend on it',
-      { dependents: unhandled });
-  }
-  const scopeIndex = new Map(removalScope.map((id, index) => [id, index]));
-  for (const id of removalScope) {
-    for (const dependency of transitiveDependencies(id)) {
-      if (scopeIndex.has(dependency) && scopeIndex.get(dependency) <= scopeIndex.get(id)) {
-        fail('service_order_invalid',
-          'A reviewed removal scope must remove ' + id + ' before its prerequisite ' + dependency);
-      }
-    }
+      'Cannot remove ' + base.service + ' while active services still depend on it; uninstall them first',
+      { dependents: activeDependents });
   }
 
   const deletes = [...graph.order].filter(key => dispositions.get(key) === 'delete');
@@ -384,8 +369,6 @@ export function buildUninstallPlan({
     manual: Object.freeze(manual),
     retained: Object.freeze(retained),
     activeServices: Object.freeze([...activeServices].sort()),
-    removalScope: Object.freeze([...removalScope]),
-    dependents: Object.freeze(activeDependents),
     dataDeletion: normalized.facts.deleteData === true,
     credentialsTouched: false,
     destructive: deletions.length > 0 || cascaded.length > 0,

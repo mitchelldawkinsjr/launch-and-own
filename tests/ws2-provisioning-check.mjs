@@ -1658,6 +1658,11 @@ test('uninstall requires a verified, live, complete base chain', () => {
   throwsCode(() => ws2.buildUninstallPlan({
     ...common, receipts, approval: shortLived, now: NOW + 200
   }), 'approval_expired');
+
+  // A consumed single-use approval may not plan a second destructive run.
+  throwsCode(() => ws2.buildUninstallPlan({
+    ...common, receipts, consumedApprovalIds: [uninstallApproval.approvalId], now: NOW + 100
+  }), 'approval_consumed');
 });
 
 test('preflight expiry is bounded by both snapshot expiry and maximum evidence age', () => {
@@ -1750,25 +1755,354 @@ test('uninstall blocks removing a prerequisite with active dependents', () => {
     }
   }), 'active_dependents');
 
+  // A removal order proves intent, not completion, and is outside the
+  // approval envelope: trusted state must confirm the dependents are gone.
   throwsCode(() => ws2.buildUninstallPlan({
-    ...common,
-    serviceState: {
-      fence: uninstall.fence,
-      activeServices: ['zip_launch', 'domain', 'previews'],
-      removalScope: ['zip_launch', 'domain', 'previews']
-    }
-  }), 'service_order_invalid');
-
-  const plan = ws2.buildUninstallPlan({
     ...common,
     serviceState: {
       fence: uninstall.fence,
       activeServices: ['zip_launch', 'domain', 'previews'],
       removalScope: ['domain', 'previews', 'zip_launch']
     }
+  }), 'invalid_service_state');
+
+  const plan = ws2.buildUninstallPlan({
+    ...common,
+    serviceState: { fence: uninstall.fence, activeServices: ['zip_launch'] }
   });
-  assert.deepEqual(plan.dependents, ['domain', 'previews']);
-  assert.deepEqual(plan.removalScope, ['domain', 'previews', 'zip_launch']);
+  assert.equal(plan.kind, 'uninstall-plan');
+  assert.deepEqual(plan.activeServices, ['zip_launch']);
+  assert.ok(!('removalScope' in plan));
+  assert.ok(!('dependents' in plan));
+});
+
+test('an uninstall adapter context is bound to the approved base and scope', () => {
+  const manifest = makeManifest('zip_launch');
+  const { approval } = approvalFor(manifest, { id: 'a' });
+  const uninstall = makeUninstallManifest(manifest, {
+    dispositions: { analytics_site: 'delete', pages_project: 'delete' },
+    approvalDigest: approval.approvalDigest
+  });
+  const { approval: uninstallApproval } = approvalFor(uninstall, {
+    id: 'd', issuedAt: NOW + 20, baseManifest: manifest
+  });
+  const cloudflare = ws2.createInertAdapter('cloudflare');
+  const descriptor = resourceOf('zip_launch', 'pages_project');
+  const baseEntry = manifest.resources.find(resource => resource.key === 'pages_project');
+  const context = {
+    v: 1,
+    operationId: descriptor.operations.remove,
+    identity: ws2.resourceIdentity({
+      fence: manifest.fence, serviceId: 'zip_launch', descriptor, params: baseEntry.params
+    }),
+    params: {},
+    manifestDigest: ws2.manifestDigest(uninstall),
+    approvalDigest: uninstallApproval.approvalDigest
+  };
+
+  assert.equal(ws2.assertAdapterContext(context, {
+    manifest: uninstall, baseManifest: manifest, adapter: cloudflare, approval: uninstallApproval
+  }), true);
+  throwsCode(() => ws2.assertAdapterContext(context, {
+    manifest: uninstall, adapter: cloudflare
+  }), 'invalid_adapter_context');
+
+  // A genuine approval for this site never accepts a deletion context derived
+  // from another site's base manifest.
+  const otherFence = { ...FENCE, site: { id: 'site_other', slug: 'other-site' } };
+  const otherBase = makeManifest('zip_launch', { fence: otherFence });
+  const otherEntry = otherBase.resources.find(resource => resource.key === 'pages_project');
+  const foreignContext = {
+    ...context,
+    identity: ws2.resourceIdentity({
+      fence: otherFence, serviceId: 'zip_launch', descriptor, params: otherEntry.params
+    })
+  };
+  throwsCode(() => ws2.assertAdapterContext(foreignContext, {
+    manifest: uninstall, baseManifest: otherBase, adapter: cloudflare, approval: uninstallApproval
+  }), 'invalid_adapter_context');
+
+  // The base must be this service and must not itself be an uninstall.
+  throwsCode(() => ws2.assertAdapterContext(context, {
+    manifest: uninstall, baseManifest: makeManifest('forms'), adapter: cloudflare
+  }), 'invalid_adapter_context');
+  throwsCode(() => ws2.assertAdapterContext(context, {
+    manifest: uninstall, baseManifest: uninstall, adapter: cloudflare
+  }), 'invalid_adapter_context');
+
+  // The removal target must sit inside the approved scope entry.
+  const otherScope = {
+    ...uninstallApproval.scope,
+    resources: uninstallApproval.scope.resources.map(item => item.key === 'pages_project'
+      ? { ...item, identityDigest: 'e'.repeat(64) }
+      : item)
+  };
+  throwsCode(() => ws2.assertAdapterContext(context, {
+    manifest: uninstall,
+    baseManifest: manifest,
+    adapter: cloudflare,
+    approval: { ...uninstallApproval, scope: otherScope }
+  }), 'invalid_adapter_context');
+});
+
+test('an update receipt outside the planned targets invalidates the chain', () => {
+  const current = makeManifest('zip_launch');
+  const currentApproval = approvalFor(current, { id: 'a' }).approval;
+  const baseReceipts = appliedReceipts({ manifest: current, approval: currentApproval });
+  const next = makeManifest('zip_launch', {
+    kind: 'update',
+    base: {
+      manifestDigest: ws2.manifestDigest(current),
+      artifactDigest: current.artifact.digest,
+      approvalDigest: currentApproval.approvalDigest,
+      revision: 'rev-1'
+    },
+    artifact: { ...ARTIFACT, digest: 'b'.repeat(64) },
+    resources: {
+      ...RESOURCE_PARAMS.zip_launch,
+      files: commit('Update Willow Studio', [file('public/index.html', '9')])
+    }
+  });
+  const nextApproval = approvalFor(next, { id: 'b', issuedAt: NOW + 30 }).approval;
+  const nextReceipts = appliedReceipts({ manifest: next, approval: nextApproval, now: NOW + 30 });
+  const filesReceipt = nextReceipts.find(receipt => receipt.resourceKey === 'files');
+  // A current-phase attempt against an unchanged resource: the update approval
+  // covers only the files change, so this write was never approved.
+  const stray = {
+    ...nextReceipts.find(receipt => receipt.resourceKey === 'repository'),
+    attempt: 2,
+    outcome: 'unknown',
+    provider: null,
+    output: null,
+    reconcile: { required: true, reason: 'the provider response was not observed' }
+  };
+
+  const chain = ws2.verifyReceiptChain({
+    manifest: next,
+    approval: nextApproval,
+    receipts: [...baseReceipts, filesReceipt, stray],
+    baseManifest: current,
+    baseApproval: currentApproval,
+    now: NOW + 100
+  });
+  assert.equal(chain.ok, false);
+  assert.equal(chain.complete, false);
+  assert.ok(chain.codes.some(item => item.code === 'receipt_outside_update_scope'));
+  assert.equal(chain.resources.repository.state, 'applied');
+
+  // The unresolved attempt also blocks uninstalling the updated revision.
+  const uninstall = makeUninstallManifest(next, {
+    approvalDigest: nextApproval.approvalDigest,
+    dispositions: { analytics_site: 'delete' }
+  });
+  const uninstallPreflight = ws2.buildPreflightReport({
+    manifest: uninstall, capabilitySnapshot: makeSnapshot(), now: NOW + 50
+  });
+  const uninstallApproval = ws2.buildApprovalRequest({
+    manifest: uninstall,
+    preflight: uninstallPreflight,
+    approvalId: 'c'.repeat(32),
+    issuedAt: NOW + 50,
+    expiresAt: NOW + 600,
+    baseManifest: next
+  });
+  throwsCode(() => ws2.buildUninstallPlan({
+    manifest: uninstall,
+    baseManifest: next,
+    baseApproval: nextApproval,
+    receipts: [...baseReceipts, filesReceipt, stray],
+    history: [{ manifest: current, approval: currentApproval, receipts: baseReceipts }],
+    approval: uninstallApproval,
+    preflight: uninstallPreflight,
+    serviceState: serviceStateFor(uninstall),
+    now: NOW + 100
+  }), 'state_not_complete');
+});
+
+test('a receipt may not name a resource the manifest does not carry', () => {
+  const bare = makeManifest('zip_launch', {
+    resources: {
+      repository: RESOURCE_PARAMS.zip_launch.repository,
+      files: RESOURCE_PARAMS.zip_launch.files,
+      pages_project: RESOURCE_PARAMS.zip_launch.pages_project
+    }
+  });
+  const { approval } = approvalFor(bare, { id: 'a' });
+  const full = makeManifest('zip_launch');
+  const outside = appliedReceipts({ manifest: full, approval })
+    .filter(receipt => receipt.resourceKey === 'analytics_site');
+  assert.equal(outside.length, 1);
+
+  const chain = ws2.verifyReceiptChain({
+    manifest: bare, approval, receipts: outside, now: NOW + 100
+  });
+  assert.equal(chain.ok, false);
+  assert.ok(chain.codes.some(item => item.code === 'receipt_operation_mismatch'));
+});
+
+test('a history link that matches no preceding approval is refused', () => {
+  const current = makeManifest('zip_launch');
+  const currentApproval = approvalFor(current, { id: 'a' }).approval;
+  const baseReceipts = appliedReceipts({ manifest: current, approval: currentApproval });
+  const updateResources = {
+    ...RESOURCE_PARAMS.zip_launch,
+    files: commit('Update Willow Studio', [file('public/index.html', '9')])
+  };
+  const updateArtifact = { ...ARTIFACT, digest: 'b'.repeat(64) };
+  // The intermediate update claims a base approval that matches nothing.
+  const mid = makeManifest('zip_launch', {
+    kind: 'update',
+    base: {
+      manifestDigest: ws2.manifestDigest(current),
+      artifactDigest: current.artifact.digest,
+      approvalDigest: 'f'.repeat(64),
+      revision: 'rev-1'
+    },
+    artifact: updateArtifact,
+    resources: updateResources
+  });
+  const midApproval = approvalFor(mid, { id: 'b', issuedAt: NOW + 30 }).approval;
+  const midReceipts = appliedReceipts({ manifest: mid, approval: midApproval, now: NOW + 30 })
+    .filter(receipt => receipt.resourceKey === 'files');
+  const next = makeManifest('zip_launch', {
+    kind: 'update',
+    base: {
+      manifestDigest: ws2.manifestDigest(mid),
+      artifactDigest: mid.artifact.digest,
+      approvalDigest: midApproval.approvalDigest,
+      revision: 'rev-2'
+    },
+    artifact: { ...ARTIFACT, digest: 'c'.repeat(64) },
+    resources: {
+      ...RESOURCE_PARAMS.zip_launch,
+      files: commit('Update Willow Studio again', [file('public/index.html', '7')])
+    }
+  });
+  const nextApproval = approvalFor(next, { id: 'e', issuedAt: NOW + 40 }).approval;
+  const nextReceipts = appliedReceipts({ manifest: next, approval: nextApproval, now: NOW + 40 })
+    .filter(receipt => receipt.resourceKey === 'files');
+  const history = [
+    { manifest: current, approval: currentApproval, receipts: baseReceipts },
+    { manifest: mid, approval: midApproval, receipts: midReceipts }
+  ];
+
+  throwsCode(() => ws2.verifyReceiptChain({
+    manifest: next, approval: nextApproval,
+    receipts: [...baseReceipts, ...midReceipts, ...nextReceipts],
+    history, now: NOW + 100
+  }), 'base_changed');
+
+  const uninstall = makeUninstallManifest(next, {
+    approvalDigest: nextApproval.approvalDigest,
+    dispositions: { analytics_site: 'delete' }
+  });
+  const uninstallPreflight = ws2.buildPreflightReport({
+    manifest: uninstall, capabilitySnapshot: makeSnapshot(), now: NOW + 50
+  });
+  const uninstallApproval = ws2.buildApprovalRequest({
+    manifest: uninstall, preflight: uninstallPreflight, approvalId: 'c'.repeat(32),
+    issuedAt: NOW + 50, expiresAt: NOW + 600, baseManifest: next
+  });
+  throwsCode(() => ws2.buildUninstallPlan({
+    manifest: uninstall, baseManifest: next, baseApproval: nextApproval,
+    receipts: [...baseReceipts, ...midReceipts, ...nextReceipts],
+    history, approval: uninstallApproval, preflight: uninstallPreflight,
+    serviceState: serviceStateFor(uninstall), now: NOW + 100
+  }), 'base_changed');
+
+  // The same three-phase chain with a genuine intermediate approval verifies
+  // complete, so the refusal is about the fabricated link, not the depth.
+  const genuineMid = makeManifest('zip_launch', {
+    kind: 'update',
+    base: {
+      manifestDigest: ws2.manifestDigest(current),
+      artifactDigest: current.artifact.digest,
+      approvalDigest: currentApproval.approvalDigest,
+      revision: 'rev-1'
+    },
+    artifact: updateArtifact,
+    resources: updateResources
+  });
+  const genuineMidApproval = approvalFor(genuineMid, { id: 'b', issuedAt: NOW + 30 }).approval;
+  const genuineMidReceipts = appliedReceipts({
+    manifest: genuineMid, approval: genuineMidApproval, now: NOW + 30
+  }).filter(receipt => receipt.resourceKey === 'files');
+  const genuineNext = makeManifest('zip_launch', {
+    kind: 'update',
+    base: {
+      manifestDigest: ws2.manifestDigest(genuineMid),
+      artifactDigest: genuineMid.artifact.digest,
+      approvalDigest: genuineMidApproval.approvalDigest,
+      revision: 'rev-2'
+    },
+    artifact: { ...ARTIFACT, digest: 'c'.repeat(64) },
+    resources: {
+      ...RESOURCE_PARAMS.zip_launch,
+      files: commit('Update Willow Studio again', [file('public/index.html', '7')])
+    }
+  });
+  const genuineNextApproval = approvalFor(genuineNext, { id: 'e', issuedAt: NOW + 40 }).approval;
+  const genuineNextReceipts = appliedReceipts({
+    manifest: genuineNext, approval: genuineNextApproval, now: NOW + 40
+  }).filter(receipt => receipt.resourceKey === 'files');
+  const genuineHistory = [
+    { manifest: current, approval: currentApproval, receipts: baseReceipts },
+    { manifest: genuineMid, approval: genuineMidApproval, receipts: genuineMidReceipts }
+  ];
+  const chain = ws2.verifyReceiptChain({
+    manifest: genuineNext, approval: genuineNextApproval,
+    receipts: [...baseReceipts, ...genuineMidReceipts, ...genuineNextReceipts],
+    history: genuineHistory, now: NOW + 100
+  });
+  assert.equal(chain.ok, true);
+  assert.equal(chain.complete, true);
+
+  // A history approval must also carry the decision of its own phase.
+  throwsCode(() => ws2.verifyReceiptChain({
+    manifest: genuineNext, approval: genuineNextApproval,
+    receipts: [...baseReceipts, ...genuineMidReceipts, ...genuineNextReceipts],
+    history: [
+      { manifest: current, approval: { ...currentApproval, decision: 'update' }, receipts: baseReceipts },
+      { manifest: genuineMid, approval: genuineMidApproval, receipts: genuineMidReceipts }
+    ],
+    now: NOW + 100
+  }), 'receipt_gate_changed');
+});
+
+test('catalogue names with an @ survive the adapter and receipt boundaries', () => {
+  const manifest = makeManifest('email_routing');
+  const { approval } = approvalFor(manifest, { id: 'a' });
+  const descriptor = resourceOf('email_routing', 'email_rule');
+  const entry = manifest.resources.find(resource => resource.key === 'email_rule');
+  const identity = ws2.resourceIdentity({
+    fence: manifest.fence, serviceId: 'email_routing', descriptor, params: entry.params
+  });
+  assert.equal(identity.providerName, 'contact@willow.example');
+
+  const result = {
+    outcome: 'applied',
+    provider: { provider: 'cloudflare', resourceId: 'rule-7', resourceName: identity.providerName },
+    output: { digest: 'd'.repeat(64), revision: 'rev-1' },
+    error: null
+  };
+  const cloudflare = ws2.createInertAdapter('cloudflare');
+  const validated = ws2.validateAdapterResult(result, {
+    method: 'apply', effect: 'create', adapter: cloudflare, identity
+  });
+  assert.equal(validated.provider.resourceName, 'contact@willow.example');
+
+  // The charset extension never relaxes the deterministic-name binding.
+  throwsCode(() => ws2.validateAdapterResult({
+    ...result,
+    provider: { ...result.provider, resourceName: 'contact@other.example' }
+  }, { method: 'apply', effect: 'create', adapter: cloudflare, identity }), 'invalid_adapter_result');
+
+  const receipts = appliedReceipts({ manifest, approval });
+  const chain = ws2.verifyReceiptChain({ manifest, approval, receipts, now: NOW + 100 });
+  assert.equal(chain.ok, true);
+  assert.equal(chain.complete, true);
+  assert.equal(chain.resources.email_rule.state, 'applied');
+  assert.equal(chain.resources.email_rule.providerName, 'contact@willow.example');
 });
 
 // ---------------------------------------------------------------------------

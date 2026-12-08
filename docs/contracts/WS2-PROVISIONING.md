@@ -280,8 +280,14 @@ result before returning it:
 - The identity is recomputed from the approved manifest (or the base manifest for an uninstall) and
   must match `resourceKey`, `resourceKind`, `provider`, `providerName`, `identityDigest` and
   `idempotencyKey`. A context for another provider, resource kind or operation is refused.
+- An uninstall context is bound to the approved uninstall before its removal target is derived:
+  the base manifest must match the approved `base.manifestDigest` and the same service and tenant
+  fence (`invalid_adapter_context`). When the approval envelope is supplied, the removal target
+  must also match that resource's entry inside `approval.scope`.
 - Applied/reused/failed/unknown for a write; deleted/retained additionally for a delete.
 - A provider identity is `{provider, resourceId, resourceName}` only — no token, URL or header.
+  `resourceName` accepts exactly the characters a catalogue name template can generate (an
+  email-routing rule name contains `@`); the deterministic-name binding itself never relaxes.
 - `preflight` returns exactly `{ok, observations: [{code, state}]}`; `observe` returns exactly
   `{found, provider, output, error}`. Each value is type-, enum- and pattern-checked.
 - The result never carries secret material; receipts reject credential-shaped keys and URLs.
@@ -532,7 +538,11 @@ requiresReconciliation, nextActions}`. It verifies one phase per manifest:
 
 - A provision phase requires every non-manual resource.
 - An update phase verifies only the changed and added resources against the update approval. Every
-  unchanged resource carries its verified base state forward under the original approval.
+  unchanged resource carries its verified base state forward under the original approval. A
+  current-phase receipt for an unchanged resource is an attempt outside the update approval and
+  invalidates the chain (`receipt_outside_update_scope`) instead of being silently dropped, so an
+  unresolved outcome there can never look like a valid, complete base. A receipt for a resource the
+  manifest does not carry is likewise refused (`receipt_operation_mismatch`).
 - An uninstall phase validates historical application receipts against the base manifest/approval
   and current deletion receipts against the uninstall manifest/approval. A deletion must reuse the
   provider resource id recorded by its application.
@@ -541,7 +551,10 @@ requiresReconciliation, nextActions}`. It verifies one phase per manifest:
 - A retry resumes only missing or retryable resources; a second terminal application in the same
   phase is `duplicate_application`; an unknown outcome stops the next write until `reconcile`.
   `verifyReceiptChain` accepts `history: [{manifest, approval, receipts}]` for a chain longer than
-  one base update. This is the mechanism that prevents duplicate provider resources.
+  one base update. Every adjacent link is re-derived from the phase before it — manifest digest,
+  base approval digest, artifact digest, service and tenant fence — so an intermediate update whose
+  base approval matches no preceding approval is `base_changed`, and every phase approval must
+  carry its own decision. This is the mechanism that prevents duplicate provider resources.
 
 ---
 
@@ -592,9 +605,12 @@ Uninstall is explicit and ordered, not "delete everything".
   or other validation codes is `state_not_complete` even if every resource has a terminal receipt.
 - Deletes run in reverse dependency order. A cascade disposition is required exactly when its parent
   is deleted, and a cascaded resource is reported as a destructive effect rather than as retained.
-- Uninstall takes fenced service dependency state (`serviceState.activeServices`). Removing a
-  prerequisite with an active dependent is `active_dependents`; a reviewed `removalScope` may include
-  those dependents, but only in reverse dependency order (`service_order_invalid`).
+- Uninstall takes fenced service dependency state — exactly `{fence, activeServices}`. Removing a
+  prerequisite with an active dependent is `active_dependents`: the dependent is uninstalled first,
+  under its own approval, and the trusted service state is re-read before this plan is built. A
+  caller-supplied removal order is not part of the contract and is rejected
+  (`invalid_service_state`), because it proves intent, not completion, and nothing in the approval
+  envelope binds it.
 - Owner code and history are retained by default: GitHub repositories, file commits and site
   connections are never deleted; an update or revert is a new commit.
 - Deleting a resource that holds private data requires `facts.deleteData: true`
@@ -617,7 +633,8 @@ Common families: `manifest_*` (shape, version, provider-call, secret), `invalid_
 `missing_*`/`unknown_*` (catalogue/plan), `facts_*`/`*_mismatch` (policy and binding),
 `preflight_*`, `approval_*`, `receipt_*`, `adapter_*`, `*_changed` (stale base/scope/identity),
 `*_required` (approval/base/artifact/cascade/service state), `active_dependents`,
-`service_order_invalid`, `carried_state_incomplete` and `state_not_complete`/`no_change`.
+`carried_state_incomplete`, `receipt_outside_update_scope` and
+`state_not_complete`/`no_change`.
 
 ---
 
@@ -643,7 +660,7 @@ or provider to this catalogue, reinterpret an old approval, or introduce a secon
 
 ## 16. Evidence and residual gaps
 
-- `node --test tests/ws2-provisioning-check.mjs` — 56 tests, no network, no credentials.
+- `node --test tests/ws2-provisioning-check.mjs` — 61 tests, no network, no credentials.
 - [`tests/fixtures/ws2-provisioning/scenario.mjs`](../../tests/fixtures/ws2-provisioning/scenario.mjs)
   — stable fence, params, evidence and receipt builders.
 - [`WS1-BASELINE.md`](WS1-BASELINE.md) — measured owner journeys this contract must not exceed.

@@ -33,8 +33,15 @@ const ERROR_KEYS = Object.freeze(['code', 'retryable']);
 const RECONCILE_KEYS = Object.freeze(['reason', 'required']);
 const RECEIPT_ID = /^[a-z0-9-]{8,64}$/;
 const APPROVAL_ID = /^[a-f0-9]{32}$/;
-const OPAQUE = /^[A-Za-z0-9._:/#-]{1,200}$/;
+// Accepts every character a catalogue name template can generate — including
+// the `@` of an email-routing rule — and nothing else. URLs are refused
+// separately by the credential scan before this class is reached.
+const OPAQUE = /^[A-Za-z0-9._:/#@-]{1,200}$/;
 const REVISION = /^[A-Za-z0-9._:-]{1,128}$/;
+
+function artifactDigestOf(manifest) {
+  return manifest.artifact.digest ?? digestOf(manifest.artifact);
+}
 
 const isPlainObject = value => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -49,8 +56,12 @@ function exactKeys(value, expected) {
 
 function expectedOperation(manifest, descriptor, entry) {
   if (descriptor.manual) return null;
+  // A receipt may only name a resource the manifest actually carries. An
+  // attempt against an absent resource is outside the approval, never a
+  // pending step the chain should wait for.
+  if (!entry) return null;
   if (manifest.kind === 'uninstall') {
-    if (!entry || entry.disposition !== 'delete') return null;
+    if (entry.disposition !== 'delete') return null;
     return descriptor.operations.remove ?? null;
   }
   return descriptor.operations.apply ?? null;
@@ -267,6 +278,10 @@ function resolvePhases({ normalized, approval, baseManifest, baseApproval, histo
           entry.approval.manifestDigest !== digestOf(manifest)) {
         fail('receipt_gate_changed', 'history[' + index + '] approval does not match its manifest');
       }
+      if (entry.approval.decision !== manifest.kind) {
+        fail('receipt_gate_changed',
+          'history[' + index + '] approval decision does not match its manifest kind');
+      }
       if (entry.receipts !== undefined && !Array.isArray(entry.receipts)) {
         fail('invalid_history', 'history[' + index + '].receipts must be an array');
       }
@@ -277,9 +292,29 @@ function resolvePhases({ normalized, approval, baseManifest, baseApproval, histo
         explicit: entry.receipts !== undefined
       });
     }
+    // Every adjacent link is re-derived from the phase before it. A contiguous
+    // manifest chain alone proves nothing: an update whose base approval
+    // digest matches no preceding approval was never approved on top of that
+    // state, and its carried-forward resource state is unverified.
     for (let index = 1; index < phases.length; index += 1) {
-      if (phases[index].manifest.base?.manifestDigest !== digestOf(phases[index - 1].manifest)) {
+      const previous = phases[index - 1];
+      const current = phases[index];
+      if (current.manifest.base?.manifestDigest !== digestOf(previous.manifest)) {
         fail('base_changed', 'history is not a contiguous manifest chain');
+      }
+      if (current.manifest.base?.approvalDigest !== previous.approval.approvalDigest) {
+        fail('base_changed',
+          'history[' + index + '] does not build on the approval before it');
+      }
+      if (current.manifest.base?.artifactDigest !== artifactDigestOf(previous.manifest)) {
+        fail('base_changed',
+          'history[' + index + '] does not build on the artifact before it');
+      }
+      if (current.manifest.service !== previous.manifest.service) {
+        fail('base_changed', 'history[' + index + '] changes service');
+      }
+      if (!sameFence(current.manifest.fence, previous.manifest.fence)) {
+        fail('receipt_fence_mismatch', 'history[' + index + '] changes the tenant fence');
       }
     }
     if (normalized.kind !== 'provision') {
@@ -288,13 +323,25 @@ function resolvePhases({ normalized, approval, baseManifest, baseApproval, histo
           normalized.base?.approvalDigest !== last.approval.approvalDigest) {
         fail('base_changed', 'The current manifest does not build on the supplied history');
       }
+      if (normalized.base?.artifactDigest !== artifactDigestOf(last.manifest)) {
+        fail('base_changed',
+          'The current manifest does not build on the artifact of the supplied history');
+      }
+      if (normalized.service !== last.manifest.service) {
+        fail('base_changed', 'The current manifest changes service');
+      }
+      if (!sameFence(normalized.fence, last.manifest.fence)) {
+        fail('receipt_fence_mismatch', 'The current manifest changes the tenant fence');
+      }
     }
     if (baseManifest) {
       const last = phases.at(-1);
-      if (!last || digestOf(validateManifest(baseManifest)) !== digestOf(last.manifest)) {
+      const base = validateManifest(baseManifest);
+      if (!last || digestOf(base) !== digestOf(last.manifest)) {
         fail('base_changed', 'The base manifest does not match the supplied history');
       }
-      if (baseApproval && baseApproval.approvalDigest !== last.approval.approvalDigest) {
+      if (baseApproval && (baseApproval.approvalDigest !== last.approval.approvalDigest ||
+          baseApproval.manifestDigest !== digestOf(base) || baseApproval.decision !== base.kind)) {
         fail('base_changed', 'The base approval does not match the supplied history');
       }
     }
@@ -307,8 +354,17 @@ function resolvePhases({ normalized, approval, baseManifest, baseApproval, histo
         baseApproval.decision !== base.kind) {
       fail('base_changed', 'The base approval no longer matches');
     }
+    if (normalized.service !== base.service) {
+      fail('base_changed', 'The manifest chain changes service');
+    }
+    if (!sameFence(normalized.fence, base.fence)) {
+      fail('receipt_fence_mismatch', 'The manifest chain changes the tenant fence');
+    }
     if (normalized.base?.manifestDigest !== digestOf(base)) {
       fail('base_changed', 'The base manifest no longer matches');
+    }
+    if (normalized.base?.artifactDigest !== artifactDigestOf(base)) {
+      fail('base_changed', 'The base artifact no longer matches');
     }
     phases.push({ manifest: base, approval: baseApproval, receipts: [], explicit: false });
   }
@@ -327,6 +383,9 @@ function analyzePhase({
   if (!isPlainObject(approval) || approval.manifestDigest !== digestOf(manifest) ||
       !isDigest(approval.approvalDigest)) {
     fail('receipt_gate_changed', 'The approval does not match this manifest');
+  }
+  if (approval.decision !== manifest.kind) {
+    fail('receipt_gate_changed', 'The approval decision does not match this manifest kind');
   }
   if (manifest.kind === 'uninstall' && !previousManifest) {
     fail('base_required', 'An uninstall receipt chain needs the base manifest');
@@ -398,7 +457,18 @@ function analyzePhase({
     }
     if (manifest.kind === 'update' && targets && !targets.has(key)) {
       // Unchanged resources carry the verified base state under the original
-      // approval. The update approval only covers the resources it changed.
+      // approval. The update approval only covers the resources it changed,
+      // and the dispatch plan only contains those. A current-phase receipt for
+      // an unchanged resource is therefore an attempt outside the approval:
+      // it invalidates the chain instead of being silently dropped, so an
+      // unresolved outcome there can never look like a valid, complete base.
+      const stray = byResource.get(key) ?? [];
+      if (stray.length) {
+        codes.push(Object.freeze({
+          code: 'receipt_outside_update_scope',
+          detail: key + ': update attempt outside the changed and added resources'
+        }));
+      }
       const prior = priorStates.get(key);
       if (prior && APPLY_COMPLETE_STATES.includes(prior.state)) {
         states[key] = { ...prior, carriedForward: true };
