@@ -78,6 +78,11 @@ const MODULES = Object.freeze({
     exports: Object.freeze(['applyWebsite', 'previewWebsite']),
     test: 'pipeline/provision-site.test.mjs'
   }),
+  provisionImportedSite: Object.freeze({
+    path: 'pipeline/provision-imported-site.mjs',
+    exports: Object.freeze(['pinImportedCommit']),
+    test: 'onboarding/website-zip.test.mjs'
+  }),
   verifySite: Object.freeze({
     path: 'pipeline/verify-site.mjs',
     exports: Object.freeze(['verifyWebsite', 'waitForWebsite', 'responseMatchesBytes']),
@@ -421,12 +426,12 @@ const zipLaunchSteps = [
   step('zip.approve', 'click', true, 'Approve and create website',
     ['onboarding/worker.mjs']),
   step('zip.provision', 'system', false,
-    'Create the private GitHub repository, commit each uploaded file, create the Pages project and register Web Analytics',
-    ['pipeline/provision-site.mjs', 'onboarding/run-launch-jobs.mjs']),
-  step('zip.continue-launch', 'click', true, 'Continue launch while the background job advances',
-    ['onboarding/worker.mjs'], { note: 'Expected while the waitUntil run is still queued.' }),
-  step('zip.check-live', 'click', true, 'Check if it is live',
-    ['onboarding/worker.mjs'], { note: 'Expected after Pages reports the approved commit.' }),
+    'Create the private GitHub repository, commit the approved files atomically, create the Pages project and register Web Analytics',
+    ['pipeline/provision-site.mjs', 'pipeline/provision-imported-site.mjs', 'onboarding/run-launch-jobs.mjs']),
+  step('zip.continue-launch', 'click', false, 'Continue launch while a queued job has not advanced',
+    ['onboarding/worker.mjs'], { conditional: true, note: 'Conditional control; scheduled runs can advance the job without it.' }),
+  step('zip.check-live', 'click', false, 'Check if it is live while verification is due',
+    ['onboarding/worker.mjs'], { conditional: true, note: 'Conditional control; the scheduled verifier can reach live without it.' }),
   step('zip.verify', 'system', false,
     'Verify the exact production commit and public homepage bytes',
     ['pipeline/verify-site.mjs', 'onboarding/run-launch-jobs.mjs']),
@@ -447,7 +452,6 @@ const zipMockSteps = [
   step('mock.use-account', 'click', true, 'Use this account', ['tests/onboarding-mock.spec.mjs']),
   step('mock.fill-fields', 'manual-input', true, 'Fill the simple-site fields', ['tests/onboarding-mock.spec.mjs']),
   step('mock.preview', 'click', true, 'Preview my website', ['tests/onboarding-mock.spec.mjs']),
-  step('mock.open-preview', 'click', false, 'Open the exact preview', ['tests/onboarding-mock.spec.mjs']),
   step('mock.approve', 'click', true, 'Approve and create website', ['tests/onboarding-mock.spec.mjs'])
 ];
 
@@ -477,10 +481,10 @@ export const ZIP_LAUNCH = Object.freeze({
         'The Pages API token and dashboard project are fallbacks, not the expected path.'
       ]
     ),
-    browser_mock: journey(
-      'Existing Playwright mock recording (simulated providers)',
+    generated_site_mock: journey(
+      'Generated-site Playwright mock (simulated providers; not ZIP evidence)',
       zipMockSteps,
-      ['The mock skips GitHub App installation and provider consent screens.']
+      ['This recording uses withServer(false): it fills the generated-site form, not a ZIP upload, and skips provider consent.']
     )
   }),
   providerApprovals: Object.freeze([
@@ -489,18 +493,19 @@ export const ZIP_LAUNCH = Object.freeze({
     Object.freeze({ provider: 'cloudflare', screen: 'OAuth authorize', required: true })
   ]),
   providerMutations: Object.freeze({
-    writesForFiveFileZip: 8,
+    writesForFiveFileZip: 4,
     observedForFiveFileZip: Object.freeze([
       'POST /user/repos (create private repository)',
-      'PUT /repos/{owner}/{repo}/contents/public/<file> for each uploaded file (5 in the owner evidence)',
+      'GraphQL createCommitOnBranch (one atomic commit for all uploaded files; expectedHeadOid guards the branch)',
       'POST /accounts/{account}/rum/site_info (Web Analytics site, when analytics is on)',
-      'POST /accounts/{account}/pages/projects (create Pages project with build_config)',
-      'GET Pages deployment and public homepage for exact commit/bytes verification'
+      'POST /accounts/{account}/pages/projects (create Pages project with build_config)'
     ]),
     note:
-      'The launch path in pipeline/provision-site.mjs writes one contents API commit per file, ' +
-      'not one atomic branch update. Existing files are preserved on resume. The count is for a ' +
-      'fresh five-file site with visitor insights on; reusing a project or opting out reduces it.'
+      'The approved hosted ZIP path passes approved.files, so pipeline/provision-site.mjs selects ' +
+      'pinImportedCommit from pipeline/provision-imported-site.mjs: one createCommitOnBranch mutation ' +
+      'bundles every file with expectedHeadOid. The per-file initializePages path belongs to the ' +
+      'unapproved/operator path. The count is for a fresh five-file site with visitor insights on; ' +
+      'reusing a repository or project, or opting out of analytics, reduces it.'
   }),
   scopes: Object.freeze({
     github: Object.freeze({
@@ -537,14 +542,14 @@ export const ZIP_LAUNCH = Object.freeze({
     Object.freeze({ code: 'retry_budget_exhausted', meaning: 'The bounded retry budget ended; owner continues from history.', source: 'onboarding/run-launch-jobs.mjs' })
   ]),
   modules: moduleRefs(
-    'provisionSite', 'verifySite', 'launchSite', 'launchJobs', 'websiteZip',
-    'zipArtifacts', 'zipPreviewAccess', 'zipPreviewWorker', 'importReport',
+    'provisionSite', 'provisionImportedSite', 'verifySite', 'launchSite', 'launchJobs',
+    'websiteZip', 'zipArtifacts', 'zipPreviewAccess', 'zipPreviewWorker', 'importReport',
     'webAnalytics', 'funnelAnalytics'
   ),
   gaps: Object.freeze([
-    'The funnel has no app-installed, launch-live or failure events, so end-to-end owner time cannot be measured from Analytics Engine today.',
-    'The review page exposes polling buttons (Continue launch, Check if it is live) rather than live status; repeat clicks depend on retry timing.',
-    'A five-file ZIP costs one GitHub contents commit per file and the owner cannot see that provider-call shape before approval.'
+    'The funnel has no app-installed, launch-live or failure events, so production end-to-end owner time cannot be measured from Analytics Engine today.',
+    'The review page exposes conditional polling controls (Continue launch, Check if it is live); scheduled runs can complete both transitions without them.',
+    'The mock trace proves action counts and background completion, not production provider latency or Pages deployment timing.'
   ]),
   parity: Object.freeze({
     mustPreserve: Object.freeze([
@@ -553,17 +558,22 @@ export const ZIP_LAUNCH = Object.freeze({
       'No repository or Pages project before approval.',
       'Verification requires the canonical production commit and public homepage bytes.'
     ]),
-    ceiling: Object.freeze({ clicks: 8, providerApprovals: 3, manualInputs: 5 }),
+    ceilings: Object.freeze({
+      first_time_hosted: Object.freeze({
+        clicks: 6, providerApprovals: 3, manualInputs: 5, effort: 14, conditionalClicks: 2
+      })
+    }),
+    allowedAlternates: Object.freeze([]),
     notes: Object.freeze([
-      'Ceiling includes the two expected launch-progression clicks; preview inspection is excluded.',
-      'The mock recording proves 5 required clicks with simulated providers; real provider consent is the difference.'
+      'Required count excludes preview inspection and the two conditional launch-progression controls.',
+      'The reproducible mocked trace records 5 owner clicks, 1 source-derived app-install click, 3 provider approvals, 5 manual inputs and background completion of both job transitions.'
     ])
   }),
   contractNeeds: Object.freeze({
     ws2: Object.freeze([
       'One resource manifest for repository, files, Pages project and optional analytics.',
       'A deterministic idempotency key per site and provider resource.',
-      'A declared provider-call shape (atomic commit vs per-file) visible before approval.',
+      'A declared provider-call shape (one atomic file commit) visible before approval.',
       'Lifecycle states queued -> pending_deployment -> live/failed that the owner can observe without polling clicks.'
     ]),
     ws3: Object.freeze([
@@ -574,9 +584,10 @@ export const ZIP_LAUNCH = Object.freeze({
   }),
   evidence: Object.freeze([
     Object.freeze({ path: 'docs/contracts/IMPORTED_SITE_CONTRACTS.md', claim: 'ZIP import limits and reused preview/artifact modules.' }),
-    Object.freeze({ path: 'onboarding/README.md', claim: 'ZIP limits, preview modes, approval and verification behavior.' }),
+    Object.freeze({ path: 'onboarding/README.md', claim: 'ZIP limits, preview modes, atomic file commit, approval and verification behavior.' }),
     Object.freeze({ path: 'distribution/release-matrix.json', claim: 'browser_zip is deployed, hosted_beta, owner_live.' }),
-    Object.freeze({ path: 'docs/POST_LAUNCH_ANALYTICS.md', claim: 'Launch-time Web Analytics registration and unverified beacon injection.' })
+    Object.freeze({ path: 'docs/POST_LAUNCH_ANALYTICS.md', claim: 'Launch-time Web Analytics registration and unverified beacon injection.' }),
+    Object.freeze({ path: 'tests/fixtures/ws1-baseline/zip-trace.mjs', claim: 'Reproducible mocked ZIP-on owner trace and background completion.' })
   ]),
   evidenceUrls: Object.freeze([
     'https://github.com/mitchelldawkinsjr/launch-and-own/issues/45#issuecomment-7087063896',
@@ -656,8 +667,11 @@ const forms = Object.freeze({
       'Dedicated customer D1, never the onboarding database.',
       'No form goes live without an owner-merged site change.'
     ]),
-    ceiling: Object.freeze({ clicks: 6, providerApprovals: 1, manualInputs: 3 }),
-    notes: Object.freeze(['The service setup and the site form connection are currently two separate owner journeys.'])
+    ceilings: Object.freeze({
+      first_time_owner: Object.freeze({ clicks: 6, providerApprovals: 1, manualInputs: 3, effort: 10 })
+    }),
+    allowedAlternates: Object.freeze([]),
+    notes: Object.freeze(['The service setup and the site form connection are currently two separate owner actions in one journey.'])
   }),
   contractNeeds: Object.freeze({
     ws2: Object.freeze([
@@ -737,7 +751,10 @@ const domain = Object.freeze({
       'No MX, nameserver or unrelated DNS writes.',
       'Owner completes DNS/TLS in their own account.'
     ]),
-    ceiling: Object.freeze({ clicks: 3, providerApprovals: 0, manualInputs: 2 }),
+    ceilings: Object.freeze({
+      first_time_owner: Object.freeze({ clicks: 3, providerApprovals: 0, manualInputs: 2, effort: 5 })
+    }),
+    allowedAlternates: Object.freeze([]),
     notes: Object.freeze(['The DNS/TLS step is provider work, not a Launch & Own click.'])
   }),
   contractNeeds: Object.freeze({
@@ -816,8 +833,16 @@ const redirects = Object.freeze({
       'Preview builds must be off or verified before publishing.',
       'Owner sees exact file bytes before approval.'
     ]),
-    ceiling: Object.freeze({ clicks: 3, providerApprovals: 0, manualInputs: 2 }),
-    notes: Object.freeze(['Opening a pull request instead of merging adds one manual GitHub merge.'])
+    ceilings: Object.freeze({
+      first_time_owner: Object.freeze({ clicks: 3, providerApprovals: 0, manualInputs: 2, effort: 5 })
+    }),
+    allowedAlternates: Object.freeze([
+      Object.freeze({
+        journey: 'first_time_owner', kind: 'manual-input', count: 1,
+        reason: 'Choosing the pull-request route requires the owner to merge it in GitHub.'
+      })
+    ]),
+    notes: Object.freeze(['The PR branch is the only allowed additional owner action.'])
   }),
   contractNeeds: Object.freeze({
     ws2: Object.freeze([
@@ -902,7 +927,10 @@ const emailRouting = Object.freeze({
       'Require a verified external destination mailbox.',
       'Create only the exact fixed forwarding rule.'
     ]),
-    ceiling: Object.freeze({ clicks: 3, providerApprovals: 0, manualInputs: 2 }),
+    ceilings: Object.freeze({
+      first_time_owner: Object.freeze({ clicks: 3, providerApprovals: 0, manualInputs: 2, effort: 5 })
+    }),
+    allowedAlternates: Object.freeze([]),
     notes: Object.freeze(['Domain setup is an additional journey; this ceiling is email rule setup only.'])
   }),
   contractNeeds: Object.freeze({
@@ -987,9 +1015,14 @@ const analytics = Object.freeze({
       'Only the project own beacon is accepted; no third-party tracker.',
       'No metrics claim without measured data.'
     ]),
-    ceiling: Object.freeze({ clicks: 0, providerApprovals: 0, manualInputs: 0 }),
+    ceilings: Object.freeze({
+      included_at_launch: Object.freeze({ clicks: 0, providerApprovals: 0, manualInputs: 0, effort: 0 }),
+      optional_review: Object.freeze({ clicks: 3, providerApprovals: 0, manualInputs: 1, effort: 4 })
+    }),
+    allowedAlternates: Object.freeze([]),
     notes: Object.freeze([
-      'Ceiling is for the included-at-launch path. Optional review/enablement is 3 clicks + 1 manual acknowledgement.'
+      'The bundled path adds no optional-service owner action.',
+      'The optional toolkit path is a separate measured parity surface: 3 clicks and 1 privacy/beacon acknowledgement.'
     ])
   }),
   contractNeeds: Object.freeze({
@@ -1030,8 +1063,7 @@ const previews = Object.freeze({
     first_time_owner: journey('First-time owner, preview request only', [
       step('previews.open-options', 'click', true, 'Open Optional features', ['onboarding/post-launch-options.mjs']),
       step('previews.acknowledge', 'manual-input', true, 'Acknowledge that draft preview links can be public', ['onboarding/post-launch-options.mjs'], { dashboard: 'onboard' }),
-      step('previews.request', 'click', true, 'Request private update previews (stores the request immediately)', ['onboarding/post-launch-options.mjs']),
-      step('previews.access-review', 'manual-input', true, 'Separate operator Access review before any activation', ['docs/PAGES_PR_PREVIEW_SAFETY.md'], { dashboard: 'cloudflare' })
+      step('previews.request', 'click', true, 'Request private update previews (stores the request immediately)', ['onboarding/post-launch-options.mjs'])
     ], ['There is deliberately no activation click: the current implementation is read-only.']),
     zip_private_preview: journey('ZIP private preview inside the launch journey', [
       step('previews.open-exact', 'click', false, 'Open the exact preview from the review page', ['onboarding/worker.mjs']),
@@ -1039,6 +1071,10 @@ const previews = Object.freeze({
       step('previews.open-interactive', 'click', false, 'Open the interactive preview and trust scripts', ['onboarding/worker.mjs', 'onboarding/zip-preview-access.mjs'])
     ])
   }),
+  activationDependencies: Object.freeze([
+    'Separate operator Cloudflare Access policy review before any preview build is enabled.',
+    'A stored owner consent that can be withdrawn.'
+  ]),
   providerApprovals: Object.freeze([]),
   scopes: Object.freeze({
     reusedBase: Object.freeze(['page.read (preview setting)', 'GitHub contents:read and pull_requests:read']),
@@ -1063,8 +1099,11 @@ const previews = Object.freeze({
       'Never enable all-branch previews.',
       'Preview existence is not publication proof.'
     ]),
-    ceiling: Object.freeze({ clicks: 2, providerApprovals: 0, manualInputs: 2 }),
-    notes: Object.freeze(['The 2 clicks only store a request; they do not enable previews.'])
+    ceilings: Object.freeze({
+      first_time_owner: Object.freeze({ clicks: 2, providerApprovals: 0, manualInputs: 1, effort: 3 })
+    }),
+    allowedAlternates: Object.freeze([]),
+    notes: Object.freeze(['The 2 clicks and 1 acknowledgement only store a request; they do not enable previews. Access review is a separate activation dependency, not owner effort.'])
   }),
   contractNeeds: Object.freeze({
     ws2: Object.freeze([
@@ -1114,7 +1153,8 @@ const assistant = Object.freeze({
       step('assistant.github-app-create', 'manual-input', true, 'Create a private GitHub App and generate a private key', ['onboarding/assistant-bootstrap.mjs'], { dashboard: 'github' }),
       step('assistant.github-app-save', 'click', true, 'Save App credentials', ['onboarding/assistant-setup.mjs']),
       step('assistant.github-app-install', 'provider-approval', true, 'Install the GitHub App on only the website repository', ['onboarding/assistant-bootstrap.mjs'], { provider: 'github' }),
-      step('assistant.install-save', 'click', true, 'Finish setup with installation and repository ids', ['onboarding/assistant-setup.mjs']),
+      step('assistant.install-ids', 'manual-input', true, 'Copy the installation id and confirm the website repository id into the install form', ['onboarding/assistant-setup.mjs'], { dashboard: 'github' }),
+      step('assistant.install-save', 'click', true, 'Finish setup', ['onboarding/assistant-setup.mjs']),
       step('assistant.deploy', 'click', true, 'Deploy assistant UI', ['onboarding/assistant-setup.mjs']),
       step('assistant.open-url', 'click', true, 'Open your assistant', ['onboarding/assistant-setup.mjs'])
     ], ['The CLI reference path replaces the hosted clicks with a terminal script and wrangler login.']),
@@ -1161,9 +1201,12 @@ const assistant = Object.freeze({
       'Launch & Own holds no durable credential for the customer assistant.',
       'Access and the GitHub App remain customer-owned.'
     ]),
-    ceiling: Object.freeze({ clicks: 9, providerApprovals: 2, manualInputs: 3 }),
+    ceilings: Object.freeze({
+      first_time_owner_hosted_bootstrap: Object.freeze({ clicks: 9, providerApprovals: 2, manualInputs: 4, effort: 15 })
+    }),
+    allowedAlternates: Object.freeze([]),
     notes: Object.freeze([
-      'Ceiling excludes the two external provider setup flows (Access app and GitHub App) beyond one grouped manual input each.',
+      'Manual inputs are the consent acknowledgement, Access guide, GitHub App guide and install ids; each provider dashboard flow is one grouped input.',
       'Hosted bootstrap is far heavier than the service it installs; parity should reduce manual identifier copying.'
     ])
   }),
@@ -1304,14 +1347,6 @@ export const CONFIG_OBSERVATIONS = Object.freeze([
 
 export const DOCUMENTATION_DRIFT = Object.freeze([
   Object.freeze({
-    id: 'zip-atomic-commit',
-    claimFile: 'onboarding/README.md',
-    claimText: 'one atomic branch update',
-    implementation: 'pipeline/provision-site.mjs initializePages issues one PUT /contents/... per uploaded file.',
-    impact: 'Provider mutation count and partial-write/resume behavior differ from the documented claim.',
-    assert: Object.freeze({ file: 'onboarding/README.md', includes: 'one atomic branch update' })
-  }),
-  Object.freeze({
     id: 'zip-hosted-disabled-governance',
     claimFile: 'AGENTS.md',
     claimText: 'Keep ZIP hosted-disabled until R2/private preview acceptance (#45).',
@@ -1351,6 +1386,19 @@ export const MEASUREMENT_GAPS = Object.freeze([
     missing: Object.freeze(['per-step elapsed time', 'retry count per launch', 'provider consent duration']),
     consequence: 'WS2 parity must add duration/retry receipts before claiming an improved journey.',
     source: 'docs/OPTIONAL_SERVICE_BUDGETS.md'
+  }),
+  Object.freeze({
+    id: 'mock-trace-scope',
+    observed: Object.freeze([
+      'Reproducible ZIP-on mocked trace records owner actions, the atomic file commit and both background transitions'
+    ]),
+    missing: Object.freeze([
+      'Real GitHub and Cloudflare consent duration',
+      'Real Pages build and deployment latency',
+      'Real Workers CPU and memory at upload and approval'
+    ]),
+    consequence: 'The trace proves action counts and lifecycle transitions, not production performance or provider behavior.',
+    source: 'tests/fixtures/ws1-baseline/zip-trace.mjs'
   })
 ]);
 
@@ -1413,7 +1461,8 @@ export function deriveJourneyCounts(journeyEntry) {
   const isRequired = (s) => s.required === true;
   const clicks = count(s => s.kind === 'click');
   const requiredClicks = count(s => s.kind === 'click' && isRequired(s));
-  const optionalClicks = clicks - requiredClicks;
+  const conditionalClicks = count(s => s.kind === 'click' && s.conditional === true);
+  const optionalClicks = clicks - requiredClicks - conditionalClicks;
   const providerApprovals = count(s => s.kind === 'provider-approval' && isRequired(s));
   const manualInputs = count(s => s.kind === 'manual-input' && isRequired(s));
   const optionalManualInputs = count(s => s.kind === 'manual-input' && !isRequired(s));
@@ -1426,6 +1475,7 @@ export function deriveJourneyCounts(journeyEntry) {
     clicks,
     requiredClicks,
     optionalClicks,
+    conditionalClicks,
     providerApprovals,
     manualInputs,
     optionalManualInputs,
@@ -1455,7 +1505,7 @@ export function summarizeService(service) {
     scopes: service.scopes,
     errorCount: service.errors.length,
     moduleCount: service.modules.length,
-    parityCeiling: service.parity.ceiling
+    parityCeilings: service.parity.ceilings
   });
 }
 

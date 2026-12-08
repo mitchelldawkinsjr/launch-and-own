@@ -3,26 +3,21 @@
   "recordedAt": "2026-12-07",
   "baselineCommit": "260fba5a040bd6b7e2c68e13c3e65cb2e553d71a",
   "sources": [
-    "tests/onboarding-mock.spec.mjs (simulated provider recording)",
+    "tests/fixtures/ws1-baseline/zip-trace.mjs (reproducible ZIP-on mocked-provider trace)",
+    "tests/onboarding-mock.spec.mjs (generated-site browser mock; not ZIP evidence)",
     "onboarding/worker.mjs (hosted route and control trace)",
     "onboarding/post-launch-options.mjs (optional service control trace)",
     "onboarding/assistant-setup.mjs (assistant bootstrap control trace)",
     "docs/contracts/WS1-BASELINE.md (owner journey measurement)"
   ],
   "journeys": {
-    "zip_launch.browser_mock": {
-      "requiredClicks": 5,
-      "optionalClicks": 1,
-      "providerApprovals": 0,
-      "manualInputs": 2,
-      "effort": 7
-    },
     "zip_launch.first_time_hosted": {
-      "requiredClicks": 8,
+      "requiredClicks": 6,
       "optionalClicks": 2,
+      "conditionalClicks": 2,
       "providerApprovals": 3,
       "manualInputs": 5,
-      "effort": 16
+      "effort": 14
     },
     "forms.first_time_owner": {
       "requiredClicks": 6,
@@ -54,30 +49,58 @@
       "manualInputs": 0,
       "effort": 0
     },
+    "analytics.optional_review": {
+      "requiredClicks": 3,
+      "providerApprovals": 0,
+      "manualInputs": 1,
+      "effort": 4
+    },
     "previews.first_time_owner": {
       "requiredClicks": 2,
       "providerApprovals": 0,
-      "manualInputs": 2,
-      "effort": 4
+      "manualInputs": 1,
+      "effort": 3
     },
     "assistant.first_time_owner_hosted_bootstrap": {
       "requiredClicks": 9,
       "providerApprovals": 2,
-      "manualInputs": 3,
-      "effort": 14
+      "manualInputs": 4,
+      "effort": 15
+    }
+  },
+  "recordings": {
+    "generated_site.browser_mock": {
+      "source": "tests/onboarding-mock.spec.mjs",
+      "usesZip": false,
+      "requiredClicks": 5,
+      "optionalClicks": 0,
+      "providerApprovals": 0,
+      "manualInputs": 2,
+      "note": "Generated-site form with withServer(false); the preview was opened by direct page.goto, not a click. Retained only as a UI mock, never as ZIP evidence."
+    },
+    "zip_launch.reproducible_trace": {
+      "source": "tests/fixtures/ws1-baseline/zip-trace.mjs",
+      "usesZip": true,
+      "requiredClicks": 6,
+      "optionalClicks": 2,
+      "conditionalClicks": 2,
+      "providerApprovals": 3,
+      "manualInputs": 5,
+      "effort": 14,
+      "background": {
+        "pendingWithoutProgression": true,
+        "liveWithoutProgression": true
+      }
     }
   },
   "providerMutations": {
     "zip_launch.five_file_fresh_site_with_analytics": {
-      "valueWrites": 8,
-      "githubFileCommits": 5,
+      "valueWrites": 4,
+      "githubFileCommitMutations": 1,
+      "filesBundledInCommit": 5,
       "operations": [
         "POST /user/repos",
-        "PUT /contents/public/index.html",
-        "PUT /contents/public/about.html",
-        "PUT /contents/public/services.html",
-        "PUT /contents/public/contact.html",
-        "PUT /contents/public/styles.css",
+        "GraphQL createCommitOnBranch",
         "POST /rum/site_info",
         "POST /pages/projects"
       ]

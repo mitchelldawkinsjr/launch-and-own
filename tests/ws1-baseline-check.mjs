@@ -34,6 +34,7 @@ import {
   renderMarkdownSummary,
   findService
 } from '../src/ws1-baseline/inventory.mjs';
+import { runZipOwnerTrace } from './fixtures/ws1-baseline/zip-trace.mjs';
 import { FUNNEL_STEPS } from '../onboarding/funnel-analytics.mjs';
 import { TOOLKIT_CAPABILITY_STATES } from '../pipeline/toolkit-capabilities.mjs';
 import { validateDistributionMatrix } from '../distribution/release-gates.mjs';
@@ -199,26 +200,49 @@ test('declared counts match independent journey observations', () => {
     }
     if ('optionalClicks' in expected)
       assert.equal(counts.optionalClicks, expected.optionalClicks, key + ': optionalClicks');
+    if ('conditionalClicks' in expected)
+      assert.equal(counts.conditionalClicks, expected.conditionalClicks, key + ': conditionalClicks');
   }
 });
 
-test('parity ceilings cannot be looser than the measured baseline', () => {
+test('parity ceilings are exact and only document measured alternates', () => {
   for (const service of SERVICES) {
-    const counts = primaryJourney(service).counts;
-    const ceiling = service.parity.ceiling;
-    assert.ok(ceiling.clicks >= counts.requiredClicks,
-      service.id + ': ceiling.clicks is below the measured required clicks');
-    assert.ok(ceiling.providerApprovals >= counts.providerApprovals,
-      service.id + ': ceiling.providerApprovals is below the measured baseline');
-    assert.ok(ceiling.manualInputs >= counts.manualInputs,
-      service.id + ': ceiling.manualInputs is below the measured baseline');
-    for (const field of ['clicks', 'providerApprovals', 'manualInputs']) {
-      assert.ok(Number.isSafeInteger(ceiling[field]) && ceiling[field] >= 0,
-        service.id + ': invalid ceiling.' + field);
+    const primary = primaryJourney(service);
+    assert.ok(service.parity.ceilings[primary.key],
+      service.id + ': the primary journey must publish a ceiling');
+    assert.ok(Array.isArray(service.parity.allowedAlternates), service.id + ': allowedAlternates must be an array');
+
+    for (const [journeyKey, ceiling] of Object.entries(service.parity.ceilings)) {
+      const entry = service.journeys[journeyKey];
+      assert.ok(entry, service.id + ': ceiling references an unknown journey ' + journeyKey);
+      const counts = deriveJourneyCounts(entry);
+      const alternates = service.parity.allowedAlternates.filter(item => item.journey === journeyKey);
+      const allowance = kind => alternates
+        .filter(item => item.kind === kind)
+        .reduce((total, item) => total + item.count, 0);
+
+      assert.equal(ceiling.clicks, counts.requiredClicks + allowance('click'),
+        service.id + '.' + journeyKey + ': clicks ceiling must equal measured required clicks plus declared alternates');
+      assert.equal(ceiling.providerApprovals, counts.providerApprovals + allowance('provider-approval'),
+        service.id + '.' + journeyKey + ': provider-approval ceiling is not exact');
+      assert.equal(ceiling.manualInputs, counts.manualInputs + allowance('manual-input'),
+        service.id + '.' + journeyKey + ': manual-input ceiling is not exact');
+      assert.equal(ceiling.effort, ceiling.clicks + ceiling.providerApprovals + ceiling.manualInputs,
+        service.id + '.' + journeyKey + ': effort must be the sum of the ceiling');
+
+      if (Object.hasOwn(ceiling, 'conditionalClicks')) {
+        const conditional = entry.steps.filter(step => step.kind === 'click' && step.conditional === true).length;
+        assert.equal(ceiling.conditionalClicks, conditional,
+          service.id + '.' + journeyKey + ': conditional clicks must be measured separately');
+      }
     }
-    const ceilingEffort = ceiling.clicks + ceiling.providerApprovals + ceiling.manualInputs;
-    assert.ok(ceilingEffort >= counts.effort,
-      service.id + ': parity ceiling effort is below the baseline');
+
+    for (const alternate of service.parity.allowedAlternates) {
+      assert.ok(service.journeys[alternate.journey], service.id + ': alternate references an unknown journey');
+      assert.ok(['click', 'provider-approval', 'manual-input'].includes(alternate.kind), service.id + ': alternate kind');
+      assert.ok(Number.isSafeInteger(alternate.count) && alternate.count > 0, service.id + ': alternate count');
+      assert.ok(alternate.reason.length > 10, service.id + ': alternate reason');
+    }
   }
 });
 
@@ -281,10 +305,15 @@ test('documentation drift is real and still present in the cited files', () => {
     assert.ok(drift.implementation.length > 10 && drift.impact.length > 10, drift.id + ': incomplete drift record');
   }
 
-  // The implementation side of the ZIP commit drift must still be per-file.
+  // The approved hosted ZIP path must stay one atomic commit; the per-file
+  // initializer belongs to the unapproved/operator path.
   const provision = text('pipeline/provision-site.mjs');
-  assert.match(provision, /for\s*\(const item of pageFiles\)/);
-  assert.match(provision, /method:\s*"PUT"/);
+  assert.match(provision, /approved\.files\?pinImportedCommit:pinApprovedCommit/);
+  const imported = text('pipeline/provision-imported-site.mjs');
+  assert.match(imported, /createCommitOnBranch/);
+  assert.match(imported, /expectedHeadOid/);
+  assert.ok(!DOCUMENTATION_DRIFT.some(entry => entry.id === 'zip-atomic-commit'),
+    'the approved ZIP atomic-commit claim is accurate and must not be recorded as drift');
 });
 
 test('funnel measurement gaps match the implemented funnel steps', () => {
@@ -294,6 +323,10 @@ test('funnel measurement gaps match the implemented funnel steps', () => {
   for (const missing of funnelGap.missing)
     assert.ok(!FUNNEL_STEPS.includes(missing), 'funnel now records ' + missing + '; update the baseline');
   assert.ok(MEASUREMENT_GAPS.some(gap => gap.id === 'timing'));
+  const traceGap = MEASUREMENT_GAPS.find(gap => gap.id === 'mock-trace-scope');
+  assert.ok(traceGap);
+  assert.ok(existsSync(join(ROOT, traceGap.source)));
+  assert.ok(traceGap.missing.some(item => /Pages build/i.test(item)));
 });
 
 test('no duplicate implementation path is recorded', () => {
@@ -326,11 +359,106 @@ test('ZIP provider mutation shape matches the observation fixture', () => {
   const observed = fixture.providerMutations['zip_launch.five_file_fresh_site_with_analytics'];
   assert.equal(ZIP_LAUNCH.providerMutations.writesForFiveFileZip, observed.valueWrites);
   assert.equal(observed.operations.length, observed.valueWrites);
-  assert.equal(observed.operations.filter(op => op.startsWith('PUT /contents/')).length, observed.githubFileCommits);
+  assert.equal(observed.operations.filter(op => op.includes('createCommitOnBranch')).length,
+    observed.githubFileCommitMutations);
+  assert.equal(observed.filesBundledInCommit, 5);
   for (const operation of observed.operations)
-    assert.ok(ZIP_LAUNCH.providerMutations.observedForFiveFileZip.some(text => text.includes(operation.split('/')[0])),
+    assert.ok(ZIP_LAUNCH.providerMutations.observedForFiveFileZip.some(text => text.includes(operation.split(' ')[0])),
       'inventory does not describe provider operation ' + operation);
-  assert.match(ZIP_LAUNCH.providerMutations.note, /one contents API commit per file/);
+  assert.match(ZIP_LAUNCH.providerMutations.note, /one createCommitOnBranch mutation/i);
+  assert.match(ZIP_LAUNCH.providerMutations.note, /expectedHeadOid/);
+});
+
+test('reproducible ZIP-on trace records actions and background completion', async () => {
+  const trace = await runZipOwnerTrace();
+  const expected = fixture.recordings['zip_launch.reproducible_trace'];
+  assert.equal(expected.usesZip, true);
+  assert.equal(trace.zipEnabled, true);
+  for (const field of ['requiredClicks', 'optionalClicks', 'conditionalClicks', 'providerApprovals', 'manualInputs', 'effort'])
+    assert.equal(trace.counts[field], expected[field], 'trace count ' + field);
+  assert.deepEqual(trace.background, {
+    statusAfterApprove: 'pending_deployment',
+    statusAfterScheduledRun: 'live',
+    pendingWithoutProgression: true,
+    liveWithoutProgression: true
+  });
+
+  const primary = primaryJourney(findService('zip_launch')).counts;
+  assert.equal(trace.counts.requiredClicks, primary.requiredClicks);
+  assert.equal(trace.counts.providerApprovals, primary.providerApprovals);
+  assert.equal(trace.counts.manualInputs, primary.manualInputs);
+  assert.equal(trace.counts.effort, primary.effort);
+  assert.equal(trace.counts.conditionalClicks, 2);
+
+  const required = trace.actions.filter(action => action.required === true);
+  const recorded = required.filter(action => action.provenance === 'recorded');
+  const sourceDerived = required.filter(action => action.provenance === 'source-derived');
+  assert.ok(recorded.length >= 5, 'the trace must perform real owner requests');
+  assert.ok(sourceDerived.length >= 1, 'provider/UI actions bypassed by the mock must be declared');
+  assert.ok(trace.actions.some(action => action.provenance === 'recorded' && action.id === 'zip.approve'));
+  assert.ok(trace.actions.some(action => action.provenance === 'recorded' && action.id === 'zip.open-private-preview'));
+  assert.ok(trace.actions.filter(action => action.conditional === true).every(action => action.provenance === 'source-derived'));
+  assert.equal(trace.provenance.recorded + trace.provenance.sourceDerived, trace.actions.length);
+  assert.ok(trace.provenance.recorded >= 10 && trace.provenance.sourceDerived >= 5);
+  assert.ok(trace.unobserved.length >= 1, 'production provider behavior must be declared unobserved');
+  assert.ok(trace.unobserved.some(item => /Pages build/i.test(item)));
+
+  assert.equal(trace.providerCalls.repoCreates, 1);
+  assert.equal(trace.providerCalls.fileCommitMutations, 1);
+  assert.equal(trace.providerCalls.fileAdditions, 5);
+  assert.equal(trace.providerCalls.rumCreates, 1);
+  assert.equal(trace.providerCalls.pagesCreates, 1);
+  const writeCalls = trace.providerCalls.repoCreates + trace.providerCalls.fileCommitMutations
+    + trace.providerCalls.rumCreates + trace.providerCalls.pagesCreates;
+  assert.equal(writeCalls, ZIP_LAUNCH.providerMutations.writesForFiveFileZip);
+  assert.equal(trace.files.length, 5);
+});
+
+test('the generated-site browser mock is not cited as ZIP evidence', () => {
+  const recording = fixture.recordings['generated_site.browser_mock'];
+  assert.equal(recording.usesZip, false);
+  assert.equal(recording.source, 'tests/onboarding-mock.spec.mjs');
+  assert.equal(recording.requiredClicks, 5);
+  assert.equal(recording.optionalClicks, 0);
+  assert.match(recording.note, /page\.goto/,
+    'the recording must state that the preview was not clicked');
+  const mockJourney = findService('zip_launch').journeys.generated_site_mock;
+  const counts = deriveJourneyCounts(mockJourney);
+  assert.equal(counts.requiredClicks, recording.requiredClicks);
+  assert.equal(counts.optionalClicks, recording.optionalClicks);
+  assert.equal(counts.manualInputs, recording.manualInputs);
+  assert.equal(counts.effort, 7);
+  const spec = text('tests/onboarding-mock.spec.mjs');
+  assert.match(spec, /withServer\(false/, 'the consent mock must be generated-site only');
+  assert.match(spec, /withServer\(true/, 'ZIP-on coverage must be present');
+  const zipOnTest = spec.slice(spec.indexOf('ZIP-on landing'), spec.indexOf('mocked consent reaches preview'));
+  assert.match(zipOnTest, /Bring my website/);
+  assert.doesNotMatch(zipOnTest, /Approve and create website/,
+    'the ZIP-on browser test only checks landing copy; it is not a ZIP launch trace');
+  assert.ok(fixture.recordings['zip_launch.reproducible_trace'], 'a real ZIP trace must be recorded separately');
+});
+
+test('preview activation keeps Access review outside owner effort', () => {
+  const service = findService('previews');
+  const counts = primaryJourney(service).counts;
+  assert.equal(counts.requiredClicks, 2);
+  assert.equal(counts.manualInputs, 1);
+  assert.equal(counts.effort, 3);
+  assert.ok(service.activationDependencies.some(item => /Access/i.test(item)));
+  assert.ok(!service.journeys.first_time_owner.steps.some(step => /access review/i.test(step.label)),
+    'Access review is a dependency, not an owner action');
+});
+
+test('assistant install form records the installation id input', () => {
+  const steps = findService('assistant').journeys.first_time_owner_hosted_bootstrap.steps;
+  const installInput = steps.find(step => step.id === 'assistant.install-ids');
+  assert.ok(installInput, 'the install form id entry must be recorded separately');
+  assert.equal(installInput.kind, 'manual-input');
+  assert.equal(installInput.required, true);
+  const approval = steps.find(step => step.id === 'assistant.github-app-install');
+  assert.equal(approval.kind, 'provider-approval');
+  const save = steps.find(step => step.id === 'assistant.install-save');
+  assert.equal(save.kind, 'click');
 });
 
 test('baseline boundaries and ownership map are explicit', () => {

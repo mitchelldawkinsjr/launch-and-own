@@ -58,33 +58,34 @@ computed from Analytics Engine today.
 
 ## 2. Baseline at a glance
 
-Required actions only. Optional preview inspection is excluded.
+Required actions only. Optional preview inspection and the two conditional launch-progression
+controls are excluded; the latter are counted separately in §3.1.
 
 | Service | Implementation | Availability | Verification | Clicks | Provider approvals | Manual inputs | Owner effort | External dashboards |
 | --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- |
-| ZIP launch | deployed | hosted_beta | owner_live | 8 | 3 | 5 | **16** | GitHub, onboard, Cloudflare (fallback) |
+| ZIP launch | deployed | hosted_beta | owner_live | 6 | 3 | 5 | **14** | GitHub, onboard, Cloudflare (fallback) |
 | Forms | merged | not_available | ci_only | 6 | 1 | 3 | **10** | GitHub merge, onboard, (Cloudflare consent) |
 | Custom domain | merged | not_available | ci_only | 3 | 0 | 2 | **5** | Cloudflare/registrar |
 | Redirects | merged | not_available | ci_only | 3 | 0 | 1 | **4** | optional GitHub merge |
 | Email routing | merged | not_available | ci_only | 3 | 0 | 2 | **5** | Cloudflare |
 | Analytics | deployed | not_available | ci_only | 0 | 0 | 0 | **0** | none (included at launch) |
-| Previews | merged | not_available | ci_only | 2 | 0 | 2 | **4** | Cloudflare Access review |
-| Assistant | merged | not_available | ci_only | 9 | 2 | 3 | **14** | Cloudflare Access, GitHub App |
+| Previews | merged | not_available | ci_only | 2 | 0 | 1 | **3** | Cloudflare Access (activation dependency) |
+| Assistant | merged | not_available | ci_only | 9 | 2 | 4 | **15** | Cloudflare Access, GitHub App |
 
 **Only the ZIP launch is a matrix-backed hosted surface.** Every other row is code-present and
 gated; none may be described as live for customers. Analytics is `deployed` because the
 launch-default registration ships with the ZIP Worker; its optional enablement surface is merged
 and `not_available` until acceptance.
 
-The largest owner costs are the assistant bootstrap (14 units, with identifier copying between
-two provider dashboards) and the ZIP launch (16 units, mostly provider consent). The cheapest is
+The largest owner costs are the assistant bootstrap (15 units, with identifier copying between
+two provider dashboards) and the ZIP launch (14 units, mostly provider consent). The cheapest is
 launch analytics because it rides the launch approval and adds no optional-service click.
 
 ---
 
 ## 3. ZIP launch trace
 
-### 3.1 Owner journey — 8 required clicks, 3 provider approvals, 5 manual inputs
+### 3.1 Owner journey — 6 required clicks, 3 provider approvals, 5 manual inputs
 
 | # | Owner action | Kind | Required | Evidence |
 | ---: | --- | --- | --- | --- |
@@ -105,33 +106,41 @@ launch analytics because it rides the launch approval and adds no optional-servi
 | 15 | Open the private preview | click | no | [`zip-preview-access.mjs`](../../onboarding/zip-preview-access.mjs) |
 | 16 | Trust scripts/external assets for interactive preview | manual input | no | `onboarding/worker.mjs` |
 | 17 | Approve and create website | click | yes | `onboarding/worker.mjs` |
-| 18 | Provision repository, files, Pages and analytics | system | no | [`pipeline/provision-site.mjs`](../../pipeline/provision-site.mjs) |
-| 19 | Continue launch while the job advances | click | yes | `onboarding/worker.mjs` |
-| 20 | Check if it is live | click | yes | `onboarding/worker.mjs` |
+| 18 | Provision repository, atomic file commit, Pages and analytics | system | no | [`pipeline/provision-site.mjs`](../../pipeline/provision-site.mjs) |
+| 19 | Continue launch while a queued job has not advanced | click | conditional | `onboarding/worker.mjs` |
+| 20 | Check if it is live while verification is due | click | conditional | `onboarding/worker.mjs` |
 | 21 | Verify exact production commit and public bytes | system | no | [`pipeline/verify-site.mjs`](../../pipeline/verify-site.mjs) |
 | 22 | Fallback: paste a Pages API token | manual input | no | [`onboarding/pages-access.mjs`](../../onboarding/pages-access.mjs) |
 | 23 | Fallback: create the Pages project in the dashboard | manual input | no | [`onboarding/README.md`](../../onboarding/README.md) |
 
-Clicks 19 and 20 are marked required because the review page exposes them while the wait-until
-run is queued. They are not policy steps, but a normal owner will use them. The existing
-Playwright mock records a shorter simulated path: **5 required clicks, 1 optional preview click,
-2 manual inputs**, because it skips provider consent, app installation and polling.
+Clicks 19 and 20 are conditional controls, not required actions. A reproducible mocked trace
+([`zip-trace.mjs`](../../tests/fixtures/ws1-baseline/zip-trace.mjs)) measured approval reaching
+`pending_deployment` and a scheduled run reaching `live` with no progression click. Required owner
+effort is 6 clicks, 3 provider approvals and 5 manual inputs (14 units); the two conditional
+clicks are counted separately.
+
+The existing Playwright recording is a **generated-site** mock: it calls `withServer(false)`,
+fills the simple-site form and navigates directly to the preview URL. It is retained only as a UI
+recording and is never used as ZIP evidence. The ZIP-on trace above is the ZIP measurement.
 
 ### 3.2 What the launch actually writes
 
-For a fresh five-file site with visitor insights on, the fixture and implementation agree on
-**8 provider writes**:
+For a fresh five-file site with visitor insights on, the trace and implementation agree on
+**4 provider writes**:
 
 1. `POST /user/repos` — create the private repository.
-2. `PUT /contents/public/{file}` — one commit **per uploaded file** (5 in the owner evidence).
+2. GraphQL `createCommitOnBranch` — **one atomic commit** for all five files. `expectedHeadOid`
+   guards the inspected starter head, so the branch cannot move underneath the approval.
 3. `POST /accounts/{account}/rum/site_info` — register Web Analytics.
 4. `POST /accounts/{account}/pages/projects` — create the Pages project with `build_config`.
 
-Verification then reads Pages and the public homepage. This is **not** one atomic branch update.
-[`onboarding/README.md`](../../onboarding/README.md) says the GitHub App commits `public/` in
-"one atomic branch update"; the launch path in `initializePages` issues one contents API write per
-file. Existing files are preserved on resume, so a retry does not overwrite review-approved bytes.
-The observation fixture records this mismatch and the test fails if the drift record goes stale.
+The approved hosted ZIP passes `approved.files`, so
+[`pipeline/provision-site.mjs`](../../pipeline/provision-site.mjs) selects
+`pinImportedCommit` from
+[`pipeline/provision-imported-site.mjs`](../../pipeline/provision-imported-site.mjs). The
+per-file `initializePages` initializer belongs to the unapproved/operator path and is **not** used
+by the hosted ZIP. `onboarding/README.md`'s "one atomic branch update" is therefore accurate; it
+is no longer recorded as drift. Verification then reads the exact commit and public homepage.
 
 Limits and retention observed from the code and docs:
 
@@ -186,7 +195,8 @@ before the owner asks for email or domain features; WS3 should review that least
 
 | Module | Reused for |
 | --- | --- |
-| [`pipeline/provision-site.mjs`](../../pipeline/provision-site.mjs) | Repository, files, Pages project, analytics registration, idempotent resume |
+| [`pipeline/provision-site.mjs`](../../pipeline/provision-site.mjs) | Repository, Pages project, analytics registration, idempotent resume |
+| [`pipeline/provision-imported-site.mjs`](../../pipeline/provision-imported-site.mjs) | Approved ZIP files as one atomic `createCommitOnBranch` with `expectedHeadOid` |
 | [`pipeline/verify-site.mjs`](../../pipeline/verify-site.mjs) | Exact production commit and public byte verification |
 | [`pipeline/launch-site.mjs`](../../pipeline/launch-site.mjs) | Operator CLI using the same provision/verify modules |
 | [`onboarding/launch-jobs.mjs`](../../onboarding/launch-jobs.mjs) | Approval snapshot, durable job, owner fencing |
@@ -208,6 +218,10 @@ matching public HTML SHA-256, and the owner ZIP QA published a 5-file site with 
 Independent customer acceptance and the near-limit CPU/quota review remain open
 ([#45](https://github.com/mitchelldawkinsjr/launch-and-own/issues/45#issuecomment-7087063896),
 [#21](https://github.com/mitchelldawkinsjr/launch-and-own/issues/21)).
+
+[`tests/fixtures/ws1-baseline/zip-trace.mjs`](../../tests/fixtures/ws1-baseline/zip-trace.mjs)
+reproduces the mocked owner path and proves the atomic file commit, the 6/3/5 required counts and
+both background transitions. It is evidence for action counts, not for production latency.
 
 ---
 
@@ -398,12 +412,15 @@ is unverified; the adapter returns `metrics.status='not_queried'` and never `act
 
 **Status:** `merged`, `not_available`, `ci_only`, capability `blocked_permission_or_plan`.
 
-**PR-preview request journey — 2 clicks, 0 provider approvals, 2 manual inputs, effort 4.**
+**PR-preview request journey — 2 clicks, 0 provider approvals, 1 manual input, effort 3.**
 
 1. Open **Optional features**. *(click)*
 2. Acknowledge that draft preview links can be public. *(manual)*
 3. **Request private update previews** — stores the request immediately. *(click)*
-4. Separate operator Access review before any activation. *(manual)*
+
+The separate operator Cloudflare Access review and stored withdrawable consent are **activation
+dependencies**, not owner clicks. Charging that review to the owner would overstate the request
+journey.
 
 There is deliberately no activation click. The current implementation is a read-only policy and
 metadata verifier: it returns `preview-metadata-verified-protection-pending` with `previewUrl:
@@ -425,7 +442,7 @@ grant, which is why protection is manual.
 `zip-preview-access.mjs`.
 
 **Gaps:** no customer UI activation, stored consent or Access verification; retained deployments
-may stay reachable; Pages build quotas apply.
+may stay reachable; Pages build quotas apply. Activation needs the separate Access dependency.
 
 ---
 
@@ -433,7 +450,7 @@ may stay reachable; Pages build quotas apply.
 
 **Status:** `merged`, `not_available`, `ci_only`, capability `not_available`.
 
-**Hosted-bootstrap journey — 9 clicks, 2 provider approvals, 3 manual inputs, effort 14.**
+**Hosted-bootstrap journey — 9 clicks, 2 provider approvals, 4 manual inputs, effort 15.**
 
 1. Open **Set up private assistant** from the site toolkit. *(click)*
 2. Continue after the two consent acknowledgements. *(click)*
@@ -448,9 +465,14 @@ may stay reachable; Pages build quotas apply.
 10. Create a private GitHub App and generate a private key. *(manual, GitHub)*
 11. **Save App credentials.** *(click)*
 12. Install the GitHub App on only the website repository. *(provider approval)*
-13. **Finish setup** with installation and repository ids. *(click)*
-14. **Deploy assistant UI.** *(click)*
-15. **Open your assistant.** *(click)*
+13. Copy the installation id and confirm the website repository id in the install form.
+    *(manual, GitHub)*
+14. **Finish setup.** *(click)*
+15. **Deploy assistant UI.** *(click)*
+16. **Open your assistant.** *(click)*
+
+The GitHub App installation approval does not populate the install form, so step 13 is a real
+separate input. It was missing from the first baseline and is now counted.
 
 The CLI reference path replaces the hosted clicks with a terminal script, `wrangler login`, manual
 Access setup and manual GitHub App setup.
@@ -503,7 +525,6 @@ deployed vars before any status claim or rollout.
 
 | Claim | Reality | Impact |
 | --- | --- | --- |
-| `onboarding/README.md`: ZIP commits `public/` in "one atomic branch update" | `provision-site.mjs` writes one `PUT /contents/...` per file | Provider call count and resume behavior differ |
 | `AGENTS.md`: "Keep ZIP hosted-disabled until R2/private preview acceptance (#45)" | Matrix/README mark `browser_zip` deployed, hosted_beta, owner_live | Governance text and release truth disagree |
 | `docs/CUSTOMER_FORM_WORKER.md`: "an operator grant (unchanged)" | `owner-option-activation.mjs` mints `owner-self:<approvalId>` when flags are on | Operators may wait for a grant that the owner path replaces |
 | `docs/POST_LAUNCH_ANALYTICS.md`: "readyForProviderWrite: false" | `owner-option-activation.mjs` includes analytics in owner-self execution and writes Pages analytics | Docs understate the owner write path |
@@ -516,6 +537,9 @@ The verification test fails if a cited claim disappears, so these records cannot
   option activation or time-to-live.
 - The 95 ms ZIP CPU observation is a single near-limit measurement, not a distribution.
 - No per-step duration or retry receipt exists, so "faster" parity claims are unsupported today.
+- The reproducible ZIP trace proves action counts, the atomic commit shape and background
+  completion with simulated providers. It does not measure production provider latency,
+  Pages build time or retry distributions.
 
 ### 11.4 Duplicate implementation audit
 
@@ -555,17 +579,21 @@ without an explicit owner decision.
 
 | Service | Max clicks | Max provider approvals | Max manual inputs | Max effort |
 | --- | ---: | ---: | ---: | ---: |
-| ZIP launch | 8 | 3 | 5 | 16 |
+| ZIP launch | 6 | 3 | 5 | 14 |
 | Forms | 6 | 1 | 3 | 10 |
 | Custom domain | 3 | 0 | 2 | 5 |
 | Redirects | 3 | 0 | 2 | 5 |
 | Email routing | 3 | 0 | 2 | 5 |
-| Analytics (included) | 0 | 0 | 0 | 0 |
-| Previews | 2 | 0 | 2 | 4 |
-| Assistant | 9 | 2 | 3 | 14 |
+| Analytics (included at launch) | 0 | 0 | 0 | 0 |
+| Analytics (optional toolkit path) | 3 | 0 | 1 | 4 |
+| Previews | 2 | 0 | 1 | 3 |
+| Assistant | 9 | 2 | 4 | 15 |
 
-The redirect ceiling includes the optional pull-request merge; its primary measured path is 4.
-The preview ceiling covers only storing a request, not enabling previews.
+The redirect ceiling includes the documented optional pull-request merge (+1 manual input);
+its primary measured path is 4 units. The ZIP ceiling excludes the two conditional progression
+controls, which are recorded separately. The preview ceiling covers only storing a request, not
+enabling previews. Analytics has two separate ceilings: bundled launch (0) and optional toolkit
+activation (4).
 
 ### 12.2 What must survive parity
 
@@ -584,8 +612,8 @@ The preview ceiling covers only storing a request, not enabling previews.
 
 - A service manifest that covers repository, files, Pages project, analytics site, domain,
   email rule, form widget/database/Worker and site-file changes.
-- Deterministic identity and idempotency for every provider resource, including the per-file
-  GitHub commit shape.
+- Deterministic identity and idempotency for every provider resource, including the atomic file
+  commit and its `expectedHeadOid` guard.
 - Lifecycle states the owner can observe without polling clicks
   (`queued → provisioning → pending_deployment → live | failed | needs_reauthorization`).
 - Receipts per provider mutation, resume after partial failure, and a stop/reconcile path when a
@@ -607,6 +635,8 @@ The preview ceiling covers only storing a request, not enabling previews.
 
 - [x] Every existing surface is inventoried with code evidence.
 - [x] Clicks, provider approvals and manual inputs are measured with a stated method.
+- [x] A reproducible ZIP-on trace separates recorded actions from source-derived and unobserved steps.
+- [x] Parity ceilings are exact; only measured, documented alternates add to them.
 - [x] Live status distinguishes implemented, merged, gated and verified.
 - [x] Scopes are recorded from the committed config, not from memory.
 - [x] Reusable modules and their tests are recorded.
@@ -638,8 +668,13 @@ The test checks, against the real repository:
 - the funnel gap matches `FUNNEL_STEPS`;
 - the assistant imports the shared edit/PR modules and does not call `applyWebsite`;
 - the ZIP provider-mutation shape matches the independent fixture;
+- the reproducible ZIP-on trace matches the fixture and the primary journey, reaches
+  `pending_deployment` and `live` without progression clicks, and performs one atomic file commit;
+- the generated-site Playwright mock is not cited as ZIP evidence;
+- preview Access review stays an activation dependency, not owner effort;
+- the assistant install form counts its installation-id input;
 - the baseline contains no credential or secret material;
-- parity ceilings are not looser than the measured baseline.
+- parity ceilings are exact for every published journey, with only declared alternates allowed.
 
 This test is added to the repository test set by the wiring stream; WS1 does not edit
 `package.json`.
@@ -650,5 +685,5 @@ This test is added to the repository test set by the wiring stream; WS1 does not
 
 The baseline is intentionally conservative. It records "code exists" and "live verified" as
 different things, and it treats the release matrix as the availability truth. WS2/WS3 should use
-the ceilings in §12 as the parity floor, not as a target to relax, and should reconcile the config
+the ceilings in §12 as measured limits, not as a target to relax, and should reconcile the config
 and documentation drift in §11 before enabling any optional service for customers.
