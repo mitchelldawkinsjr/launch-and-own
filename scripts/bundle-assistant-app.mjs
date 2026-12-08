@@ -4,6 +4,7 @@
  * Writes onboarding/assistant-app-bundle-source.mjs. Run before onboard deploy.
  */
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -35,6 +36,7 @@ try {
     'export const ASSISTANT_APP_WORKER_SOURCE = ' + JSON.stringify(code) + ';\n'
   );
   console.log('Wrote', dest, '(' + code.length + ' bytes)');
+  console.log('Assistant bundle SHA-256:', createHash('sha256').update(code,'utf8').digest('hex'));
 } finally {
   rmSync(outdir, { recursive: true, force: true });
 }
