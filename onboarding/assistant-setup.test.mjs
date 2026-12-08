@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  assistantScopes, assistantScopesGranted, toolkitAssistantCta, assistantInstallRepoId
+  assistantScopes, assistantScopesGranted, toolkitAssistantCta, assistantInstallRepoId, finishAssistantInstall
 } from './assistant-setup.mjs';
 import {
   assistantBootstrapEnabled, createAssistantBootstrapStore
@@ -324,4 +324,38 @@ test('install guide asks only for remaining installation id', () => {
   assert.match(html, /ada\/esp-site/);
   assert.match(html, /installation ID below/);
   assert.doesNotMatch(html, /repository numeric id below/i);
+});
+
+
+test('combined assistant install persists connection before deployment', async () => {
+  const calls = [];
+  const result = await finishAssistantInstall({
+    connect: async () => { calls.push('connect'); },
+    checkpoint: async () => { calls.push('checkpoint'); return true; },
+    deploy: async () => { calls.push('deploy'); },
+    shouldDeploy: true
+  });
+  assert.deepEqual(calls, ['connect', 'checkpoint', 'deploy']);
+  assert.equal(result.status, 'deployed');
+});
+
+test('legacy connect-only flow does not deploy; failed checkpoint prevents deploy', async () => {
+  let deployments = 0;
+  const options = {connect: async () => {}, checkpoint: async () => true, deploy: async () => { deployments++; }};
+  assert.equal((await finishAssistantInstall({...options, shouldDeploy: false})).status, 'connected');
+  await assert.rejects(finishAssistantInstall({...options, shouldDeploy: true, checkpoint: async () => null}), /assistant_install_checkpoint_failed/);
+  await assert.rejects(finishAssistantInstall({...options, shouldDeploy: true, connect: async () => {throw Error('connection_failed');}}), /connection_failed/);
+  assert.equal(deployments, 0);
+});
+
+test('deployment failure leaves a recoverable connection checkpoint', async () => {
+  let connected = false, checkpointed = false;
+  const result = await finishAssistantInstall({
+    connect: async () => { connected = true; },
+    checkpoint: async () => { checkpointed = connected; return checkpointed; },
+    deploy: async () => { throw Error('provider failed'); },
+    shouldDeploy: true
+  });
+  assert.equal(result.status, 'deployment_retry_required');
+  assert.equal(checkpointed, true);
 });
