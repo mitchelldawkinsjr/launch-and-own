@@ -383,6 +383,68 @@ async function assertAccessBindings(fetchFn, token, accountRoot, workerName, exp
   if (!secrets.has('KEK')) throw Error('access_binding_missing:KEK');
 }
 
+
+// The identity bridge exists only in the customer's bootstrap Worker/D1.
+// No Access JWT, private key or KEK crosses into central onboarding.
+export async function assertAutomaticAccessTarget({state,job,cloudflareToken,fetchFn=fetch}) {
+  const names=assistantResourceNames(job.site_slug);
+  if(!ACCOUNT.test(state.cloudflareAccountId||'')||state.workerName!==names.worker||
+    !UUID.test(state.d1Id||'')||state.siteSlug!==job.site_slug)throw Error('access_target_invalid');
+  const origin=new URL(state.workerOrigin);
+  if(origin.origin!==state.workerOrigin||origin.protocol!=='https:'||
+    !origin.hostname.startsWith(names.worker+'.')||!origin.hostname.endsWith('.workers.dev'))
+    throw Error('access_target_invalid');
+  const root='https://api.cloudflare.com/client/v4/accounts/'+state.cloudflareAccountId;
+  const script=root+'/workers/scripts/'+names.worker;
+  const settings=await cfJson(fetchFn,cloudflareToken,'GET',script+'/settings');
+  const bindings=settings?.result?.bindings;
+  if(!Array.isArray(bindings))throw Error('access_target_unverified');
+  const plain=Object.fromEntries(bindings.filter(b=>b.type==='plain_text').map(b=>[b.name,b.text]));
+  const secrets=(await cfJson(fetchFn,cloudflareToken,'GET',script+'/secrets'))?.result;
+  if(plain.ASSISTANT_VERSION!=='0.1.0-bootstrap'||plain.UPSTREAM_SHA!==state.upstreamSha||
+    plain.ASSISTANT_ORIGIN!==state.workerOrigin||plain.WEBSITE_OWNER!==job.github_login||
+    plain.WEBSITE_REPO!=='esp-'+job.site_slug||plain.OWNER_SUB||
+    !bindings.some(b=>b.type==='d1'&&b.name==='DB'&&b.id===state.d1Id)||
+    !Array.isArray(secrets)||!secrets.some(s=>s.name==='KEK')||
+    secrets.some(s=>s.name==='GH_APP_PRIVATE_KEY')||
+    bindings.some(b=>['GH_APP_ID','GH_INSTALLATION_ID','GH_APP_PRIVATE_KEY','CUSTOMER_MANIFEST_SETUP'].includes(b.name)))
+    throw Error('access_target_unverified');
+  return {root,plain};
+}
+export async function prepareAssistantOwnerChallenge({state,job,cloudflareToken,teamDomain,aud,ownerEmail,challenge,expiresAt,fetchFn=fetch}) {
+  if(!/^[a-z0-9][a-z0-9-]*\.cloudflareaccess\.com$/.test(teamDomain)||
+    !/^[a-f0-9]{64}$/.test(aud)||!/^[a-f0-9]{64}$/.test(challenge)||
+    !Number.isSafeInteger(expiresAt)||expiresAt<=Math.floor(Date.now()/1000)||
+    typeof ownerEmail!=='string'||ownerEmail.length>254||!/^\S+@\S+\.\S+$/.test(ownerEmail))
+    throw Error('access_challenge_invalid');
+  const {root,plain}=await assertAutomaticAccessTarget({state,job,cloudflareToken,fetchFn});
+  const query=root+'/d1/database/'+state.d1Id+'/query';
+  const schema=await cfJson(fetchFn,cloudflareToken,'POST',query,{sql:'CREATE TABLE IF NOT EXISTS assistant_owner_challenge (challenge TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, owner_sub TEXT)'});
+  if(!schema?.result?.every(r=>r.success===true))throw Error('access_challenge_schema_failed');
+  const inserted=await cfJson(fetchFn,cloudflareToken,'POST',query,{
+    sql:'INSERT INTO assistant_owner_challenge(challenge,expires_at) VALUES (?,?)',params:[challenge,expiresAt]});
+  if(!inserted?.result?.every(r=>r.success===true))throw Error('access_challenge_create_failed');
+  const expected={ASSISTANT_VERSION:plain.ASSISTANT_VERSION,UPSTREAM_SHA:plain.UPSTREAM_SHA,
+    ASSISTANT_ORIGIN:plain.ASSISTANT_ORIGIN,WEBSITE_OWNER:plain.WEBSITE_OWNER,WEBSITE_REPO:plain.WEBSITE_REPO,
+    ACCESS_TEAM_DOMAIN:teamDomain,ACCESS_AUD:aud,SETUP_OWNER_EMAIL:ownerEmail,SETUP_OWNER_CHALLENGE:challenge};
+  await redeployShell(fetchFn,cloudflareToken,root,state.workerName,
+    Object.entries(expected).map(([name,text])=>({type:'plain_text',name,text})),state.d1Id,{privateSetup:true});
+  await assertAccessBindings(fetchFn,cloudflareToken,root,state.workerName,expected);
+}
+export async function readAssistantOwnerChallenge({state,job,cloudflareToken,challenge,expiresAt,ownerEmail,teamDomain,aud,fetchFn=fetch}) {
+  if(!/^[a-f0-9]{64}$/.test(challenge)||!Number.isSafeInteger(expiresAt)||
+    expiresAt<=Math.floor(Date.now()/1000))return null;
+  const {root,plain}=await assertAutomaticAccessTarget({state,job,cloudflareToken,fetchFn});
+  if(plain.SETUP_OWNER_CHALLENGE!==challenge||plain.SETUP_OWNER_EMAIL!==ownerEmail||plain.ACCESS_TEAM_DOMAIN!==teamDomain||plain.ACCESS_AUD!==aud)return null;
+  const out=await cfJson(fetchFn,cloudflareToken,'POST',root+'/d1/database/'+state.d1Id+'/query',{
+    sql:'SELECT owner_sub,expires_at FROM assistant_owner_challenge WHERE challenge=?',params:[challenge]});
+  const result=out?.result?.[0];
+  const row=result?.results?.[0];
+  if(result?.success!==true||!Array.isArray(result.results)||result.results.length!==1||row.expires_at!==expiresAt||
+    typeof row.owner_sub!=='string'||!/^[-a-zA-Z0-9_]{1,80}$/.test(row.owner_sub))return null;
+  return row.owner_sub;
+}
+
 /** Write Access plain-text bindings via redeploy. Keeps secrets; restores KEK if missing. */
 export async function applyAccessVars({
   accountId, workerName, d1Id, cloudflareToken,
