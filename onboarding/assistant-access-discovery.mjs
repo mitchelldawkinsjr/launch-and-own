@@ -76,7 +76,7 @@ export async function discoverAssistantAccess({ accountId, workerId, origin, tok
       const pages = out.info?.total_pages;
       if (Number.isInteger(pages) && pages >= 0 && page >= pages ||
           pages == null && out.result.length < 50) {
-        return { ...reviewAccessApplications(apps, tWithOrigin(t)), teamDomain };
+        return { ...reviewAccessApplications(apps, tWithOrigin(t)), teamDomain, target: t };
       }
     }
     return { status: 'manual_review' };
@@ -89,7 +89,9 @@ function tWithOrigin(t) { return { ...t, origin: 'https://' + t.hostname }; }
 export function planAssistantAccess({ accountId, workerId, origin, ownerEmail, discovery }) {
   const t = target({ accountId, workerId, origin });
   if (!EMAIL.test(ownerEmail || '') || ownerEmail.length > 254) throw Error('invalid_owner_email');
-  if (discovery?.status !== 'no_exact_app' || !TEAM.test(discovery.teamDomain || ''))
+  if (discovery?.status !== 'no_exact_app' || !TEAM.test(discovery.teamDomain || '') ||
+      discovery.target?.accountId !== t.accountId || discovery.target?.workerId !== t.workerId ||
+      discovery.target?.hostname !== t.hostname)
     return { status: 'manual_review', canWrite: false };
   return {
     status: 'review_required', canWrite: false, accountId: t.accountId,
