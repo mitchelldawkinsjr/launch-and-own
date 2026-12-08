@@ -112,12 +112,18 @@ function progress(currentStep) {
     }).join('') + '</ol>';
 }
 
-export function createAssistantSetupRoutes({ view, fail, escape, button, assertCsrf, formData, now, redirect }) {
+export function createAssistantSetupRoutes({
+  view, fail, escape, button, assertCsrf, formData, now, redirect,
+  // Injectable only by trusted server construction; route requests cannot set these.
+  readOwnedJob = getOwnedJob, makeStore = createAssistantBootstrapStore,
+  freshToken = getFreshAccessToken, connectInstall = applyGithubInstall,
+  deployUI = upgradeAssistantApp
+}) {
   async function loadLiveJob(env, current, id) {
     if (!assistantBootstrapEnabled(env)) return { error: fail('Assistant setup is not enabled on this environment.', 404) };
     if (!current?.cloudflare_account_id) return { error: fail('Connect GitHub and Cloudflare first.', 401) };
     if (!isLaunchId(id)) return { error: fail('Open assistant setup from a live site in your toolkit.', 404) };
-    const job = await getOwnedJob(env, current, id, now());
+    const job = await readOwnedJob(env, current, id, now());
     if (!job || job.status !== 'live' || !job.repository_id)
       return { error: fail('Assistant setup is available after a live, verified launch.', 404) };
     return { job };
@@ -128,7 +134,7 @@ export function createAssistantSetupRoutes({ view, fail, escape, button, assertC
     const loaded = await loadLiveJob(env, current, id);
     if (loaded.error) return loaded.error;
     const { job } = loaded;
-    const store = createAssistantBootstrapStore(env, current);
+    const store = makeStore(env, current);
     let state = await store.read(job.id);
     const websiteRepo = websiteRepoForJob(job);
     const back = '<p><a href="/toolkit">Back to toolkit</a></p>';
@@ -300,7 +306,7 @@ export function createAssistantSetupRoutes({ view, fail, escape, button, assertC
     if (loaded.error) return loaded.error;
     if (form.get('consent_create') !== '1' || form.get('consent_merge') !== '1')
       return fail('Confirm both consent boxes to continue.');
-    const store = createAssistantBootstrapStore(env, current);
+    const store = makeStore(env, current);
     const existing = await store.read(loaded.job.id);
     if (!existing) {
       await store.start({
@@ -322,15 +328,15 @@ export function createAssistantSetupRoutes({ view, fail, escape, button, assertC
     if (loaded.error) return loaded.error;
     if (Number(current.cloudflare_assistant_grant) !== 1)
       return fail('Allow assistant setup in Cloudflare first.', 403);
-    const store = createAssistantBootstrapStore(env, current);
+    const store = makeStore(env, current);
     const state = await store.read(loaded.job.id);
     if (!state || (state.step !== 'cf_grant' && state.step !== 'create'))
       return fail('Open assistant setup and continue from the current step.');
     await store.advance(loaded.job.id, { step: 'create' });
     try {
       const [cfToken, ghToken] = await Promise.all([
-        getFreshAccessToken({ env, session: current, provider: 'cloudflare' }),
-        getFreshAccessToken({ env, session: current, provider: 'github' })
+        freshToken({ env, session: current, provider: 'cloudflare' }),
+        freshToken({ env, session: current, provider: 'github' })
       ]);
       const result = await createAssistantResources({
         siteSlug: loaded.job.site_slug,
@@ -366,7 +372,7 @@ export function createAssistantSetupRoutes({ view, fail, escape, button, assertC
     if (loaded.error) return loaded.error;
     if (Number(current.cloudflare_assistant_grant) !== 1)
       return fail('Allow assistant setup in Cloudflare first.', 403);
-    const store = createAssistantBootstrapStore(env, current);
+    const store = makeStore(env, current);
     const state = await store.read(loaded.job.id);
     if (!state || !['access', 'ready'].includes(state.step) ||
         !state.workerName || !state.d1Id || !state.workerOrigin)
@@ -377,7 +383,7 @@ export function createAssistantSetupRoutes({ view, fail, escape, button, assertC
     const ownerSub = String(form.get('owner_sub') || '').trim();
     if (!teamDomain || !aud || !ownerSub) return fail('Team domain, AUD and Access sub are required.');
     try {
-      const cfToken = await getFreshAccessToken({ env, session: current, provider: 'cloudflare' });
+      const cfToken = await freshToken({ env, session: current, provider: 'cloudflare' });
       await applyAccessVars({
         accountId: current.cloudflare_account_id,
         workerName: state.workerName,
@@ -413,7 +419,7 @@ export function createAssistantSetupRoutes({ view, fail, escape, button, assertC
     if (loaded.error) return loaded.error;
     if (Number(current.cloudflare_assistant_grant) !== 1)
       return fail('Allow assistant setup in Cloudflare first.', 403);
-    const store = createAssistantBootstrapStore(env, current);
+    const store = makeStore(env, current);
     const state = await store.read(loaded.job.id);
     if (!state || state.step !== 'github_app' || !state.workerName)
       return fail('Configure Access before the GitHub App step.');
@@ -422,7 +428,7 @@ export function createAssistantSetupRoutes({ view, fail, escape, button, assertC
     if (!/^\d+$/.test(appId) || !privateKey.includes('BEGIN'))
       return fail('App id and PEM private key are required.');
     try {
-      const cfToken = await getFreshAccessToken({ env, session: current, provider: 'cloudflare' });
+      const cfToken = await freshToken({ env, session: current, provider: 'cloudflare' });
       await putGithubAppPrivateKey({
         accountId: current.cloudflare_account_id,
         workerName: state.workerName,
@@ -449,13 +455,13 @@ export function createAssistantSetupRoutes({ view, fail, escape, button, assertC
     if (loaded.error) return loaded.error;
     if (Number(current.cloudflare_assistant_grant) !== 1)
       return fail('Allow assistant setup in Cloudflare first.', 403);
-    const store = createAssistantBootstrapStore(env, current);
+    const store = makeStore(env, current);
     const state = await store.read(loaded.job.id);
     if (!state || state.step !== 'ready' || !state.workerName || !state.d1Id || !state.workerOrigin)
       return fail('Finish Access and GitHub App setup before deploying the assistant UI.');
     try {
-      const cfToken = await getFreshAccessToken({ env, session: current, provider: 'cloudflare' });
-      await upgradeAssistantApp({
+      const cfToken = await freshToken({ env, session: current, provider: 'cloudflare' });
+      await deployUI({
         accountId: current.cloudflare_account_id,
         workerName: state.workerName,
         d1Id: state.d1Id,
@@ -480,7 +486,7 @@ export function createAssistantSetupRoutes({ view, fail, escape, button, assertC
     if (loaded.error) return loaded.error;
     if (Number(current.cloudflare_assistant_grant) !== 1)
       return fail('Allow assistant setup in Cloudflare first.', 403);
-    const store = createAssistantBootstrapStore(env, current);
+    const store = makeStore(env, current);
     const state = await store.read(loaded.job.id);
     if (!state || state.step !== 'install' || !state.workerName || !state.d1Id || !state.workerOrigin)
       return fail('Save the GitHub App before installing it.');
@@ -491,9 +497,9 @@ export function createAssistantSetupRoutes({ view, fail, escape, button, assertC
     if (!/^\d+$/.test(installationId) || !/^\d+$/.test(appId))
       return fail('Installation id and App id are required.');
     try {
-      const cfToken = await getFreshAccessToken({ env, session: current, provider: 'cloudflare' });
+      const cfToken = await freshToken({ env, session: current, provider: 'cloudflare' });
       const result = await finishAssistantInstall({
-        connect: () => applyGithubInstall({
+        connect: () => connectInstall({
           accountId: current.cloudflare_account_id,
           workerName: state.workerName,
           d1Id: state.d1Id,
@@ -506,7 +512,7 @@ export function createAssistantSetupRoutes({ view, fail, escape, button, assertC
         checkpoint: () => store.advance(loaded.job.id, { step: 'ready' }),
         // Older clients can still connect first and use the existing deploy route.
         shouldDeploy: form.get('deploy_ui') === '1',
-        deploy: () => upgradeAssistantApp({
+        deploy: () => deployUI({
           accountId: current.cloudflare_account_id,
           workerName: state.workerName,
           d1Id: state.d1Id,
