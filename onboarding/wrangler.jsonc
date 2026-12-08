@@ -43,7 +43,8 @@
     "OPTION_ASSISTANT_ACCESS_DISCOVERY_ENABLED": "true"
   },
   "compatibility_flags": [
-    "nodejs_compat"
+    "nodejs_compat",
+    "global_fetch_strictly_public"
   ],
   "observability": {
     "enabled": true,
