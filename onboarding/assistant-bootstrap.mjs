@@ -155,7 +155,8 @@ async function redeployShell(fetchFn, token, accountRoot, workerName, plainBindi
   source = ASSISTANT_BOOTSTRAP_WORKER_SOURCE,
   compatibilityDate = '2026-11-21',
   compatibilityFlags = [],
-  assetsJwt = null
+  assetsJwt = null,
+  privateSetup = false
 } = {}) {
   const bindings = [
     { type: 'd1', name: 'DB', id: d1Id },
@@ -169,6 +170,12 @@ async function redeployShell(fetchFn, token, accountRoot, workerName, plainBindi
     // Same as assistant/wrangler.example.jsonc: the Worker (Access + owner check) runs before any asset.
     ...(assetsJwt ? { assets: { jwt: assetsJwt, config: { run_worker_first: true, html_handling: 'none', not_found_handling: 'none' } } } : {}),
     keep_bindings: ['secret_text'],
+    // The customer-only manifest callback contains a one-time GitHub code.
+    // Do not persist request URLs or traces during this credential flow.
+    ...(privateSetup ? {logpush:false,observability:{
+      enabled:false,redact_query_string:true,
+      logs:{enabled:false,invocation_logs:false},traces:{enabled:false}
+    }} : {}),
     compatibility_date: compatibilityDate,
     ...(compatibilityFlags.length ? { compatibility_flags: compatibilityFlags } : {})
   };
@@ -576,7 +583,7 @@ export async function deployManifestAssistant({
     const assetsJwt=await uploadStaticAssets({accountId,workerName:names.worker,cloudflareToken,files:SITE_EDITOR_ASSETS,fetchFn});
     await redeployShell(fetchFn,cloudflareToken,root,names.worker,
       Object.entries(expected).map(([name,text])=>({type:'plain_text',name,text})),state.d1Id,{
-        assetsJwt,moduleName:ASSISTANT_APP_WORKER_MODULE,source:ASSISTANT_APP_WORKER_SOURCE,
+        assetsJwt,privateSetup:true,moduleName:ASSISTANT_APP_WORKER_MODULE,source:ASSISTANT_APP_WORKER_SOURCE,
         compatibilityDate:ASSISTANT_APP_COMPAT_DATE,compatibilityFlags:[...ASSISTANT_APP_COMPAT_FLAGS]
       });
     await assertAccessBindings(fetchFn,cloudflareToken,root,names.worker,expected);

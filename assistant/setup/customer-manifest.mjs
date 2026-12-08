@@ -142,7 +142,7 @@ export async function beginCustomerManifest({target,store,now=Date.now()}) {
 function appResponseMatches(app,t) {
   return validId(app?.id) && validSlug(app?.slug) && app.owner?.id===t.ownerId &&
     String(app.owner?.login).toLowerCase()===t.ownerLogin.toLowerCase() &&
-    app.name===t.appName && app.public===false &&
+    app.name===t.appName && (app.public===undefined || app.public===false) &&
     app.permissions?.contents==='write' && app.permissions?.pull_requests==='write' &&
     app.permissions?.metadata==='read' &&
     Object.keys(app.permissions).every(k=>Object.hasOwn(APP_PERMISSIONS,k)) &&
@@ -152,6 +152,27 @@ const headers = token => ({
   accept:'application/vnd.github+json','x-github-api-version':'2022-11-28',
   'user-agent':'launch-and-own-assistant-setup', ...(token?{authorization:'Bearer '+token}:{})
 });
+// GitHub's documented conversion/integration response does not include a
+// visibility field. If absent, prove this exact App exists via its own JWT,
+// then require the public-only, unauthenticated slug lookup to return 404.
+// A public response or ambiguous provider error must never authorize setup.
+async function verifyManifestVisibility(app,target,fetchFn) {
+  if (app.public===false) return;
+  if (app.public!==undefined) throw Error('app_visibility_unverified');
+  const jwt=await appJwt({appId:app.id,privateKeyPem:app.pem});
+  const identity=await fetchFn('https://api.github.com/app',{
+    method:'GET',redirect:'manual',headers:headers(jwt)
+  });
+  if(identity.status!==200)throw Error('app_identity_unverified');
+  const confirmed=await identity.json();
+  if(!appResponseMatches(confirmed,target)||confirmed.id!==app.id||confirmed.slug!==app.slug)
+    throw Error('app_identity_unverified');
+  if(confirmed.public===false)return;
+  const publicLookup=await fetchFn('https://api.github.com/apps/'+encodeURIComponent(app.slug),{
+    method:'GET',redirect:'manual',headers:headers()
+  });
+  if(publicLookup.status!==404)throw Error('app_visibility_unverified');
+}
 export async function exchangeCustomerManifest({target,store,state,code,kek,fetchFn=fetch,now=Date.now()}) {
   const targetHash=await digest(credentialBinding(target));
   if (!validState(state) || typeof code!=='string' || !/^[\w-]{8,100}$/.test(code))
@@ -166,6 +187,7 @@ export async function exchangeCustomerManifest({target,store,state,code,kek,fetc
     if (res.status!==201) throw Error('exchange_failed');
     app=await res.json();
     if (!appResponseMatches(app,target)) throw Error('app_mismatch');
+    await verifyManifestVisibility(app,target,fetchFn);
     const sealed=await sealCustomerApp(target,kek,app);
     if (!await store.save({targetHash,sealed})) throw Error('save_failed');
   } catch { throw Error('manifest_exchange_needs_reconciliation'); }
