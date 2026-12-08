@@ -144,6 +144,7 @@ export {
   REVIEWED_AT,
   contractDigest,
   findingsForArea,
+  recordDomainOauthSignoff,
   reviewSummary,
   unresolvedFindings,
   validateReview

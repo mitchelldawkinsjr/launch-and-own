@@ -4,9 +4,13 @@
 // A finding marked "open" is a known gap that must be closed by the named owner
 // before the affected capability is enabled. The contract is ready for Domain
 // review when every area has a finding and every open item has a remediation;
-// it is not approved until a named Domain/OAuth reviewer signs it.
+// it is not approved until the named Domain/OAuth reviewer signs the exact
+// artifact on a specific review or comment. An in-branch record cannot approve
+// itself, so CONTRACT_APPROVAL stays pending until
+// recordDomainOauthSignoff installs the owner's attributable signoff.
 
 import { deepFreeze, digestOf, isDigest } from '../ws2-provisioning/canonical.mjs';
+import { fail } from './errors.mjs';
 
 export const REVIEW_VERSION = 1;
 export const REVIEW_KIND = 'launch-and-own-domain-oauth-review';
@@ -27,6 +31,14 @@ export const REVIEW_AREAS = Object.freeze([
 export const REVIEW_STATUSES = Object.freeze(['open', 'accepted', 'mitigated', 'verified']);
 export const REVIEW_SEVERITIES = Object.freeze(['critical', 'high', 'medium', 'low']);
 export const REVIEW_OWNERS = Object.freeze(['Domain/OAuth', 'wiring', 'WS3', '#83', '#165']);
+
+const SHA40 = /^[0-9a-f]{40}$/i;
+// Attributable signoff evidence is a specific review or comment anchor on this
+// repository: #pullrequestreview-…, #issuecomment-…, #discussion_r… or a files
+// view #r… pointer. A PR or issue landing page shows discussion, not approval,
+// and never satisfies this pattern.
+const SPECIFIC_REVIEW_EVIDENCE =
+  /^https:\/\/github\.com\/mitchelldawkinsjr\/launch-and-own\/(?:pull|issues)\/\d+(?:\/files)?#(?:pullrequestreview-\d+|discussion_r\d+|issuecomment-\d+|r\d+)$/;
 
 const finding = (input) => Object.freeze({
   id: input.id,
@@ -326,26 +338,83 @@ export function contractDigest() {
   });
 }
 
-// Attributable owner record for the exact contract. The digest covers the
-// reviewed scope and every finding's disposition, so changing the contract
-// after approval invalidates this record. Activation still needs live wiring
-// evidence; this approves the contract, not a production deployment.
+// Signoff state for the exact contract. The record is deliberately honest: an
+// in-branch record cannot approve itself, and the PR landing page shows only
+// SEOS reviews of this work, not a Domain/OAuth owner approval. Until the
+// accountable owner records an attributable signoff on a specific review or
+// comment, this stays pending and M0 is not ready.
 export const CONTRACT_APPROVAL = deepFreeze({
   required: true,
-  approved: true,
-  approvedBy: 'mitchelldawkinsjr',
+  approved: false,
+  approvedBy: null,
   role: 'Domain/OAuth accountable owner (#2)',
-  approvedAt: '2026-12-08',
-  evidence: 'https://github.com/mitchelldawkinsjr/launch-and-own/pull/262',
-  // Literal, not recomputed: changing a finding or its disposition must make
-  // validateReview report approval_contract_changed until the owner re-approves.
+  approvedAt: null,
+  evidence: null,
+  reviewedSha: null,
+  // Literal, not recomputed: this names the exact contract artifact awaiting
+  // signoff. Changing a finding or its disposition invalidates this record
+  // until the owner approves the revised artifact.
   contractDigest: 'a3d94776c3cccf1400c9040e4ed9d23aca4c5a5314986062d372797b7bdf62c6',
-  note: 'Owner review of the revised WS3 security and cost contract in PR #262. This approves the contract only; it does not authorize a provider scope change or a production write.'
+  signoffRequired: 'An attributable signoff by the accountable Domain/OAuth owner: a GitHub review or comment on PR #262 that names the reviewed commit SHA or this contract digest. The PR landing page is not signoff evidence, and an in-branch record cannot approve itself.',
+  note: 'Pending. The PR #262 discussion contains only SEOS changes-requested reviews of this work; no Domain/OAuth owner has approved the revised contract. Close this only with recordDomainOauthSignoff once the owner review or comment exists. M0 stays not ready until then.'
 });
 
 export const DOMAIN_OAUTH_SIGNOFF = CONTRACT_APPROVAL;
 
-export function reviewSummary() {
+// The only supported way to complete the signoff record. It refuses a bare PR
+// landing page and requires the exact artifact identity, so a future signoff
+// cannot repeat the self-approval this record replaced. The returned record is
+// a value; installing it into CONTRACT_APPROVAL is a reviewed commit, not a
+// runtime decision.
+export function recordDomainOauthSignoff({
+  approvedBy, approvedAt, evidence, reviewedSha = null
+} = {}) {
+  if (typeof approvedBy !== 'string' || approvedBy.trim().length < 3) {
+    fail('approver_missing', 'The signoff needs the accountable Domain/OAuth owner');
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(approvedAt ?? '')) {
+    fail('approval_date_missing', 'The signoff needs its attributable date');
+  }
+  if (typeof evidence !== 'string' ||
+      !evidence.startsWith('https://github.com/mitchelldawkinsjr/launch-and-own/')) {
+    fail('approval_evidence_missing', 'The signoff must cite repository evidence');
+  }
+  if (!SPECIFIC_REVIEW_EVIDENCE.test(evidence)) {
+    fail('approval_evidence_not_specific',
+      'The signoff must cite the specific approving review or comment, not the PR landing page');
+  }
+  if (reviewedSha !== null && !SHA40.test(reviewedSha)) {
+    fail('approval_artifact_unidentified',
+      'The signoff must name a full 40-hex commit SHA or omit it to approve the exact contract digest');
+  }
+  return deepFreeze({
+    ...CONTRACT_APPROVAL,
+    approved: true,
+    approvedBy: approvedBy.trim(),
+    approvedAt,
+    evidence,
+    reviewedSha: reviewedSha === null ? null : reviewedSha.toLowerCase(),
+    contractDigest: contractDigest(),
+    note: 'Domain/OAuth owner signoff of the WS3 security and cost contract, identified by contractDigest and reviewedSha and cited to the approving review or comment. This approves the contract only; it does not authorize a provider scope change or a production write.'
+  });
+}
+
+// Codes that make a signoff record invalid as approval evidence. A record may
+// claim approved: true and still be refused here, so reporting M0 ready
+// requires the record to validate, not just to assert itself.
+const SIGNOFF_PROBLEM_CODES = new Set([
+  'contract_approval_required',
+  'contract_signoff_pending',
+  'approval_role_missing',
+  'approval_artifact_unidentified',
+  'approval_contract_changed',
+  'approver_missing',
+  'approval_date_missing',
+  'approval_evidence_missing',
+  'approval_evidence_not_specific'
+]);
+
+export function reviewSummary(approval = CONTRACT_APPROVAL) {
   const byStatus = Object.fromEntries(REVIEW_STATUSES.map(status => [status, 0]));
   const bySeverity = Object.fromEntries(REVIEW_SEVERITIES.map(severity => [severity, 0]));
   for (const item of REVIEW_FINDINGS) {
@@ -354,23 +423,28 @@ export function reviewSummary() {
   }
   const covered = new Set(REVIEW_FINDINGS.map(item => item.area));
   const missingAreas = REVIEW_AREAS.filter(area => !covered.has(area));
+  const signoffValid = approval.approved === true &&
+    !validateReview(approval).some(problem => SIGNOFF_PROBLEM_CODES.has(problem.code));
   return deepFreeze({
     v: REVIEW_VERSION,
     kind: REVIEW_KIND,
     reviewedAt: REVIEWED_AT,
-    status: CONTRACT_APPROVAL.approved ? 'approved' : 'ready_for_domain_review',
-    approved: CONTRACT_APPROVAL.approved,
-    approvedBy: CONTRACT_APPROVAL.approvedBy,
-    approvedAt: CONTRACT_APPROVAL.approvedAt,
-    approvalEvidence: CONTRACT_APPROVAL.evidence,
-    contractDigest: CONTRACT_APPROVAL.contractDigest,
+    status: signoffValid ? 'approved' : 'signoff_pending',
+    approved: signoffValid,
+    approvedBy: approval.approvedBy ?? null,
+    approvedAt: approval.approvedAt ?? null,
+    approvalEvidence: approval.evidence ?? null,
+    reviewedSha: approval.reviewedSha ?? null,
+    contractDigest: approval.contractDigest,
+    signoffPending: !signoffValid,
+    signoffRequired: approval.signoffRequired ?? null,
     findingCount: REVIEW_FINDINGS.length,
     byStatus,
     bySeverity,
     missingAreas,
     openFindings: REVIEW_FINDINGS.filter(item => item.status === 'open').map(item => item.id),
     readyForDomainReview: missingAreas.length === 0,
-    readyForM0: CONTRACT_APPROVAL.approved && missingAreas.length === 0,
+    readyForM0: signoffValid && missingAreas.length === 0,
     readyForActivation: false
   });
 }
@@ -384,7 +458,7 @@ export function findingsForArea(area) {
   return Object.freeze(REVIEW_FINDINGS.filter(item => item.area === area));
 }
 
-export function validateReview() {
+export function validateReview(approval = CONTRACT_APPROVAL) {
   const problems = [];
   const add = (code, detail) => problems.push(Object.freeze({ code, detail }));
   const ids = new Set();
@@ -405,25 +479,42 @@ export function validateReview() {
   for (const area of REVIEW_AREAS) {
     if (!REVIEW_FINDINGS.some(item => item.area === area)) add('area_uncovered', area);
   }
-  if (CONTRACT_APPROVAL.required !== true) {
+  if (approval.required !== true) {
     add('contract_approval_required', 'M0 needs an explicit contract approval record');
   }
-  if (CONTRACT_APPROVAL.approved !== true) {
-    add('contract_not_approved', 'The security contract is not approved');
+  if (typeof approval.role !== 'string' ||
+      !approval.role.toLowerCase().includes('domain/oauth')) {
+    add('approval_role_missing', 'The signoff record must name the Domain/OAuth accountable owner role');
   }
-  if (typeof CONTRACT_APPROVAL.approvedBy !== 'string' || CONTRACT_APPROVAL.approvedBy.length < 3) {
-    add('approver_missing', 'The contract approval needs an accountable owner');
-  }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(CONTRACT_APPROVAL.approvedAt ?? '')) {
-    add('approval_date_missing', 'The contract approval needs an attributable date');
-  }
-  if (typeof CONTRACT_APPROVAL.evidence !== 'string' ||
-      !CONTRACT_APPROVAL.evidence.startsWith('https://github.com/mitchelldawkinsjr/launch-and-own/')) {
-    add('approval_evidence_missing', 'The contract approval needs attributable repository evidence');
-  }
-  if (!isDigest(CONTRACT_APPROVAL.contractDigest) ||
-      CONTRACT_APPROVAL.contractDigest !== contractDigest()) {
+  // The record must identify the exact artifact: the contract digest, and when a
+  // SHA is recorded it must be a full commit SHA.
+  if (typeof approval.contractDigest !== 'string' || !isDigest(approval.contractDigest)) {
+    add('approval_artifact_unidentified',
+      'The signoff record must name the reviewed SHA or the exact contract digest');
+  } else if (approval.contractDigest !== contractDigest()) {
     add('approval_contract_changed', 'The approval does not cover the current contract');
+  }
+  if (approval.reviewedSha !== null && approval.reviewedSha !== undefined &&
+      !SHA40.test(approval.reviewedSha)) {
+    add('approval_artifact_unidentified', 'The recorded reviewed SHA is not a full commit SHA');
+  }
+  if (approval.approved === true) {
+    if (typeof approval.approvedBy !== 'string' || approval.approvedBy.length < 3) {
+      add('approver_missing', 'The contract approval needs an accountable owner');
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(approval.approvedAt ?? '')) {
+      add('approval_date_missing', 'The contract approval needs an attributable date');
+    }
+    if (typeof approval.evidence !== 'string' ||
+        !approval.evidence.startsWith('https://github.com/mitchelldawkinsjr/launch-and-own/')) {
+      add('approval_evidence_missing', 'The contract approval needs attributable repository evidence');
+    } else if (!SPECIFIC_REVIEW_EVIDENCE.test(approval.evidence)) {
+      add('approval_evidence_not_specific',
+        'The contract approval must cite the specific approving review or comment, not the PR landing page');
+    }
+  } else {
+    add('contract_signoff_pending',
+      'The security contract has no attributable Domain/OAuth signoff yet');
   }
   return Object.freeze(problems);
 }
