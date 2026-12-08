@@ -21,7 +21,7 @@ import {
   receiptEnvelope,
   reconcileUnknownAttempt
 } from '../../onboarding/ws4-orchestration/index.mjs';
-import { createMockAdapter } from './scenario.mjs';
+import { createMockAdapter, mockAttemptEvidence } from './scenario.mjs';
 import {
   NOW,
   makeManifest,
@@ -110,7 +110,8 @@ test('a create that landed before an ambiguous response reconciles as applied in
   assert.equal(receipt.provider, null);
 
   const outcome = await reconcileUnknownAttempt({
-    manifest, approval, receipt, adapter: cloudflare.adapter, observedAt: NOW + 60
+    manifest, approval, receipt, adapter: cloudflare.adapter, observedAt: NOW + 60,
+    repositoryId: 'repo-for-unit-test', readAttemptEvidence: mockAttemptEvidence({ cloudflare })
   });
   assert.equal(outcome.v, 1);
   assert.equal(outcome.status, 'resolved');
@@ -136,7 +137,8 @@ test('a create that never reached the provider reconciles as a retryable absent 
     operationOutcomes: { 'cloudflare.pages.project.create': ['unknown'] }
   });
   const outcome = await reconcileUnknownAttempt({
-    manifest, approval, receipt, adapter: cloudflare.adapter, observedAt: NOW + 60
+    manifest, approval, receipt, adapter: cloudflare.adapter, observedAt: NOW + 60,
+    repositoryId: 'repo-for-unit-test', readAttemptEvidence: mockAttemptEvidence({ cloudflare })
   });
   assert.equal(outcome.status, 'resolved');
   assert.equal(outcome.outcome, 'failed');
@@ -154,7 +156,8 @@ test('a failed observation resolves nothing and manufactures no outcome', async 
     operationOutcomes: { 'cloudflare.pages.project.create': ['unknown', 'error'] }
   });
   const outcome = await reconcileUnknownAttempt({
-    manifest, approval, receipt, adapter: cloudflare.adapter, observedAt: NOW + 60
+    manifest, approval, receipt, adapter: cloudflare.adapter, observedAt: NOW + 60,
+    repositoryId: 'repo-for-unit-test', readAttemptEvidence: mockAttemptEvidence({ cloudflare })
   });
   assert.equal(outcome.status, 'inconclusive');
   assert.equal(outcome.outcome, null);
@@ -201,7 +204,8 @@ test('an ambiguous delete whose removal landed resolves to a terminal deleted re
     finishedAt: NOW + 40
   });
   const outcome = await reconcileUnknownAttempt({
-    manifest, approval, baseManifest: base, receipt, adapter: cloudflare.adapter, observedAt: NOW + 60
+    manifest, approval, baseManifest: base, receipt, adapter: cloudflare.adapter, observedAt: NOW + 60,
+    readAttemptEvidence: mockAttemptEvidence({ cloudflare })
   });
   assert.equal(outcome.status, 'resolved');
   assert.equal(outcome.outcome, 'deleted');
@@ -247,7 +251,8 @@ test('an ambiguous delete that did not land resolves as a retryable present reso
     finishedAt: NOW + 40
   });
   const outcome = await reconcileUnknownAttempt({
-    manifest, approval, baseManifest: base, receipt, adapter: cloudflare.adapter, observedAt: NOW + 60
+    manifest, approval, baseManifest: base, receipt, adapter: cloudflare.adapter, observedAt: NOW + 60,
+    readAttemptEvidence: mockAttemptEvidence({ cloudflare })
   });
   assert.equal(outcome.status, 'resolved');
   assert.equal(outcome.outcome, 'failed');
@@ -285,7 +290,8 @@ test('an ambiguous delete that never learned its target cannot claim the deletio
     finishedAt: NOW + 40
   });
   const outcome = await reconcileUnknownAttempt({
-    manifest, approval, baseManifest: base, receipt, adapter: cloudflare.adapter, observedAt: NOW + 60
+    manifest, approval, baseManifest: base, receipt, adapter: cloudflare.adapter, observedAt: NOW + 60,
+    readAttemptEvidence: mockAttemptEvidence({ cloudflare })
   });
   assert.equal(outcome.status, 'resolved');
   assert.equal(outcome.outcome, 'failed');
@@ -449,7 +455,8 @@ test('a mutation whose read-back shows the pre-attempt state resolves as a retry
 
   const outcome = await reconcileUnknownAttempt({
     manifest: pieces.manifest, approval: pieces.approval, receipt,
-    adapter: github.adapter, observedAt: NOW + 60, priorReceipt
+    adapter: github.adapter, observedAt: NOW + 60, priorReceipt,
+    readAttemptEvidence: mockAttemptEvidence({ github })
   });
   assert.equal(outcome.status, 'resolved');
   assert.equal(outcome.outcome, 'failed');
@@ -528,4 +535,30 @@ test('a mutation with no verified prior state stays unresolved even when found',
   });
   assert.equal(outcome.status, 'unresolved');
   assert.equal(outcome.receipt, null);
+});
+
+
+test('a same-name resource cannot settle a create without proof from its attempt', async () => {
+  const { manifest, approval, cloudflare, receipt } = await ambiguousProvision({
+    operationOutcomes: { 'cloudflare.pages.project.create': ['unknown_applied'] }
+  });
+  const read = mockAttemptEvidence({ cloudflare });
+  const result = await reconcileUnknownAttempt({
+    manifest, approval, receipt, adapter: cloudflare.adapter, observedAt: NOW + 60,
+    repositoryId: 'repo-for-unit-test',
+    readAttemptEvidence: args => ({ ...read(args), attemptId: 'previous-attempt' })
+  });
+  assert.equal(result.status, 'unresolved');
+  assert.equal(result.receipt, null);
+});
+
+test('absence cannot authorize a retry while provider settlement is unconfirmed', async () => {
+  const { manifest, approval, cloudflare, receipt } = await ambiguousProvision({
+    operationOutcomes: { 'cloudflare.pages.project.create': ['unknown'] }
+  });
+  const result = await reconcileUnknownAttempt({
+    manifest, approval, receipt, adapter: cloudflare.adapter, observedAt: NOW + 60
+  });
+  assert.equal(result.status, 'inconclusive');
+  assert.equal(result.code, 'attempt_settlement_unconfirmed');
 });

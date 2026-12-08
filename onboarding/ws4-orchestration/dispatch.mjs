@@ -34,7 +34,7 @@ const REAUTHORIZE_CODES = new Set([
   'tenant_site_mismatch', 'grant_not_connected', 'grant_expired', 'grant_scope_missing',
   'evidence_stale', 'evidence_expired', 'evidence_from_future', 'service_state_missing',
   'service_dependency_missing', 'approval_expired', 'execution_expired',
-  'preflight_stale', 'capability_changed'
+  'preflight_stale', 'capability_changed', 'permit_expired'
 ]);
 
 export function refusalAction(code, details = undefined) {
@@ -43,7 +43,7 @@ export function refusalAction(code, details = undefined) {
   // while naming the underlying condition in details.code — an expired
   // execution or approval inside a refused permit is still a reauthorization
   // problem, not a job failure.
-  if (details && typeof details.code === 'string' && REAUTHORIZE_CODES.has(details.code)) {
+  if (details && [details.code, details.detail].some(value => REAUTHORIZE_CODES.has(value))) {
     return 'reauthorize';
   }
   return 'fail';

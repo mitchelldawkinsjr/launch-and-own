@@ -17,11 +17,11 @@ collector, the clock and the store are injected.
 | Phase | Reused contract logic | Persists |
 | --- | --- | --- |
 | `preflightJob` | WS2 `buildPreflightReport` over a fenced capability snapshot | redacted checkpoint (`draft → preflight_ready`; update/uninstall jobs seed at `live`) |
-| `reviewJob` | WS3-derived consent (`assertConsentBound` re-derives the scope/privacy copies for this manifest, tenant and service) + WS2 approval request + redacted mutation-plan preview | consent digests, plan digest and the review binding: the exact approval id, digest and expiry the owner decides on |
-| `authorizeJob` | WS2 `verifyApproval`, WS3 `assertConsentBound` + `assertConsentRecordsReady` + `assertExecutionIssuable` + `buildApprovedExecution`; only the recorded review's envelope is accepted; plan bound to the execution before the approval is consumed atomically with the execution and checkpoint (`startExecution`) | approval/execution ids, authorizing session epoch+hash, per-step state, carried provenance on a reauthorization |
-| `runJob` / `resumeJob` | per step, at that step's own clock: WS3 `verifyLiveFence` → `buildWritePermit` → WS3 `assertWritePermit` over fresh evidence and a fresh clock → single-use consumption → WS2 `invokeAdapter`; the in-flight `unknown` receipt is persisted before the permit and before the call; `verifyReceiptChain` (with the full supplied history) between steps | one WS2 receipt per attempt, checkpoint step state derived from the persisted receipts after every attempt |
-| `reconcileJob` | adapter `observe` read-back resolving an ambiguous (`unknown`) receipt in place; a delete attempt settles through the immutable identity pre-bound from the validated application receipt; a mutation stays unresolved when read-back cannot attribute the change | resolved receipt, `reconcile_inconclusive` when observation fails |
-| `verifyJob` | chain-complete check + adapter `observe` of every plan resource | `pending_deployment → live` only when the read-back matches the exact resource the approved run created: immutable provider id, output digest and the pinned deployment revision |
+| `reviewJob` | WS3 derives the scope, cost and privacy copy for the manifest and account + WS2 approval request + redacted mutation-plan preview | consent digests, plan digest and the review binding: the exact approval id, digest and expiry the owner decides on |
+| `authorizeJob` | WS2 `verifyApproval`, WS3 `assertConsentBound` + `assertConsentRecordsReady` + `assertExecutionIssuable` + `buildApprovedExecution`; the stored review must still match the envelope when the execution starts; plan bound to the execution before the approval is consumed atomically with the execution and checkpoint (`startExecution`) | approval/execution ids, authorizing session epoch+hash, per-step state, carried provenance on a reauthorization |
+| `runJob` / `resumeJob` | per step, at that step's own clock: WS3 `verifyLiveFence` → `buildWritePermit` → atomically consume the permit and save the in-flight receipt → collect evidence again → validate the permit and expiry immediately before calling the adapter; `verifyReceiptChain` (with the full supplied history) between steps | one WS2 receipt per attempt, checkpoint step state derived from the persisted receipts after every attempt |
+| `reconcileJob` | read-back and attempt-specific provider evidence resolve an ambiguous (`unknown`) receipt in place; a delete attempt settles through the immutable identity pre-bound from the validated application receipt; a mutation stays unresolved when read-back cannot attribute the change | resolved receipt, `reconcile_inconclusive` when observation fails |
+| `verifyJob` | chain-complete check + adapter `observe` of every plan resource | `pending_deployment → live` only when the read-back matches the immutable provider resource and the approved effect, including matching GitHub and Pages commit SHAs |
 
 Job phases are WS2 lifecycle states and move only through WS2-checked
 transitions; there is no second state machine to reinterpret.
@@ -48,19 +48,17 @@ every save. Receipts are WS2-validated envelopes (provider id/name only).
 ## Retry, resume, reconciliation, replay
 
 - **Resume** re-derives the receipt chain and dispatches only what it still
-  owes; terminal resources are never re-dispatched. Open permits left by an
-  interrupted process are healed from the persisted receipts before any
-  dispatch, so recovery is by observation, never a guess.
+  owes. A provider attempt and its consumed permit are stored together
+  before calling the adapter. A restart can recover the attempt by observation.
 - **Retryable known failure** re-attempts under a fresh permit as a new attempt
   number; the chain's `duplicate_application` guard keeps one terminal
   application. A non-retryable failure stops for an owner decision.
 - **Ambiguous provider response** (timeout, dropped connection, validator-refused
   result) is recorded `unknown` and blocks every further write until
-  `reconcileJob` resolves it through `observe` — `applied` when the write
-  landed, retryable `failed` (`provider_write_absent`) when it did not, and
-  `reconcile_inconclusive` (no manufactured outcome) when the observation
-  itself fails. A mutation whose read-back cannot distinguish this attempt's
-  change from any other writer's stays `unresolved`.
+  `reconcileJob` can establish its outcome. Recovery waits for any active call.
+  Provider evidence must show that the attempt has settled before absence or
+  unchanged state can allow a retry. A create also needs evidence that the
+  same attempt produced the observed immutable resource and approved output.
 - **Reauthorization** carries verified attempts and ownership provenance
   forward from the superseded execution of the same reviewed job: the dead
   approval joins the carried history, the replacement review records a fresh
@@ -73,13 +71,34 @@ every save. Receipts are WS2-validated envelopes (provider id/name only).
   (`review_binding_mismatch`), a second open permit for one operation
   (`permit_already_issued`), a reused permit (`write_permit_consumed`).
 
-**Permit-ledger policy** (the seam M0 leaves here, decided once): one open
-permit per execution operation; a new permit only after the previous attempt's
-receipt records a known failed outcome; an unresolved `unknown` blocks
-re-issue absolutely. Persistence is awaited through the store interface
-(`startExecution` consumes the approval, records the execution and saves the
-checkpoint atomically), so a wiring binding to durable storage inherits the
-same recovery rules the memory implementation rehearses.
+## Store and provider bindings
+
+- Use `createMemoryJobStore()` for isolated rehearsals. The Node server can
+  import `openSqliteJobStore(path)` from `sqlite-store.mjs` for durable local
+  storage. Use a private directory and the same canonical path on reopen.
+  A process lock prevents a second engine from opening the store while the
+  first can still dispatch. Call `close()` after the active attempts finish.
+  A hosted binding must provide the same atomic review and attempt writes,
+  and coordinate active attempts across its workers.
+- `collectConsentInputs({ manifest })` comes from the trusted server and
+  returns the current Cloudflare plan and usage for the fenced account, plus
+  the approved budget acknowledgement when applicable. WS3 derives readiness
+  again when the owner authorizes.
+- A write adapter receives its attempt ID as invocation metadata. A removal
+  adapter must use the supplied immutable target ID for removal and read-back.
+  `readAttemptEvidence({ manifest, context, receipt })` returns provider
+  evidence with `settled`, `attemptId`, `approvalDigest`, and
+  `idempotencyKey`. For a committed create, it also identifies
+  `providerResourceId` and `outputDigest`. For a removal, it identifies the
+  immutable deletion target. Leave the attempt unresolved when the provider
+  cannot establish its outcome.
+- A GitHub file adapter reports the commit SHA and hashes the observed file
+  entries in approved order with `digestOf({ files })`. For ZIP launch the
+  files identify the same repository as its application receipt. A Pages
+  adapter reports the deployed GitHub SHA and hashes the observed linked
+  repository ID and approved settings with `digestOf({ repositoryId, params })`.
+  Other create adapters hash the approved fields read back from the provider
+  with `digestOf(params)` for reconciliation.
 
 ## Verification
 
@@ -87,7 +106,3 @@ same recovery rules the memory implementation rehearses.
 node --test tests/ws4-orchestration/*.test.mjs   # full suite, no network, no credentials
 node tests/ws4-orchestration/demo-run.mjs        # runnable end-to-end demonstration
 ```
-
-The wiring stream binds `createMemoryJobStore`'s methods to D1 rows (one unique
-row per approval id, execution id and permit id, inserted before the adapter
-call) and supplies the real evidence collector and adapters.

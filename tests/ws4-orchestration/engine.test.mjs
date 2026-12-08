@@ -14,10 +14,14 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import {
   buildApprovalRequest,
   buildPreflightReport,
+  digestOf,
   manifestDigest
 } from '../../src/ws2-provisioning/index.mjs';
 import {
@@ -27,6 +31,7 @@ import {
   createProviderRegistry,
   createProvisioningEngine
 } from '../../onboarding/ws4-orchestration/index.mjs';
+import { openSqliteJobStore } from '../../onboarding/ws4-orchestration/sqlite-store.mjs';
 import {
   APPROVAL_IDS,
   JOB_IDS,
@@ -35,6 +40,7 @@ import {
   createMockAdapter,
   createMockEvidenceCollector,
   formsConsentInputs,
+  mockAttemptEvidence,
   mockRegistry
 } from './scenario.mjs';
 import {
@@ -208,7 +214,7 @@ test('a zip launch job runs the common phases to live with one receipt per plan 
   // The read-back matched the exact resource and revision the approved run
   // recorded, including the pinned commit revision of the deployment.
   const filesObservation = verified.observations.find(o => o.resourceKey === 'files');
-  assert.equal(filesObservation.revision, 'rev-1');
+  assert.match(filesObservation.revision, /^[0-9a-f]{40}$/);
 
   // The persisted job state is redacted at every phase it passed through, and
   // every step shows the attempt and receipt that produced its outcome.
@@ -699,6 +705,31 @@ test('the session that authorized the run is the session that must finish it', a
   assert.equal(verified.verified, true);
   assert.equal(verified.checkpoint.phase, 'live');
   assert.equal(verified.observations.length, 4);
+
+  // A later update uses the replacement approval as its base and still
+  // sees the immutable repository that the original approval created.
+  const replacement = reReview.approvalRequest;
+  const update = makeManifest('zip_launch', {
+    kind: 'update',
+    base: { manifestDigest: manifestDigest(manifest), artifactDigest: manifest.artifact.digest,
+      approvalDigest: replacement.approvalDigest, revision: verified.observations[1].revision },
+    artifact: { ...ARTIFACT, digest: 'b'.repeat(64) },
+    resources: { ...RESOURCE_PARAMS.zip_launch,
+      files: commit('Update after re-key', [file('public/index.html', '8')]) }
+  });
+  const updateId = 'ws4-test-rekey-update';
+  const scope = { baseManifest: manifest, currentManifest: manifest };
+  const next = await authorized(h, {
+    jobId: updateId, manifest: update, approvalId: APPROVAL_IDS.forms, ...scope
+  });
+  const run = await h.engine.runJob({
+    jobId: updateId, manifest: update, preflight: next.preflight, approval: next.approval,
+    execution: next.execution, expected: h.expected(), baseApproval: replacement, ...scope
+  });
+  assert.deepEqual(run.dispatched, ['files']);
+  const repository = oldReceipts.find(receipt => receipt.resourceKey === 'repository');
+  assert.deepEqual(run.chain.resources.repository.receipts, [repository.receiptId]);
+  assert.equal(run.chain.complete, true);
 });
 
 test('an authorization that expires mid-run is refused at the next step, not the entry check', async () => {
@@ -749,14 +780,14 @@ test('an authorization that expires mid-run is refused at the next step, not the
     jobId, manifest, preflight: pre.report, approval: review.approvalRequest,
     execution: auth.execution, expected: { authorizationEpoch: 1, sessionHash: 'd'.repeat(64) }
   }), error => {
-    assert.equal(error.code, 'write_permit_execution_invalid');
-    assert.equal(error.details.code, 'execution_expired');
+    assert.equal(error.code, 'evidence_expired');
+    assert.equal(error.details.code, 'evidence_expired');
     return true;
   });
   void refused;
   const stored = store.readJob(jobId);
   assert.equal(stored.phase, 'needs_reauthorization');
-  assert.equal(stored.lastCode, 'write_permit_execution_invalid');
+  assert.equal(stored.lastCode, 'evidence_expired');
   assert.equal(stored.nextAction, 'reauthorize');
 });
 
@@ -881,7 +912,7 @@ test('a removal whose response was lost settles to deleted through its pre-bound
   assert.equal(h.cloudflare.calls.filter(call => call.method === 'remove').length, 2);
 });
 
-test('an update job applies only the changed resource and reports reuse', async () => {
+test('an update changes only the reviewed files and verifies the new deployment', async () => {
   const h = createEngineHarness({});
   const current = makeManifest('zip_launch');
   const baseRun = await completed(h, {
@@ -931,9 +962,11 @@ test('an update job applies only the changed resource and reports reuse', async 
   assert.deepEqual(run.dispatched, ['files']);
   const receipts = h.store.receiptsForApproval(review.approvalRequest.approvalDigest);
   assert.equal(receipts.length, 1);
-  // The deterministic identity already exists at the provider: the update
-  // reports reuse, never a second resource.
-  assert.equal(receipts[0].outcome, 'reused');
+  assert.equal(receipts[0].outcome, 'applied');
+  const original = h.store.receiptsForApproval(baseRun.approval.approvalDigest)
+    .find(receipt => receipt.resourceKey === 'files');
+  assert.equal(receipts[0].provider.resourceId, original.provider.resourceId);
+  assert.notEqual(receipts[0].output.revision, original.output.revision);
 
   const verified = await h.engine.verifyJob({
     jobId, manifest: next, preflight: pre.report, approval: review.approvalRequest,
@@ -1330,26 +1363,37 @@ test('verification refuses a read-back that does not match the approved run', as
   assert.equal(h.store.readJob(driftJob).lastCode, 'verification_mismatch');
 });
 
-test('an interrupted write is recovered by observation, never a stranded open permit', async () => {
+test('an interrupted write survives SQLite reopen and is recovered by observation', async t => {
   const harness = createEngineHarness({
     cloudflare: createMockAdapter('cloudflare', {
       outcomes: { 'cloudflare.pages.project.create': ['unknown_applied'] }
     })
   });
-  const baseStore = createMemoryJobStore();
+  const directory = mkdtempSync(join(tmpdir(), 'ws4-store-'));
+  const path = join(directory, 'jobs.db');
+  const baseStore = openSqliteJobStore(path);
+  let restarted;
+  t.after(() => {
+    restarted?.close();
+    baseStore.close();
+    rmSync(directory, { recursive: true, force: true });
+  });
+  assert.throws(() => openSqliteJobStore(path), /locked/);
   const store = interruptingStore(baseStore, {
     method: 'resolveReceipt',
     when: receipt => receipt.resourceKey === 'pages_project'
   });
-  const engine = createProvisioningEngine({
+  const makeEngine = store => createProvisioningEngine({
     registry: mockRegistry({ github: harness.github, cloudflare: harness.cloudflare }),
     store,
     now: harness.now,
+    readAttemptEvidence: mockAttemptEvidence(harness),
     collectEvidence: createMockEvidenceCollector({
       github: harness.github, cloudflare: harness.cloudflare,
       overrides: { authorizationEpoch: 1, sessionHash: 'e'.repeat(64) }
     })
   });
+  const engine = makeEngine(store);
   const manifest = makeManifest('zip_launch');
   const jobId = 'ws4-test-interrupted-write';
   const pre = await engine.preflightJob({ jobId, manifest, snapshot: makeSnapshot() });
@@ -1380,11 +1424,16 @@ test('an interrupted write is recovered by observation, never a stranded open pe
 
   // Recovery is by observation: the read-back proves the write landed, the
   // resume never re-dispatches it, and the job finishes honestly.
-  const reconciled = await engine.reconcileJob({
+  baseStore.close();
+  restarted = openSqliteJobStore(path);
+  assert.equal(restarted.findExecution(auth.execution.executionId).executionDigest, auth.execution.executionDigest);
+  assert.deepEqual(restarted.consumedApprovals(), [review.approvalRequest.approvalId]);
+  const recoveredEngine = makeEngine(restarted);
+  const reconciled = await recoveredEngine.reconcileJob({
     jobId, manifest, preflight: pre.report, approval: review.approvalRequest
   });
   assert.deepEqual(reconciled.resolved, ['pages_project']);
-  const resumed = await engine.resumeJob({
+  const resumed = await recoveredEngine.resumeJob({
     jobId, manifest, preflight: pre.report, approval: review.approvalRequest,
     execution: auth.execution, expected: { authorizationEpoch: 1, sessionHash: 'e'.repeat(64) }
   });
@@ -1392,7 +1441,7 @@ test('an interrupted write is recovered by observation, never a stranded open pe
   assert.deepEqual(resumed.dispatched, ['analytics_site']);
   assert.equal(harness.cloudflare.calls.filter(call =>
     call.method === 'apply' && call.operationId === 'cloudflare.pages.project.create').length, 1);
-  const verified = await engine.verifyJob({
+  const verified = await recoveredEngine.verifyJob({
     jobId, manifest, preflight: pre.report, approval: review.approvalRequest
   });
   assert.equal(verified.verified, true);
@@ -1405,6 +1454,7 @@ test('the engine awaits an asynchronous durable store end to end', async () => {
     registry: mockRegistry({ github: harness.github, cloudflare: harness.cloudflare }),
     store,
     now: harness.now,
+    readAttemptEvidence: mockAttemptEvidence(harness),
     collectEvidence: createMockEvidenceCollector({
       github: harness.github, cloudflare: harness.cloudflare,
       overrides: { authorizationEpoch: 1, sessionHash: 'f'.repeat(64) }
@@ -1492,4 +1542,126 @@ test('the engine assembly refuses missing injections', async () => {
   await rejectsCode(engine.preflightJob({
     jobId: 'ws4-test-bad-clock', manifest: makeManifest('zip_launch'), snapshot: makeSnapshot()
   }), 'invalid_engine_time');
+});
+
+
+test('reconciliation leaves a concurrent provider call active', async () => {
+  const h = createEngineHarness({});
+  const started = Promise.withResolvers();
+  const finish = Promise.withResolvers();
+  const original = h.github.adapter.implementations['github.repository.create'];
+  const github = {
+    ...h.github,
+    adapter: {
+      ...h.github.adapter,
+      implementations: {
+        ...h.github.adapter.implementations,
+        'github.repository.create': {
+          ...original,
+          async apply(context) {
+            started.resolve();
+            await finish.promise;
+            return original.apply(context);
+          }
+        }
+      }
+    }
+  };
+  const engine = createProvisioningEngine({
+    store: h.store, now: h.now,
+    registry: mockRegistry({ github, cloudflare: h.cloudflare }),
+    collectEvidence: createMockEvidenceCollector({ github, cloudflare: h.cloudflare, overrides: h.session })
+  });
+  const manifest = makeManifest('zip_launch');
+  const jobId = 'ws4-active-provider';
+  const { preflight, approval, execution } = await authorized({ ...h, engine }, {
+    jobId, manifest, approvalId: APPROVAL_IDS.zip
+  });
+  const input = { jobId, manifest, preflight, approval, execution, expected: h.expected() };
+  const pending = engine.runJob(input);
+  try {
+    await Promise.race([started.promise, pending]);
+    const concurrent = await engine.reconcileJob(input);
+    assert.deepEqual(concurrent.inconclusive, ['repository']);
+    assert.equal(h.github.calls.some(call => call.method === 'observe'), false);
+    assert.equal(h.store.receiptsForApproval(approval.approvalDigest)[0].outcome, 'unknown');
+  } finally {
+    finish.resolve();
+    await pending;
+  }
+  assert.equal(h.store.readJob(jobId).phase, 'pending_deployment');
+});
+
+test('an expiry during attempt persistence records a refusal without dispatching', async () => {
+  const h = createEngineHarness({});
+  let current = NOW + 5;
+  let expiresAt;
+  const engine = createProvisioningEngine({
+    store: { ...h.store, async beginPermitAttempt(input) {
+      const result = h.store.beginPermitAttempt(input);
+      current = expiresAt;
+      return result;
+    } },
+    now: () => current,
+    registry: mockRegistry(h),
+    collectEvidence: createMockEvidenceCollector({ ...h, overrides: h.session })
+  });
+  const manifest = makeManifest('zip_launch');
+  const jobId = 'ws4-expire-during-attempt';
+  const { preflight, approval, execution } = await authorized({ ...h, engine }, {
+    jobId, manifest, approvalId: APPROVAL_IDS.zip
+  });
+  expiresAt = approval.expiresAt;
+  await rejectsCode(engine.runJob({ jobId, manifest, preflight, approval, execution,
+    expected: h.expected() }), 'write_permit_refused');
+  assert.equal(h.github.calls.length, 0);
+  const checkpoint = h.store.readJob(jobId);
+  assert.equal(checkpoint.nextAction, 'reauthorize');
+  const [receipt] = h.store.receiptsForApproval(approval.approvalDigest);
+  assert.deepEqual(receipt.error, { code: 'dispatch_refused', retryable: true });
+  assert.equal(checkpoint.steps[0].receiptId, receipt.receiptId);
+});
+
+test('a concurrent re-review wins over authorization of the previous envelope', async () => {
+  const h = createEngineHarness({});
+  const manifest = makeManifest('zip_launch');
+  const jobId = 'ws4-rereview-race';
+  const { report: preflight } = await h.engine.preflightJob({ jobId, manifest, snapshot: makeSnapshot() });
+  const consent = h.consentFor(manifest);
+  const old = await h.engine.reviewJob({ jobId, manifest, preflight, consent, approvalId: APPROVAL_IDS.zip });
+  let latest;
+  const engine = createProvisioningEngine({
+    store: { ...h.store, async startExecution(input) {
+      latest = await h.engine.reviewJob({ jobId, manifest, preflight, consent, approvalId: APPROVAL_IDS.alt });
+      return h.store.startExecution(input);
+    } },
+    now: h.now, registry: mockRegistry(h),
+    collectEvidence: createMockEvidenceCollector({ ...h, overrides: h.session })
+  });
+  await rejectsCode(engine.authorizeJob({
+    jobId, manifest, preflight, consent, approval: old.approvalRequest, expected: h.expected()
+  }), 'checkpoint_changed');
+  assert.deepEqual(h.store.consumedApprovals(), []);
+  assert.equal(h.store.readJob(jobId).reviewApprovalDigest, latest.approvalRequest.approvalDigest);
+});
+
+test('caller-supplied readiness cannot replace owner acknowledgements', async () => {
+  const h = createEngineHarness({});
+  const manifest = makeManifest('forms');
+  const jobId = 'ws4-forged-consent';
+  const { report: preflight } = await h.engine.preflightJob({ jobId, manifest, snapshot: makeSnapshot() });
+  const consent = h.consentFor(manifest, formsConsentInputs());
+  const forged = structuredClone(consent);
+  for (const key of ['cost', 'privacy']) {
+    const { digest, ...review } = forged.reviews[key];
+    const payload = { ...review, status: 'ready', canProvision: true };
+    forged.reviews[key] = { ...payload, digest: digestOf(payload) };
+  }
+  const { approvalRequest: approval } = await h.engine.reviewJob({
+    jobId, manifest, preflight, consent: forged, approvalId: APPROVAL_IDS.forms
+  });
+  await rejectsCode(h.engine.authorizeJob({
+    jobId, manifest, preflight, consent: forged, approval, expected: h.expected()
+  }), 'cost_review_not_ready');
+  assert.deepEqual(h.store.consumedApprovals(), []);
 });

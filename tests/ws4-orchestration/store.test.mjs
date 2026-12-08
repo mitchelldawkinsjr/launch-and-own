@@ -414,8 +414,9 @@ test('starting an approved execution is atomic: approval, execution and checkpoi
   });
   const queued = advanceCheckpoint(authorized, { to: 'queued', now: NOW + 3, nextAction: 'apply' });
 
+  store.saveJob(awaiting);
   store.startExecution({
-    approval, execution, checkpoint: queued,
+    approval, execution, checkpoint: queued, reviewedCheckpoint: awaiting,
     manifest, preflight, now: NOW + 3
   });
   assert.equal(store.consumedApprovals().includes(APPROVAL_ID), true);

@@ -21,6 +21,7 @@ import {
   transitiveDependencies
 } from '../../src/ws2-provisioning/index.mjs';
 import { digestOf } from '../../src/ws2-provisioning/canonical.mjs';
+import { expectedOutputDigest } from '../../onboarding/ws4-orchestration/published-effect.mjs';
 import {
   buildConsentRecords,
   createMemoryJobStore,
@@ -62,6 +63,7 @@ export function createMockAdapter(provider, { id = 'mock-' + provider, outcomes 
   const calls = [];             // { method, operationId, resourceKey, attemptIndependent }
   const scripts = new Map(Object.entries(outcomes)
     .map(([operationId, list]) => [operationId, [...list]]));
+  const settledAttempts = new Set();
   const appliedCount = new Map(); // operationId -> n
   const deleted = new Set();
 
@@ -71,6 +73,28 @@ export function createMockAdapter(provider, { id = 'mock-' + provider, outcomes 
       operationId: context.operationId,
       resourceKey: context.identity.resourceKey
     });
+  };
+
+  let githubState = state;
+  const recordsFor = (service, resourceKey) => [...githubState.values()]
+    .findLast(record => record.service === service && record.resourceKey === resourceKey && !record.deleted);
+  const outputDigestFor = context => expectedOutputDigest(context.operationId, context.params,
+    recordsFor(context.identity.service, 'repository')?.resourceId ?? 'repo-for-unit-test');
+  const recordFor = context => {
+    const identity = context.identity;
+    const outputDigest = outputDigestFor(context);
+    const files = context.operationId === 'github.files.commit';
+    return {
+      service: identity.service, resourceKey: identity.resourceKey,
+      approvalDigest: context.approvalDigest, resourceName: identity.providerName,
+      resourceId: (files && recordsFor(identity.service, 'repository')?.resourceId) ||
+        'res-' + digestOf(identity.idempotencyKey).slice(0, 12),
+      revision: files ? digestOf({ outputDigest, approval: context.approvalDigest }).slice(0, 40)
+        : context.operationId === 'cloudflare.pages.project.create'
+          ? recordsFor(identity.service, 'files')?.revision ?? null
+          : 'rev-' + String(appliedCount.get(context.operationId)),
+      outputDigest, deleted: false
+    };
   };
 
   const implementations = {};
@@ -88,7 +112,8 @@ export function createMockAdapter(provider, { id = 'mock-' + provider, outcomes 
       v: 1,
       operation: operationId,
       preflight: async () => ({ ok: true, observations: [] }),
-      apply: effect === 'delete' ? null : async context => {
+      apply: effect === 'delete' ? null : async (context, { attemptId } = {}) => {
+        if (attemptId) settledAttempts.add(attemptId);
         note('apply', context);
         appliedCount.set(operationId, (appliedCount.get(operationId) ?? 0) + 1);
         const scripted = scriptFor();
@@ -98,13 +123,7 @@ export function createMockAdapter(provider, { id = 'mock-' + provider, outcomes 
           // (nothing landed), `unknown_applied` committed and then the
           // response was lost (the dangerous case reconciliation exists for).
           if (scripted === 'unknown_applied') {
-            const record = {
-              resourceName: identity.providerName,
-              resourceId: 'res-' + digestOf(identity.idempotencyKey).slice(0, 12),
-              revision: 'rev-ambiguous',
-              outputDigest: digestOf({ applied: identity.identityDigest }),
-              deleted: false
-            };
+            const record = recordFor(context);
             state.set(identity.idempotencyKey, record);
           }
           return { outcome: 'unknown', provider: null, output: null, error: null };
@@ -116,7 +135,8 @@ export function createMockAdapter(provider, { id = 'mock-' + provider, outcomes 
           throw new Error('mock transport dropped before the provider responded');
         }
         const existing = state.get(identity.idempotencyKey);
-        if (existing && !existing.deleted && existing.resourceName === identity.providerName) {
+        if (existing && !existing.deleted && existing.resourceName === identity.providerName &&
+            (context.operationId !== 'github.files.commit' || existing.outputDigest === outputDigestFor(context))) {
           // The deterministic identity already exists at the provider: a
           // re-dispatch reports reuse, never a second resource.
           return {
@@ -130,13 +150,7 @@ export function createMockAdapter(provider, { id = 'mock-' + provider, outcomes 
             error: null
           };
         }
-        const record = {
-          resourceName: identity.providerName,
-          resourceId: 'res-' + digestOf(identity.idempotencyKey).slice(0, 12),
-          revision: 'rev-' + String((appliedCount.get(operationId) ?? 1)),
-          outputDigest: digestOf({ applied: identity.identityDigest }),
-          deleted: false
-        };
+        const record = recordFor(context);
         state.set(identity.idempotencyKey, record);
         return {
           outcome: 'applied',
@@ -167,15 +181,24 @@ export function createMockAdapter(provider, { id = 'mock-' + provider, outcomes 
         return {
           found: true,
           provider: { provider, resourceId: record.resourceId, resourceName: record.resourceName },
-          output: { digest: record.outputDigest, revision: record.revision },
+          output: { digest: record.outputDigest, revision:
+            context.operationId === 'cloudflare.pages.project.create'
+              ? recordsFor(identity.service, 'files')?.revision ?? record.revision
+              : record.revision },
           error: null
         };
       },
-      remove: effect === 'delete' ? async context => {
+      remove: effect === 'delete' ? async (context, { attemptId, targetResourceId } = {}) => {
+        if (attemptId) settledAttempts.add(attemptId);
         note('remove', context);
         const scripted = scriptFor();
         const identity = context.identity;
         const record = state.get(identity.idempotencyKey);
+        if (targetResourceId && record?.resourceId !== targetResourceId) {
+          return { outcome: 'failed', provider: null, output: null,
+            error: { code: 'delete_target_changed', retryable: false } };
+        }
+        if (record) record.removalApproval = context.approvalDigest;
         if (scripted === 'unknown' || scripted === 'unknown_applied') {
           // Two honest ambiguity shapes for a removal: `unknown` never reached
           // the provider, `unknown_applied` deleted and then the response was
@@ -229,8 +252,10 @@ export function createMockAdapter(provider, { id = 'mock-' + provider, outcomes 
   });
   return Object.freeze({
     adapter: envelope,
+    connectGithub: github => { githubState = github.state; },
     calls,
     state,
+    settledAttempts,
     appliedCount,
     deletedCount: () => deleted.size,
     holds: idempotencyKey => {
@@ -311,13 +336,30 @@ export function createMockEvidenceCollector({ github, cloudflare, overrides = {}
   };
 }
 
-export function mockRegistry({ github, cloudflare } = {}) {
-  return createProviderRegistry({
-    adapters: {
-      github: (github ?? createMockAdapter('github')).adapter,
-      cloudflare: (cloudflare ?? createMockAdapter('cloudflare')).adapter
-    }
-  });
+export function mockRegistry({
+  github = createMockAdapter('github'), cloudflare = createMockAdapter('cloudflare')
+} = {}) {
+  cloudflare.connectGithub(github);
+  return createProviderRegistry({ adapters: { github: github.adapter, cloudflare: cloudflare.adapter } });
+}
+
+export function mockAttemptEvidence({ github, cloudflare }) {
+  return ({ context, receipt }) => {
+    const adapter = context.identity.provider === 'github' ? github : cloudflare;
+    const record = adapter.state.get(context.identity.idempotencyKey);
+    return {
+      // Direct adapter tests use synthetic receipt ids. Engine attempts
+      // must have reached the mock provider with their actual receipt id.
+      settled: !receipt.receiptId.startsWith('ws4-') ||
+        receipt.receiptId.startsWith('ws4-reconcile-') || adapter.settledAttempts.has(receipt.receiptId),
+      attemptId: receipt.receiptId,
+      approvalDigest: (OPERATIONS[context.operationId].effect === 'delete'
+        ? record?.removalApproval : record?.approvalDigest) ?? receipt.approvalDigest,
+      idempotencyKey: context.identity.idempotencyKey,
+      providerResourceId: record?.resourceId,
+      outputDigest: record?.outputDigest
+    };
+  };
 }
 
 export function clock(startingAt = NOW) {
@@ -349,6 +391,8 @@ export function createEngineHarness({ github, cloudflare, overrides = {}, startA
     registry: mockRegistry({ github: gh, cloudflare: cf }),
     store,
     now,
+    collectConsentInputs: () => formsConsentInputs(),
+    readAttemptEvidence: mockAttemptEvidence({ github: gh, cloudflare: cf }),
     collectEvidence: createMockEvidenceCollector({ github: gh, cloudflare: cf, overrides: session })
   });
 

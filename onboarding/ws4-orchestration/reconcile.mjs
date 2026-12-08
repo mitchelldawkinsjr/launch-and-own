@@ -1,68 +1,10 @@
-// Reconciliation of ambiguous provider responses.
-//
-// A provider write that times out, drops its connection or returns something
-// unreadable is recorded as `unknown` (WS2 §10) — including the in-flight
-// receipt the engine persists before every adapter call, which is how an
-// interrupted process leaves an honest reconcilable state behind. An unknown
-// outcome stops the next write until it is reconciled. Reconciliation is a
-// read, never a guess: the adapter's `observe` reads the resource back, and
-// the ambiguous receipt is resolved in place — same receipt id, same attempt,
-// same identity — with the observed truth.
-//
-// The direction comes from the WS2 operation registry, never from input, and
-// the observed evidence must match the exact expected resource and the
-// approved effect:
-//
-//   create attempt
-//     absent           → the write did not land: `failed`, retryable
-//                        (`provider_write_absent`).
-//     found, the exact
-//     deterministic
-//     name, and an
-//     output digest   → `applied` with the observed provider identity and
-//                       output. Preflight confirmed the target absent, so a
-//                       found resource with this deterministic name and a
-//                       readable state is this job's write.
-//     found without a
-//     readable output → nothing is resolved. The observation cannot prove
-//                      the exact expected state, so no digest is manufactured
-//                      from the provider identity.
-//
-//   mutate attempt
-//     absent           → `failed`, retryable (`provider_write_absent`).
-//     found, observed
-//     output equal to
-//     the last verified
-//     state           → the approved change is not in effect: `failed`,
-//                       retryable (`provider_write_unchanged`).
-//     found, output
-//     different from
-//     the last verified
-//     state           → unresolved (`reconcile_unresolved`). Something changed
-//                       the resource, but a mutation target exists before the
-//                       attempt, so read-back cannot attribute the change to
-//                       this attempt rather than any other writer. The owner
-//                       decides; the receipt stays unknown.
-//
-//   delete attempt
-//     found            → the removal did not land: `failed` with
-//                        `provider_delete_absent` and `retryable: true`.
-//     absent           → the removal landed. The terminal `deleted` receipt
-//                        reuses the immutable provider identity the engine
-//                        bound to the attempt before dispatch (the validated
-//                        application receipt). An ambiguous delete that never
-//                        learned its target identity cannot be resolved into a
-//                        terminal receipt and is recorded as a non-retryable
-//                        `provider_delete_unconfirmed` failure — the job
-//                        refuses to claim a deletion it cannot receipt.
-//
-//   any attempt, observation itself failed
-//     Nothing is resolved. The receipt stays `unknown` and the job stays in
-//     `reconciling`; the owner sees `reconcile_inconclusive`, never a
-//     manufactured outcome.
-
+// Read-back is sufficient to settle only the approved effect. A create
+// additionally needs provider evidence linking that effect to this approval
+// and idempotency key. An interrupted call needs evidence that it has settled
+// before absence can authorize a retry.
 import { deepFreeze, getOperation, invokeAdapter, validateReceipt, isDigest } from '../../src/ws2-provisioning/index.mjs';
 import { adapterContext } from './dispatch.mjs';
+import { expectedOutputDigest } from './published-effect.mjs';
 import { fail } from './errors.mjs';
 
 export const RECONCILE_VERSION = 1;
@@ -107,7 +49,8 @@ function inconclusiveResult(code) {
 }
 
 export async function reconcileUnknownAttempt({
-  manifest, approval, baseManifest, receipt, adapter, observedAt, priorReceipt = null
+  manifest, approval, baseManifest, receipt, adapter, observedAt, priorReceipt = null,
+  readAttemptEvidence, repositoryId
 } = {}) {
   if (!receipt || receipt.outcome !== 'unknown' || receipt.reconcile?.required !== true) {
     fail('reconcile_not_needed', 'Only an ambiguous (unknown) receipt can be reconciled');
@@ -137,16 +80,34 @@ export async function reconcileUnknownAttempt({
     context,
     manifest,
     baseManifest,
-    approval
+    approval,
+    ...(removal && receipt.provider ? { targetProvider: receipt.provider } : {})
   });
 
   if (observation.error) {
     return inconclusiveResult(observation.error.code);
   }
 
+  let proof = null;
+  if (typeof readAttemptEvidence === 'function') {
+    const candidate = await readAttemptEvidence({ manifest, context, receipt });
+    if (candidate?.settled === true && candidate.attemptId === receipt.receiptId &&
+        candidate.approvalDigest === receipt.approvalDigest &&
+        candidate.idempotencyKey === receipt.idempotencyKey) {
+      proof = candidate;
+    }
+  }
+
   if (removal) {
+    if (receipt.provider && (!proof || proof.providerResourceId !== receipt.provider.resourceId)) {
+      return inconclusiveResult('attempt_settlement_unconfirmed');
+    }
     // A delete attempt: `found` means the removal did not land.
     if (observation.found) {
+      if (!proof) return inconclusiveResult('attempt_settlement_unconfirmed');
+      if (receipt.provider && observation.provider?.resourceId !== receipt.provider.resourceId) {
+        return unresolvedResult('reconcile_unresolved');
+      }
       return deepFreeze({
         v: RECONCILE_VERSION,
         status: 'resolved',
@@ -192,8 +153,9 @@ export async function reconcileUnknownAttempt({
     });
   }
 
-  // A create or mutate attempt. Absence is conclusive either way.
+  // Absence alone can race a provider request that is still pending.
   if (!observation.found) {
+    if (!proof) return inconclusiveResult('attempt_settlement_unconfirmed');
     return deepFreeze({
       v: RECONCILE_VERSION,
       status: 'resolved',
@@ -217,9 +179,11 @@ export async function reconcileUnknownAttempt({
   }
 
   if (operation.effect === 'create') {
-    // Preflight confirmed the create target absent in the fenced namespace;
-    // a found resource carrying the deterministic name and a readable state
-    // is this job's write.
+    const expected = expectedOutputDigest(receipt.operationId, context.params, repositoryId);
+    if (!proof || proof.providerResourceId !== observation.provider.resourceId ||
+        proof.outputDigest !== observation.output.digest || observation.output.digest !== expected) {
+      return unresolvedResult('reconcile_unresolved');
+    }
     return deepFreeze({
       v: RECONCILE_VERSION,
       status: 'resolved',
@@ -241,7 +205,10 @@ export async function reconcileUnknownAttempt({
   if (!priorReceipt || !priorReceipt.output || !isDigest(priorReceipt.output?.digest)) {
     return unresolvedResult('reconcile_unresolved');
   }
-  if (observation.output.digest === priorReceipt.output.digest) {
+  if (observation.provider.resourceId === priorReceipt.provider?.resourceId &&
+      observation.output.digest === priorReceipt.output.digest &&
+      observation.output.revision === priorReceipt.output.revision) {
+    if (!proof) return inconclusiveResult('attempt_settlement_unconfirmed');
     return deepFreeze({
       v: RECONCILE_VERSION,
       status: 'resolved',

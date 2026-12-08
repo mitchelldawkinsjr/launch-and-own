@@ -425,7 +425,9 @@ export function assertAdapterContext(context, { manifest, adapter, baseManifest,
 // credentials, a URL or another operation's params. The boundary re-validates
 // the params, the identity and the manifest before every call, and sanitizes
 // what comes back before any caller can persist it.
-export async function invokeAdapter(adapter, { method, context, manifest, baseManifest, approval } = {}) {
+export async function invokeAdapter(adapter, {
+  method, context, manifest, baseManifest, approval, attemptId, targetProvider
+} = {}) {
   validateAdapter(adapter);
   if (!ADAPTER_METHODS.includes(method)) fail('invalid_adapter_method', 'Unknown adapter method');
   assertAdapterContext(context, { manifest, adapter, baseManifest, approval });
@@ -440,7 +442,26 @@ export async function invokeAdapter(adapter, { method, context, manifest, baseMa
   if (method === 'apply' && operation.effect === 'delete') {
     fail('invalid_adapter_method', 'apply() is not valid for a delete operation');
   }
-  const result = await fn(deepFreeze(context));
+  const metadata = {};
+  if (attemptId !== undefined) {
+    if (!['apply', 'remove'].includes(method) ||
+        typeof attemptId !== 'string' || !/^[a-z0-9-]{8,64}$/.test(attemptId)) {
+      fail('invalid_adapter_context', 'Only a write may carry an attempt identifier');
+    }
+    metadata.attemptId = attemptId;
+  }
+  if (targetProvider !== undefined) {
+    if (operation.effect !== 'delete' || !['remove', 'observe'].includes(method) ||
+        !exactKeys(targetProvider, PROVIDER_KEYS) || targetProvider.provider !== adapter.provider ||
+        targetProvider.resourceName !== context.identity.providerName ||
+        typeof targetProvider.resourceId !== 'string' || !PROVIDER_RESOURCE_ID.test(targetProvider.resourceId)) {
+      fail('invalid_adapter_context', 'The deletion target must match the approved provider identity');
+    }
+    metadata.targetResourceId = targetProvider.resourceId;
+  }
+  const result = Object.keys(metadata).length
+    ? await fn(deepFreeze(context), deepFreeze(metadata))
+    : await fn(deepFreeze(context));
   return validateAdapterResult(result, {
     method,
     effect: operation.effect,
