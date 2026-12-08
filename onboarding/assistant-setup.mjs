@@ -14,7 +14,7 @@ import {
 } from './assistant-bootstrap.mjs';
 
 import { discoverAssistantAccess } from './assistant-access-discovery.mjs';
-import { automaticAccessScopes, automaticAccessEnabled, hasAutomaticAccessGrant, createAutomaticAccessFlow } from './assistant-access-automation.mjs';
+import { automaticAccessScopes, automaticAccessEnabled, hasAutomaticAccessGrant, createAutomaticAccessFlow, createAccessAutomationStore } from './assistant-access-automation.mjs';
 
 const SHA = /^[a-f0-9]{40}$/i;
 const manifestPilot = env => env.OPTION_ASSISTANT_MANIFEST_HANDOFF_ENABLED === 'true';
@@ -471,6 +471,10 @@ export function createAssistantSetupRoutes({
       return redirect('/assistant-setup?id='+encodeURIComponent(loaded.job.id));
     }
     if(form.has('automatic_action'))return fail('Automatic Access setup is not available.',403);
+    // An automated run must never downgrade to unverified clipboard input.
+    // Only query this ledger for real persisted bootstrap records.
+    if(state.jobId && state.runId && await createAccessAutomationStore(env,current,state).read())
+      return fail('This assistant uses verified Access setup. Reconcile the existing run before changing identity.',409);
     const teamDomain = String(form.get('team_domain') || '').trim();
     const aud = String(form.get('aud') || '').trim();
     const ownerSub = String(form.get('owner_sub') || '').trim();

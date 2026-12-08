@@ -42,9 +42,9 @@ test('automatic Access scopes are opt-in and require explicit expiring provider 
 
 test('durable ledger rejects wrong owner/run, duplicate approval and stale authorization epoch',async()=>{
   const sql=new DatabaseSync(':memory:');
-  sql.exec('CREATE TABLE onboarding_sessions(id_hash TEXT PRIMARY KEY,github_user_id INTEGER,cloudflare_account_id TEXT,authorization_epoch INTEGER,cloudflare_token_expires_at INTEGER,expires_at INTEGER); CREATE TABLE onboarding_assistant_bootstrap(job_id TEXT PRIMARY KEY,github_user_id INTEGER,cloudflare_account_id TEXT,run_id TEXT,step TEXT)');
+  sql.exec('CREATE TABLE onboarding_sessions(id_hash TEXT PRIMARY KEY,github_user_id INTEGER,cloudflare_account_id TEXT,authorization_epoch INTEGER,cloudflare_token_expires_at INTEGER,expires_at INTEGER,cloudflare_assistant_grant INTEGER); CREATE TABLE onboarding_assistant_bootstrap(job_id TEXT PRIMARY KEY,github_user_id INTEGER,cloudflare_account_id TEXT,run_id TEXT,step TEXT)');
   sql.exec(readFileSync(new URL('./migrations/0017_assistant_access_automation.sql',import.meta.url),'utf8'));
-  sql.prepare('INSERT INTO onboarding_sessions VALUES (?,?,?,?,?,?,?)').run(current.hash,1,account,4,now+600,now+600,now+600);
+  sql.prepare('INSERT INTO onboarding_sessions VALUES (?,?,?,?,?,?,?,?)').run(current.hash,1,account,4,now+600,now+600,1,now+600);
   sql.prepare('INSERT INTO onboarding_assistant_bootstrap VALUES (?,?,?,?,?)').run(id,1,account,state.runId,'access');
   const e={DB:{prepare:q=>({bind:(...p)=>({first:async()=>sql.prepare(q).get(...p)||null,run:async()=>({meta:{changes:Number(sql.prepare(q).run(...p).changes)}})})})}};
   const digest='f'.repeat(64), ledger=createAccessAutomationStore(e,current,state);

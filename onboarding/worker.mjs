@@ -251,7 +251,8 @@ async function cloudflareCallback(request,env,current){
   const automatic=purpose==='assistant'&&automaticAccessEnabled(env);
   const accessUntil=automatic?automaticAccessGrantUntil(env,token,now()):0;
   // Never retain an elevated refresh credential for automatic Access setup.
-  const grant=automatic?{...token,refresh_token:undefined,refresh_token_expires_in:undefined,refresh_expires_in:undefined}:token;
+  if(automatic&&!accessUntil)return fail('Cloudflare did not grant the required short-lived Access permissions. Reconnect when provider configuration is verified.',403);
+  const grant=automatic?{...token,expires_in:Math.min(token.expires_in,900),refresh_token:undefined,refresh_token_expires_in:undefined,refresh_expires_in:undefined}:token;
   const encrypted=await encryptGrant({grant,provider:'cloudflare',sessionHash:current.hash,encryptionKey:env.TOKEN_ENCRYPTION_KEY});
   const formsGrant=purpose==='forms'&&formsScopesGranted(env,token.scope)?1:0;
   const assistantGrant=purpose==='assistant'&&assistantScopesGranted(env,token.scope)?1:0;
