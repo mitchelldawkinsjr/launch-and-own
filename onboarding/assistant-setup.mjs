@@ -26,7 +26,7 @@ export function assistantScopes(env) {
   // Read-only Access discovery is incremental and opt-in. Never request
   // Access write scopes for the existing guided/manual installation.
   const discovery = env.OPTION_ASSISTANT_ACCESS_DISCOVERY_ENABLED === 'true'
-    ? ['access-org.read', 'access-app.read'] : [];
+    ? ['access-org.read', 'access.read'] : [];
   return [...new Set([...base, ...discovery])];
 }
 
