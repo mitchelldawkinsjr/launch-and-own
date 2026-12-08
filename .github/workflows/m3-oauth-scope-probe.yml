@@ -1,0 +1,37 @@
+name: M3 OAuth client scope probe
+on:
+  push:
+    branches: [diagnose/m3-oauth-scope-registration]
+    paths: [.github/workflows/m3-oauth-scope-probe.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 75c7a19fb44d675e0fd963d8f5b0cc4577f5e705
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: Probe authorize endpoint only, no login or token exchange
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          import {beginCloudflareOAuth} from './pipeline/cloudflare-oauth.mjs';
+          const {vars}=JSON.parse(readFileSync('onboarding/wrangler.jsonc','utf8'));
+          const base=[...new Set((vars.CF_SCOPES+' '+vars.CF_ASSISTANT_SCOPES).split(/\s+/))];
+          const probes=[[],['access-org.read'],['access-app.read'],['access.read'],['access-acct.read'],['access-org.read','access.read'],['access-org.read','access-app.read']];
+          for(const extra of probes){
+            const {authorizationUrl}=beginCloudflareOAuth({clientId:vars.CF_CLIENT_ID,redirectUri:vars.ONBOARDING_ORIGIN+'/oauth/cloudflare/callback',scopes:[...new Set([...base,...extra])]});
+            const r=await fetch(authorizationUrl,{redirect:'manual',signal:AbortSignal.timeout(12000)});
+            let dest=null;try{dest=new URL(r.headers.get('location')||'',authorizationUrl)}catch{}
+            const err=dest?.searchParams.get('error');
+            const desc=dest?.searchParams.get('error_description')||'';
+            const rejected=desc.match(/scope '([a-z0-9.-]+)'/)?.[1]||null;
+            console.log('M3_SCOPE_PROBE '+JSON.stringify({extra,status:r.status,error:err,rejected,redirectHost:dest?.host,redirectPath:dest?.pathname,classification:err?'rejected':r.status>=300&&r.status<400&&dest?.host==='dash.cloudflare.com'?'login_redirect':'inconclusive'}));
+          }
+          NODE
