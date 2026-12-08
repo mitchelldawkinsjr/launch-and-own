@@ -1,0 +1,55 @@
+name: M3 corrected OAuth scope release build
+on:
+  push:
+    branches: [release/m3-oauth-scope-fix]
+    paths: [.github/workflows/m3-oauth-scope-fix.yml]
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 84bf162a0df7bbca2c9bfb14c96663539ed14460
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: Validate pinned guided pilot
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          const c=JSON.parse(readFileSync('onboarding/wrangler.jsonc','utf8'));
+          if(c.name!=='launch-and-own-onboarding-beta'||c.vars.OPTION_ASSISTANT_MANIFEST_HANDOFF_ENABLED!=='true'||c.vars.OPTION_ASSISTANT_ACCESS_DISCOVERY_ENABLED!=='true')throw Error('Unexpected release target or disabled pilot');
+          NODE
+          npm test
+          npm run qa:distribution
+          npm run preflight:onboarding
+      - name: Build exact onboarding Worker
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          npm install --no-save --package-lock=false wrangler@4.168.0
+          ./node_modules/.bin/wrangler deploy --dry-run --config onboarding/wrangler.jsonc --outdir /tmp/m3-baseline
+      - name: Emit verified build bytes for connector fallback
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFileSync,readdirSync,existsSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          import {gzipSync} from 'node:zlib';
+          const dir='/tmp/m3-baseline';
+          if(!existsSync(dir))throw Error('missing build');
+          const names=readdirSync(dir).filter(x=>x.endsWith('.js')||x.endsWith('.mjs'));
+          if(names.length!==1)throw Error('Unexpected module count: '+names.length);
+          const file=readFileSync(dir+'/'+names[0]);
+          const hash=createHash('sha256').update(file).digest('hex');
+          const encoded=gzipSync(file).toString('base64');
+          console.log('M3_SOURCE_SHA 84bf162a0df7bbca2c9bfb14c96663539ed14460');
+          console.log('M3_MODULE '+names[0]);
+          console.log('M3_CODE_SHA256 '+hash);
+          console.log('M3_CODE_BYTES '+file.length);
+          for(let i=0;i<encoded.length;i+=2048)console.log('M3_CHUNK '+String(i/2048).padStart(5,'0')+' '+encoded.slice(i,i+2048));
+          console.log('M3_CHUNKS '+Math.ceil(encoded.length/2048));
+          NODE
