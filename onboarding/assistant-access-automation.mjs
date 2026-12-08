@@ -45,8 +45,8 @@ export function createAccessAutomationStore(env, current, state) {
       const r = await env.DB.prepare(
         "INSERT INTO onboarding_assistant_access_automation (job_id,github_user_id,cloudflare_account_id,run_id,digest,status,updated_at) " +
         "SELECT job_id,github_user_id,cloudflare_account_id,run_id,?,'creating',? FROM onboarding_assistant_bootstrap WHERE "+
-        where+" AND step='access' AND EXISTS (SELECT 1 FROM onboarding_sessions WHERE id_hash=? AND github_user_id=? AND cloudflare_account_id=? AND authorization_epoch=? AND cloudflare_assistant_access_until>? AND cloudflare_token_expires_at>?) ON CONFLICT(job_id) DO NOTHING"
-      ).bind(digest,clock(),...args,current.hash,current.github_user_id,current.cloudflare_account_id,current.authorization_epoch,clock()+90,clock()+90).run();
+        where+" AND step='access' AND EXISTS (SELECT 1 FROM onboarding_sessions WHERE id_hash=? AND github_user_id=? AND cloudflare_account_id=? AND authorization_epoch=? AND cloudflare_assistant_access_until>? AND cloudflare_token_expires_at>? AND expires_at>?) ON CONFLICT(job_id) DO NOTHING"
+      ).bind(digest,clock(),...args,current.hash,current.github_user_id,current.cloudflare_account_id,current.authorization_epoch,clock()+90,clock()+90,clock()).run();
       return r?.meta?.changes === 1;
     },
     async receipt(digest, {appId,status,teamDomain,aud}) {
@@ -65,8 +65,11 @@ export function createAccessAutomationStore(env, current, state) {
         'identity_pending:identity_finalizing','identity_finalizing:complete','identity_finalizing:needs_reconciliation']);
       if(!allowed.has(from+':'+to)) return false;
       if(to==='identity_preparing'&&(!HEX.test(challenge||'')||!Number.isSafeInteger(expiresAt)))return false;
-      const r=await env.DB.prepare("UPDATE onboarding_assistant_access_automation SET status=?,challenge=COALESCE(?,challenge),expires_at=COALESCE(?,expires_at),updated_at=? WHERE "+where+" AND status=?")
-        .bind(to,challenge,expiresAt,clock(),...args,from).run();
+      const needsGrant=['identity_preparing','identity_finalizing'].includes(to);
+      const fence=needsGrant?" AND EXISTS (SELECT 1 FROM onboarding_sessions WHERE id_hash=? AND github_user_id=? AND cloudflare_account_id=? AND authorization_epoch=? AND cloudflare_assistant_access_until>? AND cloudflare_token_expires_at>? AND expires_at>?)":"";
+      const grantArgs=needsGrant?[current.hash,current.github_user_id,current.cloudflare_account_id,current.authorization_epoch,clock()+90,clock()+90,clock()]:[];
+      const r=await env.DB.prepare("UPDATE onboarding_assistant_access_automation SET status=?,challenge=COALESCE(?,challenge),expires_at=COALESCE(?,expires_at),updated_at=? WHERE "+where+" AND status=?"+fence)
+        .bind(to,challenge,expiresAt,clock(),...args,from,...grantArgs).run();
       return r?.meta?.changes===1;
     }
   };
@@ -163,8 +166,9 @@ export function createAutomaticAccessFlow({
       const ledger=makeLedger(env,current,state);
       const row=await ledger.read();
       if(!row||row.status!=='identity_pending'||row.expires_at<=clock())return 'identity_expired';
-      if(!await reverify({job,current,state,token,row}))return 'needs_reconciliation';
-      const sub=await readProof({state,job,cloudflareToken:token,challenge:row.challenge,expiresAt:row.expires_at,fetchFn});
+      const email=await reverify({job,current,state,token,row});
+      if(!email)return 'needs_reconciliation';
+      const sub=await readProof({state,job,cloudflareToken:token,challenge:row.challenge,expiresAt:row.expires_at,ownerEmail:email,teamDomain:row.team_domain,aud:row.aud,fetchFn});
       if(!sub)return 'identity_pending';
       if(!await ledger.transition('identity_pending','identity_finalizing'))return 'approval_required';
       try{
