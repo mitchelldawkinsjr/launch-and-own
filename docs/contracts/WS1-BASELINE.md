@@ -522,6 +522,29 @@ customer-visible behavior.
 **The release matrix, not the repo config, is the availability truth.** Domain must confirm the
 deployed vars before any status claim or rollout.
 
+#### Post-baseline configuration drift update 1 — recorded 2026-12-08
+
+The table above records the configuration observed at the measured baseline
+(`260fba5a040bd6b7e2c68e13c3e65cb2e553d71a`, 2026-12-07). Neither gate below existed at that
+revision, so they are not baseline observations. They are recorded here against a later
+configuration snapshot: M3 committed both in
+[#257](https://github.com/mitchelldawkinsjr/launch-and-own/pull/257)
+(`68a8a0b1b43d3ae7961d3d7a80c7498096716e44`, `false`) and enabled both in
+[#260](https://github.com/mitchelldawkinsjr/launch-and-own/pull/260)
+(`75c7a19fb44d675e0fd963d8f5b0cc4577f5e705`, `true`); both read `true` in
+`onboarding/wrangler.jsonc` at `dcb8619` on main, 2026-12-08.
+
+| Var | Committed | Documented expectation | Risk |
+| --- | --- | --- | --- |
+| `OPTION_ASSISTANT_MANIFEST_HANDOFF_ENABLED` | `true` | Default off; guided handoff requires the reviewed bundle, exact receipts and verified repository identity | Enables the assistant manifest handoff pilot surface |
+| `OPTION_ASSISTANT_ACCESS_DISCOVERY_ENABLED` | `true` | Default off; enable only after Domain confirms account-scoped read grant eligibility | Lets assistant setup request `access-org.read`/`access.read` discovery scopes |
+
+**Status:** both gates are now in `CONFIG_OBSERVATIONS` via the authorized WS1 inventory
+update [#266](https://github.com/mitchelldawkinsjr/launch-and-own/pull/266)
+(`070be15`, merged as `92dae65`). The drift check stays enabled in `npm test` and passes
+against current main. Docs that still say the gates default off are recorded as documentation
+drift below.
+
 ### 11.2 Documentation drift
 
 | Claim | Reality | Impact |
@@ -530,6 +553,8 @@ deployed vars before any status claim or rollout.
 | `docs/CUSTOMER_FORM_WORKER.md`: "an operator grant (unchanged)" | `owner-option-activation.mjs` mints `owner-self:<approvalId>` when flags are on | Operators may wait for a grant that the owner path replaces |
 | `docs/APPROVED_EXTENSION_CONSUMER.md`: "flags are intentionally absent from the checked-in Wrangler configuration" | `onboarding/wrangler.jsonc` commits `OPTION_EXECUTION_ENABLED` and every per-kind gate as `true` | The execution endpoint the consumer contract gates is code-enabled from the committed config |
 | `docs/POST_LAUNCH_ANALYTICS.md`: "readyForProviderWrite: false" | `owner-option-activation.mjs` includes analytics in owner-self execution and writes Pages analytics | Docs understate the owner write path |
+| `docs/design/personal-assistant/m3-hosted-handoff.md`: "`OPTION_ASSISTANT_MANIFEST_HANDOFF_ENABLED` defaults off" | `onboarding/wrangler.jsonc` commits the gate as `true` (enabled by #260) | Release notes understate the committed pilot surface |
+| `docs/design/personal-assistant/m3-hosted-handoff.md`: "`OPTION_ASSISTANT_ACCESS_DISCOVERY_ENABLED` defaults off" | `onboarding/wrangler.jsonc` commits the gate as `true` (enabled by #260) | Release notes understate Access discovery scope requests |
 
 The verification test fails if a cited claim disappears, so these records cannot silently go stale.
 
