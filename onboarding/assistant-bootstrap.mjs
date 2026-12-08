@@ -431,16 +431,16 @@ export async function prepareAssistantOwnerChallenge({state,job,cloudflareToken,
     Object.entries(expected).map(([name,text])=>({type:'plain_text',name,text})),state.d1Id,{privateSetup:true});
   await assertAccessBindings(fetchFn,cloudflareToken,root,state.workerName,expected);
 }
-export async function readAssistantOwnerChallenge({state,job,cloudflareToken,challenge,expiresAt,fetchFn=fetch}) {
+export async function readAssistantOwnerChallenge({state,job,cloudflareToken,challenge,expiresAt,ownerEmail,teamDomain,aud,fetchFn=fetch}) {
   if(!/^[a-f0-9]{64}$/.test(challenge)||!Number.isSafeInteger(expiresAt)||
     expiresAt<=Math.floor(Date.now()/1000))return null;
   const {root,plain}=await assertAutomaticAccessTarget({state,job,cloudflareToken,fetchFn});
-  if(plain.SETUP_OWNER_CHALLENGE!==challenge)return null;
+  if(plain.SETUP_OWNER_CHALLENGE!==challenge||plain.SETUP_OWNER_EMAIL!==ownerEmail||plain.ACCESS_TEAM_DOMAIN!==teamDomain||plain.ACCESS_AUD!==aud)return null;
   const out=await cfJson(fetchFn,cloudflareToken,'POST',root+'/d1/database/'+state.d1Id+'/query',{
     sql:'SELECT owner_sub,expires_at FROM assistant_owner_challenge WHERE challenge=?',params:[challenge]});
   const result=out?.result?.[0];
   const row=result?.results?.[0];
-  if(result?.success!==true||result.results.length!==1||row.expires_at!==expiresAt||
+  if(result?.success!==true||!Array.isArray(result.results)||result.results.length!==1||row.expires_at!==expiresAt||
     typeof row.owner_sub!=='string'||!/^[-a-zA-Z0-9_]{1,80}$/.test(row.owner_sub))return null;
   return row.owner_sub;
 }
