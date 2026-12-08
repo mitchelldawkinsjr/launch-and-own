@@ -34,10 +34,11 @@ const PROVIDER_KEYS = Object.freeze(['provider', 'resourceId', 'resourceName']);
 const OUTPUT_KEYS = Object.freeze(['digest', 'revision']);
 const ERROR_KEYS = Object.freeze(['code', 'retryable']);
 const OBSERVATION_STATES = Object.freeze(['satisfied', 'missing', 'unknown', 'manual']);
-// Accepts every character a catalogue name template can generate — including
-// the `@` of an email-routing rule — and nothing else. URLs are refused
-// separately by the credential scan before this class is reached.
-const OPAQUE = /^[A-Za-z0-9._:/#@-]{1,200}$/;
+// Provider resourceId stays independently bounded. resourceName accepts the
+// full catalogue name-template range (up to 255, including `@` in email rules).
+// URLs are refused separately by the credential scan before these classes run.
+const PROVIDER_RESOURCE_ID = /^[A-Za-z0-9._:/#@-]{1,200}$/;
+const PROVIDER_RESOURCE_NAME = /^[A-Za-z0-9._:/#@-]{1,255}$/;
 const ERROR_CODE = /^[a-z][a-z0-9_:-]{2,80}$/;
 const REVISION = /^[A-Za-z0-9._:-]{1,128}$/;
 const PROVIDERS = Object.freeze(['github', 'cloudflare']);
@@ -143,10 +144,10 @@ function assertProviderIdentity(provider, { effect, outcome, adapter, identity }
   if (!PROVIDERS.includes(provider.provider)) {
     fail('invalid_adapter_result', 'Adapter result provider is unknown');
   }
-  if (typeof provider.resourceId !== 'string' || !OPAQUE.test(provider.resourceId)) {
+  if (typeof provider.resourceId !== 'string' || !PROVIDER_RESOURCE_ID.test(provider.resourceId)) {
     fail('invalid_adapter_result', 'Adapter result provider resourceId is invalid');
   }
-  if (typeof provider.resourceName !== 'string' || !OPAQUE.test(provider.resourceName)) {
+  if (typeof provider.resourceName !== 'string' || !PROVIDER_RESOURCE_NAME.test(provider.resourceName)) {
     fail('invalid_adapter_result', 'Adapter result provider resourceName is invalid');
   }
   if (adapter && provider.provider !== adapter.provider) {

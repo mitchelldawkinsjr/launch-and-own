@@ -33,10 +33,11 @@ const ERROR_KEYS = Object.freeze(['code', 'retryable']);
 const RECONCILE_KEYS = Object.freeze(['reason', 'required']);
 const RECEIPT_ID = /^[a-z0-9-]{8,64}$/;
 const APPROVAL_ID = /^[a-f0-9]{32}$/;
-// Accepts every character a catalogue name template can generate — including
-// the `@` of an email-routing rule — and nothing else. URLs are refused
-// separately by the credential scan before this class is reached.
-const OPAQUE = /^[A-Za-z0-9._:/#@-]{1,200}$/;
+// Provider resourceId stays independently bounded. resourceName accepts the
+// full catalogue name-template range (up to 255, including `@` in email rules).
+// URLs are refused separately by the credential scan before these classes run.
+const PROVIDER_RESOURCE_ID = /^[A-Za-z0-9._:/#@-]{1,200}$/;
+const PROVIDER_RESOURCE_NAME = /^[A-Za-z0-9._:/#@-]{1,255}$/;
 const REVISION = /^[A-Za-z0-9._:-]{1,128}$/;
 
 function artifactDigestOf(manifest) {
@@ -174,11 +175,11 @@ export function validateReceipt(receipt, { manifest, baseManifest } = {}) {
     fail('invalid_receipt', 'provider.resourceId is invalid');
   }
   if (receipt.provider && (typeof receipt.provider.resourceId !== 'string' ||
-      !OPAQUE.test(receipt.provider.resourceId))) {
+      !PROVIDER_RESOURCE_ID.test(receipt.provider.resourceId))) {
     fail('invalid_receipt', 'provider.resourceId contains unsafe characters');
   }
   if (receipt.provider && (typeof receipt.provider.resourceName !== 'string' ||
-      !OPAQUE.test(receipt.provider.resourceName))) {
+      !PROVIDER_RESOURCE_NAME.test(receipt.provider.resourceName))) {
     fail('invalid_receipt', 'provider.resourceName contains unsafe characters');
   }
 
@@ -189,6 +190,12 @@ export function validateReceipt(receipt, { manifest, baseManifest } = {}) {
     const descriptor = service.resources.find(resource => resource.key === receipt.resourceKey);
     if (!descriptor) fail('unknown_receipt_resource', 'Receipt names an unknown resource');
     const entry = manifest.resources.find(resource => resource.key === receipt.resourceKey);
+    // Reject before comparing operation IDs: an optional resource left out of
+    // the manifest makes expectedOperation null, and a null operationId would
+    // otherwise look like a match and be dropped from the chain without error.
+    if (!entry) {
+      fail('unknown_receipt_resource', 'Receipt names a resource absent from the manifest');
+    }
     const operation = expectedOperation(manifest, descriptor, entry);
     if (receipt.operationId !== operation) {
       fail('receipt_operation_mismatch', 'Receipt operation does not match the approved operation');

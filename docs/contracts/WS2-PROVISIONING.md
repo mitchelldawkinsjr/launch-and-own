@@ -286,8 +286,9 @@ result before returning it:
   must also match that resource's entry inside `approval.scope`.
 - Applied/reused/failed/unknown for a write; deleted/retained additionally for a delete.
 - A provider identity is `{provider, resourceId, resourceName}` only — no token, URL or header.
-  `resourceName` accepts exactly the characters a catalogue name template can generate (an
-  email-routing rule name contains `@`); the deterministic-name binding itself never relaxes.
+  `resourceName` accepts the full catalogue name-template range (up to 255 characters, including
+  `@` in an email-routing rule); `resourceId` stays independently bounded. The deterministic-name
+  binding itself never relaxes.
 - `preflight` returns exactly `{ok, observations: [{code, state}]}`; `observe` returns exactly
   `{found, provider, output, error}`. Each value is type-, enum- and pattern-checked.
 - The result never carries secret material; receipts reject credential-shaped keys and URLs.

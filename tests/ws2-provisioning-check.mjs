@@ -1937,7 +1937,9 @@ test('a receipt may not name a resource the manifest does not carry', () => {
     manifest: bare, approval, receipts: outside, now: NOW + 100
   });
   assert.equal(chain.ok, false);
-  assert.ok(chain.codes.some(item => item.code === 'receipt_operation_mismatch'));
+  // Rejected before operation comparison so a null/mismatched operationId
+  // cannot disguise an out-of-manifest resource as a soft mismatch.
+  assert.ok(chain.codes.some(item => item.code === 'unknown_receipt_resource'));
 });
 
 test('a history link that matches no preceding approval is refused', () => {
@@ -2103,6 +2105,93 @@ test('catalogue names with an @ survive the adapter and receipt boundaries', () 
   assert.equal(chain.complete, true);
   assert.equal(chain.resources.email_rule.state, 'applied');
   assert.equal(chain.resources.email_rule.providerName, 'contact@willow.example');
+});
+
+test('catalogue email-rule names up to 254 characters survive adapter and receipt boundaries', () => {
+  // contact@ (8) + 246-char hostname = 254, the email-rule template max.
+  const longHost = ['a'.repeat(63), 'b'.repeat(63), 'c'.repeat(63), 'd'.repeat(50), 'com'].join('.');
+  assert.equal(longHost.length, 246);
+  const longName = 'contact@' + longHost;
+  assert.equal(longName.length, 254);
+
+  const manifest = makeManifest('email_routing', {
+    resources: {
+      email_rule: {
+        hostname: longHost,
+        alias: 'contact',
+        destination: 'owner@willow.example'
+      }
+    }
+  });
+  const { approval } = approvalFor(manifest, { id: 'a' });
+  const descriptor = resourceOf('email_routing', 'email_rule');
+  const entry = manifest.resources.find(resource => resource.key === 'email_rule');
+  const identity = ws2.resourceIdentity({
+    fence: manifest.fence, serviceId: 'email_routing', descriptor, params: entry.params
+  });
+  assert.equal(identity.providerName, longName);
+
+  const result = {
+    outcome: 'applied',
+    provider: { provider: 'cloudflare', resourceId: 'rule-long', resourceName: identity.providerName },
+    output: { digest: 'd'.repeat(64), revision: 'rev-1' },
+    error: null
+  };
+  const cloudflare = ws2.createInertAdapter('cloudflare');
+  const validated = ws2.validateAdapterResult(result, {
+    method: 'apply', effect: 'create', adapter: cloudflare, identity
+  });
+  assert.equal(validated.provider.resourceName, longName);
+
+  const receipts = appliedReceipts({ manifest, approval });
+  assert.equal(receipts[0].provider.resourceName.length, 254);
+  const chain = ws2.verifyReceiptChain({ manifest, approval, receipts, now: NOW + 100 });
+  assert.equal(chain.ok, true);
+  assert.equal(chain.complete, true);
+  assert.equal(chain.resources.email_rule.providerName, longName);
+});
+
+test('a receipt for an optional resource absent from the manifest is rejected', () => {
+  const manifest = makeManifest('zip_launch', {
+    resources: {
+      repository: RESOURCE_PARAMS.zip_launch.repository,
+      files: RESOURCE_PARAMS.zip_launch.files,
+      pages_project: RESOURCE_PARAMS.zip_launch.pages_project
+    }
+  });
+  assert.equal(manifest.resources.some(resource => resource.key === 'analytics_site'), false);
+  const { approval } = approvalFor(manifest, { id: 'a' });
+
+  // operationId null used to match expectedOperation(null) for an absent
+  // optional resource, so the receipt slipped through without invalidating
+  // the chain.
+  const stray = {
+    v: 1,
+    kind: 'launch-and-own-provisioning-receipt',
+    receiptId: 'receipt-absent',
+    approvalId: approval.approvalId,
+    approvalDigest: approval.approvalDigest,
+    fence: manifest.fence,
+    service: manifest.service,
+    resourceKey: 'analytics_site',
+    operationId: null,
+    attempt: 1,
+    identityDigest: 'a'.repeat(64),
+    idempotencyKey: 'b'.repeat(64),
+    provider: null,
+    outcome: 'unknown',
+    output: null,
+    error: null,
+    reconcile: { required: true, reason: 'timeout before response' },
+    startedAt: NOW + 10,
+    finishedAt: NOW + 20
+  };
+  throwsCode(() => ws2.validateReceipt(stray, { manifest }), 'unknown_receipt_resource');
+
+  const receipts = [...appliedReceipts({ manifest, approval }), stray];
+  const chain = ws2.verifyReceiptChain({ manifest, approval, receipts, now: NOW + 100 });
+  assert.equal(chain.ok, false);
+  assert.ok(chain.codes.some(item => item.code === 'unknown_receipt_resource'));
 });
 
 // ---------------------------------------------------------------------------
