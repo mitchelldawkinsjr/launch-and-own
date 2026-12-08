@@ -219,6 +219,38 @@ async function ghJson(fetchFn, token, method, url, body) {
   return data;
 }
 
+// workers.dev routes can take time to become reachable after enabling them.
+// Probe only the approved origin; never follow redirects or attach provider credentials.
+export async function verifyAssistantHealth(origin, {
+  fetchFn = fetch, sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+} = {}) {
+  const delays = [0, 250, 1000, 2000, 4000];
+  let reason = 'network';
+  for (const delay of delays) {
+    if (delay) await sleep(delay);
+    let response;
+    try {
+      response = await fetchFn(origin + '/healthz', {
+        method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(3000)
+      });
+    } catch {
+      reason = 'network';
+      continue;
+    }
+    const status = response.status;
+    // The bootstrap endpoint returns exactly "ok"; discard the unused response.
+    if (status === 200) {
+      const body = await response.text().catch(() => null);
+      if (body === 'ok') return;
+      throw Error('assistant_healthz_failed:unexpected_body');
+    }
+    if (response.body) await response.body.cancel().catch(() => {});
+    reason = 'http_' + status;
+    if (status !== 404 && status !== 429 && !(status >= 500 && status <= 599)) break;
+  }
+  throw Error('assistant_healthz_failed:' + reason);
+}
+
 /** Create private assistant repo + D1 + Worker + KEK. Returns non-secret IDs only. */
 export async function createAssistantResources({
   siteSlug, ownerLogin, websiteRepo, upstreamSha, accountId,
@@ -307,8 +339,7 @@ export async function createAssistantResources({
     { enabled: true, previews_enabled: false });
   if (subdomain?.result?.enabled !== true) throw Error('assistant_worker_address_unverified');
 
-  const health = await fetchFn(origin + '/healthz', { redirect: 'manual' });
-  if (health.status !== 200) throw Error('assistant_healthz_failed');
+  await verifyAssistantHealth(origin, { fetchFn });
 
   return {
     assistantRepo: fullRepo,
