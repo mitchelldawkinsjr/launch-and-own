@@ -47,6 +47,8 @@ export {
 export {
   IDENTITY_VERSION,
   NAME_TEMPLATES,
+  PROVIDER_RESOURCE_ID,
+  PROVIDER_RESOURCE_NAME,
   assertIdentityStable,
   fenceDigest,
   identityScope,

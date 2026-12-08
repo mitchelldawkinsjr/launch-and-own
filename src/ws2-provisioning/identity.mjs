@@ -17,6 +17,14 @@ import { PARAM_PATTERNS } from './operations.mjs';
 
 export const IDENTITY_VERSION = 1;
 
+// Shared adapter/receipt boundary for provider-returned ids and names. One
+// definition so both boundaries cannot drift. resourceId stays independently
+// capped; resourceName covers the full catalogue name-template range (up to
+// 255, including `@` in email rules). URL-shaped values are still refused by
+// the credential scan.
+export const PROVIDER_RESOURCE_ID = /^[A-Za-z0-9._:/#@-]{1,200}$/;
+export const PROVIDER_RESOURCE_NAME = /^[A-Za-z0-9._:/#@-]{1,255}$/;
+
 const LOGIN = /^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i;
 const ACCOUNT = /^[a-f0-9]{32}$/;
 const OPAQUE = /^[a-z0-9_-]{1,128}$/i;

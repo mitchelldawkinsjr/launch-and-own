@@ -16,7 +16,10 @@ import { OPERATION_IDS, OPERATIONS, getOperation } from './operations.mjs';
 import { assertOperationParams } from './operations.mjs';
 import { validateManifest, assertNoCredentialMaterial } from './manifest.mjs';
 import { getService } from './services.mjs';
-import { isIdentity, resourceIdentity, sameFence } from './identity.mjs';
+import {
+  isIdentity, resourceIdentity, sameFence,
+  PROVIDER_RESOURCE_ID, PROVIDER_RESOURCE_NAME
+} from './identity.mjs';
 
 export const ADAPTER_VERSION = 1;
 export const ADAPTER_METHODS = Object.freeze(['preflight', 'apply', 'observe', 'remove']);
@@ -34,11 +37,6 @@ const PROVIDER_KEYS = Object.freeze(['provider', 'resourceId', 'resourceName']);
 const OUTPUT_KEYS = Object.freeze(['digest', 'revision']);
 const ERROR_KEYS = Object.freeze(['code', 'retryable']);
 const OBSERVATION_STATES = Object.freeze(['satisfied', 'missing', 'unknown', 'manual']);
-// Provider resourceId stays independently bounded. resourceName accepts the
-// full catalogue name-template range (up to 255, including `@` in email rules).
-// URLs are refused separately by the credential scan before these classes run.
-const PROVIDER_RESOURCE_ID = /^[A-Za-z0-9._:/#@-]{1,200}$/;
-const PROVIDER_RESOURCE_NAME = /^[A-Za-z0-9._:/#@-]{1,255}$/;
 const ERROR_CODE = /^[a-z][a-z0-9_:-]{2,80}$/;
 const REVISION = /^[A-Za-z0-9._:-]{1,128}$/;
 const PROVIDERS = Object.freeze(['github', 'cloudflare']);

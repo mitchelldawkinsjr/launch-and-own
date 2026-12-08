@@ -10,7 +10,10 @@
 
 import { digestOf, canonicalJson, isDigest, deepFreeze } from './canonical.mjs';
 import { fail } from './errors.mjs';
-import { validateFence, sameFence, resourceIdentity } from './identity.mjs';
+import {
+  validateFence, sameFence, resourceIdentity,
+  PROVIDER_RESOURCE_ID, PROVIDER_RESOURCE_NAME
+} from './identity.mjs';
 import { validateManifest, assertNoCredentialMaterial } from './manifest.mjs';
 import { getService } from './services.mjs';
 import { getOperation } from './operations.mjs';
@@ -33,11 +36,6 @@ const ERROR_KEYS = Object.freeze(['code', 'retryable']);
 const RECONCILE_KEYS = Object.freeze(['reason', 'required']);
 const RECEIPT_ID = /^[a-z0-9-]{8,64}$/;
 const APPROVAL_ID = /^[a-f0-9]{32}$/;
-// Provider resourceId stays independently bounded. resourceName accepts the
-// full catalogue name-template range (up to 255, including `@` in email rules).
-// URLs are refused separately by the credential scan before these classes run.
-const PROVIDER_RESOURCE_ID = /^[A-Za-z0-9._:/#@-]{1,200}$/;
-const PROVIDER_RESOURCE_NAME = /^[A-Za-z0-9._:/#@-]{1,255}$/;
 const REVISION = /^[A-Za-z0-9._:-]{1,128}$/;
 
 function artifactDigestOf(manifest) {
