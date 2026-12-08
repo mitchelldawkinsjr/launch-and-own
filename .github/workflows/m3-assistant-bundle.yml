@@ -1,0 +1,44 @@
+name: M3 assistant bundle candidate
+on:
+  push:
+    branches: [build/m3-assistant-bundle]
+    paths: [.github/workflows/m3-assistant-bundle.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: f086b7ac969be9f45d30b7f13e01c513e5ac5db5
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: Build pinned source with pinned Wrangler
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          npm install --no-save --package-lock=false wrangler@4.168.0
+          ./node_modules/.bin/wrangler --version
+          node scripts/bundle-assistant-app.mjs
+          node --check onboarding/assistant-app-bundle-source.mjs
+      - name: Verify and emit candidate (source only, no credentials)
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          import {ASSISTANT_APP_WORKER_SOURCE as source} from './onboarding/assistant-app-bundle-source.mjs';
+          if (!source.includes('manifest_context_invalid') || !source.includes('CUSTOMER_MANIFEST_SETUP')) throw Error('manifest route missing');
+          const file=readFileSync('onboarding/assistant-app-bundle-source.mjs');
+          const hash=b=>createHash('sha256').update(b).digest('hex');
+          console.log('M3_SOURCE_SHA f086b7ac969be9f45d30b7f13e01c513e5ac5db5');
+          console.log('M3_BUNDLE_SHA256 '+hash(source));
+          console.log('M3_FILE_SHA256 '+hash(file));
+          const encoded=file.toString('base64');
+          for(let i=0;i<encoded.length;i+=2048)console.log('M3_CHUNK '+String(i/2048).padStart(5,'0')+' '+encoded.slice(i,i+2048));
+          console.log('M3_CHUNKS '+Math.ceil(encoded.length/2048));
+          NODE
