@@ -14,6 +14,9 @@ test('M3 release pins match the generated bundle and explicit authorized pilot r
   assert.ok(ASSISTANT_APP_WORKER_SOURCE.includes('CUSTOMER_MANIFEST_SETUP'));
   assert.equal(vars.OPTION_ASSISTANT_MANIFEST_HANDOFF_ENABLED, 'true');
   assert.equal(vars.OPTION_ASSISTANT_ACCESS_DISCOVERY_ENABLED, 'true');
+  assert.equal(vars.OPTION_ASSISTANT_ACCESS_AUTOMATION_ENABLED, 'true');
+  assert.equal(vars.CF_ASSISTANT_ACCESS_WRITE_SCOPE, 'access.write');
+  assert.equal(vars.CF_ASSISTANT_IDENTITY_READ_SCOPE, 'user-details.read');
 });
 
 test('Access discovery requests only read permissions and only when enabled', () => {
