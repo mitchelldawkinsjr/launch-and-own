@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildCustomerManifest,beginCustomerManifest,exchangeCustomerManifest,unsealCustomerApp,verifyCustomerInstallation,readCustomerManifest,finishCustomerManifest,customerManifestStore,CUSTOMER_MANIFEST_SCHEMA} from './customer-manifest.mjs';
 import { DatabaseSync } from 'node:sqlite';
+import { generateKeyPairSync } from 'node:crypto';
 const target={appName:'site-assistant',ownerLogin:'ada',ownerId:1,repoName:'esp-site',repoId:42,ownerSub:'access-owner',origin:'https://assistant.example.com',upstreamSha:'a'.repeat(40)};
 const kek='k'.repeat(64);
 const app={id:7,slug:'site-assistant',name:target.appName,owner:{id:1,login:'ada'},public:false,permissions:{contents:'write',pull_requests:'write',metadata:'read'},events:[],pem:'-----BEGIN PRIVATE KEY-----\nfixture\n-----END PRIVATE KEY-----',client_secret:'discard-me'};
@@ -77,4 +78,37 @@ test('pinned release mismatch rejects pending callback, installed credential sur
   assert.equal(read.installationId,99);
   assert.equal(read.app.pem,app.pem);
   await assert.rejects(beginCustomerManifest({target:changed,store,now:99999999}),/manifest_already_started/);
+});
+
+
+test('documented conversion response without public field verifies App identity and private visibility',async()=>{
+  const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048,privateKeyEncoding:{type:'pkcs8',format:'pem'},publicKeyEncoding:{type:'spki',format:'pem'}});
+  const {public:ignored,...integration}=app;
+  const converted={...integration,pem:privateKey};
+  const {pem,client_secret,...identity}=converted;
+  for(const outcome of ['private','public','forbidden','wrong-app','explicit-public']){
+    const {store}=fixture();
+    const setup=await beginCustomerManifest({target,store,now:1000});
+    const calls=[];
+    const fetchFn=async(url,init)=>{
+      calls.push({url,method:init.method,authenticated:!!init.headers.authorization});
+      if(url.includes('/conversions'))return Response.json(outcome==='explicit-public'?{...converted,public:true}:converted,{status:201});
+      if(url==='https://api.github.com/app'){
+        assert.match(init.headers.authorization,/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/);
+        return Response.json(outcome==='wrong-app'?{...identity,id:8}:identity);
+      }
+      assert.equal(url,'https://api.github.com/apps/site-assistant');
+      assert.equal(init.headers.authorization,undefined);
+      return new Response(null,{status:outcome==='private'?404:outcome==='public'?200:403});
+    };
+    const args={target,store,state:setup.state,code:'validcode',kek,fetchFn,now:1001};
+    if(outcome==='private'){
+      assert.equal((await exchangeCustomerManifest(args)).appId,7);
+      assert.equal((await readCustomerManifest({target,store,kek})).status,'created');
+      assert.deepEqual(calls.map(c=>c.authenticated),[false,true,false]);
+    }else{
+      await assert.rejects(exchangeCustomerManifest(args),/manifest_exchange_needs_reconciliation/);
+      assert.equal((await readCustomerManifest({target,store,kek})).status,'claimed');
+    }
+  }
 });
