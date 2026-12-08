@@ -24,11 +24,17 @@ test('Access discovery is bounded GET-only and denies missing grant', async () =
   assert.equal((await discoverAssistantAccess({...target,token:''})).status,'permission_required');
 });
 test('provisioning is a review-only exact worker and owner email plan', () => {
-  const plan = planAssistantAccess({...target,ownerEmail:'owner@example.com',discovery:{status:'no_exact_app',teamDomain:'team.cloudflareaccess.com'}});
+  const plan = planAssistantAccess({...target,ownerEmail:'owner@example.com',discovery:{status:'no_exact_app',teamDomain:'team.cloudflareaccess.com',target:{accountId:target.accountId,workerId:target.workerId,hostname:new URL(target.origin).hostname}}});
   assert.equal(plan.canWrite,false);
   assert.equal(plan.status,'review_required');
   assert.deepEqual(plan.application.destinations,[{type:'worker',worker_id:target.workerId}]);
   assert.deepEqual(plan.policy.include,[{email:{email:'owner@example.com'}}]);
   assert.equal(planAssistantAccess({...target,ownerEmail:'owner@example.com',discovery:{status:'existing_app'}}).status,'manual_review');
   assert.throws(()=>reviewAccessApplications([], {...target,origin:'https://evil.example/'}),/invalid_access_target/);
+});
+
+
+test('discovery from another account or worker cannot be used to plan writes',()=>{
+  const discovery={status:'no_exact_app',teamDomain:'team.cloudflareaccess.com',target:{accountId:target.accountId,workerId:'another-worker',hostname:new URL(target.origin).hostname}};
+  assert.equal(planAssistantAccess({...target,ownerEmail:'owner@example.com',discovery}).status,'manual_review');
 });
