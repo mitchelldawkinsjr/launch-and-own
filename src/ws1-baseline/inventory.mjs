@@ -1366,6 +1366,13 @@ export const CONFIG_OBSERVATIONS = Object.freeze([
     documentedExpectation: 'Default off; enable only after Domain confirms account-scoped read grant eligibility',
     sources: Object.freeze(['docs/design/personal-assistant/m3-hosted-handoff.md']),
     risk: 'A deploy from this config lets assistant setup request access-org.read and access.read discovery scopes.'
+  }),
+  Object.freeze({
+    key: 'OPTION_ASSISTANT_ACCESS_AUTOMATION_ENABLED',
+    observed: 'true',
+    documentedExpectation: 'Access automation runs only with the registered Access write and identity scopes',
+    sources: Object.freeze(['onboarding/assistant-release-config.test.mjs', 'onboarding/wrangler.jsonc']),
+    risk: 'A deploy from this config enables the Access automation path when the account grants the required scopes.'
   })
 ]);
 
