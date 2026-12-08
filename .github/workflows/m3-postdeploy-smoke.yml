@@ -1,0 +1,49 @@
+name: M3 baseline post-deploy smoke
+on:
+  push:
+    branches: [release/m3-deploy-baseline]
+    paths: [.github/workflows/m3-postdeploy-smoke.yml]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 68a8a0b1b43d3ae7961d3d7a80c7498096716e44
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: Check public health and unauthenticated boundaries
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const origin='https://onboard.360web.cloud';
+          const health=await fetch(origin+'/health',{redirect:'error'});
+          assert.equal(health.status,200);
+          const h=await health.json();
+          assert.equal(h.ok,true);assert.equal(h.configured,true);assert.equal(h.launchJobsReady,true);
+          assert.equal(health.headers.get('cache-control'),'no-store');
+          console.log('M3_HEALTH ok configured launchJobsReady');
+          for(const [path,status] of [['/',200],['/privacy',200],['/terms',200],['/no-such-qa-path',404],['/connect/cloudflare',401]]){
+            const r=await fetch(origin+path,{redirect:'error'});assert.equal(r.status,status,path);
+            assert.equal(r.headers.get('x-frame-options'),'DENY',path);
+            assert.equal(r.headers.get('cache-control'),'no-store',path);
+            const csp=r.headers.get('content-security-policy')||'';
+            assert.ok(csp.includes("default-src 'none'")&&csp.includes("frame-ancestors 'none'"),path);
+            console.log('M3_PUBLIC '+path+' '+r.status);
+          }
+          const g=await fetch(origin+'/connect/github',{redirect:'manual'});
+          assert.equal(g.status,303);
+          const u=new URL(g.headers.get('location'));
+          assert.equal(u.origin,'https://github.com');
+          assert.equal(u.pathname,'/login/oauth/authorize');
+          assert.equal(u.searchParams.get('redirect_uri'),origin+'/oauth/github/callback');
+          assert.equal(u.searchParams.get('code_challenge_method'),'S256');
+          console.log('M3_GITHUB redirect verified');
+          NODE
+      - name: Run existing public smoke (separate regression report)
+        run: npm run qa:public-smoke
