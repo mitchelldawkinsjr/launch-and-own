@@ -65,8 +65,9 @@ export const CUSTOMER_MANIFEST_SCHEMA = `CREATE TABLE IF NOT EXISTS assistant_ma
   state_hash TEXT NOT NULL,
   target_hash TEXT NOT NULL,
   expires_at INTEGER NOT NULL,
-  status TEXT NOT NULL CHECK(status IN ('pending','claimed','created')),
-  sealed_json TEXT
+  status TEXT NOT NULL CHECK(status IN ('pending','claimed','created','installed')),
+  sealed_json TEXT,
+  installation_id INTEGER
 );`;
 export function customerManifestStore(db) {
   const changed = r => r?.meta?.changes === 1;
@@ -90,8 +91,37 @@ export function customerManifestStore(db) {
         WHERE id=1 AND target_hash=? AND status='claimed'`)
         .bind(JSON.stringify(sealed),targetHash).run();
       return changed(r);
+    },
+    async read(targetHash) {
+      const row=await db.prepare('SELECT status,sealed_json,installation_id FROM assistant_manifest_setup WHERE id=1 AND target_hash=?')
+        .bind(targetHash).first();
+      return row||null;
+    },
+    async finish({targetHash,installationId}) {
+      if(!validId(installationId)) return false;
+      const r=await db.prepare(`UPDATE assistant_manifest_setup SET status='installed',installation_id=?
+        WHERE id=1 AND target_hash=? AND status='created'`)
+        .bind(installationId,targetHash).run();
+      return changed(r);
     }
   };
+}
+export async function readCustomerManifest({target,store,kek}) {
+  const targetHash=await digest(checkTarget(target));
+  const row=await store.read(targetHash);
+  if(!row) return {status:'not_started'};
+  if(!['created','installed'].includes(row.status)) return {status:row.status};
+  if(typeof row.sealed_json!=='string') throw Error('manifest_credential_unavailable');
+  const app=await unsealCustomerApp(target,kek,JSON.parse(row.sealed_json));
+  return {status:row.status,app,installationId:row.installation_id,targetHash};
+}
+export async function finishCustomerManifest({target,store,kek,fetchFn=fetch,signAppJwt=appJwt}) {
+  const current=await readCustomerManifest({target,store,kek});
+  if(current.status!=='created') throw Error('manifest_install_unverified');
+  const result=await verifyCustomerInstallation({target,app:current.app,fetchFn,signAppJwt});
+  if(!await store.finish({targetHash:current.targetHash,installationId:result.installationId}))
+    throw Error('manifest_install_checkpoint_failed');
+  return result;
 }
 export async function beginCustomerManifest({target,store,now=Date.now()}) {
   const targetHash = await digest(checkTarget(target));
