@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  assistantScopes, assistantScopesGranted, toolkitAssistantCta
+  assistantScopes, assistantScopesGranted, toolkitAssistantCta, assistantInstallRepoId, finishAssistantInstall, createAssistantSetupRoutes
 } from './assistant-setup.mjs';
 import {
   assistantBootstrapEnabled, createAssistantBootstrapStore
 } from './assistant-bootstrap-store.mjs';
 import {
   accessGuideMarkup, assistantResourceNames, consentMarkup, createAssistantResources,
-  githubAppGuideMarkup
+  githubAppGuideMarkup, installGuideMarkup, manifestReleaseMatches
 } from './assistant-bootstrap.mjs';
 import { ASSISTANT_BOOTSTRAP_WORKER_SOURCE } from './assistant-bootstrap-worker-source.mjs';
 import { cloudflareScopes } from './worker.mjs';
@@ -75,7 +75,7 @@ test('bootstrap store keeps non-secret state only', async () => {
   const sqlite = new DatabaseSync(':memory:');
   for (const name of [
     '0001_initial.sql', '0002_token_rotation.sql', '0003_launch_receipts.sql',
-    '0004_launch_jobs.sql', '0014_forms_incremental_consent.sql', '0015_assistant_bootstrap.sql'
+    '0004_launch_jobs.sql', '0014_forms_incremental_consent.sql', '0015_assistant_bootstrap.sql', '0016_assistant_manifest_handoff.sql'
   ]) {
     sqlite.exec(readFileSync(new URL('./migrations/' + name, import.meta.url), 'utf8'));
   }
@@ -104,8 +104,8 @@ test('bootstrap store keeps non-secret state only', async () => {
               },
               async run() {
                 statements.push({ sql, args });
-                sqlite.prepare(sql).run(...args);
-                return { success: true };
+                const result = sqlite.prepare(sql).run(...args);
+                return { success: true, meta: { changes: Number(result.changes) } };
               }
             };
           }
@@ -133,6 +133,17 @@ test('bootstrap store keeps non-secret state only', async () => {
   assert.equal(advanced.workerOrigin, 'https://lo-assistant-ada-site.acct.workers.dev');
   const dumped = JSON.stringify(advanced);
   assert.doesNotMatch(dumped, /BEGIN|KEK|private_key|pem/i);
+  assert.equal(await store.claimManifestHandoff(jobId,'run-1'),false);
+  await store.advance(jobId,{step:'github_app'});
+  const other = createAssistantBootstrapStore(env,{github_user_id:2,cloudflare_account_id:'a'.repeat(32)});
+  assert.equal(await other.claimManifestHandoff(jobId,'run-1'),false);
+  assert.equal(await store.claimManifestHandoff(jobId,'wrong-run'),false);
+  assert.equal(await store.claimManifestHandoff(jobId,'run-1'),true);
+  assert.equal(await store.claimManifestHandoff(jobId,'run-1'),false);
+  assert.equal(await store.finishManifestHandoff(jobId,'wrong-run','deployed'),false);
+  assert.equal(await store.finishManifestHandoff(jobId,'run-1','deployed'),true);
+  assert.equal((await store.read(jobId)).manifestHandoff,'deployed');
+  assert.equal(await store.claimManifestHandoff(jobId,'run-1'),false);
 });
 
 test('resource names and consent copy stay honest', () => {
@@ -303,4 +314,183 @@ test('createAssistantResources reuses an existing Worker instead of failing', as
   assert.equal(result.workerName, 'lo-assistant-site');
   assert.equal(putCount, 0, 'existing Worker is reused, not re-uploaded');
   assert.deepEqual(result.createdThisRun, []);
+});
+
+
+test('assistant install uses verified launch repository id, not client-supplied identity', () => {
+  assert.equal(assistantInstallRepoId({ repository_id: 42 }), '42');
+  assert.equal(assistantInstallRepoId({ repository_id: '42' }, '42'), '42');
+  assert.equal(assistantInstallRepoId({ repository_id: 42 }, '43'), null);
+  assert.equal(assistantInstallRepoId({ repository_id: 42 }, ''), null);
+  assert.equal(assistantInstallRepoId({ repository_id: 42 }, '042'), null);
+  assert.equal(assistantInstallRepoId({ repository_id: 0 }), null);
+  assert.equal(assistantInstallRepoId({ repository_id: Number.MAX_SAFE_INTEGER + 1 }), null);
+  assert.equal(assistantInstallRepoId({}), null);
+  assert.equal(assistantInstallRepoId(null), null);
+});
+
+test('install guide asks only for remaining installation id', () => {
+  const html = installGuideMarkup({ appSlug: 'ada-assistant', websiteRepo: 'ada/esp-site' });
+  assert.match(html, /Only select repositories/);
+  assert.match(html, /ada\/esp-site/);
+  assert.match(html, /installation ID below/);
+  assert.doesNotMatch(html, /repository numeric id below/i);
+});
+
+
+test('combined assistant install persists connection before deployment', async () => {
+  const calls = [];
+  const result = await finishAssistantInstall({
+    connect: async () => { calls.push('connect'); },
+    checkpoint: async () => { calls.push('checkpoint'); return true; },
+    deploy: async () => { calls.push('deploy'); },
+    shouldDeploy: true
+  });
+  assert.deepEqual(calls, ['connect', 'checkpoint', 'deploy']);
+  assert.equal(result.status, 'deployed');
+});
+
+test('legacy connect-only flow does not deploy; failed checkpoint prevents deploy', async () => {
+  let deployments = 0;
+  const options = {connect: async () => {}, checkpoint: async () => true, deploy: async () => { deployments++; }};
+  assert.equal((await finishAssistantInstall({...options, shouldDeploy: false})).status, 'connected');
+  await assert.rejects(finishAssistantInstall({...options, shouldDeploy: true, checkpoint: async () => null}), /assistant_install_checkpoint_failed/);
+  await assert.rejects(finishAssistantInstall({...options, shouldDeploy: true, connect: async () => {throw Error('connection_failed');}}), /connection_failed/);
+  assert.equal(deployments, 0);
+});
+
+test('deployment failure leaves a recoverable connection checkpoint', async () => {
+  let connected = false, checkpointed = false;
+  const result = await finishAssistantInstall({
+    connect: async () => { connected = true; },
+    checkpoint: async () => { checkpointed = connected; return checkpointed; },
+    deploy: async () => { throw Error('provider failed'); },
+    shouldDeploy: true
+  });
+  assert.equal(result.status, 'deployment_retry_required');
+  assert.equal(checkpointed, true);
+});
+
+
+function installRouteFixture({failDeploy=false, step='install'}={}) {
+  const job = {id:'11111111-1111-1111-1111-111111111111',status:'live',repository_id:42,github_login:'ada',site_slug:'site'};
+  const env={OPTION_ASSISTANT_BOOTSTRAP_ENABLED:'true'};
+  const current={cloudflare_account_id:'a'.repeat(32),cloudflare_assistant_grant:1,csrf:'csrf'};
+  let state={step,workerName:'lo-assistant-site',d1Id:'11111111-1111-1111-1111-111111111111',workerOrigin:'https://lo-assistant-site.acct.workers.dev',upstreamSha:'a'.repeat(40),createdThisRun:[{id:'gh_app_id',name:'7'}]};
+  const calls=[];
+  const routes=createAssistantSetupRoutes({
+    view:(title,html)=>({title,html}),fail:(message,status=400)=>({message,status}),
+    escape:s=>String(s),button:(path,label)=>'<button>'+label+'</button>',
+    assertCsrf:()=>{},formData:async r=>new URLSearchParams(await r.text()),
+    now:()=>0,redirect:location=>({location}),
+    readOwnedJob:async()=>job,makeStore:()=>({
+      read:async()=>state,advance:async(id,patch)=>{calls.push('checkpoint');state={...state,...patch};return state;}
+    }),
+    freshToken:async()=> 'mock-token',
+    connectInstall:async args=>{calls.push('connect');assert.equal(args.repoId,'42');},
+    deployUI:async()=>{calls.push('deploy');if(failDeploy)throw Error('mock');}
+  });
+  const request=fields=>new Request('https://onboard.example/assistant-setup/install',{
+    method:'POST',body:new URLSearchParams({id:job.id,installation_id:'99',...fields})
+  });
+  return {routes,env,current,job,calls,request,getState:()=>state};
+}
+test('install route removes repo input and blocks a tampered legacy repository ID',async()=>{
+  const f=installRouteFixture();
+  const page=await f.routes.page(f.env,f.current,new Request('https://onboard.example/assistant-setup?id='+f.job.id));
+  assert.match(page.html,/Connect and deploy assistant/);
+  assert.doesNotMatch(page.html,/name="repo_id"/);
+  const bad=await f.routes.install(f.request({repo_id:'43',deploy_ui:'1'}),f.env,f.current);
+  assert.equal(bad.status,403);
+  assert.deepEqual(f.calls,[]);
+  const ok=await f.routes.install(f.request({deploy_ui:'1'}),f.env,f.current);
+  assert.deepEqual(f.calls,['connect','checkpoint','deploy']);
+  assert.equal(f.getState().step,'ready');
+  assert.match(ok.location,/assistant-setup\?id=/);
+});
+test('install route keeps retryable checkpoint when UI deployment fails; query cannot assert success',async()=>{
+  const f=installRouteFixture({failDeploy:true});
+  const out=await f.routes.install(f.request({deploy_ui:'1'}),f.env,f.current);
+  assert.match(out.message,/retry the UI deployment/);
+  assert.equal(f.getState().step,'ready');
+  const page=await f.routes.page(f.env,f.current,new Request('https://onboard.example/assistant-setup?id='+f.job.id+'&deployed=1'));
+  assert.match(page.html,/Open and verify your assistant/);
+  assert.doesNotMatch(page.html,/Assistant UI deployed\.|Your assistant is ready/);
+});
+test('legacy install route preserves connection-only consent',async()=>{
+  const f=installRouteFixture();
+  await f.routes.install(f.request({repo_id:'42'}),f.env,f.current);
+  assert.deepEqual(f.calls,['connect','checkpoint']);
+});
+
+
+test('manifest release gate requires matching approved digest and pinned release',async()=>{
+  const source='manifest_context_invalid CUSTOMER_MANIFEST_SETUP '+ 'x'.repeat(10000);
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(source));
+  const bundleDigest=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+  const sha='a'.repeat(40);
+  assert.equal(await manifestReleaseMatches({source,bundleDigest,releaseSha:sha,upstreamSha:sha}),true);
+  assert.equal(await manifestReleaseMatches({source:source+'changed',bundleDigest,releaseSha:sha,upstreamSha:sha}),false);
+  assert.equal(await manifestReleaseMatches({source,bundleDigest,releaseSha:sha,upstreamSha:'b'.repeat(40)}),false);
+  assert.equal(await manifestReleaseMatches({source:'old bundle '+ 'x'.repeat(10000),bundleDigest,releaseSha:sha,upstreamSha:sha}),false);
+});
+
+function handoffRouteFixture({enabled=true, outcome='deployed', initial='none'}={}) {
+  const job={id:'11111111-1111-1111-1111-111111111111',status:'live',repository_id:42,github_login:'ada',github_user_id:1,site_slug:'site',cloudflare_account_id:'a'.repeat(32)};
+  const env={OPTION_ASSISTANT_BOOTSTRAP_ENABLED:'true',OPTION_ASSISTANT_MANIFEST_HANDOFF_ENABLED:String(enabled)};
+  const current={cloudflare_account_id:job.cloudflare_account_id,cloudflare_assistant_grant:1,csrf:'csrf'};
+  let state={step:'github_app',runId:'run-1',manifestHandoff:initial,workerOrigin:'https://lo-assistant-site.acct.workers.dev',workerName:'lo-assistant-site',d1Id:'11111111-1111-1111-1111-111111111111'};
+  let deployments=0;
+  const routes=createAssistantSetupRoutes({
+    view:(title,html)=>({title,html}),fail:(message,status=400)=>({message,status}),
+    escape:s=>String(s),button:(path,label,csrf,extra)=>'<button>'+label+'</button>'+extra,
+    assertCsrf:()=>{},formData:async r=>new URLSearchParams(await r.text()),now:()=>0,redirect:location=>({location}),
+    readOwnedJob:async()=>job,makeStore:()=>({
+      read:async()=>state,
+      claimManifestHandoff:async(id,runId)=>{
+        if(id!==job.id||runId!==state.runId||state.manifestHandoff!=='none')return false;
+        state={...state,manifestHandoff:'deploying'};return true;
+      },
+      finishManifestHandoff:async(id,runId,status)=>{
+        if(id!==job.id||runId!==state.runId||state.manifestHandoff!=='deploying')return false;
+        state={...state,manifestHandoff:status};return true;
+      }
+    }),
+    freshToken:async()=> 'mock-token',deployManifest:async args=>{
+      if(!await args.claim())return {status:'already_claimed'};
+      deployments++;return {status:outcome};
+    }
+  });
+  const request=()=>new Request('https://onboard.example/assistant-setup/deploy-app',{method:'POST',
+    body:new URLSearchParams({id:job.id,manifest_handoff:'1'})});
+  const page=()=>routes.page(env,current,new Request('https://onboard.example/assistant-setup?id='+job.id));
+  return {routes,env,current,request,page,state:()=>state,deployments:()=>deployments};
+}
+test('manifest pilot handoff requires explicit flag and exposes no PEM field',async()=>{
+  const disabled=handoffRouteFixture({enabled:false});
+  assert.match((await disabled.page()).html,/name="private_key"/);
+  assert.equal((await disabled.routes.deployApp(disabled.request(),disabled.env,disabled.current)).status,409);
+  assert.equal(disabled.deployments(),0);
+  const f=handoffRouteFixture();
+  assert.match((await f.page()).html,/Deploy and continue to GitHub/);
+  assert.doesNotMatch((await f.page()).html,/name="private_key"/);
+  const ok=await f.routes.deployApp(f.request(),f.env,f.current);
+  assert.match(ok.location,/assistant-setup\?id=/);
+  assert.equal(f.state().manifestHandoff,'deployed');
+  assert.equal(f.state().step,'github_app');
+  const html=(await f.page()).html;
+  assert.match(html,/\/setup\/github/);
+  assert.match(html,/Deployment is not proof/);
+  assert.equal((await f.routes.deployApp(f.request(),f.env,f.current)).status,409);
+  assert.equal(f.deployments(),1);
+  f.env.OPTION_ASSISTANT_MANIFEST_HANDOFF_ENABLED='false';
+  assert.doesNotMatch((await f.page()).html,/name="private_key"/);
+});
+test('ambiguous handoff failure blocks automatic retry and legacy key entry',async()=>{
+  const f=handoffRouteFixture({outcome:'needs_reconciliation'});
+  assert.equal((await f.routes.deployApp(f.request(),f.env,f.current)).status,409);
+  assert.equal(f.state().manifestHandoff,'needs_reconciliation');
+  assert.match((await f.page()).html,/reconciliation/);
+  assert.equal((await f.routes.deployApp(f.request(),f.env,f.current)).status,409);
+  assert.equal(f.deployments(),1);
 });

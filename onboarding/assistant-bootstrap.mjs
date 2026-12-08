@@ -11,6 +11,8 @@ import {
   ASSISTANT_APP_WORKER_MODULE, ASSISTANT_APP_WORKER_SOURCE
 } from './assistant-app-bundle-source.mjs';
 
+import { CUSTOMER_MANIFEST_SCHEMA, buildCustomerManifest } from '../assistant/setup/customer-manifest.mjs';
+
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 const ACCOUNT = /^[a-f0-9]{32}$/i;
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -114,7 +116,7 @@ export function installGuideMarkup({ appSlug, websiteRepo }) {
     '<ol>',
     '<li>Open <a href="https://github.com/apps/' + encodeURIComponent(appSlug) + '/installations/new" rel="noopener">Install ' + escapeHtml(appSlug) + '</a>.</li>',
     '<li>Choose <strong>Only select repositories</strong> → <code>' + escapeHtml(websiteRepo) + '</code> (never the assistant repo).</li>',
-    '<li>Paste the installation id and the website repository numeric id below.</li>',
+    '<li>Paste the installation ID below. Launch &amp; Own uses the website repository already selected.</li>',
     '</ol>'
   ].join('');
 }
@@ -494,6 +496,94 @@ export async function upgradeAssistantApp({
   });
   await ensureKekSecret(fetchFn, cloudflareToken, accountRoot, workerName);
   return { ok: true, version: '0.1.0-app' };
+}
+
+// Only an explicitly approved, regenerated release may deploy the new setup
+// route. An arbitrary commit SHA in a binding is not proof of bundle contents.
+export async function manifestReleaseMatches({ source, bundleDigest, releaseSha, upstreamSha }) {
+  if (typeof source !== 'string' || source.length < 10_000 ||
+      !source.includes('manifest_context_invalid') || !source.includes('CUSTOMER_MANIFEST_SETUP') ||
+      !/^[a-f0-9]{64}$/.test(bundleDigest || '') ||
+      !/^[a-f0-9]{40}$/.test(releaseSha || '') || releaseSha !== upstreamSha ||
+      /^0+$/.test(releaseSha)) return false;
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(source));
+  return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')===bundleDigest;
+}
+
+// New installs only. Never migrate a legacy key or regenerate a customer KEK.
+// The claim is performed AFTER all read-only preflight and BEFORE the first
+// mutation; the caller records an ambiguous outcome for reconciliation.
+export async function deployManifestAssistant({
+  accountId, state, job, cloudflareToken, githubToken, releaseSha, bundleDigest,
+  claim, fetchFn=fetch
+}={}) {
+  const names=assistantResourceNames(job?.site_slug);
+  const repoId=Number(job?.repository_id),ownerId=Number(job?.github_user_id);
+  const owner=job?.github_login,repo='esp-'+job?.site_slug;
+  if (!ACCOUNT.test(accountId||'') || job.cloudflare_account_id!==accountId ||
+      !Number.isSafeInteger(repoId)||repoId<=0||!Number.isSafeInteger(ownerId)||ownerId<=0||
+      !/^[a-zA-Z0-9-]+$/.test(owner||'') || state?.step!=='github_app' ||
+      state.workerName!==names.worker || !UUID.test(state.d1Id||'') ||
+      state.manifestHandoff!=='none' || typeof claim!=='function' ||
+      !state.createdThisRun?.some(r=>r.id==='worker'&&r.name===names.worker) ||
+      !state.createdThisRun?.some(r=>r.id==='d1'&&r.name===names.d1&&r.databaseId===state.d1Id) ||
+      state.createdThisRun?.some(r=>r.id==='gh_app_id') ||
+      typeof cloudflareToken!=='string'||!cloudflareToken||typeof githubToken!=='string'||!githubToken)
+    throw Error('manifest_handoff_target_invalid');
+  if(!await manifestReleaseMatches({source:ASSISTANT_APP_WORKER_SOURCE,bundleDigest,releaseSha,upstreamSha:state.upstreamSha}))
+    throw Error('manifest_bundle_not_approved');
+  const origin=new URL(state.workerOrigin);
+  if(origin.origin!==state.workerOrigin||origin.protocol!=='https:'||
+     !origin.hostname.startsWith(names.worker+'.')||!origin.hostname.endsWith('.workers.dev'))
+    throw Error('manifest_handoff_target_invalid');
+
+  const website=await ghJson(fetchFn,githubToken,'GET','https://api.github.com/repos/'+encodeURIComponent(owner)+'/'+encodeURIComponent(repo));
+  if(website?.id!==repoId||website.owner?.id!==ownerId||
+     website.full_name?.toLowerCase()!==(owner+'/'+repo).toLowerCase()||website.private!==true)
+    throw Error('manifest_website_unverified');
+  const root='https://api.cloudflare.com/client/v4/accounts/'+accountId;
+  const script=root+'/workers/scripts/'+names.worker;
+  const settings=await cfJson(fetchFn,cloudflareToken,'GET',script+'/settings');
+  const bindings=settings?.result?.bindings;
+  if(!Array.isArray(bindings))throw Error('manifest_bindings_unverified');
+  const prior=Object.fromEntries(bindings.filter(b=>b.type==='plain_text').map(b=>[b.name,b.text]));
+  const listed=await cfJson(fetchFn,cloudflareToken,'GET',script+'/secrets');
+  const secrets=Array.isArray(listed?.result)?listed.result.map(s=>s.name):[];
+  if(prior.ASSISTANT_VERSION!=='0.1.0-bootstrap'||prior.UPSTREAM_SHA!==releaseSha||
+     prior.ASSISTANT_ORIGIN!==state.workerOrigin||prior.WEBSITE_OWNER!==owner||prior.WEBSITE_REPO!==repo||
+     !bindings.some(b=>b.type==='d1'&&b.name==='DB'&&b.id===state.d1Id)||
+     !secrets.includes('KEK')||
+     bindings.some(b=>['GH_APP_ID','GH_APP_PRIVATE_KEY','GH_INSTALLATION_ID','CUSTOMER_MANIFEST_SETUP'].includes(b.name))||
+     secrets.includes('GH_APP_PRIVATE_KEY')||
+     !/^[a-z0-9][a-z0-9-]*\.cloudflareaccess\.com$/.test(prior.ACCESS_TEAM_DOMAIN||'')||
+     !/^[a-f0-9]{64}$/i.test(prior.ACCESS_AUD||'')||!prior.OWNER_SUB)
+    throw Error('manifest_bootstrap_unverified');
+  const appName='loa-'+job.site_slug.slice(0,12)+'-'+repoId;
+  buildCustomerManifest({appName,ownerLogin:owner,ownerId,repoId,repoName:repo,
+    ownerSub:prior.OWNER_SUB,origin:state.workerOrigin,upstreamSha:releaseSha});
+  const expected={
+    ASSISTANT_VERSION:'0.1.0-app',UPSTREAM_SHA:releaseSha,ASSISTANT_ORIGIN:state.workerOrigin,
+    ACCESS_TEAM_DOMAIN:prior.ACCESS_TEAM_DOMAIN,ACCESS_AUD:prior.ACCESS_AUD,OWNER_SUB:prior.OWNER_SUB,
+    WEBSITE_OWNER:owner,WEBSITE_REPO:repo,WEBSITE_REPO_ID:String(repoId),OWNER_GITHUB_ID:String(ownerId),
+    CUSTOMER_MANIFEST_SETUP:'on',MANIFEST_APP_NAME:appName,
+    AI_EDITS:'on',AI_MODEL:'@cf/openai/gpt-oss-120b',DAILY_NEURON_BUDGET:'8000'
+  };
+  if(!await claim())return {status:'already_claimed'};
+  try {
+    const migration=await cfJson(fetchFn,cloudflareToken,'POST',root+'/d1/database/'+state.d1Id+'/query',{sql:CUSTOMER_MANIFEST_SCHEMA});
+    if(!Array.isArray(migration.result)||migration.result.length<1||migration.result.some(r=>r?.success!==true))
+      throw Error('manifest_migration_unverified');
+    const assetsJwt=await uploadStaticAssets({accountId,workerName:names.worker,cloudflareToken,files:SITE_EDITOR_ASSETS,fetchFn});
+    await redeployShell(fetchFn,cloudflareToken,root,names.worker,
+      Object.entries(expected).map(([name,text])=>({type:'plain_text',name,text})),state.d1Id,{
+        assetsJwt,moduleName:ASSISTANT_APP_WORKER_MODULE,source:ASSISTANT_APP_WORKER_SOURCE,
+        compatibilityDate:ASSISTANT_APP_COMPAT_DATE,compatibilityFlags:[...ASSISTANT_APP_COMPAT_FLAGS]
+      });
+    await assertAccessBindings(fetchFn,cloudflareToken,root,names.worker,expected);
+    // Binding readback proves deployment configuration only, never login or
+    // completed installation. The customer must finish in their own Worker.
+    return {status:'deployed'};
+  } catch { return {status:'needs_reconciliation'}; }
 }
 
 export async function rollbackCreated({
