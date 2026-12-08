@@ -11,7 +11,7 @@ function target({ accountId, workerId, origin }) {
   if (!ACCOUNT.test(accountId || '') || !ID.test(workerId || '')) throw Error('invalid_access_target');
   let u;
   try { u = new URL(origin); } catch { throw Error('invalid_access_target'); }
-  if (u.protocol !== 'https:' || u.username || u.password || u.port ||
+  if (!u.hostname.startsWith(workerId+'.') || u.protocol !== 'https:' || u.username || u.password || u.port ||
       u.pathname !== '/' || u.search || u.hash ||
       !/^[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/.test(u.hostname))
     throw Error('invalid_access_target');
@@ -154,18 +154,27 @@ export async function executeApprovedAssistantAccess({
     // make an already-created resource disappear from the reconciliation ledger.
     if(!await recordReceipt({digest:approvedDigest,target:t,appId:id,status:'created_unverified'}))
       return {status:'needs_reconciliation'};
-    const app=await read(fetchFn,token,root+'/'+id);
-    const policies=await read(fetchFn,token,root+'/'+id+'/policies?page=1&per_page=50');
-    const exact=app.status==='ok' && reviewAccessApplications([app.result],{accountId,workerId,origin});
-    if(!exact||exact.status!=='existing_app'||exact.appId!==id||
-      app.result.name!==plan.application.name||app.result.session_duration!=='24h'||
-      policies.status!=='ok'||!Array.isArray(policies.result)||policies.result.length!==1||
-      (policies.info?.total_count!=null&&policies.info.total_count!==1)||
-      (policies.info?.total_pages!=null&&policies.info.total_pages>1)||
-      !ownerOnlyPolicy(policies.result[0],ownerEmail)) return {status:'needs_reconciliation'};
-    if(!await recordReceipt({digest:approvedDigest,target:t,appId:id,status:'policy_verified'}))
+    const verified=await verifyApprovedAssistantAccess({accountId,workerId,origin,ownerEmail,token,appId:id,plan,fetchFn});
+    if(!verified)return {status:'needs_reconciliation'};
+    if(!await recordReceipt({digest:approvedDigest,target:t,appId:id,status:'policy_verified',teamDomain:discovered.teamDomain,aud:verified.aud}))
       return {status:'needs_reconciliation'};
     // This does not establish an authenticated owner subject or runtime login.
-    return {status:'policy_verified',appId:id,aud:exact.aud,teamDomain:discovered.teamDomain};
+    return {status:'policy_verified',appId:id,aud:verified.aud,teamDomain:discovered.teamDomain};
   } catch { return {status:'needs_reconciliation'}; }
+}
+
+export async function verifyApprovedAssistantAccess({accountId,workerId,origin,ownerEmail,token,appId,plan,fetchFn=fetch}) {
+  target({accountId,workerId,origin});
+  if(!ID.test(appId||'')||plan?.status!=='review_required')return null;
+  const root='https://api.cloudflare.com/client/v4/accounts/'+accountId+'/access/apps';
+  const app=await read(fetchFn,token,root+'/'+appId);
+  const policies=await read(fetchFn,token,root+'/'+appId+'/policies?page=1&per_page=50');
+  const exact=app.status==='ok'&&reviewAccessApplications([app.result],{accountId,workerId,origin});
+  if(!exact||exact.status!=='existing_app'||exact.appId!==appId||
+    app.result.name!==plan.application.name||app.result.session_duration!=='24h'||
+    policies.status!=='ok'||!Array.isArray(policies.result)||policies.result.length!==1||
+    (policies.info?.total_count!=null&&policies.info.total_count!==1)||
+    (policies.info?.total_pages!=null&&policies.info.total_pages>1)||
+    !ownerOnlyPolicy(policies.result[0],ownerEmail))return null;
+  return exact;
 }
