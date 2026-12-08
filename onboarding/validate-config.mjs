@@ -14,7 +14,7 @@ const REFERENCE_D1="00000000-0000-0000-0000-000000000000";
 const TABLES=["onboarding_flows","onboarding_sessions","onboarding_launches","onboarding_launch_receipts",
   "onboarding_launch_jobs","onboarding_launch_job_sessions","onboarding_option_approvals",
   "onboarding_option_executions","onboarding_forms_cost_privacy_approvals","onboarding_forms_provisioning",
-  "onboarding_pages_access","onboarding_imported_edit_approvals","onboarding_assistant_bootstrap"];
+  "onboarding_pages_access","onboarding_imported_edit_approvals","onboarding_assistant_bootstrap","onboarding_assistant_access_automation"];
 const INDEXES=["idx_onboarding_flows_expires","idx_onboarding_sessions_expires","idx_onboarding_launches_session",
   "idx_onboarding_receipts_owner","idx_onboarding_receipts_expiry","idx_onboarding_jobs_due","idx_onboarding_jobs_owner",
   "idx_onboarding_jobs_expiry","idx_onboarding_job_sessions_session","idx_onboarding_launches_job",
@@ -85,7 +85,7 @@ export async function checkRemoteSchema({accountId,token,databaseId,expectedData
   const columns=new Set(columnBody.result[0].results.map(x=>x.name));
   const required=["github_refresh_token_ct","github_token_expires_at","github_refresh_expires_at","github_refresh_locked_until",
     "cloudflare_refresh_token_ct","cloudflare_token_expires_at","cloudflare_refresh_expires_at","cloudflare_refresh_locked_until",
-    "cloudflare_forms_grant","cloudflare_assistant_grant"];
+    "cloudflare_forms_grant","cloudflare_assistant_grant","cloudflare_assistant_access_until"];
   const absent=required.filter(x=>!columns.has(x));
   if(absent.length)throw Error("D1 token-rotation migration missing: "+absent.join(", "));
   // A correct physical D1 schema is insufficient when Wrangler's migration

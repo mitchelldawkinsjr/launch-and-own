@@ -63,7 +63,8 @@ async function verifyAccessJwt(token, env, now) {
   const seconds = Math.floor(now / 1000);
   const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
   if (claims.iss !== 'https://' + env.ACCESS_TEAM_DOMAIN || !audiences.includes(env.ACCESS_AUD)) return null;
-  if (typeof claims.exp !== 'number' || claims.exp <= seconds) return null;
+  if (typeof claims.exp !== 'number' || !Number.isFinite(claims.exp) || claims.exp <= seconds ||
+      (claims.nbf != null && (typeof claims.nbf !== 'number' || !Number.isFinite(claims.nbf) || claims.nbf > seconds))) return null;
   if (typeof claims.sub !== 'string' || !claims.sub) return null;
   return claims;
 }
@@ -92,6 +93,36 @@ export default {
         present: setupFlags(env),
         shell: 'hosted-bootstrap'
       });
+    // A single-purpose identity bridge; all other routes remain fail closed.
+    if (url.pathname === '/setup/verify-owner' && env.SETUP_OWNER_CHALLENGE && !env.OWNER_SUB) {
+      if (!env.DB || typeof env.KEK !== 'string' || env.KEK.length < 32 || !env.SETUP_OWNER_EMAIL ||
+          !/^[a-f0-9]{64}$/.test(env.SETUP_OWNER_CHALLENGE) ||
+          !/^[a-z0-9][a-z0-9-]*\.cloudflareaccess\.com$/.test(env.ACCESS_TEAM_DOMAIN || '') ||
+          !/^[a-f0-9]{64}$/.test(env.ACCESS_AUD || '') ||
+          url.origin !== env.ASSISTANT_ORIGIN) return send(403, 'Forbidden');
+      const cookie = (request.headers.get('cookie') || '').split(';').map(x => x.trim())
+        .find(x => x.startsWith('CF_Authorization='));
+      const token = request.headers.get('cf-access-jwt-assertion') || cookie?.slice('CF_Authorization='.length);
+      const claims = await verifyAccessJwt(token, env, Date.now()).catch(() => null);
+      if (!claims || typeof claims.email !== 'string' ||
+          claims.email.toLowerCase() !== env.SETUP_OWNER_EMAIL ||
+          !/^[a-zA-Z0-9_-]{1,80}$/.test(claims.sub)) return send(403, 'Forbidden');
+      const row = await env.DB.prepare('SELECT expires_at, owner_sub FROM assistant_owner_challenge WHERE challenge=?')
+        .bind(env.SETUP_OWNER_CHALLENGE).first();
+      if (!row || row.expires_at <= Math.floor(Date.now()/1000) ||
+          (row.owner_sub && row.owner_sub !== claims.sub)) return send(409, 'Return to Launch & Own and restart identity verification.');
+      if (request.method === 'GET') return send(200,
+        '<!doctype html><html><head><meta charset="utf-8"><title>Verify assistant owner</title></head><body><h1>Confirm your identity</h1>' +
+        '<p>Confirm that this Cloudflare identity owns your private assistant.</p><form method="post"><button type="submit">Confirm identity</button></form></body></html>',
+        'text/html; charset=utf-8');
+      if (request.method !== 'POST' || request.headers.get('origin') !== env.ASSISTANT_ORIGIN) return send(403, 'Forbidden');
+      if (!row.owner_sub) {
+        const saved = await env.DB.prepare('UPDATE assistant_owner_challenge SET owner_sub=? WHERE challenge=? AND owner_sub IS NULL AND expires_at>?')
+          .bind(claims.sub, env.SETUP_OWNER_CHALLENGE, Math.floor(Date.now()/1000)).run();
+        if (saved?.meta?.changes !== 1) return send(409, 'Identity verification changed. Return to Launch & Own.');
+      }
+      return send(200, 'Identity verified. Return to the Launch & Own tab and select Continue.');
+    }
     if (!accessConfigured(env)) {
       const present = setupFlags(env);
       const missing = Object.keys(present).filter(k => !present[k] &&
