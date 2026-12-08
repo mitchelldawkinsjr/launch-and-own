@@ -293,6 +293,16 @@ test('config drift observations match the committed Worker config', () => {
     for (const source of observation.sources)
       assert.ok(existsSync(join(ROOT, source)), observation.key + ': missing source ' + source);
   }
+
+  // A committed option gate may disagree with its documented expectation, so
+  // every OPTION_*_ENABLED var must appear in the drift record. This keeps a
+  // newly added gate from silently escaping the baseline.
+  const committedGates = Object.keys(wrangler.vars)
+    .filter(key => key.startsWith('OPTION_') && key.endsWith('_ENABLED'));
+  assert.ok(committedGates.length >= 8, 'expected the known option gate set in wrangler.jsonc');
+  const observedGates = new Set(CONFIG_OBSERVATIONS.map(observation => observation.key));
+  for (const gate of committedGates)
+    assert.ok(observedGates.has(gate), 'committed gate missing from CONFIG_OBSERVATIONS: ' + gate);
 });
 
 test('documentation drift is real and still present in the cited files', () => {

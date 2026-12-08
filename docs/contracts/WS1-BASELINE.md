@@ -511,6 +511,7 @@ customer-visible behavior.
 | Var | Committed | Documented expectation | Risk |
 | --- | --- | --- | --- |
 | `OPTION_ASSISTANT_BOOTSTRAP_ENABLED` | `true` | Default false; stays off until Domain confirms assistant scopes | Enables a `not_available` surface |
+| `OPTION_EXECUTION_ENABLED` | `true` | Intentionally absent from the checked-in config; do not enable by default | Enables the extension execution endpoint the consumer doc gates |
 | `OPTION_OWNER_ACTIVATION_ENABLED` | `true` | Optional services remain gated until live acceptance | Owner self-activation is on in config |
 | `OPTION_FORMS_ENABLED` | `true` | Forms execution remains gated; no live acceptance | Exposes forms scopes/turn-on |
 | `OPTION_EMAIL_ENABLED` | `true` | Email execution remains gated | Enables rule execution with an applied domain |
@@ -527,6 +528,7 @@ deployed vars before any status claim or rollout.
 | --- | --- | --- |
 | `AGENTS.md`: "Keep ZIP hosted-disabled until R2/private preview acceptance (#45)" | Matrix/README mark `browser_zip` deployed, hosted_beta, owner_live | Governance text and release truth disagree |
 | `docs/CUSTOMER_FORM_WORKER.md`: "an operator grant (unchanged)" | `owner-option-activation.mjs` mints `owner-self:<approvalId>` when flags are on | Operators may wait for a grant that the owner path replaces |
+| `docs/APPROVED_EXTENSION_CONSUMER.md`: "flags are intentionally absent from the checked-in Wrangler configuration" | `onboarding/wrangler.jsonc` commits `OPTION_EXECUTION_ENABLED` and every per-kind gate as `true` | The execution endpoint the consumer contract gates is code-enabled from the committed config |
 | `docs/POST_LAUNCH_ANALYTICS.md`: "readyForProviderWrite: false" | `owner-option-activation.mjs` includes analytics in owner-self execution and writes Pages analytics | Docs understate the owner write path |
 
 The verification test fails if a cited claim disappears, so these records cannot silently go stale.
@@ -663,7 +665,8 @@ The test checks, against the real repository:
   symbols and has a test file;
 - the committed `CF_SCOPES`, `CF_FORMS_SCOPES` and `CF_ASSISTANT_SCOPES` exactly match the
   recorded baseline;
-- config drift observations still match `onboarding/wrangler.jsonc`;
+- config drift observations still match `onboarding/wrangler.jsonc`, and every committed
+  `OPTION_*` gate is recorded;
 - documentation drift claims are still present in the cited files;
 - the funnel gap matches `FUNNEL_STEPS`;
 - the assistant imports the shared edit/PR modules and does not call `applyWebsite`;

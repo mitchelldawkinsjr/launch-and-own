@@ -1302,6 +1302,13 @@ export const CONFIG_OBSERVATIONS = Object.freeze([
     risk: 'A deploy from this config enables a not_available surface. Verify the deployed var, not the repo file.'
   }),
   Object.freeze({
+    key: 'OPTION_EXECUTION_ENABLED',
+    observed: 'true',
+    documentedExpectation: 'Execution flags are intentionally absent from the checked-in Wrangler configuration; do not enable by default',
+    sources: Object.freeze(['docs/APPROVED_EXTENSION_CONSUMER.md']),
+    risk: 'A deploy from this config turns on the operator-approved extension execution endpoint that the consumer contract says must stay off.'
+  }),
+  Object.freeze({
     key: 'OPTION_OWNER_ACTIVATION_ENABLED',
     observed: 'true',
     documentedExpectation: 'Optional features remain gated until live acceptance',
@@ -1369,6 +1376,14 @@ export const DOCUMENTATION_DRIFT = Object.freeze([
     implementation: 'onboarding/owner-option-activation.mjs mints an owner-self grant via owner-self:<approvalId> when owner activation flags are on.',
     impact: 'Operators may believe a separate grant is always required; the owner-self path is code-present but not live-accepted.',
     assert: Object.freeze({ file: 'docs/CUSTOMER_FORM_WORKER.md', includes: 'operator grant (unchanged)' })
+  }),
+  Object.freeze({
+    id: 'execution-flags-committed',
+    claimFile: 'docs/APPROVED_EXTENSION_CONSUMER.md',
+    claimText: 'These flags are intentionally absent from the checked-in Wrangler configuration',
+    implementation: 'onboarding/wrangler.jsonc commits OPTION_EXECUTION_ENABLED and every per-kind option gate as true, so the extension execution endpoint is code-enabled from this config.',
+    impact: 'The consumer contract says execution controls stay OFF unless operator-set; a deploy from the committed config would violate that gating. Verify the deployed var before any availability claim.',
+    assert: Object.freeze({ file: 'docs/APPROVED_EXTENSION_CONSUMER.md', includes: 'intentionally absent from the checked-in Wrangler configuration' })
   })
 ]);
 
