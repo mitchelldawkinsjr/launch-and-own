@@ -539,12 +539,11 @@ configuration snapshot: M3 committed both in
 | `OPTION_ASSISTANT_MANIFEST_HANDOFF_ENABLED` | `true` | Default off; guided handoff requires the reviewed bundle, exact receipts and verified repository identity | Enables the assistant manifest handoff pilot surface |
 | `OPTION_ASSISTANT_ACCESS_DISCOVERY_ENABLED` | `true` | Default off; enable only after Domain confirms account-scoped read grant eligibility | Lets assistant setup request `access-org.read`/`access.read` discovery scopes |
 
-**Status:** these two gates are not yet in `CONFIG_OBSERVATIONS` in
-`src/ws1-baseline/inventory.mjs`. Recording them there is pending an authorized WS1 change
-(WS1's own `1b23bff` precedent; the inventory is not edited from outside WS1). Until that change
-lands, `tests/ws1-baseline-check.mjs` fails on the two committed gates — the drift check working
-as designed, not a wiring defect — so the check stays enabled in `npm test` and the authorized
-inventory change must land before the CI wiring merges onto it.
+**Status:** both gates are now in `CONFIG_OBSERVATIONS` via the authorized WS1 inventory
+update [#266](https://github.com/mitchelldawkinsjr/launch-and-own/pull/266)
+(`070be15`, merged as `92dae65`). The drift check stays enabled in `npm test` and passes
+against current main. Docs that still say the gates default off are recorded as documentation
+drift below.
 
 ### 11.2 Documentation drift
 
@@ -554,6 +553,8 @@ inventory change must land before the CI wiring merges onto it.
 | `docs/CUSTOMER_FORM_WORKER.md`: "an operator grant (unchanged)" | `owner-option-activation.mjs` mints `owner-self:<approvalId>` when flags are on | Operators may wait for a grant that the owner path replaces |
 | `docs/APPROVED_EXTENSION_CONSUMER.md`: "flags are intentionally absent from the checked-in Wrangler configuration" | `onboarding/wrangler.jsonc` commits `OPTION_EXECUTION_ENABLED` and every per-kind gate as `true` | The execution endpoint the consumer contract gates is code-enabled from the committed config |
 | `docs/POST_LAUNCH_ANALYTICS.md`: "readyForProviderWrite: false" | `owner-option-activation.mjs` includes analytics in owner-self execution and writes Pages analytics | Docs understate the owner write path |
+| `docs/design/personal-assistant/m3-hosted-handoff.md`: "`OPTION_ASSISTANT_MANIFEST_HANDOFF_ENABLED` defaults off" | `onboarding/wrangler.jsonc` commits the gate as `true` (enabled by #260) | Release notes understate the committed pilot surface |
+| `docs/design/personal-assistant/m3-hosted-handoff.md`: "`OPTION_ASSISTANT_ACCESS_DISCOVERY_ENABLED` defaults off" | `onboarding/wrangler.jsonc` commits the gate as `true` (enabled by #260) | Release notes understate Access discovery scope requests |
 
 The verification test fails if a cited claim disappears, so these records cannot silently go stale.
 
