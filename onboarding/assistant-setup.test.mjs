@@ -8,7 +8,7 @@ import {
 } from './assistant-bootstrap-store.mjs';
 import {
   accessGuideMarkup, assistantResourceNames, consentMarkup, createAssistantResources,
-  githubAppGuideMarkup, installGuideMarkup, manifestReleaseMatches
+  githubAppGuideMarkup, installGuideMarkup, manifestReleaseMatches, verifyAssistantHealth
 } from './assistant-bootstrap.mjs';
 import { ASSISTANT_BOOTSTRAP_WORKER_SOURCE } from './assistant-bootstrap-worker-source.mjs';
 import { cloudflareScopes } from './worker.mjs';
@@ -493,4 +493,41 @@ test('ambiguous handoff failure blocks automatic retry and legacy key entry',asy
   assert.match((await f.page()).html,/reconciliation/);
   assert.equal((await f.routes.deployApp(f.request(),f.env,f.current)).status,409);
   assert.equal(f.deployments(),1);
+});
+
+test('assistant health probe retries transient failures without forwarding credentials', async () => {
+  const statuses = [404, 503, 200];
+  const delays = [];
+  await verifyAssistantHealth('https://lo-assistant-site.acct.workers.dev', {
+    sleep: async ms => { delays.push(ms); },
+    fetchFn: async (url, init) => {
+      assert.equal(url, 'https://lo-assistant-site.acct.workers.dev/healthz');
+      assert.equal(init.redirect, 'manual');
+      assert.equal(init.headers, undefined);
+      const status = statuses.shift();
+      return new Response(status === 200 ? 'ok' : 'unavailable', { status });
+    }
+  });
+  assert.deepEqual(delays, [250, 1000]);
+  assert.equal(statuses.length, 0);
+});
+
+test('assistant health probe fails closed on Access redirect and false-positive HTTP 200', async () => {
+  for (const [status, body, expected] of [[302, '', /assistant_healthz_failed:http_302/], [200, '<html>login</html>', /assistant_healthz_failed:unexpected_body/]]) {
+    let calls = 0;
+    await assert.rejects(verifyAssistantHealth('https://lo-assistant-site.acct.workers.dev', {
+      sleep: async () => assert.fail('non-transient failure should not retry'),
+      fetchFn: async () => { calls++; return new Response(body, { status }); }
+    }), expected);
+    assert.equal(calls, 1);
+  }
+});
+
+test('assistant health probe bounds repeated errors and sanitizes network exceptions', async () => {
+  let calls = 0;
+  await assert.rejects(verifyAssistantHealth('https://lo-assistant-site.acct.workers.dev', {
+    sleep: async () => {},
+    fetchFn: async () => { calls++; throw Error('private detail'); }
+  }), /^Error: assistant_healthz_failed:network$/);
+  assert.equal(calls, 5);
 });
