@@ -1349,6 +1349,23 @@ export const CONFIG_OBSERVATIONS = Object.freeze([
     documentedExpectation: 'SEO starter and same-site redirects open exact file review',
     sources: Object.freeze(['docs/POST_LAUNCH_OPTIONS_APPROVALS.md']),
     risk: 'Enables the file publish path; no live redirect acceptance yet.'
+  }),
+  // Post-baseline gates: absent at measured WS1 revision 260fba5a (2026-12-07).
+  // Committed false by M3 #257 (68a8a0b), enabled true by #260 (75c7a19); both
+  // read true in onboarding/wrangler.jsonc on current main.
+  Object.freeze({
+    key: 'OPTION_ASSISTANT_MANIFEST_HANDOFF_ENABLED',
+    observed: 'true',
+    documentedExpectation: 'Default off; guided handoff requires the reviewed bundle, exact receipts and verified repository identity',
+    sources: Object.freeze(['docs/design/personal-assistant/m3-hosted-handoff.md']),
+    risk: 'A deploy from this config enables the assistant manifest handoff pilot surface. Verify the deployed var, not the repo file.'
+  }),
+  Object.freeze({
+    key: 'OPTION_ASSISTANT_ACCESS_DISCOVERY_ENABLED',
+    observed: 'true',
+    documentedExpectation: 'Default off; enable only after Domain confirms account-scoped read grant eligibility',
+    sources: Object.freeze(['docs/design/personal-assistant/m3-hosted-handoff.md']),
+    risk: 'A deploy from this config lets assistant setup request access-org.read and access.read discovery scopes.'
   })
 ]);
 
@@ -1384,6 +1401,28 @@ export const DOCUMENTATION_DRIFT = Object.freeze([
     implementation: 'onboarding/wrangler.jsonc commits OPTION_EXECUTION_ENABLED and every per-kind option gate as true, so the extension execution endpoint is code-enabled from this config.',
     impact: 'The consumer contract says execution controls stay OFF unless operator-set; a deploy from the committed config would violate that gating. Verify the deployed var before any availability claim.',
     assert: Object.freeze({ file: 'docs/APPROVED_EXTENSION_CONSUMER.md', includes: 'intentionally absent from the checked-in Wrangler configuration' })
+  }),
+  Object.freeze({
+    id: 'assistant-manifest-handoff-defaults-off',
+    claimFile: 'docs/design/personal-assistant/m3-hosted-handoff.md',
+    claimText: '`OPTION_ASSISTANT_MANIFEST_HANDOFF_ENABLED` defaults off',
+    implementation: 'onboarding/wrangler.jsonc commits OPTION_ASSISTANT_MANIFEST_HANDOFF_ENABLED as true (enabled by #260 after #257 introduced it false).',
+    impact: 'Release notes say the guided handoff pilot stays off by default; a deploy from this config turns the pilot surface on. Verify the deployed var before any availability claim.',
+    assert: Object.freeze({
+      file: 'docs/design/personal-assistant/m3-hosted-handoff.md',
+      includes: '`OPTION_ASSISTANT_MANIFEST_HANDOFF_ENABLED` defaults off'
+    })
+  }),
+  Object.freeze({
+    id: 'assistant-access-discovery-defaults-off',
+    claimFile: 'docs/design/personal-assistant/m3-hosted-handoff.md',
+    claimText: '`OPTION_ASSISTANT_ACCESS_DISCOVERY_ENABLED` defaults off',
+    implementation: 'onboarding/wrangler.jsonc commits OPTION_ASSISTANT_ACCESS_DISCOVERY_ENABLED as true (enabled by #260 after #257 introduced it false).',
+    impact: 'Release notes say Access discovery stays off until Domain confirms eligibility; a deploy from this config requests access-org.read and access.read. Verify the deployed var before any availability claim.',
+    assert: Object.freeze({
+      file: 'docs/design/personal-assistant/m3-hosted-handoff.md',
+      includes: '`OPTION_ASSISTANT_ACCESS_DISCOVERY_ENABLED` defaults off'
+    })
   })
 ]);
 
