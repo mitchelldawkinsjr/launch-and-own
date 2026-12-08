@@ -37,6 +37,20 @@ export function assistantInstallRepoId(job, submittedRepoId = null) {
   return id;
 }
 
+// Keep connection and deployment as separately recoverable operations. The
+// checkpoint must be persisted before the optional, explicitly approved deploy.
+export async function finishAssistantInstall({ connect, checkpoint, deploy, shouldDeploy }) {
+  await connect();
+  if (!await checkpoint()) throw Error('assistant_install_checkpoint_failed');
+  if (!shouldDeploy) return { status: 'connected' };
+  try {
+    await deploy();
+    return { status: 'deployed' };
+  } catch {
+    return { status: 'deployment_retry_required' };
+  }
+}
+
 function websiteRepoForJob(job) {
   const login = job.github_login;
   const slug = job.site_slug;
@@ -468,7 +482,7 @@ export function createAssistantSetupRoutes({ view, fail, escape, button, assertC
       return fail('Allow assistant setup in Cloudflare first.', 403);
     const store = createAssistantBootstrapStore(env, current);
     const state = await store.read(loaded.job.id);
-    if (!state || state.step !== 'install' || !state.workerName || !state.d1Id)
+    if (!state || state.step !== 'install' || !state.workerName || !state.d1Id || !state.workerOrigin)
       return fail('Save the GitHub App before installing it.');
     const installationId = String(form.get('installation_id') || '').trim();
     const repoId = assistantInstallRepoId(loaded.job, form.get('repo_id'));
@@ -478,36 +492,32 @@ export function createAssistantSetupRoutes({ view, fail, escape, button, assertC
       return fail('Installation id and App id are required.');
     try {
       const cfToken = await getFreshAccessToken({ env, session: current, provider: 'cloudflare' });
-      await applyGithubInstall({
-        accountId: current.cloudflare_account_id,
-        workerName: state.workerName,
-        d1Id: state.d1Id,
-        cloudflareToken: cfToken,
-        installationId, repoId, appId,
-        origin: state.workerOrigin,
-        upstreamSha: state.upstreamSha,
-        websiteRepo: websiteRepoForJob(loaded.job)
+      const result = await finishAssistantInstall({
+        connect: () => applyGithubInstall({
+          accountId: current.cloudflare_account_id,
+          workerName: state.workerName,
+          d1Id: state.d1Id,
+          cloudflareToken: cfToken,
+          installationId, repoId, appId,
+          origin: state.workerOrigin,
+          upstreamSha: state.upstreamSha,
+          websiteRepo: websiteRepoForJob(loaded.job)
+        }),
+        checkpoint: () => store.advance(loaded.job.id, { step: 'ready' }),
+        // Older clients can still connect first and use the existing deploy route.
+        shouldDeploy: form.get('deploy_ui') === '1',
+        deploy: () => upgradeAssistantApp({
+          accountId: current.cloudflare_account_id,
+          workerName: state.workerName,
+          d1Id: state.d1Id,
+          cloudflareToken: cfToken,
+          origin: state.workerOrigin,
+          upstreamSha: state.upstreamSha,
+          websiteRepo: websiteRepoForJob(loaded.job)
+        })
       });
-      const saved = await store.advance(loaded.job.id, { step: 'ready' });
-      if (!saved) throw Error('assistant_install_checkpoint_failed');
-      // Only the combined button grants the additional deployment action.
-      // Older clients can still connect first and use the existing deploy route.
-      if (form.get('deploy_ui') === '1') {
-        try {
-          await upgradeAssistantApp({
-            accountId: current.cloudflare_account_id,
-            workerName: state.workerName,
-            d1Id: state.d1Id,
-            cloudflareToken: cfToken,
-            origin: state.workerOrigin,
-            upstreamSha: state.upstreamSha,
-            websiteRepo: websiteRepoForJob(loaded.job)
-          });
-        } catch {
-          // Keep the connection checkpoint. Retrying the deploy does not repeat installation.
-          return fail('GitHub App settings saved, but assistant UI deployment did not complete. Return to assistant setup and retry the UI deployment.');
-        }
-      }
+      if (result.status === 'deployment_retry_required')
+        return fail('GitHub App settings saved, but assistant UI deployment did not complete. Return to assistant setup and retry the UI deployment.');
     } catch (error) {
       const code = String(error?.message || 'install_failed').slice(0, 80);
       console.error(JSON.stringify({ event: 'assistant_bootstrap_install_failed', code }));
