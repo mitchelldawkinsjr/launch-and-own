@@ -114,7 +114,7 @@ export function installGuideMarkup({ appSlug, websiteRepo }) {
     '<ol>',
     '<li>Open <a href="https://github.com/apps/' + encodeURIComponent(appSlug) + '/installations/new" rel="noopener">Install ' + escapeHtml(appSlug) + '</a>.</li>',
     '<li>Choose <strong>Only select repositories</strong> → <code>' + escapeHtml(websiteRepo) + '</code> (never the assistant repo).</li>',
-    '<li>Paste the installation id and the website repository numeric id below.</li>',
+    '<li>Paste the installation ID below. Launch &amp; Own uses the website repository already selected.</li>',
     '</ol>'
   ].join('');
 }
