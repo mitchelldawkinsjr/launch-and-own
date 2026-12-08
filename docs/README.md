@@ -1,0 +1,63 @@
+# Launch & Own — documentation index
+
+Map of `docs/`. Every document records its own status, evidence and owning issue; this index only points to them. Product overview: [README](../README.md) · contributor rules: [AGENTS.md](../AGENTS.md).
+
+## Contracts — `docs/contracts/`
+
+Machine-checked boundary contracts. The three M0 contracts of the [universal service provisioning engine](https://github.com/mitchelldawkinsjr/launch-and-own/issues/237) are pure modules with offline verification, and all three checks also run inside `npm test`:
+
+| Contract | Owns | Status (per its own header) | Verification |
+| --- | --- | --- | --- |
+| [WS1-BASELINE.md](contracts/WS1-BASELINE.md) | Measured baseline: ZIP launch and the seven optional services | Baseline recorded, not a provisioning contract | `node --test tests/ws1-baseline-check.mjs` |
+| [WS2-PROVISIONING.md](contracts/WS2-PROVISIONING.md) | Versioned manifests, typed adapters, deterministic identity, approvals, receipts, update/uninstall | Implemented contract, ready for owner approval | `node --test tests/ws2-provisioning-check.mjs` |
+| [WS3-SECURITY.md](contracts/WS3-SECURITY.md) | Least-privilege scopes, tenant fencing, permits, consent, plan limits, privacy, revocation | Implemented contract, Domain/OAuth signoff pending | `node --test tests/ws3-security-check.mjs` |
+| [IMPORTED_SITE_CONTRACTS.md](contracts/IMPORTED_SITE_CONTRACTS.md) | Imported-site edit/preview/approval interfaces (#165) | Approved, revision 2 | Implemented by `onboarding/` and `assistant/` modules covered by `npm test` |
+
+## Product and architecture
+
+- [architecture.html](architecture.html) — interactive customer-journey diagram
+- [TWO_FLOW_PRODUCT_ARCHITECTURE.md](TWO_FLOW_PRODUCT_ARCHITECTURE.md) — two entry points, one ownership and publication platform
+- [DURABLE-LAUNCH-ARCHITECTURE.md](DURABLE-LAUNCH-ARCHITECTURE.md) — durable launch jobs
+- [MULTIPAGE_SITE_BUNDLES.md](MULTIPAGE_SITE_BUNDLES.md) — four-page static business site bundles
+- [academy-deploy.md](academy-deploy.md) — Academy (LearnHouse) deploy
+
+## Beta, onboarding and QA
+
+- [BETA_TESTER_HANDOFF.md](BETA_TESTER_HANDOFF.md) — plain-language beta tester guide
+- [BETA_QA_ACCEPTANCE.md](BETA_QA_ACCEPTANCE.md) — independent beta acceptance runbook (#21)
+- [ONBOARDING_UIUX_HANDOFF.md](ONBOARDING_UIUX_HANDOFF.md) — onboarding UI/UX redesign handoff (#41)
+- [OFFLINE_BETA_PREVIEW.md](OFFLINE_BETA_PREVIEW.md) — local preview without accounts or paid services
+- [MARKETING_PIPELINE_VISUAL.md](MARKETING_PIPELINE_VISUAL.md) / [marketing-pipeline-preview.html](marketing-pipeline-preview.html) — marketing landing visual handoff
+
+## Post-launch toolkit and optional services
+
+- [POST_LAUNCH_TOOLKIT.md](POST_LAUNCH_TOOLKIT.md) · [POST_LAUNCH_TOOLKIT_AUDIT.md](POST_LAUNCH_TOOLKIT_AUDIT.md) — post-launch website toolkit and its capability/rollout audit (#87)
+- [TOOLKIT_DASHBOARD_GAPS.md](TOOLKIT_DASHBOARD_GAPS.md) — dashboard ↔ pipeline alignment (#87)
+- [TOOLKIT_PREVIEW_ACCEPTANCE.md](TOOLKIT_PREVIEW_ACCEPTANCE.md) — protected Pages PR preview acceptance
+- [POST_LAUNCH_OPTIONS_APPROVALS.md](POST_LAUNCH_OPTIONS_APPROVALS.md) — stored option requests (#88)
+- [APPROVED_EXTENSION_CONSUMER.md](APPROVED_EXTENSION_CONSUMER.md) — optional post-launch execution consumer (#88)
+- [POST_LAUNCH_ANALYTICS.md](POST_LAUNCH_ANALYTICS.md) — post-launch Web Analytics, read-only foundation (#85)
+- [OPTIONAL_SERVICE_BUDGETS.md](OPTIONAL_SERVICE_BUDGETS.md) — Workers/D1/KV/R2 budget review (#89)
+- [CUSTOMER_FORM_WORKER.md](CUSTOMER_FORM_WORKER.md) · [FORMS_COST_PRIVACY_APPROVAL.md](FORMS_COST_PRIVACY_APPROVAL.md) · [TURNSTILE_FORM_REVIEW.md](TURNSTILE_FORM_REVIEW.md) — customer-owned forms, cost/privacy approval, Turnstile review (#88/#89)
+- [DOMAIN_APPROVAL_REVIEW.md](DOMAIN_APPROVAL_REVIEW.md) — domain approval review (#88)
+- [SEO_GIT_PREFLIGHT.md](SEO_GIT_PREFLIGHT.md) · [STATIC_SEO_REVIEW_PROPOSAL.md](STATIC_SEO_REVIEW_PROPOSAL.md) · [STATIC_REDIRECT_REVIEW_PROPOSAL.md](STATIC_REDIRECT_REVIEW_PROPOSAL.md) — SEO/redirect proposals and Git preflight (#88)
+
+## Website updates and managed sites
+
+- [SAFE_WEBSITE_UPDATES.md](SAFE_WEBSITE_UPDATES.md) — safe website changes after launch
+- [MANAGED_SITE_CONFIG_MIGRATION.md](MANAGED_SITE_CONFIG_MIGRATION.md) · [MANAGED_SITE_TREE_PREFLIGHT.md](MANAGED_SITE_TREE_PREFLIGHT.md) · [LONG_TERM_SITE_INVENTORY.md](LONG_TERM_SITE_INVENTORY.md) · [PINNED_MANAGED_SIDECAR_READER.md](PINNED_MANAGED_SIDECAR_READER.md) — managed-site foundation (#39)
+- [PAGES_PR_PREVIEWS.md](PAGES_PR_PREVIEWS.md) · [PAGES_PR_PREVIEW_SAFETY.md](PAGES_PR_PREVIEW_SAFETY.md) — Pages PR preview policy and safety gate (#86)
+- [REVIEWED_HOMEPAGE_REVERT.md](REVIEWED_HOMEPAGE_REVERT.md) — review-only previous-homepage restore plan (#86)
+
+## Agent, domain and release coordination
+
+- [AGENT_DISTRIBUTION_RELEASE.md](AGENT_DISTRIBUTION_RELEASE.md) — distribution/release contract (run `npm run qa:distribution`)
+- [SHARED_AGENT_MCP_CONTRACT.md](SHARED_AGENT_MCP_CONTRACT.md) — shared agent MCP/API contract (v1, not deployed)
+- [HANDOFF_DOMAIN_OAUTH.md](HANDOFF_DOMAIN_OAUTH.md) — domain and OAuth agent handoff
+- [DOMAIN_MCP_BRIDGE_HANDOFF.md](DOMAIN_MCP_BRIDGE_HANDOFF.md) — MCP bridge Worker + D1 handoff
+
+## Design — `docs/design/`
+
+- [personal-assistant/](design/personal-assistant/README.md) — customer-owned assistant design pack: ADRs, threat model, M-run plans (#165)
+- [pr53/](design/pr53/README.md) — PR #53 design notes and screenshots
+- [pr188/](design/pr188/) — PR #188 review screenshots

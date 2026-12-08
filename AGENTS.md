@@ -15,6 +15,16 @@ Launch & Own is a customer-owned conversational website launch platform, **not**
 - Review [the distribution release matrix](distribution/release-matrix.json) and [release guide](docs/AGENT_DISTRIBUTION_RELEASE.md) before claiming beta/public capabilities. Run `npm run qa:distribution` plus `npm test`. Owner-only live evidence is **not** independent customer acceptance. Request orchestration review before changing the release matrix.
 - Domain/OAuth owns Launch & Own's provider permissions, secrets and production deployments. Keep ZIP hosted-disabled until R2/private preview acceptance (#45). Coordinate shared Worker edits between draft PRs #31 and #53.
 
+## Universal service provisioning contracts (#237)
+
+M0 of [the provisioning-engine epic](https://github.com/mitchelldawkinsjr/launch-and-own/issues/237) is contract-first. Read the published contracts before touching any provisioning, activation or adapter path:
+
+- [WS1 baseline](docs/contracts/WS1-BASELINE.md) — measured owner journeys, provider approvals, scopes, live status and reusable modules. A unified journey must not exceed this ceiling without an explicit owner decision.
+- [WS2 provisioning](docs/contracts/WS2-PROVISIONING.md) — versioned manifests, typed adapters, deterministic resource identity, exact approval digests, lifecycle states and receipts. No arbitrary manifest-driven provider calls.
+- [WS3 security and cost](docs/contracts/WS3-SECURITY.md) — least-privilege incremental grants, tenant fencing, short-lived credentials, explicit consent, provider plan limits, privacy/retention, replay and revocation; no durable central customer credentials. Domain/OAuth signoff is still pending, so M0 reports ready only after the owner approves the exact files.
+
+The machine-readable sources are `src/ws1-baseline/`, `src/ws2-provisioning/` and `src/ws3-security/`, and `npm test` runs their checks (`tests/ws1-baseline-check.mjs`, `tests/ws2-provisioning-check.mjs`, `tests/ws3-security-check.mjs`). Build on these contracts; do not fork a second provisioning path, and do not treat a green contract check as live-service acceptance.
+
 ## Customer-owned assistant (#165)
 
 These rules apply the ones above to the planned customer-owned assistant. Its design is in [PR #170](https://github.com/mitchelldawkinsjr/launch-and-own/pull/170) (`docs/design/personal-assistant/`). It's design-only until M1.5 acceptance.

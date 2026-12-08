@@ -50,6 +50,8 @@ Launch & Own has a **ChatGPT-first conversational experience (planned)** and a *
 | --- | --- |
 | `pipeline/` | Customer planning, guarded GitHub and Cloudflare provisioning, OAuth primitives, deployment verification and tests |
 | `onboarding/` | Hosted beta OAuth onboarding Worker, D1 migrations, account selection, encrypted sessions, explicit approval and recoverable launch jobs |
+| `docs/contracts/` | Shared boundary contracts, including the M0 service-provisioning contracts — [WS1 baseline](docs/contracts/WS1-BASELINE.md), [WS2 provisioning](docs/contracts/WS2-PROVISIONING.md) and [WS3 security and cost](docs/contracts/WS3-SECURITY.md) ([#237](https://github.com/mitchelldawkinsjr/launch-and-own/issues/237)) |
+| `src/ws1-baseline/`, `src/ws2-provisioning/`, `src/ws3-security/` | Machine-readable M0 contract modules: the measured baseline inventory, the typed manifest/adapter/approval/receipt boundary, and least-privilege scope, fencing and permit rules. Pure modules — no routes, provider calls or credentials; `npm test` runs their `tests/*-check.mjs` verification |
 | `skills/launch-and-own/` | Portable instructions-only agent skill (browser handoff; not connected publishing) |
 | `clients/claude-plugin/` | Thin Claude Code plugin wrapper around that skill (`claude --plugin-dir`; not marketplace-published) |
 | `clients/chatgpt/` | Private OAuth-connected plugin package for the shared MCP bridge; ChatGPT client OAuth/owner linking and release acceptance still pending |
@@ -85,6 +87,8 @@ npm run preflight:onboarding
 ```
 
 Tests use simulated provider APIs and an in-memory D1-compatible SQLite adapter. Passing tests do **not** establish real customer OAuth or deployment.
+
+The same `npm test` run verifies the M0 provisioning contracts ([#237](https://github.com/mitchelldawkinsjr/launch-and-own/issues/237)): `tests/ws1-baseline-check.mjs` keeps the [WS1 baseline](docs/contracts/WS1-BASELINE.md) honest against this repository, and `tests/ws2-provisioning-check.mjs` / `tests/ws3-security-check.mjs` enforce the [WS2 provisioning](docs/contracts/WS2-PROVISIONING.md) and [WS3 security and cost](docs/contracts/WS3-SECURITY.md) contract invariants. Contract status follows each document's own header; WS3's Domain/OAuth signoff is still pending. See [docs/README.md](docs/README.md) for the documentation index.
 
 ## Domain and OAuth agent handoff
 

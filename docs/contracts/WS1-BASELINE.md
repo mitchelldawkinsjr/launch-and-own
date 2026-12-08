@@ -511,6 +511,8 @@ customer-visible behavior.
 | Var | Committed | Documented expectation | Risk |
 | --- | --- | --- | --- |
 | `OPTION_ASSISTANT_BOOTSTRAP_ENABLED` | `true` | Default false; stays off until Domain confirms assistant scopes | Enables a `not_available` surface |
+| `OPTION_ASSISTANT_MANIFEST_HANDOFF_ENABLED` | `true` | Default off; guided handoff requires the reviewed bundle, exact receipts and verified repository identity | Enables the assistant manifest handoff pilot surface |
+| `OPTION_ASSISTANT_ACCESS_DISCOVERY_ENABLED` | `true` | Default off; enable only after Domain confirms account-scoped read grant eligibility | Lets assistant setup request `access-org.read`/`access.read` discovery scopes |
 | `OPTION_EXECUTION_ENABLED` | `true` | Intentionally absent from the checked-in config; do not enable by default | Enables the extension execution endpoint the consumer doc gates |
 | `OPTION_OWNER_ACTIVATION_ENABLED` | `true` | Optional services remain gated until live acceptance | Owner self-activation is on in config |
 | `OPTION_FORMS_ENABLED` | `true` | Forms execution remains gated; no live acceptance | Exposes forms scopes/turn-on |
