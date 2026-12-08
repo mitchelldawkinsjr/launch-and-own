@@ -511,8 +511,6 @@ customer-visible behavior.
 | Var | Committed | Documented expectation | Risk |
 | --- | --- | --- | --- |
 | `OPTION_ASSISTANT_BOOTSTRAP_ENABLED` | `true` | Default false; stays off until Domain confirms assistant scopes | Enables a `not_available` surface |
-| `OPTION_ASSISTANT_MANIFEST_HANDOFF_ENABLED` | `true` | Default off; guided handoff requires the reviewed bundle, exact receipts and verified repository identity | Enables the assistant manifest handoff pilot surface |
-| `OPTION_ASSISTANT_ACCESS_DISCOVERY_ENABLED` | `true` | Default off; enable only after Domain confirms account-scoped read grant eligibility | Lets assistant setup request `access-org.read`/`access.read` discovery scopes |
 | `OPTION_EXECUTION_ENABLED` | `true` | Intentionally absent from the checked-in config; do not enable by default | Enables the extension execution endpoint the consumer doc gates |
 | `OPTION_OWNER_ACTIVATION_ENABLED` | `true` | Optional services remain gated until live acceptance | Owner self-activation is on in config |
 | `OPTION_FORMS_ENABLED` | `true` | Forms execution remains gated; no live acceptance | Exposes forms scopes/turn-on |
@@ -523,6 +521,30 @@ customer-visible behavior.
 
 **The release matrix, not the repo config, is the availability truth.** Domain must confirm the
 deployed vars before any status claim or rollout.
+
+#### Post-baseline configuration drift update 1 — recorded 2026-12-08
+
+The table above records the configuration observed at the measured baseline
+(`260fba5a040bd6b7e2c68e13c3e65cb2e553d71a`, 2026-12-07). Neither gate below existed at that
+revision, so they are not baseline observations. They are recorded here against a later
+configuration snapshot: M3 committed both in
+[#257](https://github.com/mitchelldawkinsjr/launch-and-own/pull/257)
+(`68a8a0b1b43d3ae7961d3d7a80c7498096716e44`, `false`) and enabled both in
+[#260](https://github.com/mitchelldawkinsjr/launch-and-own/pull/260)
+(`75c7a19fb44d675e0fd963d8f5b0cc4577f5e705`, `true`); both read `true` in
+`onboarding/wrangler.jsonc` at `dcb8619` on main, 2026-12-08.
+
+| Var | Committed | Documented expectation | Risk |
+| --- | --- | --- | --- |
+| `OPTION_ASSISTANT_MANIFEST_HANDOFF_ENABLED` | `true` | Default off; guided handoff requires the reviewed bundle, exact receipts and verified repository identity | Enables the assistant manifest handoff pilot surface |
+| `OPTION_ASSISTANT_ACCESS_DISCOVERY_ENABLED` | `true` | Default off; enable only after Domain confirms account-scoped read grant eligibility | Lets assistant setup request `access-org.read`/`access.read` discovery scopes |
+
+**Status:** these two gates are not yet in `CONFIG_OBSERVATIONS` in
+`src/ws1-baseline/inventory.mjs`. Recording them there is pending an authorized WS1 change
+(WS1's own `1b23bff` precedent; the inventory is not edited from outside WS1). Until that change
+lands, `tests/ws1-baseline-check.mjs` fails on the two committed gates — the drift check working
+as designed, not a wiring defect — so the check stays enabled in `npm test` and the authorized
+inventory change must land before the CI wiring merges onto it.
 
 ### 11.2 Documentation drift
 

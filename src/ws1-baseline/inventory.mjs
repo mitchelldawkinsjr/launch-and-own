@@ -1302,27 +1302,6 @@ export const CONFIG_OBSERVATIONS = Object.freeze([
     risk: 'A deploy from this config enables a not_available surface. Verify the deployed var, not the repo file.'
   }),
   Object.freeze({
-    key: 'OPTION_ASSISTANT_MANIFEST_HANDOFF_ENABLED',
-    observed: 'true',
-    documentedExpectation: 'Default off; the guided manifest handoff needs the reviewed bundle, exact worker and D1 creation receipts and verified repository identity',
-    sources: Object.freeze([
-      'docs/design/personal-assistant/m3-hosted-handoff.md',
-      'distribution/release-matrix.json'
-    ]),
-    risk: 'A deploy from this config turns on the customer-owned assistant manifest handoff pilot surface while the release matrix keeps the assistant not_available. Verify the deployed var, not the repo file.'
-  }),
-  Object.freeze({
-    key: 'OPTION_ASSISTANT_ACCESS_DISCOVERY_ENABLED',
-    observed: 'true',
-    documentedExpectation: 'Default off; enable only after Domain confirms account-scoped read grant eligibility, and do not expand CF_ASSISTANT_SCOPES for it',
-    sources: Object.freeze([
-      'docs/design/personal-assistant/m3-hosted-handoff.md',
-      'onboarding/assistant-release-config.test.mjs',
-      'distribution/release-matrix.json'
-    ]),
-    risk: 'A deploy from this config lets the assistant setup request the access-org.read and access.read discovery scopes; finding an existing Access application is not authorization to create or reuse a policy. Verify the deployed var, not the repo file.'
-  }),
-  Object.freeze({
     key: 'OPTION_EXECUTION_ENABLED',
     observed: 'true',
     documentedExpectation: 'Execution flags are intentionally absent from the checked-in Wrangler configuration; do not enable by default',
