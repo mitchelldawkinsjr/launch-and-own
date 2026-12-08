@@ -27,6 +27,14 @@ function checkTarget(t) {
   return JSON.stringify([t.origin,t.ownerSub,t.ownerId,t.ownerLogin,t.repoId,t.repoName,t.appName,t.upstreamSha]);
 }
 
+// Setup nonces bind to the exact release, while persisted credentials bind
+// to stable owner/repository/origin identity so a later approved update works.
+function credentialBinding(t) {
+  checkTarget(t);
+  return JSON.stringify([t.origin,t.ownerSub,t.ownerId,t.ownerLogin,t.repoId,t.repoName,t.appName]);
+}
+const nonceHash = (state,t) => digest(state+':'+t.upstreamSha.toLowerCase());
+
 export function buildCustomerManifest(t) {
   checkTarget(t);
   return {
@@ -43,7 +51,7 @@ async function key(kek) {
   return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt','decrypt']);
 }
 export async function sealCustomerApp(t, kek, app) {
-  const aad = enc.encode(checkTarget(t));
+  const aad = enc.encode(credentialBinding(t));
   if (!validId(app?.id) || !validSlug(app?.slug) ||
       typeof app.pem !== 'string' || app.pem.length > 16384 ||
       !/-----BEGIN (?:RSA )?PRIVATE KEY-----/.test(app.pem)) throw Error('manifest_app_invalid');
@@ -53,7 +61,7 @@ export async function sealCustomerApp(t, kek, app) {
   return { iv:to64(iv), ciphertext:to64(ct) };
 }
 export async function unsealCustomerApp(t, kek, sealed) {
-  const clear = await crypto.subtle.decrypt({name:'AES-GCM',iv:from64(sealed.iv),additionalData:enc.encode(checkTarget(t))},
+  const clear = await crypto.subtle.decrypt({name:'AES-GCM',iv:from64(sealed.iv),additionalData:enc.encode(credentialBinding(t))},
     await key(kek),from64(sealed.ciphertext));
   return JSON.parse(dec.decode(clear));
 }
@@ -107,7 +115,7 @@ export function customerManifestStore(db) {
   };
 }
 export async function readCustomerManifest({target,store,kek}) {
-  const targetHash=await digest(checkTarget(target));
+  const targetHash=await digest(credentialBinding(target));
   const row=await store.read(targetHash);
   if(!row) return {status:'not_started'};
   if(!['created','installed'].includes(row.status)) return {status:row.status};
@@ -124,10 +132,10 @@ export async function finishCustomerManifest({target,store,kek,fetchFn=fetch,sig
   return result;
 }
 export async function beginCustomerManifest({target,store,now=Date.now()}) {
-  const targetHash = await digest(checkTarget(target));
+  const targetHash = await digest(credentialBinding(target));
   const manifest = buildCustomerManifest(target);
   const state = randomState();
-  if (!await store.begin({stateHash:await digest(state),targetHash,expiresAt:now+15*60_000,now}))
+  if (!await store.begin({stateHash:await nonceHash(state,target),targetHash,expiresAt:now+15*60_000,now}))
     throw Error('manifest_already_started');
   return { manifest, state, action:'https://github.com/settings/apps/new?state='+state };
 }
@@ -145,11 +153,11 @@ const headers = token => ({
   'user-agent':'launch-and-own-assistant-setup', ...(token?{authorization:'Bearer '+token}:{})
 });
 export async function exchangeCustomerManifest({target,store,state,code,kek,fetchFn=fetch,now=Date.now()}) {
-  const targetHash=await digest(checkTarget(target));
+  const targetHash=await digest(credentialBinding(target));
   if (!validState(state) || typeof code!=='string' || !/^[\w-]{8,100}$/.test(code))
     throw Error('manifest_callback_invalid');
   await key(kek); // Fail before consuming the one-shot state if the local secret is missing.
-  if (!await store.claim({stateHash:await digest(state),targetHash,now})) throw Error('manifest_state_invalid');
+  if (!await store.claim({stateHash:await nonceHash(state,target),targetHash,now})) throw Error('manifest_state_invalid');
   // Once claimed, never retry an ambiguous exchange: the app may already exist.
   let app;
   try {
