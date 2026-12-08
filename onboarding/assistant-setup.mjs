@@ -14,6 +14,7 @@ import {
 } from './assistant-bootstrap.mjs';
 
 import { discoverAssistantAccess } from './assistant-access-discovery.mjs';
+import { automaticAccessScopes, automaticAccessEnabled, hasAutomaticAccessGrant, createAutomaticAccessFlow } from './assistant-access-automation.mjs';
 
 const SHA = /^[a-f0-9]{40}$/i;
 const manifestPilot = env => env.OPTION_ASSISTANT_MANIFEST_HANDOFF_ENABLED === 'true';
@@ -27,11 +28,11 @@ export function assistantScopes(env) {
   // Access write scopes for the existing guided/manual installation.
   const discovery = env.OPTION_ASSISTANT_ACCESS_DISCOVERY_ENABLED === 'true'
     ? ['access-org.read', 'access.read'] : [];
-  return [...new Set([...base, ...discovery])];
+  return [...new Set([...base, ...discovery, ...automaticAccessScopes(env)])];
 }
 
 export function assistantScopesGranted(env, scope) {
-  if (typeof scope !== 'string' || !scope.trim()) return true;
+  if (typeof scope !== 'string' || !scope.trim()) return !automaticAccessEnabled(env);
   const granted = new Set(scope.trim().split(/\s+/));
   return assistantScopes(env).every(s => granted.has(s));
 }
@@ -126,7 +127,7 @@ export function createAssistantSetupRoutes({
   readOwnedJob = getOwnedJob, makeStore = createAssistantBootstrapStore,
   freshToken = getFreshAccessToken, connectInstall = applyGithubInstall,
   deployUI = upgradeAssistantApp, deployManifest = deployManifestAssistant,
-  discoverAccess = discoverAssistantAccess
+  discoverAccess = discoverAssistantAccess, automaticAccess = createAutomaticAccessFlow()
 }) {
   async function loadLiveJob(env, current, id) {
     if (!assistantBootstrapEnabled(env)) return { error: fail('Assistant setup is not enabled on this environment.', 404) };
@@ -136,6 +137,29 @@ export function createAssistantSetupRoutes({
     if (!job || job.status !== 'live' || !job.repository_id)
       return { error: fail('Assistant setup is available after a live, verified launch.', 404) };
     return { job };
+  }
+
+  function automaticAccessPage(env,current,job,state,info,back) {
+    const frame=progress('access')+'<h2>Secure your private assistant</h2>'+assistantUrlLine(state.workerOrigin,escape);
+    const field=(name,value)=>'<input type="hidden" name="'+name+'" value="'+escape(String(value))+'">';
+    const action=(label,kind,extra='')=>button('/assistant-setup/access',label,current.csrf,
+      field('id',job.id)+field('automatic_action',kind)+extra);
+    if(info.status==='grant_required')return view('Secure assistant',frame+assistantGrantMissing(job.id,escape)+back);
+    if(info.status==='review_required')return view('Secure assistant',frame+
+      '<p>Allow Launch &amp; Own to create one Cloudflare Access application for this assistant. Only your Cloudflare account identity can sign in.</p>'+
+      '<p>Owner: <strong>'+escape(info.email)+'</strong></p>'+
+      '<p>No team domain, audience or identity IDs need to be entered.</p>'+
+      action('Approve private Access setup','approve',field('digest',info.digest))+back);
+    if(info.status==='policy_verified'||(info.status==='identity_pending'&&info.expiresAt<=now()))
+      return view('Verify assistant owner',frame+'<p>Your private Access policy is configured. Next, verify your Cloudflare identity.</p>'+
+        action('Prepare secure sign-in','begin_identity')+back);
+    if(info.status==='identity_pending')return view('Verify assistant owner',frame+
+      '<p>Open your assistant, sign in to Cloudflare Access and confirm your identity. Return here to continue. No values need to be copied.</p>'+
+      '<p class="tk-actions"><a class="btn" target="_blank" rel="noopener noreferrer" href="'+escape(state.workerOrigin)+'/setup/verify-owner">Sign in and confirm identity</a></p>'+
+      action('Continue after sign-in','finish_identity')+back);
+    return view('Access setup needs attention',frame+
+      '<p role="status">Automatic setup could not safely continue. Existing resources are preserved. Contact setup support to reconcile this run or retry permission consent if requested. No manual IDs are needed for the supported path.</p>'+
+      '<p>Status: <code>'+escape(info.status)+'</code></p>'+back);
   }
 
   async function page(env, current, request) {
@@ -197,6 +221,16 @@ export function createAssistantSetupRoutes({
     const granted = Number(current.cloudflare_assistant_grant) === 1;
 
     if (state.step === 'access') {
+      if (env.OPTION_ASSISTANT_ACCESS_AUTOMATION_ENABLED === 'true') {
+        if(!automaticAccessEnabled(env))return automaticAccessPage(env,current,job,state,{status:'domain_configuration_required'},back);
+        if(!hasAutomaticAccessGrant(env,current,now()))return automaticAccessPage(env,current,job,state,{status:'grant_required'},back);
+        let info;
+        try{
+          const token=await freshToken({env,session:current,provider:'cloudflare'});
+          info=await automaticAccess.page({env,job,current,state,token});
+        }catch{info={status:'needs_reconciliation'};}
+        return automaticAccessPage(env,current,job,state,info,back);
+      }
       let discovered = null;
       if (granted && env.OPTION_ASSISTANT_ACCESS_DISCOVERY_ENABLED === 'true') {
         try {
@@ -418,6 +452,25 @@ export function createAssistantSetupRoutes({
         !state.workerName || !state.d1Id || !state.workerOrigin)
       return fail('Create assistant resources before configuring Access.');
     const resumeReady = state.step === 'ready';
+    if (!resumeReady && env.OPTION_ASSISTANT_ACCESS_AUTOMATION_ENABLED === 'true') {
+      if(!hasAutomaticAccessGrant(env,current,now()))return fail('Allow automatic Access setup in Cloudflare first.',403);
+      const kind=form.get('automatic_action');
+      const allowed=new Set(['id','csrf','automatic_action',...(kind==='approve'?['digest']:[])]);
+      if(!['approve','begin_identity','finish_identity'].includes(kind)||[...form.keys()].some(k=>!allowed.has(k)||form.getAll(k).length!==1))
+        return fail('Open automatic Access setup and approve the displayed action.',400);
+      try{
+        const token=await freshToken({env,session:current,provider:'cloudflare'});
+        const args={env,job:loaded.job,current,state,token};
+        let result;
+        if(kind==='approve')result=await automaticAccess.approve({...args,digest:form.get('digest')});
+        else if(kind==='begin_identity')result=await automaticAccess.beginIdentity(args);
+        else result=await automaticAccess.finishIdentity({...args,advance:()=>store.advance(loaded.job.id,{step:'github_app'})});
+        if(!['policy_verified','identity_pending','complete','identity_expired'].includes(result))
+          return fail('Automatic Access setup needs review ('+result+'). Existing resources were preserved.',409);
+      }catch{return fail('Automatic Access setup could not safely continue. Existing resources were preserved.',409);}
+      return redirect('/assistant-setup?id='+encodeURIComponent(loaded.job.id));
+    }
+    if(form.has('automatic_action'))return fail('Automatic Access setup is not available.',403);
     const teamDomain = String(form.get('team_domain') || '').trim();
     const aud = String(form.get('aud') || '').trim();
     const ownerSub = String(form.get('owner_sub') || '').trim();
