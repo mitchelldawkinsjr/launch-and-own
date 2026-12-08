@@ -11,11 +11,12 @@
 // provider. No code in this directory performs network I/O.
 
 import { fail } from './errors.mjs';
-import { deepFreeze, isDigest } from './canonical.mjs';
+import { canonicalJson, deepFreeze, digestOf, isDigest } from './canonical.mjs';
 import { OPERATION_IDS, OPERATIONS, getOperation } from './operations.mjs';
-import { validateManifest } from './manifest.mjs';
+import { assertOperationParams } from './operations.mjs';
+import { validateManifest, assertNoCredentialMaterial } from './manifest.mjs';
 import { getService } from './services.mjs';
-import { isIdentity } from './identity.mjs';
+import { isIdentity, resourceIdentity } from './identity.mjs';
 
 export const ADAPTER_VERSION = 1;
 export const ADAPTER_METHODS = Object.freeze(['preflight', 'apply', 'observe', 'remove']);
@@ -26,6 +27,17 @@ const CONTEXT_KEYS = Object.freeze([
   'approvalDigest', 'identity', 'manifestDigest', 'operationId', 'params', 'v'
 ]);
 const RESULT_KEYS = Object.freeze(['error', 'outcome', 'output', 'provider']);
+const PREFLIGHT_RESULT_KEYS = Object.freeze(['observations', 'ok']);
+const OBSERVATION_KEYS = Object.freeze(['code', 'state']);
+const OBSERVE_RESULT_KEYS = Object.freeze(['error', 'found', 'output', 'provider']);
+const PROVIDER_KEYS = Object.freeze(['provider', 'resourceId', 'resourceName']);
+const OUTPUT_KEYS = Object.freeze(['digest', 'revision']);
+const ERROR_KEYS = Object.freeze(['code', 'retryable']);
+const OBSERVATION_STATES = Object.freeze(['satisfied', 'missing', 'unknown', 'manual']);
+const OPAQUE = /^[A-Za-z0-9._:/#-]{1,200}$/;
+const ERROR_CODE = /^[a-z][a-z0-9_:-]{2,80}$/;
+const REVISION = /^[A-Za-z0-9._:-]{1,128}$/;
+const PROVIDERS = Object.freeze(['github', 'cloudflare']);
 
 const isPlainObject = value => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -113,55 +125,293 @@ export function assertAdapterConformance(adapter, manifest) {
   });
 }
 
-export function assertAdapterContext(context) {
-  if (!exactKeys(context, CONTEXT_KEYS)) fail('invalid_adapter_context', 'Adapter context has unexpected or missing fields');
-  if (context.v !== ADAPTER_VERSION) fail('invalid_adapter_context', 'Unsupported adapter context version');
-  getOperation(context.operationId);
-  if (!isIdentity(context.identity)) fail('invalid_adapter_context', 'Adapter context needs a deterministic identity');
-  if (!isPlainObject(context.params)) fail('invalid_adapter_context', 'Adapter context params must be an object');
-  if (!isDigest(context.approvalDigest)) fail('invalid_adapter_context', 'Adapter context needs an approval digest');
-  if (!isDigest(context.manifestDigest)) fail('invalid_adapter_context', 'Adapter context needs a manifest digest');
-  return true;
+function sameJson(a, b) {
+  try {
+    return canonicalJson(a) === canonicalJson(b);
+  } catch {
+    return false;
+  }
 }
 
-export function validateAdapterResult(result, { effect = null } = {}) {
+function assertProviderIdentity(provider, { effect, outcome, adapter, identity } = {}) {
+  if (!exactKeys(provider, PROVIDER_KEYS)) {
+    fail('invalid_adapter_result', 'Adapter result provider identity has unexpected or missing fields');
+  }
+  if (!PROVIDERS.includes(provider.provider)) {
+    fail('invalid_adapter_result', 'Adapter result provider is unknown');
+  }
+  if (typeof provider.resourceId !== 'string' || !OPAQUE.test(provider.resourceId)) {
+    fail('invalid_adapter_result', 'Adapter result provider resourceId is invalid');
+  }
+  if (typeof provider.resourceName !== 'string' || !OPAQUE.test(provider.resourceName)) {
+    fail('invalid_adapter_result', 'Adapter result provider resourceName is invalid');
+  }
+  if (adapter && provider.provider !== adapter.provider) {
+    fail('invalid_adapter_result', 'Adapter returned a resource for another provider');
+  }
+  if (identity && provider.resourceName !== identity.providerName) {
+    fail('invalid_adapter_result', 'Adapter returned a resource with another deterministic name');
+  }
+  if (outcome === 'deleted' && effect !== 'delete') {
+    fail('invalid_adapter_result', 'A non-delete operation cannot return deleted');
+  }
+}
+
+function validateOutput(output) {
+  if (!exactKeys(output, OUTPUT_KEYS)) {
+    fail('invalid_adapter_result', 'Adapter result output has unexpected or missing fields');
+  }
+  if (output.digest !== null && !isDigest(output.digest)) {
+    fail('invalid_adapter_result', 'Adapter result output.digest is invalid');
+  }
+  if (output.revision !== null && (typeof output.revision !== 'string' ||
+      !REVISION.test(output.revision))) {
+    fail('invalid_adapter_result', 'Adapter result output.revision is invalid');
+  }
+}
+
+function validateError(error) {
+  if (!exactKeys(error, ERROR_KEYS)) {
+    fail('invalid_adapter_result', 'Adapter result error has unexpected or missing fields');
+  }
+  if (typeof error.code !== 'string' || !ERROR_CODE.test(error.code)) {
+    fail('invalid_adapter_result', 'Adapter result error.code is invalid');
+  }
+  if (typeof error.retryable !== 'boolean') {
+    fail('invalid_adapter_result', 'Adapter result error.retryable must be boolean');
+  }
+}
+
+function validateWriteResult(result, { effect, adapter, identity }) {
   if (!exactKeys(result, RESULT_KEYS)) fail('invalid_adapter_result', 'Adapter result has unexpected fields');
   const outcomes = effect === 'delete'
     ? ['applied', 'reused', 'deleted', 'failed', 'unknown', 'retained']
     : ['applied', 'reused', 'failed', 'unknown'];
   if (!outcomes.includes(result.outcome)) fail('invalid_adapter_result', 'Adapter result outcome is invalid');
-  if (result.provider !== null && !exactKeys(result.provider, ['provider', 'resourceId', 'resourceName'])) {
-    fail('invalid_adapter_result', 'Adapter result provider identity is invalid');
+
+  if (result.provider !== null) assertProviderIdentity(result.provider, { effect, outcome: result.outcome, adapter, identity });
+  if (result.output !== null) validateOutput(result.output);
+  if (result.error !== null) validateError(result.error);
+
+  if (['applied', 'reused'].includes(result.outcome)) {
+    if (!isPlainObject(result.provider) || !isPlainObject(result.output) || !isDigest(result.output.digest)) {
+      fail('invalid_adapter_result', 'An applied or reused result records a provider resource and output digest');
+    }
+    if (result.error !== null) fail('invalid_adapter_result', 'A successful result cannot carry an error');
   }
-  if (result.output !== null && !exactKeys(result.output, ['digest', 'revision'])) {
-    fail('invalid_adapter_result', 'Adapter result output is invalid');
+  if (result.outcome === 'deleted') {
+    if (!isPlainObject(result.provider) || !isPlainObject(result.output) || result.output.digest !== null) {
+      fail('invalid_adapter_result', 'A deleted result records the provider resource and no new digest');
+    }
+    if (result.error !== null) fail('invalid_adapter_result', 'A deleted result cannot carry an error');
   }
-  if (result.error !== null && !exactKeys(result.error, ['code', 'retryable'])) {
-    fail('invalid_adapter_result', 'Adapter result error is invalid');
+  if (result.outcome === 'retained') {
+    if (!isPlainObject(result.provider) || result.error !== null) {
+      fail('invalid_adapter_result', 'A retained result records the retained provider resource without an error');
+    }
   }
-  return result;
+  if (result.outcome === 'failed') {
+    if (!isPlainObject(result.error) || result.output !== null) {
+      fail('invalid_adapter_result', 'A failed result carries a stable error and no output');
+    }
+  }
+  if (result.outcome === 'unknown') {
+    if (result.output !== null || result.error !== null) {
+      fail('invalid_adapter_result', 'An unknown result claims no output and no provider error');
+    }
+  }
+
+  return deepFreeze({
+    outcome: result.outcome,
+    provider: result.provider === null ? null : deepFreeze({
+      provider: result.provider.provider,
+      resourceId: result.provider.resourceId,
+      resourceName: result.provider.resourceName
+    }),
+    output: result.output === null ? null : deepFreeze({
+      digest: result.output.digest,
+      revision: result.output.revision
+    }),
+    error: result.error === null ? null : deepFreeze({
+      code: result.error.code,
+      retryable: result.error.retryable
+    })
+  });
+}
+
+function validatePreflightResult(result) {
+  if (!exactKeys(result, PREFLIGHT_RESULT_KEYS)) {
+    fail('invalid_adapter_result', 'Adapter preflight must return exactly {ok, observations}');
+  }
+  if (typeof result.ok !== 'boolean') {
+    fail('invalid_adapter_result', 'Adapter preflight ok must be boolean');
+  }
+  if (!Array.isArray(result.observations)) {
+    fail('invalid_adapter_result', 'Adapter preflight observations must be an array');
+  }
+  const observations = result.observations.map(observation => {
+    if (!exactKeys(observation, OBSERVATION_KEYS)) {
+      fail('invalid_adapter_result', 'Adapter preflight observation has unexpected or missing fields');
+    }
+    if (typeof observation.code !== 'string' || !ERROR_CODE.test(observation.code)) {
+      fail('invalid_adapter_result', 'Adapter preflight observation code is invalid');
+    }
+    if (!OBSERVATION_STATES.includes(observation.state)) {
+      fail('invalid_adapter_result', 'Adapter preflight observation state is invalid');
+    }
+    return deepFreeze({ code: observation.code, state: observation.state });
+  });
+  return deepFreeze({ ok: result.ok, observations: Object.freeze(observations) });
+}
+
+function validateObserveResult(result, { adapter, identity }) {
+  if (!exactKeys(result, OBSERVE_RESULT_KEYS)) {
+    fail('invalid_adapter_result', 'Adapter observe result has unexpected or missing fields');
+  }
+  if (typeof result.found !== 'boolean') {
+    fail('invalid_adapter_result', 'Adapter observe found must be boolean');
+  }
+  if (result.provider !== null) assertProviderIdentity(result.provider, { outcome: 'applied', adapter, identity });
+  if (result.output !== null) validateOutput(result.output);
+  if (result.error !== null) validateError(result.error);
+  if (result.found) {
+    if (!isPlainObject(result.provider)) {
+      fail('invalid_adapter_result', 'A found observation records the provider resource');
+    }
+    if (result.error !== null) fail('invalid_adapter_result', 'A found observation cannot carry an error');
+  } else if (result.provider !== null || result.output !== null) {
+    fail('invalid_adapter_result', 'An absent observation records no provider resource or output');
+  }
+  return deepFreeze({
+    found: result.found,
+    provider: result.provider === null ? null : deepFreeze({
+      provider: result.provider.provider,
+      resourceId: result.provider.resourceId,
+      resourceName: result.provider.resourceName
+    }),
+    output: result.output === null ? null : deepFreeze({
+      digest: result.output.digest,
+      revision: result.output.revision
+    }),
+    error: result.error === null ? null : deepFreeze({
+      code: result.error.code,
+      retryable: result.error.retryable
+    })
+  });
+}
+
+export function validateAdapterResult(result, options = {}) {
+  const { method = 'apply', effect = null, adapter = null, identity = null } = options;
+  assertNoCredentialMaterial(result, '$adapterResult');
+  if (method === 'preflight') return validatePreflightResult(result);
+  if (method === 'observe') return validateObserveResult(result, { adapter, identity });
+  return validateWriteResult(result, { effect, adapter, identity });
+}
+
+export function assertAdapterContext(context, { manifest, adapter, baseManifest, approval } = {}) {
+  if (!exactKeys(context, CONTEXT_KEYS)) fail('invalid_adapter_context', 'Adapter context has unexpected or missing fields');
+  if (context.v !== ADAPTER_VERSION) fail('invalid_adapter_context', 'Unsupported adapter context version');
+  const operation = getOperation(context.operationId);
+  if (!isIdentity(context.identity)) fail('invalid_adapter_context', 'Adapter context needs a deterministic identity');
+  if (!isPlainObject(context.params)) fail('invalid_adapter_context', 'Adapter context params must be an object');
+  // Params are checked against the selected operation before the adapter is
+  // reachable; an implementation can never receive an undeclared field.
+  assertOperationParams(context.operationId, context.params);
+  if (!isDigest(context.approvalDigest)) fail('invalid_adapter_context', 'Adapter context needs an approval digest');
+  if (!isDigest(context.manifestDigest)) fail('invalid_adapter_context', 'Adapter context needs a manifest digest');
+
+  if (!manifest) {
+    fail('invalid_adapter_context', 'Adapter context must be bound to the manifest it was approved with');
+  }
+  const normalized = validateManifest(manifest);
+  if (context.manifestDigest !== digestOf(normalized)) {
+    fail('invalid_adapter_context', 'Adapter context is bound to another manifest');
+  }
+
+  const source = normalized.kind === 'uninstall' ? validateManifest(baseManifest) : normalized;
+  if (normalized.kind === 'uninstall' && !baseManifest) {
+    fail('invalid_adapter_context', 'An uninstall adapter context needs the base manifest');
+  }
+  const service = getService(normalized.service);
+  const descriptor = service.resources.find(resource => resource.key === context.identity.resourceKey);
+  if (!descriptor || descriptor.manual) {
+    fail('invalid_adapter_context', 'Adapter context names an unknown or manual resource');
+  }
+  if (descriptor.provider !== operation.provider) {
+    fail('invalid_adapter_context', 'Adapter operation provider differs from the resource provider');
+  }
+  if (!operation.resourceKinds.includes(descriptor.kind)) {
+    fail('invalid_adapter_context', 'Adapter operation does not serve this resource kind');
+  }
+  if (adapter && descriptor.provider !== adapter.provider) {
+    fail('invalid_adapter_context', 'Adapter context belongs to another provider');
+  }
+
+  const sourceEntry = source.resources.find(resource => resource.key === descriptor.key);
+  if (!sourceEntry) fail('invalid_adapter_context', 'Adapter context resource is absent from its source manifest');
+  const uninstallEntry = normalized.kind === 'uninstall'
+    ? normalized.resources.find(resource => resource.key === descriptor.key)
+    : null;
+  const expectedOperation = normalized.kind === 'uninstall'
+    ? (uninstallEntry?.disposition === 'delete' ? descriptor.operations.remove : null)
+    : descriptor.operations.apply;
+  if (!expectedOperation || context.operationId !== expectedOperation) {
+    fail('invalid_adapter_context', 'Adapter operation is not the approved operation for this resource');
+  }
+
+  const expectedIdentity = resourceIdentity({
+    fence: source.fence,
+    serviceId: normalized.service,
+    descriptor,
+    params: sourceEntry.params
+  });
+  if (!sameJson(context.identity, expectedIdentity)) {
+    fail('invalid_adapter_context', 'Adapter identity does not match the approved deterministic identity');
+  }
+  if (normalized.kind === 'uninstall') {
+    if (!sameJson(context.params, {})) {
+      fail('invalid_adapter_context', 'An uninstall adapter context carries no resource params');
+    }
+  } else if (!sameJson(context.params, sourceEntry.params)) {
+    fail('invalid_adapter_context', 'Adapter params are not the approved resource params');
+  }
+
+  if (approval) {
+    if (approval.approvalDigest !== context.approvalDigest ||
+        approval.manifestDigest !== context.manifestDigest ||
+        approval.decision !== normalized.kind) {
+      fail('invalid_adapter_context', 'Adapter context does not match the approved envelope');
+    }
+  }
+  return true;
 }
 
 // Invocation is deliberately narrow: the adapter never sees the manifest,
-// credentials, a URL or another operation's params.
-export async function invokeAdapter(adapter, { method, context } = {}) {
+// credentials, a URL or another operation's params. The boundary re-validates
+// the params, the identity and the manifest before every call, and sanitizes
+// what comes back before any caller can persist it.
+export async function invokeAdapter(adapter, { method, context, manifest, baseManifest, approval } = {}) {
   validateAdapter(adapter);
   if (!ADAPTER_METHODS.includes(method)) fail('invalid_adapter_method', 'Unknown adapter method');
-  assertAdapterContext(context);
+  assertAdapterContext(context, { manifest, adapter, baseManifest, approval });
   const implementation = adapter.implementations[context.operationId];
   if (!implementation) fail('adapter_operation_missing', 'Adapter does not implement ' + context.operationId);
   const fn = implementation[method];
   if (typeof fn !== 'function') fail('adapter_method_missing', 'Adapter has no ' + method + ' for this operation');
-  const result = await fn(context);
-  if (method === 'apply' || method === 'remove') {
-    return validateAdapterResult(result, { effect: getOperation(context.operationId).effect });
+  const operation = getOperation(context.operationId);
+  if (method === 'remove' && operation.effect !== 'delete') {
+    fail('invalid_adapter_method', 'remove() is only valid for a delete operation');
   }
-  if (method === 'preflight') {
-    if (!isPlainObject(result) || typeof result.ok !== 'boolean') {
-      fail('invalid_adapter_result', 'Adapter preflight must return {ok, observations}');
-    }
+  if (method === 'apply' && operation.effect === 'delete') {
+    fail('invalid_adapter_method', 'apply() is not valid for a delete operation');
   }
-  return result;
+  const result = await fn(deepFreeze(context));
+  return validateAdapterResult(result, {
+    method,
+    effect: operation.effect,
+    adapter,
+    identity: context.identity
+  });
 }
 
 export function createInertAdapter(provider) {

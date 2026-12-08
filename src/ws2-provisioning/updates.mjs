@@ -9,11 +9,12 @@
 
 import { canonicalJson, digestOf, deepFreeze } from './canonical.mjs';
 import { fail } from './errors.mjs';
-import { sameFence, resourceIdentity } from './identity.mjs';
+import { sameFence, resourceIdentity, assertIdentityStable, validateFence } from './identity.mjs';
 import { validateManifest } from './manifest.mjs';
 import { getService } from './services.mjs';
-import { buildResourceGraph, reverseOrder } from './graph.mjs';
+import { buildResourceGraph, reverseOrder, transitiveDependencies } from './graph.mjs';
 import { verifyReceiptChain } from './receipts.mjs';
+import { verifyApproval } from './approval.mjs';
 
 export const UPDATE_VERSION = 1;
 
@@ -89,6 +90,37 @@ export function buildUpdatePlan({ currentManifest, nextManifest, currentApproval
   }
   changed.sort();
 
+  // Every retained resource must stay the same logical resource. A changed
+  // identity param (a hostname, branch or owner) is a replacement, not an
+  // in-place attach: planning it as an update would leave the original provider
+  // object outside the new manifest and outside uninstall scope.
+  for (const key of nextKeys) {
+    if (added.includes(key)) continue;
+    const descriptor = descriptorOf(service, key);
+    if (descriptor.manual) continue;
+    const currentEntry = current.resources.find(resource => resource.key === key);
+    const nextEntry = next.resources.find(resource => resource.key === key);
+    const previousIdentity = resourceIdentity({
+      fence: current.fence,
+      serviceId: current.service,
+      descriptor,
+      params: currentEntry.params
+    });
+    const proposedIdentity = resourceIdentity({
+      fence: next.fence,
+      serviceId: next.service,
+      descriptor,
+      params: nextEntry.params
+    });
+    try {
+      assertIdentityStable(previousIdentity, proposedIdentity);
+    } catch (error) {
+      fail('identity_changed',
+        'Resource ' + key + ' changes identity; plan an explicitly approved replacement instead of an update',
+        { resourceKey: key, field: error.details?.field ?? null });
+    }
+  }
+
   const fileDescriptors = service.resources.filter(resource => resource.kind === 'github-files');
   const fileChanged = fileDescriptors.some(descriptor => changed.includes(descriptor.key));
   const artifactChanged = artifactDigestOf(current) !== artifactDigestOf(next);
@@ -134,7 +166,8 @@ export function buildUpdatePlan({ currentManifest, nextManifest, currentApproval
 }
 
 export function buildUninstallPlan({
-  manifest, baseManifest, baseApproval, receipts, approval, now = Math.floor(Date.now() / 1000)
+  manifest, baseManifest, baseApproval, receipts, approval, preflight, consumedApprovalIds = [],
+  serviceState, history, now = Math.floor(Date.now() / 1000)
 } = {}) {
   const normalized = validateManifest(manifest);
   if (normalized.kind !== 'uninstall') fail('invalid_uninstall', 'Manifest kind must be uninstall');
@@ -156,21 +189,38 @@ export function buildUninstallPlan({
     fail('base_changed', 'The uninstall base approval no longer matches');
   }
   if (!approval) fail('approval_required', 'Uninstall requires an uninstall approval');
-  if (approval.decision !== 'uninstall') fail('decision_mismatch', 'The approval is not for uninstall');
-  if (approval.manifestDigest !== digestOf(normalized)) {
-    fail('approval_mismatch', 'The approval is for another uninstall manifest');
+
+  // A destructive plan is returned only after the same exact-approval
+  // verification the write path uses: manifest, facts, artifact, scope,
+  // preflight evidence and the approval lifetime are all re-derived. Owner
+  // consent and the atomic single-use consumption stay at the trusted server
+  // boundary; this function never treats a stored decision as enough.
+  const verified = verifyApproval({
+    approval,
+    manifest: normalized,
+    preflight,
+    now,
+    consumedApprovalIds,
+    baseManifest: base
+  });
+  if (!verified.ok) {
+    fail(verified.code ?? 'approval_invalid',
+      verified.detail ?? 'The uninstall approval could not be verified');
   }
 
   const service = getService(base.service);
   const graph = buildResourceGraph(base);
 
   // The current state must be fully applied and unambiguous. Deleting on top of
-  // an unknown provider outcome is how resources get orphaned.
+  // an unknown provider outcome is how resources get orphaned. A chain with
+  // duplicate terminal attempts can be "complete" in shape while carrying
+  // validation errors, so both flags are required.
   const baseChain = verifyReceiptChain({
-    manifest: base, approval: baseApproval, receipts: receipts ?? [], now
+    manifest: base, approval: baseApproval, receipts: receipts ?? [], history, now
   });
-  if (!baseChain.complete) {
+  if (!baseChain.ok || !baseChain.complete) {
     fail('state_not_complete', 'The service is not fully applied; reconcile before uninstall', {
+      codes: baseChain.codes,
       resumeFrom: baseChain.resumeFrom,
       requiresReconciliation: baseChain.requiresReconciliation
     });
@@ -189,13 +239,70 @@ export function buildUninstallPlan({
         'Every resource that exists must have an explicit uninstall disposition: ' + key);
     }
   }
+
   for (const entry of normalized.resources) {
     const descriptor = descriptorOf(service, entry.key);
-    if (entry.disposition === 'cascade' && descriptor.uninstall.cascadeWith) {
-      const parent = dispositions.get(descriptor.uninstall.cascadeWith);
-      if (parent !== 'delete') {
-        fail('invalid_disposition',
-          'Cascaded resource ' + entry.key + ' requires ' + descriptor.uninstall.cascadeWith + '=delete');
+    const parentKey = descriptor.uninstall.cascadeWith;
+    if (!parentKey) continue;
+    const parentDeletes = dispositions.get(parentKey) === 'delete';
+    if (entry.disposition === 'cascade' && !parentDeletes) {
+      fail('invalid_disposition',
+        'Cascaded resource ' + entry.key + ' requires ' + parentKey + '=delete');
+    }
+    if (parentDeletes && entry.disposition !== 'cascade') {
+      fail('cascade_required',
+        'Resource ' + entry.key + ' is destroyed with ' + parentKey +
+        '; its disposition must be cascade, not ' + entry.disposition);
+    }
+  }
+
+  // Uninstall is a tenant-wide operation. Fenced service state names which
+  // services are active; a prerequisite cannot be removed while an active
+  // dependent still uses it. A reviewed removal scope may include those
+  // dependents, but only in reverse dependency order.
+  if (!serviceState || typeof serviceState !== 'object' || Array.isArray(serviceState)) {
+    fail('service_state_required', 'Uninstall needs fenced service dependency state');
+  }
+  const stateFence = validateFence(serviceState.fence);
+  if (!sameFence(stateFence, normalized.fence)) {
+    fail('fence_mismatch', 'The service state belongs to another tenant fence');
+  }
+  if (!Array.isArray(serviceState.activeServices) ||
+      serviceState.activeServices.some(id => typeof id !== 'string') ||
+      new Set(serviceState.activeServices).size !== serviceState.activeServices.length) {
+    fail('invalid_service_state', 'activeServices must be a unique array of service ids');
+  }
+  const activeServices = [...serviceState.activeServices];
+  for (const id of activeServices) getService(id);
+  if (!activeServices.includes(base.service)) {
+    fail('service_not_active', 'The uninstall service is not active in the supplied state');
+  }
+  const removalScope = serviceState.removalScope ?? [base.service];
+  if (!Array.isArray(removalScope) || removalScope.some(id => typeof id !== 'string') ||
+      new Set(removalScope).size !== removalScope.length || !removalScope.includes(base.service)) {
+    fail('invalid_service_state', 'removalScope must be a unique array of service ids including this service');
+  }
+  for (const id of removalScope) {
+    getService(id);
+    if (!activeServices.includes(id)) {
+      fail('service_not_active', 'removalScope names a service that is not active: ' + id);
+    }
+  }
+  const activeDependents = activeServices
+    .filter(id => id !== base.service && transitiveDependencies(id).includes(base.service))
+    .sort();
+  const unhandled = activeDependents.filter(id => !removalScope.includes(id));
+  if (unhandled.length) {
+    fail('active_dependents',
+      'Cannot remove ' + base.service + ' while active services still depend on it',
+      { dependents: unhandled });
+  }
+  const scopeIndex = new Map(removalScope.map((id, index) => [id, index]));
+  for (const id of removalScope) {
+    for (const dependency of transitiveDependencies(id)) {
+      if (scopeIndex.has(dependency) && scopeIndex.get(dependency) <= scopeIndex.get(id)) {
+        fail('service_order_invalid',
+          'A reviewed removal scope must remove ' + id + ' before its prerequisite ' + dependency);
       }
     }
   }
@@ -212,7 +319,9 @@ export function buildUninstallPlan({
   }
 
   const order = reverseOrder(graph.order.filter(key =>
-    dispositions.get(key) === 'delete' || dispositions.get(key) === 'manual'));
+    dispositions.get(key) === 'delete' ||
+    dispositions.get(key) === 'manual' ||
+    dispositions.get(key) === 'cascade'));
   const deletions = order
     .filter(key => dispositions.get(key) === 'delete')
     .map(key => {
@@ -227,6 +336,17 @@ export function buildUninstallPlan({
         dataDestruction: descriptor.uninstall.requiresDataDeletionAcknowledgement === true
       });
     });
+  const cascaded = order
+    .filter(key => dispositions.get(key) === 'cascade')
+    .map(key => {
+      const descriptor = descriptorOf(service, key);
+      return deepFreeze({
+        resourceKey: key,
+        cascadedBy: descriptor.uninstall.cascadeWith,
+        provider: descriptor.provider,
+        dataDestruction: false
+      });
+    });
   const manual = order
     .filter(key => dispositions.get(key) === 'manual')
     .map(key => {
@@ -238,12 +358,20 @@ export function buildUninstallPlan({
       });
     });
   const retained = normalized.resources
-    .filter(entry => entry.disposition === 'retain' || entry.disposition === 'cascade')
+    .filter(entry => entry.disposition === 'retain')
     .map(entry => deepFreeze({
       resourceKey: entry.key,
       reason: descriptorOf(service, entry.key).uninstall.reason
     }))
     .sort((a, b) => a.resourceKey.localeCompare(b.resourceKey));
+  const destructiveEffects = Object.freeze([
+    ...deletions.map(item => Object.freeze({
+      resourceKey: item.resourceKey, effect: 'delete', cascadedBy: null
+    })),
+    ...cascaded.map(item => Object.freeze({
+      resourceKey: item.resourceKey, effect: 'cascade', cascadedBy: item.cascadedBy
+    }))
+  ].sort((a, b) => a.resourceKey.localeCompare(b.resourceKey)));
 
   return deepFreeze({
     v: UPDATE_VERSION,
@@ -251,11 +379,16 @@ export function buildUninstallPlan({
     service: base.service,
     order: Object.freeze(order),
     deletions: Object.freeze(deletions),
+    cascaded: Object.freeze(cascaded),
+    destructiveEffects,
     manual: Object.freeze(manual),
     retained: Object.freeze(retained),
+    activeServices: Object.freeze([...activeServices].sort()),
+    removalScope: Object.freeze([...removalScope]),
+    dependents: Object.freeze(activeDependents),
     dataDeletion: normalized.facts.deleteData === true,
     credentialsTouched: false,
-    destructive: deletions.length > 0,
+    destructive: deletions.length > 0 || cascaded.length > 0,
     approvalDigest: approval.approvalDigest,
     baseManifestDigest: digestOf(base)
   });

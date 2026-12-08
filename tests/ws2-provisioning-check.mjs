@@ -22,11 +22,13 @@ import {
   appliedReceipts,
   artifactFor,
   commit,
+  deletedReceipts,
   factsFor,
   file,
   makeManifest,
   makeSnapshot,
-  makeUninstallManifest
+  makeUninstallManifest,
+  serviceStateFor
 } from './fixtures/ws2-provisioning/scenario.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -1036,6 +1038,8 @@ test('uninstall deletes in reverse order and retains owner code by default', () 
     baseApproval: approval,
     receipts,
     approval: uninstallApproval,
+    preflight,
+    serviceState: serviceStateFor(uninstall),
     now: NOW + 100
   });
   assert.equal(plan.kind, 'uninstall-plan');
@@ -1079,6 +1083,8 @@ test('uninstall requires every resource disposition and a complete current state
     baseApproval: approval,
     receipts,
     approval: uninstallApproval,
+    preflight,
+    serviceState: serviceStateFor(partialWithoutAnalytics),
     now: NOW + 100
   }), 'uninstall_missing_resource');
 
@@ -1089,14 +1095,18 @@ test('uninstall requires every resource disposition and a complete current state
     baseApproval: approval,
     receipts: incomplete,
     approval: uninstallApproval,
+    preflight,
+    serviceState: serviceStateFor(uninstall),
     now: NOW + 100
   }), 'state_not_complete');
 
   throwsCode(() => ws2.buildUninstallPlan({
-    manifest: uninstall, baseManifest: manifest, baseApproval: approval, receipts, now: NOW + 100
+    manifest: uninstall, baseManifest: manifest, baseApproval: approval, receipts,
+    preflight, serviceState: serviceStateFor(uninstall), now: NOW + 100
   }), 'approval_required');
   throwsCode(() => ws2.buildUninstallPlan({
-    manifest: uninstall, baseManifest: manifest, receipts, approval: uninstallApproval, now: NOW + 100
+    manifest: uninstall, baseManifest: manifest, receipts, approval: uninstallApproval,
+    preflight, serviceState: serviceStateFor(uninstall), now: NOW + 100
   }), 'base_required');
 });
 
@@ -1133,6 +1143,8 @@ test('private data deletion needs an explicit acknowledgement', () => {
     baseApproval: approval,
     receipts,
     approval: uninstallApproval,
+    preflight: uninstallPreflight,
+    serviceState: serviceStateFor(uninstall),
     now: NOW + 100
   }), 'data_deletion_acknowledgement_required');
 
@@ -1157,11 +1169,16 @@ test('private data deletion needs an explicit acknowledgement', () => {
     baseApproval: approval,
     receipts,
     approval: acknowledgedApproval,
+    preflight: acknowledgedPreflight,
+    serviceState: serviceStateFor(acknowledged),
     now: NOW + 100
   });
   assert.equal(plan.dataDeletion, true);
   assert.ok(plan.deletions.some(item => item.resourceKey === 'database' && item.dataDestruction === true));
-  assert.ok(plan.retained.some(item => item.resourceKey === 'schema'));
+  assert.ok(plan.cascaded.some(item => item.resourceKey === 'schema' && item.cascadedBy === 'database'));
+  assert.ok(plan.destructiveEffects.some(item => item.resourceKey === 'schema' && item.effect === 'cascade'));
+  assert.ok(!plan.retained.some(item => item.resourceKey === 'schema'));
+  assert.ok(acknowledgedApproval.scope.destructive.includes('schema'));
 });
 
 test('a cascade cannot outlive its parent and destructive deletes need a remove operation', () => {
@@ -1195,6 +1212,8 @@ test('a cascade cannot outlive its parent and destructive deletes need a remove 
     baseApproval: approval,
     receipts,
     approval: uninstallApproval,
+    preflight: uninstallPreflight,
+    serviceState: serviceStateFor(uninstall),
     now: NOW + 100
   }), 'invalid_disposition');
 });
@@ -1259,36 +1278,497 @@ test('an adapter cannot register an operation or implement the wrong verbs', () 
 test('adapter invocation is narrow and fails closed before any provider call', async () => {
   const { manifest, approval } = approvedZip();
   const context = adapterContextFor(manifest, approval, 'repository');
-  assert.equal(ws2.assertAdapterContext(context), true);
-  throwsCode(() => ws2.assertAdapterContext({ ...context, manifest: {} }), 'invalid_adapter_context');
-  throwsCode(() => ws2.assertAdapterContext({ ...context, approvalDigest: 'short' }),
-    'invalid_adapter_context');
-
   const github = ws2.createInertAdapter('github');
+  assert.equal(ws2.assertAdapterContext(context, { manifest, adapter: github }), true);
+  throwsCode(() => ws2.assertAdapterContext({ ...context, manifest: {} }, { manifest, adapter: github }),
+    'invalid_adapter_context');
+  throwsCode(() => ws2.assertAdapterContext({ ...context, approvalDigest: 'short' }, { manifest, adapter: github }),
+    'invalid_adapter_context');
+  throwsCode(() => ws2.assertAdapterContext(context), 'invalid_adapter_context');
+
+  // The boundary validates params against the selected operation before the
+  // adapter is reachable.
+  throwsCode(() => ws2.assertAdapterContext({
+    ...context,
+    params: { ...context.params, url: 'https://api.github.com/user' }
+  }, { manifest, adapter: github }), 'invalid_operation_params');
+  throwsCode(() => ws2.assertAdapterContext({
+    ...context,
+    params: { ...context.params, undeclared: true }
+  }, { manifest, adapter: github }), 'invalid_operation_params');
+
+  // The identity is recomputed from the approved manifest, not trusted.
+  throwsCode(() => ws2.assertAdapterContext({
+    ...context,
+    identity: { ...context.identity, resourceKind: 'worker-script' }
+  }, { manifest, adapter: github }), 'invalid_adapter_context');
+  throwsCode(() => ws2.assertAdapterContext({
+    ...context,
+    identity: { ...context.identity, providerName: 'esp-other' }
+  }, { manifest, adapter: github }), 'invalid_adapter_context');
+  throwsCode(() => ws2.assertAdapterContext(context, {
+    manifest, adapter: ws2.createInertAdapter('cloudflare')
+  }), 'invalid_adapter_context');
+
   await assert.rejects(
-    () => ws2.invokeAdapter(github, { method: 'apply', context }),
+    () => ws2.invokeAdapter(github, { method: 'apply', context, manifest }),
     error => error.code === 'adapter_not_configured'
   );
   await assert.rejects(
-    () => ws2.invokeAdapter(github, { method: 'preflight', context }),
+    () => ws2.invokeAdapter(github, { method: 'preflight', context, manifest }),
     error => error.code === 'adapter_not_configured'
   );
   await assert.rejects(
-    () => ws2.invokeAdapter(github, { method: 'launch', context }),
+    () => ws2.invokeAdapter(github, { method: 'launch', context, manifest }),
     error => error.code === 'invalid_adapter_method'
   );
-  assert.equal(ws2.validateAdapterResult({
+
+  const valid = {
     outcome: 'applied',
-    provider: { provider: 'github', resourceId: '1', resourceName: 'x' },
+    provider: { provider: 'github', resourceId: '1', resourceName: context.identity.providerName },
     output: { digest: 'd'.repeat(64), revision: 'rev-1' },
     error: null
-  }, { effect: 'create' }).outcome, 'applied');
+  };
+  assert.equal(ws2.validateAdapterResult(valid, {
+    method: 'apply', effect: 'create', adapter: github, identity: context.identity
+  }).outcome, 'applied');
+  throwsCode(() => ws2.validateAdapterResult(valid, {
+    effect: 'create',
+    adapter: github,
+    identity: { ...context.identity, providerName: 'esp-other' }
+  }), 'invalid_adapter_result');
+  throwsCode(() => ws2.validateAdapterResult({
+    ...valid,
+    provider: { provider: 'cloudflare', resourceId: '1', resourceName: context.identity.providerName }
+  }, { effect: 'create', adapter: github, identity: context.identity }), 'invalid_adapter_result');
+  throwsCode(() => ws2.validateAdapterResult({ ...valid, output: { digest: 'not-a-digest', revision: null } },
+    { effect: 'create' }), 'invalid_adapter_result');
   throwsCode(() => ws2.validateAdapterResult({
     outcome: 'deleted',
     provider: null,
     output: null,
     error: null
-  }, { effect: 'create' }), 'invalid_adapter_result');
+  }, { method: 'apply', effect: 'create', adapter: github, identity: context.identity }), 'invalid_adapter_result');
+  throwsCode(() => ws2.validateAdapterResult({
+    ...valid, provider: { ...valid.provider, resourceName: 'https://api.github.com/user' }
+  }, { effect: 'create' }), 'manifest_provider_call_forbidden');
+
+  const preflight = ws2.validateAdapterResult({
+    ok: true,
+    observations: [{ code: 'scope_present', state: 'satisfied' }]
+  }, { method: 'preflight' });
+  assert.deepEqual(preflight.observations, [{ code: 'scope_present', state: 'satisfied' }]);
+  throwsCode(() => ws2.validateAdapterResult({ ok: true, observations: [{ code: 'x', state: 'maybe' }] },
+    { method: 'preflight' }), 'invalid_adapter_result');
+
+  const observed = ws2.validateAdapterResult({
+    found: true,
+    provider: { provider: 'github', resourceId: '1', resourceName: context.identity.providerName },
+    output: { digest: 'd'.repeat(64), revision: 'rev-1' },
+    error: null
+  }, { method: 'observe', adapter: github, identity: context.identity });
+  assert.equal(observed.found, true);
+  throwsCode(() => ws2.validateAdapterResult({
+    found: false,
+    provider: { provider: 'github', resourceId: '1', resourceName: context.identity.providerName },
+    output: null,
+    error: null
+  }, { method: 'observe', adapter: github, identity: context.identity }), 'invalid_adapter_result');
+});
+
+// ---------------------------------------------------------------------------
+// Review hardening: adapter boundary, approvals, updates and phase chains
+// ---------------------------------------------------------------------------
+
+function approvalFor(manifest, {
+  id = 'a', issuedAt = NOW + 1, expiresAt = NOW + 600, baseManifest, maxAgeSeconds
+} = {}) {
+  const preflight = ws2.buildPreflightReport({
+    manifest,
+    capabilitySnapshot: makeSnapshot(),
+    now: issuedAt,
+    ...(maxAgeSeconds === undefined ? {} : { maxAgeSeconds })
+  });
+  const approval = ws2.buildApprovalRequest({
+    manifest,
+    preflight,
+    approvalId: id.repeat(32),
+    issuedAt,
+    expiresAt,
+    ...(baseManifest ? { baseManifest } : {})
+  });
+  return { preflight, approval };
+}
+
+test('an update cannot change a resource identity in place', () => {
+  const current = makeManifest('domain');
+  const base = {
+    manifestDigest: ws2.manifestDigest(current),
+    artifactDigest: ws2.digestOf(current.artifact),
+    approvalDigest: 'a'.repeat(64),
+    revision: 'rev-1'
+  };
+  const next = makeManifest('domain', {
+    kind: 'update',
+    base,
+    resources: { pages_domain: { hostname: 'willow-new.example' } }
+  });
+  throwsCode(() => ws2.buildUpdatePlan({ currentManifest: current, nextManifest: next }),
+    'identity_changed');
+});
+
+test('update receipts verify against the update plan and carry base state forward', () => {
+  const current = makeManifest('zip_launch');
+  const currentApproval = approvalFor(current, { id: 'a' }).approval;
+  const baseReceipts = appliedReceipts({ manifest: current, approval: currentApproval });
+  const next = makeManifest('zip_launch', {
+    kind: 'update',
+    base: {
+      manifestDigest: ws2.manifestDigest(current),
+      artifactDigest: current.artifact.digest,
+      approvalDigest: currentApproval.approvalDigest,
+      revision: 'rev-1'
+    },
+    artifact: { ...ARTIFACT, digest: 'b'.repeat(64) },
+    resources: {
+      ...RESOURCE_PARAMS.zip_launch,
+      files: commit('Update Willow Studio', [file('public/index.html', '9')])
+    }
+  });
+  const nextApproval = approvalFor(next, { id: 'b', issuedAt: NOW + 30 }).approval;
+  const updateReceipts = appliedReceipts({ manifest: next, approval: nextApproval, now: NOW + 30 })
+    .filter(receipt => receipt.resourceKey === 'files');
+
+  const chain = ws2.verifyReceiptChain({
+    manifest: next,
+    approval: nextApproval,
+    receipts: [...baseReceipts, ...updateReceipts],
+    baseManifest: current,
+    baseApproval: currentApproval,
+    now: NOW + 100
+  });
+  assert.equal(chain.ok, true);
+  assert.equal(chain.complete, true);
+  assert.deepEqual(chain.resumeFrom, []);
+  assert.equal(chain.resources.files.state, 'applied');
+  assert.equal(chain.resources.repository.state, 'applied');
+  assert.equal(chain.resources.repository.carriedForward, true);
+
+  // Without the update receipt only the changed resource is outstanding; the
+  // unchanged repository is still carried from the base approval.
+  const missing = ws2.verifyReceiptChain({
+    manifest: next,
+    approval: nextApproval,
+    receipts: baseReceipts,
+    baseManifest: current,
+    baseApproval: currentApproval,
+    now: NOW + 100
+  });
+  assert.equal(missing.complete, false);
+  assert.deepEqual(missing.resumeFrom, ['files']);
+});
+
+test('uninstall after a files-only update uses verified historical state', () => {
+  const current = makeManifest('zip_launch');
+  const currentApproval = approvalFor(current, { id: 'a' }).approval;
+  const baseReceipts = appliedReceipts({ manifest: current, approval: currentApproval });
+  const next = makeManifest('zip_launch', {
+    kind: 'update',
+    base: {
+      manifestDigest: ws2.manifestDigest(current),
+      artifactDigest: current.artifact.digest,
+      approvalDigest: currentApproval.approvalDigest,
+      revision: 'rev-1'
+    },
+    artifact: { ...ARTIFACT, digest: 'b'.repeat(64) },
+    resources: {
+      ...RESOURCE_PARAMS.zip_launch,
+      files: commit('Update Willow Studio', [file('public/index.html', '9')])
+    }
+  });
+  const nextApproval = approvalFor(next, { id: 'b', issuedAt: NOW + 30 }).approval;
+  const updateReceipts = appliedReceipts({ manifest: next, approval: nextApproval, now: NOW + 30 })
+    .filter(receipt => receipt.resourceKey === 'files');
+
+  const uninstall = makeUninstallManifest(next, {
+    approvalDigest: nextApproval.approvalDigest,
+    dispositions: { analytics_site: 'delete' }
+  });
+  const uninstallPreflight = ws2.buildPreflightReport({
+    manifest: uninstall, capabilitySnapshot: makeSnapshot(), now: NOW + 50
+  });
+  const uninstallApproval = ws2.buildApprovalRequest({
+    manifest: uninstall,
+    preflight: uninstallPreflight,
+    approvalId: 'c'.repeat(32),
+    issuedAt: NOW + 50,
+    expiresAt: NOW + 600,
+    baseManifest: next
+  });
+  const plan = ws2.buildUninstallPlan({
+    manifest: uninstall,
+    baseManifest: next,
+    baseApproval: nextApproval,
+    receipts: [...baseReceipts, ...updateReceipts],
+    history: [{ manifest: current, approval: currentApproval, receipts: baseReceipts }],
+    approval: uninstallApproval,
+    preflight: uninstallPreflight,
+    serviceState: serviceStateFor(uninstall),
+    now: NOW + 100
+  });
+  assert.equal(plan.kind, 'uninstall-plan');
+  assert.deepEqual(plan.deletions.map(item => item.resourceKey), ['analytics_site', 'pages_project']);
+});
+
+test('uninstall receipt history validates application and deletion per phase', () => {
+  const { manifest, approval } = approvedZip();
+  const baseReceipts = appliedReceipts({ manifest, approval });
+  const uninstall = makeUninstallManifest(manifest, {
+    dispositions: { analytics_site: 'delete', pages_project: 'delete' },
+    approvalDigest: approval.approvalDigest
+  });
+  const uninstallApproval = approvalFor(uninstall, {
+    id: 'd', issuedAt: NOW + 20, baseManifest: manifest
+  }).approval;
+  const deletions = deletedReceipts({
+    baseManifest: manifest,
+    baseApproval: approval,
+    uninstallManifest: uninstall,
+    approval: uninstallApproval
+  });
+  const chain = ws2.verifyReceiptChain({
+    manifest: uninstall,
+    approval: uninstallApproval,
+    receipts: [...baseReceipts, ...deletions],
+    baseManifest: manifest,
+    baseApproval: approval,
+    now: NOW + 100
+  });
+  assert.equal(chain.ok, true);
+  assert.equal(chain.complete, true);
+  assert.deepEqual(chain.codes, []);
+  assert.equal(chain.resources.pages_project.state, 'deleted');
+  assert.equal(chain.resources.repository.state, 'retained');
+
+  const wrongProvider = deletions.map(receipt => receipt.resourceKey === 'pages_project'
+    ? { ...receipt, provider: { ...receipt.provider, resourceId: 'another-resource' } }
+    : receipt);
+  const mismatch = ws2.verifyReceiptChain({
+    manifest: uninstall,
+    approval: uninstallApproval,
+    receipts: [...baseReceipts, ...wrongProvider],
+    baseManifest: manifest,
+    baseApproval: approval,
+    now: NOW + 100
+  });
+  assert.equal(mismatch.ok, false);
+  assert.ok(mismatch.codes.some(item => item.code === 'receipt_resource_mismatch'));
+
+  // A deletion without its application is not "delete before apply"; the
+  // application and deletion are counted in separate phases.
+  const orphanDelete = ws2.verifyReceiptChain({
+    manifest: uninstall,
+    approval: uninstallApproval,
+    receipts: deletions,
+    baseManifest: manifest,
+    baseApproval: approval,
+    now: NOW + 100
+  });
+  assert.equal(orphanDelete.ok, false);
+  assert.ok(orphanDelete.codes.some(item => item.code === 'delete_before_apply'));
+});
+
+test('an unknown provider outcome without an identity still demands reconciliation', () => {
+  const { manifest, approval } = approvedZip();
+  const base = appliedReceipts({ manifest, approval });
+  const unknown = base.map(receipt => receipt.resourceKey === 'pages_project'
+    ? {
+      ...receipt,
+      outcome: 'unknown',
+      provider: null,
+      output: null,
+      reconcile: { required: true, reason: 'the provider response was not observed' }
+    }
+    : receipt);
+  const chain = ws2.verifyReceiptChain({ manifest, approval, receipts: unknown, now: NOW + 100 });
+  assert.deepEqual(chain.codes, []);
+  assert.equal(chain.complete, false);
+  assert.deepEqual(chain.requiresReconciliation, ['pages_project']);
+  assert.ok(!chain.resumeFrom.includes('pages_project'));
+  assert.ok(chain.nextActions.some(item =>
+    item.resourceKey === 'pages_project' && item.action === 'reconcile'));
+
+  const retry = [...unknown, {
+    ...base.find(receipt => receipt.resourceKey === 'pages_project'),
+    receiptId: 'receipt-retry',
+    attempt: 2
+  }];
+  const retried = ws2.verifyReceiptChain({ manifest, approval, receipts: retry, now: NOW + 100 });
+  assert.ok(retried.codes.some(item => item.code === 'unresolved_unknown'));
+  assert.ok(retried.nextActions.some(item =>
+    item.resourceKey === 'pages_project' && item.action === 'reconcile'));
+});
+
+test('uninstall requires a verified, live, complete base chain', () => {
+  const { manifest, approval } = approvedZip();
+  const receipts = appliedReceipts({ manifest, approval });
+  const uninstall = makeUninstallManifest(manifest, { approvalDigest: approval.approvalDigest });
+  const uninstallPreflight = ws2.buildPreflightReport({
+    manifest: uninstall, capabilitySnapshot: makeSnapshot(), now: NOW + 20
+  });
+  const uninstallApproval = ws2.buildApprovalRequest({
+    manifest: uninstall,
+    preflight: uninstallPreflight,
+    approvalId: 'd'.repeat(32),
+    issuedAt: NOW + 20,
+    expiresAt: NOW + 600,
+    baseManifest: manifest
+  });
+  const common = {
+    manifest: uninstall,
+    baseManifest: manifest,
+    baseApproval: approval,
+    approval: uninstallApproval,
+    preflight: uninstallPreflight,
+    serviceState: serviceStateFor(uninstall)
+  };
+
+  // A duplicate terminal attempt makes the chain invalid even though every
+  // resource has an applied receipt.
+  const duplicate = [...receipts, { ...receipts[0], receiptId: 'receipt-dup', attempt: 2 }];
+  throwsCode(() => ws2.buildUninstallPlan({ ...common, receipts: duplicate, now: NOW + 100 }),
+    'state_not_complete');
+
+  // The full envelope is verified, not just the decision and manifest digest.
+  throwsCode(() => ws2.buildUninstallPlan({
+    ...common,
+    receipts,
+    approval: { ...uninstallApproval, factsDigest: 'f'.repeat(64) },
+    now: NOW + 100
+  }), 'facts_changed');
+
+  const shortLived = ws2.buildApprovalRequest({
+    manifest: uninstall,
+    preflight: uninstallPreflight,
+    approvalId: 'e'.repeat(32),
+    issuedAt: NOW + 20,
+    expiresAt: NOW + 100,
+    baseManifest: manifest
+  });
+  throwsCode(() => ws2.buildUninstallPlan({
+    ...common, receipts, approval: shortLived, now: NOW + 200
+  }), 'approval_expired');
+});
+
+test('preflight expiry is bounded by both snapshot expiry and maximum evidence age', () => {
+  const manifest = makeManifest('zip_launch');
+  const report = ws2.buildPreflightReport({
+    manifest,
+    capabilitySnapshot: makeSnapshot({ expiresAt: NOW + 10_000 }),
+    now: NOW + 1,
+    maxAgeSeconds: 60
+  });
+  assert.equal(report.expiresAt, NOW + 60);
+  assert.equal(report.maxAgeSeconds, 60);
+  const approval = ws2.buildApprovalRequest({
+    manifest,
+    preflight: report,
+    approvalId: 'a'.repeat(32),
+    issuedAt: NOW + 1,
+    expiresAt: NOW + 600
+  });
+  assert.equal(ws2.verifyApproval({
+    approval, manifest, preflight: report, now: NOW + 61
+  }).code, 'preflight_stale');
+});
+
+test('a cascade disposition is required exactly when its parent is deleted', () => {
+  const base = makeManifest('forms');
+  const baseApproval = approvalFor(base, { id: 'a' }).approval;
+  const receipts = appliedReceipts({ manifest: base, approval: baseApproval });
+  const uninstall = makeUninstallManifest(base, {
+    dispositions: { database: 'delete', schema: 'retain' },
+    approvalDigest: baseApproval.approvalDigest,
+    facts: { deleteData: true, retentionDays: 30, deletionPlan: 'time-bound' }
+  });
+  const uninstallPreflight = ws2.buildPreflightReport({
+    manifest: uninstall, capabilitySnapshot: makeSnapshot(), now: NOW + 20
+  });
+  const uninstallApproval = ws2.buildApprovalRequest({
+    manifest: uninstall,
+    preflight: uninstallPreflight,
+    approvalId: 'b'.repeat(32),
+    issuedAt: NOW + 20,
+    expiresAt: NOW + 600,
+    baseManifest: base
+  });
+  throwsCode(() => ws2.buildUninstallPlan({
+    manifest: uninstall,
+    baseManifest: base,
+    baseApproval,
+    receipts,
+    approval: uninstallApproval,
+    preflight: uninstallPreflight,
+    serviceState: serviceStateFor(uninstall),
+    now: NOW + 100
+  }), 'cascade_required');
+});
+
+test('uninstall blocks removing a prerequisite with active dependents', () => {
+  const { manifest, approval } = approvedZip();
+  const receipts = appliedReceipts({ manifest, approval });
+  const uninstall = makeUninstallManifest(manifest, {
+    approvalDigest: approval.approvalDigest,
+    dispositions: { analytics_site: 'delete' }
+  });
+  const uninstallPreflight = ws2.buildPreflightReport({
+    manifest: uninstall, capabilitySnapshot: makeSnapshot(), now: NOW + 20
+  });
+  const uninstallApproval = ws2.buildApprovalRequest({
+    manifest: uninstall,
+    preflight: uninstallPreflight,
+    approvalId: 'd'.repeat(32),
+    issuedAt: NOW + 20,
+    expiresAt: NOW + 600,
+    baseManifest: manifest
+  });
+  const common = {
+    manifest: uninstall,
+    baseManifest: manifest,
+    baseApproval: approval,
+    receipts,
+    approval: uninstallApproval,
+    preflight: uninstallPreflight,
+    now: NOW + 100
+  };
+
+  throwsCode(() => ws2.buildUninstallPlan({
+    ...common,
+    serviceState: {
+      fence: uninstall.fence,
+      activeServices: ['zip_launch', 'domain', 'previews']
+    }
+  }), 'active_dependents');
+
+  throwsCode(() => ws2.buildUninstallPlan({
+    ...common,
+    serviceState: {
+      fence: uninstall.fence,
+      activeServices: ['zip_launch', 'domain', 'previews'],
+      removalScope: ['zip_launch', 'domain', 'previews']
+    }
+  }), 'service_order_invalid');
+
+  const plan = ws2.buildUninstallPlan({
+    ...common,
+    serviceState: {
+      fence: uninstall.fence,
+      activeServices: ['zip_launch', 'domain', 'previews'],
+      removalScope: ['domain', 'previews', 'zip_launch']
+    }
+  });
+  assert.deepEqual(plan.dependents, ['domain', 'previews']);
+  assert.deepEqual(plan.removalScope, ['domain', 'previews', 'zip_launch']);
 });
 
 // ---------------------------------------------------------------------------

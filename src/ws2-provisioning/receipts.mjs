@@ -8,7 +8,7 @@
 // A receipt never carries a credential or a provider URL. Provider identity is
 // the returned id/name only.
 
-import { digestOf, isDigest, deepFreeze } from './canonical.mjs';
+import { digestOf, canonicalJson, isDigest, deepFreeze } from './canonical.mjs';
 import { fail } from './errors.mjs';
 import { validateFence, sameFence, resourceIdentity } from './identity.mjs';
 import { validateManifest, assertNoCredentialMaterial } from './manifest.mjs';
@@ -47,11 +47,11 @@ function exactKeys(value, expected) {
     Object.keys(value).sort().join(',') === [...expected].sort().join(',');
 }
 
-function expectedOperation(manifest, descriptor) {
+function expectedOperation(manifest, descriptor, entry) {
   if (descriptor.manual) return null;
   if (manifest.kind === 'uninstall') {
-    if (descriptor.uninstall.disposition === 'delete') return descriptor.operations.remove ?? null;
-    return null;
+    if (!entry || entry.disposition !== 'delete') return null;
+    return descriptor.operations.remove ?? null;
   }
   return descriptor.operations.apply ?? null;
 }
@@ -177,7 +177,8 @@ export function validateReceipt(receipt, { manifest, baseManifest } = {}) {
     const service = getService(manifest.service);
     const descriptor = service.resources.find(resource => resource.key === receipt.resourceKey);
     if (!descriptor) fail('unknown_receipt_resource', 'Receipt names an unknown resource');
-    const operation = expectedOperation(manifest, descriptor);
+    const entry = manifest.resources.find(resource => resource.key === receipt.resourceKey);
+    const operation = expectedOperation(manifest, descriptor, entry);
     if (receipt.operationId !== operation) {
       fail('receipt_operation_mismatch', 'Receipt operation does not match the approved operation');
     }
@@ -185,9 +186,15 @@ export function validateReceipt(receipt, { manifest, baseManifest } = {}) {
     const identity = identityFor(manifest, baseManifest, descriptor);
     if (identity) {
       if (identity.identityDigest !== receipt.identityDigest ||
-          identity.idempotencyKey !== receipt.idempotencyKey ||
-          identity.providerName !== receipt.provider?.resourceName) {
+          identity.idempotencyKey !== receipt.idempotencyKey) {
         fail('receipt_identity_mismatch', 'Receipt does not match the deterministic resource identity');
+      }
+      // An unknown outcome may legitimately lack a provider identity: the write
+      // may have timed out before a response was observed. Its approval, fence,
+      // operation and deterministic digests still have to match, and the chain
+      // demands reconciliation before any retry.
+      if (receipt.provider !== null && identity.providerName !== receipt.provider.resourceName) {
+        fail('receipt_identity_mismatch', 'Receipt provider name does not match the deterministic identity');
       }
       if (receipt.provider && receipt.provider.provider !== descriptor.provider) {
         fail('receipt_identity_mismatch', 'Receipt provider differs from the resource provider');
@@ -207,28 +214,130 @@ function receiptOrder(a, b) {
   return a.receiptId.localeCompare(b.receiptId);
 }
 
-export function verifyReceiptChain({
-  manifest, approval, receipts, baseManifest, now = Math.floor(Date.now() / 1000)
-} = {}) {
-  const normalized = validateManifest(manifest);
-  if (!Number.isSafeInteger(now) || now < 1) fail('invalid_receipt_time', 'now must be an epoch second');
-  if (!Array.isArray(receipts)) fail('invalid_receipts', 'receipts must be an array');
-  const encodedManifest = digestOf(normalized);
-  if (approval?.manifestDigest !== encodedManifest) {
-    fail('receipt_gate_changed', 'The approval does not match this manifest');
+const APPLY_COMPLETE_STATES = Object.freeze(['applied', 'reused']);
+
+function blankState(state) {
+  return {
+    state,
+    receipts: [],
+    provider: null,
+    providerName: null,
+    unknown: state === 'unknown',
+    retryable: false
+  };
+}
+
+function sameParams(a, b) {
+  try {
+    return canonicalJson(a) === canonicalJson(b);
+  } catch {
+    return false;
   }
-  const service = getService(normalized.service);
-  const graph = buildResourceGraph(normalized);
+}
+
+function updateTargets(manifest, previousManifest) {
+  const targets = new Set();
+  if (!previousManifest) return targets;
+  for (const entry of manifest.resources) {
+    const descriptor = getService(manifest.service).resources
+      .find(resource => resource.key === entry.key);
+    if (!descriptor || descriptor.manual) continue;
+    const previousEntry = previousManifest.resources
+      .find(resource => resource.key === entry.key);
+    if (!previousEntry || !sameParams(previousEntry.params, entry.params)) targets.add(entry.key);
+  }
+  return targets;
+}
+
+function resolvePhases({ normalized, approval, baseManifest, baseApproval, history }) {
+  const phases = [];
+  if (history !== undefined) {
+    if (!Array.isArray(history)) fail('invalid_history', 'history must be an array of phases');
+    for (const [index, entry] of history.entries()) {
+      if (!isPlainObject(entry)) fail('invalid_history', 'history[' + index + '] must be an object');
+      const keys = Object.keys(entry).sort().join(',');
+      if (keys !== 'approval,manifest' && keys !== 'approval,manifest,receipts') {
+        fail('invalid_history', 'history[' + index + '] has unexpected fields');
+      }
+      const manifest = validateManifest(entry.manifest);
+      if (manifest.kind === 'uninstall') {
+        fail('invalid_history', 'An uninstall is the last phase, never history');
+      }
+      if (!isPlainObject(entry.approval) || !isDigest(entry.approval.approvalDigest) ||
+          entry.approval.manifestDigest !== digestOf(manifest)) {
+        fail('receipt_gate_changed', 'history[' + index + '] approval does not match its manifest');
+      }
+      if (entry.receipts !== undefined && !Array.isArray(entry.receipts)) {
+        fail('invalid_history', 'history[' + index + '].receipts must be an array');
+      }
+      phases.push({
+        manifest,
+        approval: entry.approval,
+        receipts: entry.receipts ?? [],
+        explicit: entry.receipts !== undefined
+      });
+    }
+    for (let index = 1; index < phases.length; index += 1) {
+      if (phases[index].manifest.base?.manifestDigest !== digestOf(phases[index - 1].manifest)) {
+        fail('base_changed', 'history is not a contiguous manifest chain');
+      }
+    }
+    if (normalized.kind !== 'provision') {
+      const last = phases.at(-1);
+      if (!last || normalized.base?.manifestDigest !== digestOf(last.manifest) ||
+          normalized.base?.approvalDigest !== last.approval.approvalDigest) {
+        fail('base_changed', 'The current manifest does not build on the supplied history');
+      }
+    }
+    if (baseManifest) {
+      const last = phases.at(-1);
+      if (!last || digestOf(validateManifest(baseManifest)) !== digestOf(last.manifest)) {
+        fail('base_changed', 'The base manifest does not match the supplied history');
+      }
+      if (baseApproval && baseApproval.approvalDigest !== last.approval.approvalDigest) {
+        fail('base_changed', 'The base approval does not match the supplied history');
+      }
+    }
+  } else if (baseManifest) {
+    const base = validateManifest(baseManifest);
+    if (base.kind === 'uninstall') fail('invalid_history', 'A base cannot be an uninstall manifest');
+    if (!baseApproval) fail('base_required', 'A base manifest needs the approval that created it');
+    if (baseApproval.manifestDigest !== digestOf(base) ||
+        baseApproval.approvalDigest !== normalized.base?.approvalDigest ||
+        baseApproval.decision !== base.kind) {
+      fail('base_changed', 'The base approval no longer matches');
+    }
+    if (normalized.base?.manifestDigest !== digestOf(base)) {
+      fail('base_changed', 'The base manifest no longer matches');
+    }
+    phases.push({ manifest: base, approval: baseApproval, receipts: [], explicit: false });
+  }
+  phases.push({ manifest: normalized, approval, receipts: [], explicit: false });
+  return phases;
+}
+
+function analyzePhase({
+  manifest, approval, receipts, previousManifest, priorStates, now
+}) {
+  const service = getService(manifest.service);
+  const graph = buildResourceGraph(manifest);
   const codes = [];
   const normalizedReceipts = [];
-  const acceptedDigests = new Set([approval.approvalDigest]);
-  if (normalized.kind === 'uninstall' && normalized.base?.approvalDigest) {
-    acceptedDigests.add(normalized.base.approvalDigest);
+
+  if (!isPlainObject(approval) || approval.manifestDigest !== digestOf(manifest) ||
+      !isDigest(approval.approvalDigest)) {
+    fail('receipt_gate_changed', 'The approval does not match this manifest');
+  }
+  if (manifest.kind === 'uninstall' && !previousManifest) {
+    fail('base_required', 'An uninstall receipt chain needs the base manifest');
   }
 
   receipts.forEach((receipt, index) => {
     try {
-      normalizedReceipts.push(validateReceipt(receipt, { manifest: normalized, baseManifest }));
+      normalizedReceipts.push(validateReceipt(receipt, {
+        manifest,
+        baseManifest: manifest.kind === 'uninstall' ? previousManifest : undefined
+      }));
     } catch (error) {
       codes.push(Object.freeze({
         code: error.code ?? 'invalid_receipt',
@@ -237,6 +346,7 @@ export function verifyReceiptChain({
     }
   });
   normalizedReceipts.sort(receiptOrder);
+
   const seenReceiptIds = new Set();
   for (const receipt of normalizedReceipts) {
     if (seenReceiptIds.has(receipt.receiptId)) {
@@ -247,10 +357,10 @@ export function verifyReceiptChain({
 
   const byResource = new Map();
   for (const receipt of normalizedReceipts) {
-    if (!acceptedDigests.has(receipt.approvalDigest)) {
+    if (receipt.approvalDigest !== approval.approvalDigest) {
       codes.push(Object.freeze({
         code: 'receipt_gate_changed',
-        detail: receipt.resourceKey + ': receipt belongs to an earlier approval'
+        detail: receipt.resourceKey + ': receipt belongs to another approval'
       }));
       continue;
     }
@@ -262,104 +372,215 @@ export function verifyReceiptChain({
     byResource.get(receipt.resourceKey).push(receipt);
   }
 
-  const resources = {};
+  const targets = manifest.kind === 'update' ? updateTargets(manifest, previousManifest) : null;
+  if (manifest.kind === 'update' && !previousManifest) {
+    codes.push(Object.freeze({
+      code: 'base_required',
+      detail: 'An update receipt chain needs the manifest it builds on'
+    }));
+  }
+
+  const states = {};
   for (const key of graph.order) {
     const descriptor = service.resources.find(resource => resource.key === key);
-    const entry = normalized.resources.find(resource => resource.key === key);
+    const entry = manifest.resources.find(resource => resource.key === key);
     if (descriptor.manual) {
-      resources[key] = Object.freeze({
-        state: normalized.kind === 'uninstall' ? 'manual' : 'manual',
-        receipts: Object.freeze([]),
-        providerName: null,
-        unknown: false,
-        retryable: false
-      });
+      states[key] = blankState('manual');
       continue;
     }
-    if (normalized.kind === 'uninstall' && entry.disposition === 'retain') {
-      resources[key] = Object.freeze({
-        state: 'retained', receipts: Object.freeze([]), providerName: null,
-        unknown: false, retryable: false
-      });
+    if (manifest.kind === 'uninstall' && entry.disposition === 'retain') {
+      states[key] = blankState('retained');
       continue;
     }
-    if (normalized.kind === 'uninstall' && entry.disposition === 'cascade') {
-      resources[key] = Object.freeze({
-        state: 'cascade', receipts: Object.freeze([]), providerName: null,
-        unknown: false, retryable: false
-      });
+    if (manifest.kind === 'uninstall' && entry.disposition === 'cascade') {
+      states[key] = blankState('cascade');
+      continue;
+    }
+    if (manifest.kind === 'update' && targets && !targets.has(key)) {
+      // Unchanged resources carry the verified base state under the original
+      // approval. The update approval only covers the resources it changed.
+      const prior = priorStates.get(key);
+      if (prior && APPLY_COMPLETE_STATES.includes(prior.state)) {
+        states[key] = { ...prior, carriedForward: true };
+      } else {
+        states[key] = blankState(prior?.state ?? 'pending');
+        codes.push(Object.freeze({
+          code: 'carried_state_incomplete',
+          detail: key + ': unchanged resource has no verified base state'
+        }));
+      }
       continue;
     }
 
     const list = byResource.get(key) ?? [];
-    const terminal = list.filter(receipt =>
-      ['applied', 'reused', 'deleted', 'retained'].includes(receipt.outcome));
-    if (terminal.length > 1) {
-      codes.push(Object.freeze({ code: 'duplicate_application', detail: key }));
-    }
-    const unknown = list.filter(receipt => receipt.outcome === 'unknown');
-    const failed = list.filter(receipt => receipt.outcome === 'failed');
-    const latest = list.at(-1);
-    let state;
-    if (unknown.length) state = 'unknown';
-    else if (latest?.outcome === 'failed') state = 'failed';
-    else if (terminal.length) state = terminal.at(-1).outcome;
-    else if (list.length) state = 'partial';
-    else state = 'pending';
-
     const attempts = list.map(receipt => receipt.attempt);
     if (new Set(attempts).size !== attempts.length) {
       codes.push(Object.freeze({ code: 'duplicate_attempt', detail: key }));
     }
+    const unknown = list.filter(receipt => receipt.outcome === 'unknown');
+    const latest = list.at(-1);
+
+    if (manifest.kind === 'uninstall') {
+      const deleted = list.filter(receipt => receipt.outcome === 'deleted');
+      // Terminal outcomes are counted per phase: an earlier application is not
+      // a duplicate of today's deletion.
+      if (deleted.length > 1) {
+        codes.push(Object.freeze({ code: 'duplicate_application', detail: key }));
+      }
+      const prior = priorStates.get(key);
+      const priorApplied = prior && APPLY_COMPLETE_STATES.includes(prior.state);
+      if (deleted.length && !priorApplied) {
+        codes.push(Object.freeze({ code: 'delete_before_apply', detail: key }));
+      }
+      const deletion = deleted.at(-1);
+      if (deletion && priorApplied &&
+          (!deletion.provider || deletion.provider.provider !== prior.provider?.provider ||
+           deletion.provider.resourceId !== prior.provider?.resourceId)) {
+        codes.push(Object.freeze({ code: 'receipt_resource_mismatch', detail: key }));
+      }
+      if (unknown.length && latest && !['unknown', 'deleted', 'retained'].includes(latest.outcome)) {
+        codes.push(Object.freeze({ code: 'unresolved_unknown', detail: key }));
+      }
+      let state;
+      if (unknown.length) state = 'unknown';
+      else if (latest?.outcome === 'failed') state = 'failed';
+      else if (deleted.length) state = 'deleted';
+      else if (list.length) state = 'partial';
+      else state = 'pending';
+      const provider = deletion?.provider ?? prior?.provider ?? latest?.provider ?? null;
+      states[key] = {
+        state,
+        receipts: Object.freeze(list.map(receipt => receipt.receiptId)),
+        provider,
+        providerName: provider?.resourceName ?? null,
+        unknown: state === 'unknown',
+        retryable: latest?.outcome === 'failed' && latest.error?.retryable === true
+      };
+      continue;
+    }
+
+    const applied = list.filter(receipt => APPLY_COMPLETE_STATES.includes(receipt.outcome));
+    if (applied.length > 1) {
+      codes.push(Object.freeze({ code: 'duplicate_application', detail: key }));
+    }
     if (unknown.length && latest && !['unknown', 'deleted', 'retained'].includes(latest.outcome)) {
       codes.push(Object.freeze({ code: 'unresolved_unknown', detail: key }));
     }
-    if (list.some(receipt => receipt.outcome === 'deleted') &&
-        !list.some(receipt => ['applied', 'reused', 'retained'].includes(receipt.outcome))) {
-      codes.push(Object.freeze({ code: 'delete_before_apply', detail: key }));
-    }
-
-    resources[key] = Object.freeze({
+    let state;
+    if (unknown.length) state = 'unknown';
+    else if (latest?.outcome === 'failed') state = 'failed';
+    else if (applied.length) state = applied.at(-1).outcome;
+    else if (list.length) state = 'partial';
+    else state = 'pending';
+    const provider = applied.at(-1)?.provider ?? latest?.provider ?? null;
+    states[key] = {
       state,
       receipts: Object.freeze(list.map(receipt => receipt.receiptId)),
-      providerName: terminal.at(-1)?.provider?.resourceName ?? latest?.provider?.resourceName ?? null,
-      unknown: unknown.length > 0,
+      provider,
+      providerName: provider?.resourceName ?? null,
+      unknown: state === 'unknown',
       retryable: latest?.outcome === 'failed' && latest.error?.retryable === true
-    });
+    };
   }
 
   const required = graph.order.filter(key => {
     const descriptor = service.resources.find(resource => resource.key === key);
-    const entry = normalized.resources.find(resource => resource.key === key);
+    const entry = manifest.resources.find(resource => resource.key === key);
     if (descriptor.manual) return false;
-    if (normalized.kind === 'uninstall' && ['retain', 'manual', 'cascade'].includes(entry.disposition)) return false;
+    if (manifest.kind === 'uninstall') return entry.disposition === 'delete';
+    if (manifest.kind === 'update') return targets?.has(key) === true;
     return true;
   });
-  const completeStates = normalized.kind === 'uninstall'
+  const completeStates = manifest.kind === 'uninstall'
     ? ['deleted']
     : ['applied', 'reused'];
-  const resumeFrom = required.filter(key => !completeStates.includes(resources[key].state));
-  const requiresReconciliation = required.filter(key => resources[key].unknown);
-  const complete = resumeFrom.length === 0 && requiresReconciliation.length === 0;
+  const requiresReconciliation = required.filter(key => states[key].state === 'unknown');
+  const resumeFrom = required.filter(key =>
+    !completeStates.includes(states[key].state) && states[key].state !== 'unknown');
+  const complete = resumeFrom.length === 0 && requiresReconciliation.length === 0 && codes.length === 0;
+
+  return {
+    codes,
+    complete,
+    states,
+    resumeFrom,
+    requiresReconciliation,
+    nextActions: required.map(key => Object.freeze({
+      resourceKey: key,
+      action: requiresReconciliation.includes(key) ? 'reconcile'
+        : states[key].state === 'failed' ? 'resume'
+          : states[key].state === 'unknown' ? 'reconcile'
+            : completeStates.includes(states[key].state) ? 'none' : 'apply'
+    })),
+    receiptCount: normalizedReceipts.length
+  };
+}
+
+export function verifyReceiptChain({
+  manifest, approval, receipts, baseManifest, baseApproval, history,
+  now = Math.floor(Date.now() / 1000)
+} = {}) {
+  const normalized = validateManifest(manifest);
+  if (!Number.isSafeInteger(now) || now < 1) fail('invalid_receipt_time', 'now must be an epoch second');
+  if (!Array.isArray(receipts)) fail('invalid_receipts', 'receipts must be an array');
+  if (!isPlainObject(approval) || approval.manifestDigest !== digestOf(normalized) ||
+      !isDigest(approval.approvalDigest)) {
+    fail('receipt_gate_changed', 'The approval does not match this manifest');
+  }
+  const phases = resolvePhases({ normalized, approval, baseManifest, baseApproval, history });
+
+  const phaseReceipts = new Map(phases.map(phase => [phase, [...phase.receipts]]));
+  const codes = [];
+  for (const receipt of receipts) {
+    const digest = isPlainObject(receipt) ? receipt.approvalDigest : null;
+    const phase = phases.find(candidate => candidate.approval?.approvalDigest === digest);
+    if (!phase) {
+      codes.push(Object.freeze({
+        code: 'receipt_gate_changed',
+        detail: 'receipt belongs to an approval outside this history'
+      }));
+      continue;
+    }
+    if (phase.explicit) {
+      const known = phase.receipts.some(candidate => candidate === receipt ||
+        (candidate?.receiptId && receipt?.receiptId && candidate.receiptId === receipt.receiptId));
+      if (known) continue;
+    }
+    phaseReceipts.get(phase).push(receipt);
+  }
+
+  let priorStates = new Map();
+  let allComplete = true;
+  let receiptCount = 0;
+  let final = null;
+  for (const [index, phase] of phases.entries()) {
+    const result = analyzePhase({
+      manifest: phase.manifest,
+      approval: phase.approval,
+      receipts: phaseReceipts.get(phase),
+      previousManifest: index > 0 ? phases[index - 1].manifest : null,
+      priorStates,
+      now
+    });
+    codes.push(...result.codes);
+    allComplete = allComplete && result.complete;
+    receiptCount += result.receiptCount;
+    priorStates = new Map(Object.entries(result.states));
+    final = result;
+  }
 
   return deepFreeze({
     v: RECEIPT_VERSION,
     service: normalized.service,
     decision: normalized.kind,
     ok: codes.length === 0,
-    complete,
+    complete: allComplete && codes.length === 0,
     codes: Object.freeze(codes),
-    resources: Object.freeze(resources),
-    resumeFrom: Object.freeze(resumeFrom),
-    requiresReconciliation: Object.freeze(requiresReconciliation),
-    nextActions: Object.freeze(required.map(key => Object.freeze({
-      resourceKey: key,
-      action: requiresReconciliation.includes(key) ? 'reconcile'
-        : resources[key].state === 'failed' ? 'resume'
-          : resources[key].state === 'unknown' ? 'reconcile'
-            : completeStates.includes(resources[key].state) ? 'none' : 'apply'
-    }))),
-    receiptCount: normalizedReceipts.length
+    resources: Object.freeze(final.states),
+    resumeFrom: Object.freeze(final.resumeFrom),
+    requiresReconciliation: Object.freeze(final.requiresReconciliation),
+    nextActions: Object.freeze(final.nextActions),
+    receiptCount
   });
 }
 

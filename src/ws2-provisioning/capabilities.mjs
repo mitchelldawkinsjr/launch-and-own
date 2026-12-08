@@ -190,7 +190,7 @@ export function buildPreflightReport({
 
   const fenceMatch = sameFence(snapshot.fence, normalized.fence);
   const age = now - snapshot.observedAt;
-  const staleEvidence = age < 0 || age > maxAgeSeconds || snapshot.expiresAt <= now;
+  const staleEvidence = age < 0 || age >= maxAgeSeconds || snapshot.expiresAt <= now;
   const stale = !fenceMatch || staleEvidence;
   const acknowledged = normalized.facts.manualStepsAcknowledged;
   const requirements = [];
@@ -228,6 +228,12 @@ export function buildPreflightReport({
   else if (manualSteps.length) status = 'needs_manual_step';
   else status = 'ready';
 
+  // The report may not outlive either piece of evidence: the provider snapshot
+  // expiry or the configured maximum age measured from observedAt. Binding only
+  // to snapshot.expiresAt would let evidence that already failed the age check
+  // at build time become acceptable at a later approval check.
+  const evidenceExpiresAt = Math.min(snapshot.expiresAt, snapshot.observedAt + maxAgeSeconds);
+
   const payload = {
     v: PREFLIGHT_VERSION,
     kind: 'capability-preflight-report',
@@ -235,7 +241,8 @@ export function buildPreflightReport({
     service: normalized.service,
     manifestDigest: digestOf(normalized),
     observedAt: snapshot.observedAt,
-    expiresAt: snapshot.expiresAt,
+    maxAgeSeconds,
+    expiresAt: evidenceExpiresAt,
     status,
     requirements: sorted,
     manualSteps: manualSteps.map(item => Object.freeze({
@@ -276,6 +283,17 @@ export function assertPreflightMatches(report, manifest, now = Math.floor(Date.n
     fail('fence_mismatch', 'The preflight report belongs to a different tenant fence');
   }
   if (!Number.isSafeInteger(now) || now < 1) fail('invalid_preflight_time', 'now must be an epoch second');
+  if (!Number.isSafeInteger(report.observedAt) || report.observedAt < 1) {
+    fail('invalid_preflight', 'The preflight report needs an observedAt epoch second');
+  }
+  if (!Number.isSafeInteger(report.maxAgeSeconds) || report.maxAgeSeconds < 30 ||
+      report.maxAgeSeconds > 3600) {
+    fail('invalid_preflight', 'The preflight report needs a bounded evidence age');
+  }
+  if (!Number.isSafeInteger(report.expiresAt) ||
+      report.expiresAt > report.observedAt + report.maxAgeSeconds) {
+    fail('invalid_preflight', 'The preflight expiry exceeds its evidence age');
+  }
   if (report.expiresAt <= now) fail('preflight_stale', 'The preflight evidence has expired');
   if (report.canProvision !== (report.status === 'ready') ||
       report.readyForApproval !== (report.status === 'ready' || report.status === 'needs_manual_step')) {

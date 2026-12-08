@@ -162,7 +162,7 @@ export function makeSnapshot(overrides = {}) {
 }
 
 // One receipt per non-manual resource, in dependency order, all applied.
-export function appliedReceipts({ manifest, approval, revision = 'rev-1' } = {}) {
+export function appliedReceipts({ manifest, approval, revision = 'rev-1', now = NOW } = {}) {
   const service = getService(manifest.service);
   return manifest.resources
     .filter(entry => {
@@ -199,8 +199,60 @@ export function appliedReceipts({ manifest, approval, revision = 'rev-1' } = {})
         output: { digest: '9'.repeat(64), revision },
         error: null,
         reconcile: { required: false, reason: '' },
-        startedAt: NOW + 10 + index,
-        finishedAt: NOW + 20 + index
+        startedAt: now + 10 + index,
+        finishedAt: now + 20 + index
       };
     });
+}
+
+// Deletion attempts for every disposition=delete in an uninstall manifest.
+// Each receipt reuses the provider resource id recorded by the base apply
+// receipt, which is exactly what uninstall verification compares.
+export function deletedReceipts({
+  baseManifest, baseApproval, uninstallManifest, approval, now = NOW + 30
+} = {}) {
+  const baseReceipts = appliedReceipts({ manifest: baseManifest, approval: baseApproval });
+  const service = getService(uninstallManifest.service);
+  return uninstallManifest.resources
+    .filter(entry => entry.disposition === 'delete')
+    .map((entry, index) => {
+      const descriptor = service.resources.find(resource => resource.key === entry.key);
+      const baseEntry = baseManifest.resources.find(resource => resource.key === entry.key);
+      const identity = resourceIdentity({
+        fence: baseManifest.fence,
+        serviceId: baseManifest.service,
+        descriptor,
+        params: baseEntry.params
+      });
+      const baseReceipt = baseReceipts.find(receipt => receipt.resourceKey === entry.key);
+      return {
+        v: 1,
+        kind: 'launch-and-own-provisioning-receipt',
+        receiptId: 'delete-' + String(index + 1).padStart(4, '0'),
+        approvalId: approval.approvalId,
+        approvalDigest: approval.approvalDigest,
+        fence: uninstallManifest.fence,
+        service: uninstallManifest.service,
+        resourceKey: entry.key,
+        operationId: descriptor.operations.remove,
+        attempt: 1,
+        identityDigest: identity.identityDigest,
+        idempotencyKey: identity.idempotencyKey,
+        provider: baseReceipt.provider,
+        outcome: 'deleted',
+        output: { digest: null, revision: null },
+        error: null,
+        reconcile: { required: false, reason: '' },
+        startedAt: now + 10 + index,
+        finishedAt: now + 20 + index
+      };
+    });
+}
+
+export function serviceStateFor(manifest, overrides = {}) {
+  return {
+    fence: manifest.fence,
+    activeServices: overrides.activeServices ?? [manifest.service],
+    ...(overrides.removalScope ? { removalScope: overrides.removalScope } : {})
+  };
 }

@@ -112,7 +112,10 @@ export function approvalScope({ manifest, preflight, baseManifest }) {
   const resources = identitiesFor(normalized, baseManifest);
   const manual = manualRequirements(normalized.service).map(step => step.id).sort();
   const destructive = normalized.kind === 'uninstall'
-    ? resources.filter(item => item.disposition === 'delete').map(item => item.key).sort()
+    ? resources
+      .filter(item => item.disposition === 'delete' || item.disposition === 'cascade')
+      .map(item => item.key)
+      .sort()
     : [];
   const retained = normalized.kind === 'uninstall'
     ? resources.filter(item => item.disposition === 'retain').map(item => item.key).sort()

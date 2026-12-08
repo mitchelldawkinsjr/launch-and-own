@@ -271,11 +271,19 @@ The adapter receives a context, never the manifest:
 }
 ```
 
-`invokeAdapter(adapter, { method, context })` validates the adapter, method and context, calls one
-implementation and validates the result:
+`invokeAdapter(adapter, { method, context, manifest, baseManifest, approval })` validates the adapter,
+method, manifest and context before calling one implementation, then validates and sanitizes the
+result before returning it:
 
+- The context params are re-checked against the selected operation (`invalid_operation_params`);
+  an implementation can never receive an undeclared field.
+- The identity is recomputed from the approved manifest (or the base manifest for an uninstall) and
+  must match `resourceKey`, `resourceKind`, `provider`, `providerName`, `identityDigest` and
+  `idempotencyKey`. A context for another provider, resource kind or operation is refused.
 - Applied/reused/failed/unknown for a write; deleted/retained additionally for a delete.
 - A provider identity is `{provider, resourceId, resourceName}` only — no token, URL or header.
+- `preflight` returns exactly `{ok, observations: [{code, state}]}`; `observe` returns exactly
+  `{found, provider, output, error}`. Each value is type-, enum- and pattern-checked.
 - The result never carries secret material; receipts reject credential-shaped keys and URLs.
 
 `createInertAdapter(provider)` implements every registered operation for the provider and fails
@@ -350,7 +358,9 @@ pure projection; it never calls a provider.
 ```
 
 Evidence older than `DEFAULT_MAX_EVIDENCE_AGE_SECONDS` (900), future-dated, expired or from
-another fence is never treated as ready.
+another fence is never treated as ready. The report expiry is
+`min(snapshot.expiresAt, observedAt + maxAgeSeconds)`, so evidence that passed the age check when
+the report was built cannot become acceptable again at a later approval check.
 
 `buildPreflightReport` evaluates every `connection`/`scope`/`feature`/`manual` requirement of the
 service and of the present resources, de-duplicates them and returns:
@@ -363,6 +373,7 @@ service and of the present resources, de-duplicates them and returns:
   "service": "zip_launch",
   "manifestDigest": "<64 hex>",
   "observedAt": 1760000000,
+  "maxAgeSeconds": 900,
   "expiresAt": 1760000600,
   "status": "ready",                       // ready | needs_manual_step | blocked | stale_evidence | fence_mismatch
   "requirements": [ { "id": "scope:github:contents:write", "state": "satisfied", "code": null } ],
@@ -506,7 +517,10 @@ Rules:
   digest; `retained` records the retained provider resource.
 - `failed` requires a stable error code and a `retryable` flag; it cannot claim output or require
   reconciliation.
-- `unknown` must set `reconcile.required` with a reason, and must not claim output or an error.
+- `unknown` must set `reconcile.required` with a reason, and must not claim output or an error. It
+  may carry `provider: null` when the attempt ended before a provider identity was observed; its
+  approval, fence, operation and deterministic digests must still match, and the chain demands
+  reconciliation before any retry.
 - Terminal outcomes cannot carry an error or require reconciliation.
 - The operation and identity must match the approved manifest. A receipt for another approval is
   `receipt_gate_changed`; another tenant is `receipt_fence_mismatch`; another identity is
@@ -514,9 +528,20 @@ Rules:
 - Receipts are scanned for credentials and provider URLs. They carry a provider id/name only.
 
 `verifyReceiptChain` returns `{ok, complete, codes, resources, resumeFrom,
-requiresReconciliation, nextActions}`. A retry resumes only missing or retryable resources; a
-second terminal application is `duplicate_application`; an unknown outcome stops the next write
-until `reconcile`. This is the mechanism that prevents duplicate provider resources.
+requiresReconciliation, nextActions}`. It verifies one phase per manifest:
+
+- A provision phase requires every non-manual resource.
+- An update phase verifies only the changed and added resources against the update approval. Every
+  unchanged resource carries its verified base state forward under the original approval.
+- An uninstall phase validates historical application receipts against the base manifest/approval
+  and current deletion receipts against the uninstall manifest/approval. A deletion must reuse the
+  provider resource id recorded by its application.
+- Terminal outcomes are counted separately per phase: an earlier `applied` is not a duplicate of a
+  later `deleted`, and `delete_before_apply` is only raised when no verified application exists.
+- A retry resumes only missing or retryable resources; a second terminal application in the same
+  phase is `duplicate_application`; an unknown outcome stops the next write until `reconcile`.
+  `verifyReceiptChain` accepts `history: [{manifest, approval, receipts}]` for a chain longer than
+  one base update. This is the mechanism that prevents duplicate provider resources.
 
 ---
 
@@ -539,7 +564,9 @@ An update is a new manifest, not a git revert and not an edit in place.
 
 - `kind: "update"` and a `base` of `{manifestDigest, artifactDigest, approvalDigest, revision}`.
 - The base must be the current manifest and artifact (`stale_base`, `base_changed`).
-- Service, tenant fence and resource identity may not change.
+- Service, tenant fence and resource identity may not change for any retained resource. A changed
+  identity param (hostname, branch, owner) is `identity_changed` and needs an explicitly approved
+  replacement flow, never an in-place attach that orphans the old provider object.
 - Removing a resource requires `resource_removal_requires_uninstall`; adding a non-optional
   resource requires a new service; an optional resource may be added (`added`).
 - File params and the artifact digest must change together (`artifact_scope_mismatch`); an
@@ -555,12 +582,19 @@ An update is a new manifest, not a git revert and not an edit in place.
 Uninstall is explicit and ordered, not "delete everything".
 
 - `kind: "uninstall"`, a `base` that matches the current manifest/artifact/approval, and an
-  uninstall approval for the exact uninstall manifest.
+  uninstall approval for the exact uninstall manifest. `buildUninstallPlan` runs the full
+  `verifyApproval` check (manifest, facts, artifact, scope, preflight evidence, lifetime and
+  consumption) before it returns a destructive plan; the approval digest is never copied from an
+  unverified envelope.
 - Every resource that exists in the base needs an explicit disposition (`uninstall_missing_resource`).
   Only the catalogue-allowed dispositions are accepted.
-- The current state must be fully applied and unambiguous; otherwise `state_not_complete` with
-  the resources to resume or reconcile.
-- Deletes run in reverse dependency order. A cascade requires its parent to be deleted.
+- The base receipt chain must be both `ok` and `complete`; a chain with duplicate terminal attempts
+  or other validation codes is `state_not_complete` even if every resource has a terminal receipt.
+- Deletes run in reverse dependency order. A cascade disposition is required exactly when its parent
+  is deleted, and a cascaded resource is reported as a destructive effect rather than as retained.
+- Uninstall takes fenced service dependency state (`serviceState.activeServices`). Removing a
+  prerequisite with an active dependent is `active_dependents`; a reviewed `removalScope` may include
+  those dependents, but only in reverse dependency order (`service_order_invalid`).
 - Owner code and history are retained by default: GitHub repositories, file commits and site
   connections are never deleted; an update or revert is a new commit.
 - Deleting a resource that holds private data requires `facts.deleteData: true`
@@ -581,8 +615,9 @@ them. Do not reuse a code for a different meaning.
 
 Common families: `manifest_*` (shape, version, provider-call, secret), `invalid_*` (input shape),
 `missing_*`/`unknown_*` (catalogue/plan), `facts_*`/`*_mismatch` (policy and binding),
-`preflight_*`, `approval_*`, `receipt_*`, `adapter_*`, `*_changed` (stale base/scope),
-`*_required` (approval/base/artifact) and `state_not_complete`/`no_change`.
+`preflight_*`, `approval_*`, `receipt_*`, `adapter_*`, `*_changed` (stale base/scope/identity),
+`*_required` (approval/base/artifact/cascade/service state), `active_dependents`,
+`service_order_invalid`, `carried_state_incomplete` and `state_not_complete`/`no_change`.
 
 ---
 
@@ -608,7 +643,7 @@ or provider to this catalogue, reinterpret an old approval, or introduce a secon
 
 ## 16. Evidence and residual gaps
 
-- `node --test tests/ws2-provisioning-check.mjs` — 47 tests, no network, no credentials.
+- `node --test tests/ws2-provisioning-check.mjs` — 56 tests, no network, no credentials.
 - [`tests/fixtures/ws2-provisioning/scenario.mjs`](../../tests/fixtures/ws2-provisioning/scenario.mjs)
   — stable fence, params, evidence and receipt builders.
 - [`WS1-BASELINE.md`](WS1-BASELINE.md) — measured owner journeys this contract must not exceed.
