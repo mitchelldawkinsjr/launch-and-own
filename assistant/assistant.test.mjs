@@ -210,3 +210,35 @@ test('same library, not a fork: the assistant schema matches 0012 and runs impor
   await store.claim(receipt);
   await assert.rejects(store.claim(receipt), /approval_consumed/);
 });
+
+
+test('M3 manifest setup remains owner-only, opt-in, and edit routes fail closed before installation', async () => {
+  const {k1,env,req,opts}=await setup();
+  const token=await jwt(k1,goodClaims());
+  const disabled=await req('/setup/github',{token});
+  assert.equal(disabled.status,404);
+  delete env.GH_APP_ID; delete env.GH_INSTALLATION_ID; delete env.GH_APP_PRIVATE_KEY;
+  Object.assign(env,{CUSTOMER_MANIFEST_SETUP:'on',MANIFEST_APP_NAME:'ada-assistant',
+    OWNER_GITHUB_ID:'1',WEBSITE_OWNER:'ada',WEBSITE_REPO:'esp-site'});
+  const db=d1('./migrations/0001_assistant.sql','./migrations/0002_manifest_setup.sql');
+  // D1 reports changes under meta; adapt the test SQLite response.
+  env.DB={prepare:sql=>({bind:(...args)=>({first:async()=>db.raw.prepare(sql).get(...args)||null,
+    run:async()=>({meta:{changes:Number(db.raw.prepare(sql).run(...args).changes)}})})})};
+  assert.equal((await req('/setup/github')).status,403);
+  assert.equal((await req('/setup/github',{token:await jwt(k1,goodClaims({sub:'other'}))})).status,403);
+  assert.equal((await req('/status',{token})).status,503);
+  assert.equal((await req('/setup/github/begin',{token,method:'POST',form:{csrf:'wrong'}})).status,403);
+  const csrf=await csrfToken(env,OWNER);
+  const start=await req('/setup/github/begin',{token,method:'POST',form:{csrf}});
+  assert.equal(start.status,200);
+  assert.match(start.headers.get('content-security-policy'),/form-action https:\/\/github.com/);
+  const html=await start.text();
+  assert.match(html,/Create on GitHub/);
+  assert.match(html,/https:\/\/github.com\/settings\/apps\/new\?state=/);
+  assert.doesNotMatch(html,/PRIVATE KEY|kkkkkkkk/);
+  const replay=await req('/setup/github/callback?state='+'a'.repeat(64)+'&code=invalidcode',{token});
+  assert.equal(replay.status,503);
+  assert.equal((await req('/self-check',{token,method:'POST',form:{csrf}})).status,503);
+  const foreign=await handle(new Request('https://alternate.example.test/setup/github',{headers:{'cf-access-jwt-assertion':token}}),env,opts);
+  assert.equal(foreign.status,503);
+});
