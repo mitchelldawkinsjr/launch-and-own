@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  assistantScopes, assistantScopesGranted, toolkitAssistantCta
+  assistantScopes, assistantScopesGranted, toolkitAssistantCta, assistantInstallRepoId
 } from './assistant-setup.mjs';
 import {
   assistantBootstrapEnabled, createAssistantBootstrapStore
 } from './assistant-bootstrap-store.mjs';
 import {
   accessGuideMarkup, assistantResourceNames, consentMarkup, createAssistantResources,
-  githubAppGuideMarkup
+  githubAppGuideMarkup, installGuideMarkup
 } from './assistant-bootstrap.mjs';
 import { ASSISTANT_BOOTSTRAP_WORKER_SOURCE } from './assistant-bootstrap-worker-source.mjs';
 import { cloudflareScopes } from './worker.mjs';
@@ -303,4 +303,25 @@ test('createAssistantResources reuses an existing Worker instead of failing', as
   assert.equal(result.workerName, 'lo-assistant-site');
   assert.equal(putCount, 0, 'existing Worker is reused, not re-uploaded');
   assert.deepEqual(result.createdThisRun, []);
+});
+
+
+test('assistant install uses verified launch repository id, not client-supplied identity', () => {
+  assert.equal(assistantInstallRepoId({ repository_id: 42 }), '42');
+  assert.equal(assistantInstallRepoId({ repository_id: '42' }, '42'), '42');
+  assert.equal(assistantInstallRepoId({ repository_id: 42 }, '43'), null);
+  assert.equal(assistantInstallRepoId({ repository_id: 42 }, ''), null);
+  assert.equal(assistantInstallRepoId({ repository_id: 42 }, '042'), null);
+  assert.equal(assistantInstallRepoId({ repository_id: 0 }), null);
+  assert.equal(assistantInstallRepoId({ repository_id: Number.MAX_SAFE_INTEGER + 1 }), null);
+  assert.equal(assistantInstallRepoId({}), null);
+  assert.equal(assistantInstallRepoId(null), null);
+});
+
+test('install guide asks only for remaining installation id', () => {
+  const html = installGuideMarkup({ appSlug: 'ada-assistant', websiteRepo: 'ada/esp-site' });
+  assert.match(html, /Only select repositories/);
+  assert.match(html, /ada\/esp-site/);
+  assert.match(html, /installation ID below/);
+  assert.doesNotMatch(html, /repository numeric id below/i);
 });
