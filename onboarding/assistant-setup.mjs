@@ -10,10 +10,14 @@ import {
 import {
   accessGuideMarkup, applyAccessVars, applyGithubInstall, consentMarkup,
   githubAppGuideMarkup, upgradeAssistantApp,
-  createAssistantResources, installGuideMarkup, putGithubAppPrivateKey
+  createAssistantResources, installGuideMarkup, putGithubAppPrivateKey, deployManifestAssistant
 } from './assistant-bootstrap.mjs';
 
+import { discoverAssistantAccess } from './assistant-access-discovery.mjs';
+
 const SHA = /^[a-f0-9]{40}$/i;
+const manifestPilot = env => env.OPTION_ASSISTANT_MANIFEST_HANDOFF_ENABLED === 'true';
+const handoffStarted = state => Boolean(state?.manifestHandoff && state.manifestHandoff !== 'none');
 
 export function assistantScopes(env) {
   return env.OPTION_ASSISTANT_BOOTSTRAP_ENABLED === 'true'
@@ -117,7 +121,8 @@ export function createAssistantSetupRoutes({
   // Injectable only by trusted server construction; route requests cannot set these.
   readOwnedJob = getOwnedJob, makeStore = createAssistantBootstrapStore,
   freshToken = getFreshAccessToken, connectInstall = applyGithubInstall,
-  deployUI = upgradeAssistantApp
+  deployUI = upgradeAssistantApp, deployManifest = deployManifestAssistant,
+  discoverAccess = discoverAssistantAccess
 }) {
   async function loadLiveJob(env, current, id) {
     if (!assistantBootstrapEnabled(env)) return { error: fail('Assistant setup is not enabled on this environment.', 404) };
@@ -188,6 +193,17 @@ export function createAssistantSetupRoutes({
     const granted = Number(current.cloudflare_assistant_grant) === 1;
 
     if (state.step === 'access') {
+      let discovered = null;
+      if (granted && env.OPTION_ASSISTANT_ACCESS_DISCOVERY_ENABLED === 'true') {
+        try {
+          const token = await freshToken({ env, session: current, provider: 'cloudflare' });
+          const result = await discoverAccess({
+            accountId: current.cloudflare_account_id, workerId: state.workerName,
+            origin: state.workerOrigin, token
+          });
+          if (result?.status === 'existing_app') discovered = result;
+        } catch { /* Manual guided path remains available; never mutate from GET. */ }
+      }
       return view('Configure Access',
         progress('access') +
         '<h2>Cloudflare Access</h2>' +
@@ -197,18 +213,38 @@ export function createAssistantSetupRoutes({
           siteSlug: job.site_slug, origin: state.workerOrigin,
           accountId: current.cloudflare_account_id
         }) +
+        (discovered ? '<p role="status">Existing exact Access application found. Team domain and audience are prefilled; verify your owner-only policy and Access identity before continuing.</p>' : '') +
         (granted
           ? '<form action="/assistant-setup/access" method="POST">' +
             '<input type="hidden" name="csrf" value="' + escape(current.csrf) + '">' +
             '<input type="hidden" name="id" value="' + escape(job.id) + '">' +
-            '<p><label>Team domain<br><input name="team_domain" required placeholder="your-team.cloudflareaccess.com" autocomplete="off"></label>' +
+            '<p><label>Team domain<br><input name="team_domain" required placeholder="your-team.cloudflareaccess.com" value="' + escape(discovered?.teamDomain || '') + '" autocomplete="off"></label>' +
             '<span class="muted"> From <a href="https://dash.cloudflare.com/' + escape(current.cloudflare_account_id) + '/one/settings" rel="noopener">Zero Trust → Settings</a></span></p>' +
-            '<p><label>Application AUD<br><input name="aud" required autocomplete="off"></label>' +
+            '<p><label>Application AUD<br><input name="aud" required value="' + escape(discovered?.aud || '') + '" autocomplete="off"></label>' +
             '<span class="muted"> App → <strong>Additional settings</strong> → AUD Tag (<a href="https://dash.cloudflare.com/' + escape(current.cloudflare_account_id) + '/one/access-controls/apps" rel="noopener">Applications</a>)</span></p>' +
             '<p><label>Your Access sub<br><input name="owner_sub" required autocomplete="off"></label>' +
             '<span class="muted"> Sign in at <code>https://&lt;team-domain&gt;/</code>, then copy <code>sub</code> from <code>/cdn-cgi/access/get-identity</code> (assistant URL stays 503 until you save)</span></p>' +
             '<p class="tk-actions"><button type="submit">Save Access settings</button></p></form>'
           : '') + back);
+    }
+
+    if (state.step === 'github_app' && (manifestPilot(env) || handoffStarted(state))) {
+      const status = state.manifestHandoff || 'none';
+      if (status === 'deployed')
+        return view('Finish setup in your assistant', progress('github_app') +
+          '<h2>Finish connecting your website</h2>' +
+          '<p>The customer-owned setup is deployed. Sign in through Access, approve your private GitHub App, select only your website repository and verify the connection there. Launch &amp; Own does not receive the private key.</p>' +
+          '<p class="tk-actions"><a class="btn" rel="noopener" href="' + escape(state.workerOrigin) + '/setup/github">Open private GitHub setup</a></p>' +
+          '<p>Deployment is not proof of completed installation.</p>' + back);
+      if (status !== 'none')
+        return view('Assistant handoff needs review', progress('github_app') +
+          '<p role="status">Deployment may be in progress or need reconciliation. Do not repeat it or paste a private key. Contact setup support to verify the existing resources.</p>' + back);
+      return view('Continue private setup', progress('github_app') +
+        '<h2>Connect your website without copying keys</h2>' +
+        '<p>Deploy the approved assistant application into your account, initialize its setup database and open its private GitHub authorization flow. The assistant uses your Workers AI allocation and daily budget; you pay any provider charges in your account.</p>' +
+        (granted ? button('/assistant-setup/deploy-app', 'Deploy and continue to GitHub', current.csrf,
+          '<input type="hidden" name="id" value="' + escape(job.id) + '"><input type="hidden" name="manifest_handoff" value="1">') :
+          assistantGrantMissing(job.id, escape)) + back);
     }
 
     if (state.step === 'github_app') {
@@ -423,6 +459,8 @@ export function createAssistantSetupRoutes({
     const state = await store.read(loaded.job.id);
     if (!state || state.step !== 'github_app' || !state.workerName)
       return fail('Configure Access before the GitHub App step.');
+    if (manifestPilot(env) || handoffStarted(state))
+      return fail('Continue private GitHub setup in your assistant; manual keys are not accepted in this flow.', 403);
     const appId = String(form.get('app_id') || '').trim();
     const privateKey = String(form.get('private_key') || '').trim();
     if (!/^\d+$/.test(appId) || !privateKey.includes('BEGIN'))
@@ -457,7 +495,38 @@ export function createAssistantSetupRoutes({
       return fail('Allow assistant setup in Cloudflare first.', 403);
     const store = makeStore(env, current);
     const state = await store.read(loaded.job.id);
-    if (!state || state.step !== 'ready' || !state.workerName || !state.d1Id || !state.workerOrigin)
+    if (form.get('manifest_handoff') === '1') {
+      if (!manifestPilot(env) || !state || state.step !== 'github_app' || handoffStarted(state))
+        return fail('Private setup deployment is unavailable or already started.', 409);
+      let claimed = false;
+      try {
+        const [cfToken, ghToken] = await Promise.all([
+          freshToken({ env, session: current, provider: 'cloudflare' }),
+          freshToken({ env, session: current, provider: 'github' })
+        ]);
+        const result = await deployManifest({
+          accountId: current.cloudflare_account_id, state, job: loaded.job,
+          cloudflareToken: cfToken, githubToken: ghToken,
+          releaseSha: env.ASSISTANT_MANIFEST_RELEASE_SHA,
+          bundleDigest: env.ASSISTANT_MANIFEST_BUNDLE_SHA256,
+          claim: async () => {
+            claimed = await store.claimManifestHandoff(loaded.job.id, state.runId);
+            return claimed;
+          }
+        });
+        if (!claimed) return fail('Private setup deployment was not claimed. Reopen setup.', 409);
+        const status = result?.status === 'deployed' ? 'deployed' : 'needs_reconciliation';
+        if (!await store.finishManifestHandoff(loaded.job.id, state.runId, status) || status !== 'deployed')
+          return fail('Deployment needs reconciliation. Reopen setup; do not repeat the deployment.', 409);
+      } catch {
+        if (claimed) {
+          try { await store.finishManifestHandoff(loaded.job.id, state.runId, 'needs_reconciliation'); } catch {}
+        }
+        return fail(claimed ? 'Deployment needs reconciliation. Reopen setup.' : 'Approved private setup release or provider preflight is unavailable.', 409);
+      }
+      return redirect('/assistant-setup?id=' + encodeURIComponent(loaded.job.id));
+    }
+    if (!state || state.step !== 'ready' || handoffStarted(state) || !state.workerName || !state.d1Id || !state.workerOrigin)
       return fail('Finish Access and GitHub App setup before deploying the assistant UI.');
     try {
       const cfToken = await freshToken({ env, session: current, provider: 'cloudflare' });
@@ -488,7 +557,7 @@ export function createAssistantSetupRoutes({
       return fail('Allow assistant setup in Cloudflare first.', 403);
     const store = makeStore(env, current);
     const state = await store.read(loaded.job.id);
-    if (!state || state.step !== 'install' || !state.workerName || !state.d1Id || !state.workerOrigin)
+    if (!state || state.step !== 'install' || handoffStarted(state) || !state.workerName || !state.d1Id || !state.workerOrigin)
       return fail('Save the GitHub App before installing it.');
     const installationId = String(form.get('installation_id') || '').trim();
     const repoId = assistantInstallRepoId(loaded.job, form.get('repo_id'));
