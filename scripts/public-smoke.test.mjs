@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {smokePublic} from "./public-smoke.mjs";
 
-const HTML_CSP = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+const HTML_CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 
 function page(status, body, headers = {}) {
   return new Response(body, {status, headers:{

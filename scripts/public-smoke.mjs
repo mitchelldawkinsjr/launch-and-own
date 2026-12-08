@@ -2,7 +2,7 @@
 const ORIGIN = "https://onboard.360web.cloud";
 const GITHUB_CLIENT_ID = "Iv23li8rVTNtZrfTctqJ";
 const GITHUB_CALLBACK = ORIGIN + "/oauth/github/callback";
-const HTML_CSP = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+const HTML_CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 
 const PAGES = [
   ["/", "Launch your website | Launch & Own", "Your website."],
