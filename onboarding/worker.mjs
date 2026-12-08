@@ -239,7 +239,12 @@ async function cloudflareStart(request,env,current){
 async function cloudflareCallback(request,env,current){
   if(!current)return fail('Your session expired. Connect GitHub again.',401);
   const url=new URL(request.url);
-  if(url.searchParams.has('error'))return fail('Cloudflare authorization was cancelled. You can try again.');
+  if(url.searchParams.has('error')){
+    const error=url.searchParams.get('error');
+    if(error==='invalid_scope')return fail('Cloudflare rejected a permission requested by Launch & Own. The service configuration needs to be corrected before you retry.',400);
+    if(error==='access_denied')return fail('Cloudflare authorization was cancelled. You can try again.');
+    return fail('Cloudflare could not complete authorization. Please try again.',400);
+  }
   const {verifier,purpose}=await consumeFlow(env,{provider:'cloudflare',binding:current.hash,state:url.searchParams.get('state')});
   const token=await completeCloudflareOAuth({clientId:env.CF_CLIENT_ID,clientSecret:env.CF_CLIENT_SECRET,redirectUri:baseUrl(env)+'/oauth/cloudflare/callback',code:url.searchParams.get('code'),receivedState:url.searchParams.get('state'),expectedState:url.searchParams.get('state'),codeVerifier:verifier});
   const encrypted=await encryptGrant({grant:token,provider:'cloudflare',sessionHash:current.hash,encryptionKey:env.TOKEN_ENCRYPTION_KEY});

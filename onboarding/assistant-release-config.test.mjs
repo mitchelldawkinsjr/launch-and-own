@@ -21,8 +21,8 @@ test('Access discovery requests only read permissions and only when enabled', ()
   const base = ['d1.write', 'workers-scripts.admin', 'ai.write'];
   assert.deepEqual(assistantScopes(env), base);
   const enabled = { ...env, OPTION_ASSISTANT_ACCESS_DISCOVERY_ENABLED: 'true' };
-  assert.deepEqual(assistantScopes(enabled), [...base, 'access-org.read', 'access-app.read']);
+  assert.deepEqual(assistantScopes(enabled), [...base, 'access-org.read', 'access.read']);
   assert.equal(assistantScopesGranted(enabled, base.join(' ')), false);
-  assert.equal(assistantScopesGranted(enabled, [...base,'access-org.read','access-app.read'].join(' ')), true);
+  assert.equal(assistantScopesGranted(enabled, [...base,'access-org.read','access.read'].join(' ')), true);
   assert.deepEqual(assistantScopes({...enabled, OPTION_ASSISTANT_BOOTSTRAP_ENABLED:'false'}), []);
 });
