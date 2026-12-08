@@ -1,0 +1,17 @@
+# M3 hosted handoff — gated integration (#165, #238–#240, #237)
+
+The hosted installer can hand off private GitHub App setup to the customer's own Worker after the Access settings are configured. This path does not require pasting a GitHub App private key, App ID or installation ID. Access discovery can prefill team domain and audience when an exact existing Worker application is found. It does not verify an owner-only policy or establish an authenticated Access subject. Automatic Access policy creation and owner subject discovery are still gated; the existing guided Access path is required for this slice.
+
+## Release preconditions (not satisfied by a merge)
+- Domain and independent security review of ADR-002 A2, authenticated manifest routes, customer D1 credential encryption, and the exact release bundle. No expanded OAuth scopes or real account writes without owner and Domain authorization.
+- Rebuild the hosted bundle from the reviewed pinned source with `node scripts/bundle-assistant-app.mjs`. Record its reported SHA-256 and upstream commit. Review and commit the generated source separately; the current stale bundle is intentionally rejected by the new gate.
+- Apply onboarding migration 0016 through the authorized deployment process. The customer-only manifest table is created by the approved handoff, not in onboarding D1.
+- Configure `ASSISTANT_MANIFEST_RELEASE_SHA` to the approved source SHA (must equal the bootstrap run's upstream SHA) and `ASSISTANT_MANIFEST_BUNDLE_SHA256` to its reviewed bundle digest. `OPTION_ASSISTANT_MANIFEST_HANDOFF_ENABLED` defaults off. Only new bootstrap runs with exact worker and D1 creation receipts, no legacy GitHub App key/bindings, verified website repository identity and a preserved KEK are supported.
+- `OPTION_ASSISTANT_ACCESS_DISCOVERY_ENABLED` defaults off. Enable only after Domain confirms account-scoped read grant eligibility. Do not expand `CF_ASSISTANT_SCOPES` here. Existing application discovery is not authorization to create or reuse a policy.
+- Verify a disposable owner-authorized account, then independent customer acceptance before release-matrix promotion. Record exact source, deployed digest, owner-authenticated status, actual GitHub connection and approved edit verification.
+
+## Recovery
+A non-secret onboarding status is claimed atomically before customer mutations. A successful upload and binding readback records **deployed**, not **installed**. The owner opens the customer Worker, signs in through Access, approves the private App, selects only the exact site repository, and verifies it. The customer Worker controls the installed state. On timeout, unexpected readback or partial write, reconcile the recorded run and customer resources; never repeat blindly or fall back to central PEM entry. A deployed handoff remains accessible when the pilot flag is disabled, and legacy key entry is blocked for started handoffs. The existing legacy installer stays unchanged with the flag off for other runs.
+
+## Explicit remaining work
+Connect the Access creation adapter to a durable exact approval ledger and verified Domain temporary grant; establish trusted owner email and Access-sub proof without copying IDs; confirm provider API behavior and credential storage; test live handoff and runtime independence. The one-click target is not yet achieved. No live resource mutations, release status changes or credentials in this PR.
