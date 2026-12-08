@@ -19,7 +19,10 @@ export const REVOCATION_RECEIPT_KIND = 'launch-and-own-revocation-receipt';
 const SESSION_HASH = /^[a-f0-9]{64}$/i;
 const PROVIDERS = new Set(['github', 'cloudflare']);
 const LOCAL_OUTCOMES = new Set(['done']);
-const PROVIDER_OUTCOMES = new Set(['revoked', 'unconfirmed', 'not-connected']);
+// A provider in the plan was connected when sign-out started. It is either
+// revoked or unconfirmed; "not connected" needs separate verified absence,
+// which this receipt does not claim to provide.
+const PROVIDER_OUTCOMES = new Set(['revoked', 'unconfirmed']);
 
 function isPlainObject(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -123,6 +126,10 @@ export function buildRevocationReceipt({ plan, steps, finishedAt = Math.floor(Da
   for (const item of plan.steps) {
     if (!seen.has(item.id)) fail('revocation_step_missing', item.id);
   }
+  if (normalized.map(item => item.id).join(',') !== plan.steps.map(item => item.id).join(',')) {
+    fail('revocation_order_invalid',
+      'Local session deletion, epoch invalidation, flow deletion and attempt fencing must precede provider calls');
+  }
   const payload = {
     v: REVOCATION_VERSION,
     kind: REVOCATION_RECEIPT_KIND,
@@ -164,9 +171,9 @@ export function verifyRevocationReceipt({ plan, receipt } = {}) {
     if (seen.has(item.id)) return reject('revocation_step_duplicate', item.id);
     seen.set(item.id, item);
   }
-  const first = receipt.steps[0];
-  if (!first || first.id !== 'delete-local-session') {
-    return reject('revocation_order_invalid', 'The local session must be deleted first');
+  if (receipt.steps.map(item => item.id).join(',') !== plan.steps.map(item => item.id).join(',')) {
+    return reject('revocation_order_invalid',
+      'Local deletion, epoch invalidation, flow deletion and attempt fencing must precede provider calls');
   }
 
   const providerOutcomes = {};

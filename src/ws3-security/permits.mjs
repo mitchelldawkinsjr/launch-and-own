@@ -1,39 +1,52 @@
-// Single-use write permits.
+// Single-use write permits inside one approved execution.
 //
 // The chain is deliberately narrow:
 //
-//   one WS2 approval  ->  one permit  ->  one adapter call
+//   one WS2 approval -> one approved execution -> one permit per operation
 //
-// A permit binds the approval, the manifest, the capability report, one
-// operation identity and one fresh live tenant fence. It expires with the
-// earliest of five minutes, the approval, the preflight report and the live
-// evidence. It is consumed immediately before the adapter call under a unique
-// constraint; a second use is a replay, not a retry.
+// The approval is consumed once to start the execution. Each permit binds the
+// execution, the manifest, the capability report, one operation identity and the
+// stable tenant facts from a fresh live fence. It expires with the earliest of
+// five minutes, the execution, the approval and the live evidence. It is
+// consumed immediately before the adapter call under a unique constraint; a
+// second use is a replay, not a retry.
 //
-// The wiring stream still owns the atomic database update. This module defines
-// the values and checks; it never claims a write.
+// The permit does not compare observation timestamps across reads. It binds
+// stable tenant/session/grant/resource facts; each fresh read is validated for
+// its own freshness before those facts are compared.
 
 import { deepFreeze, digestOf, isDigest, canonicalJson } from '../ws2-provisioning/canonical.mjs';
 import { validateManifest } from '../ws2-provisioning/manifest.mjs';
 import { verifyApproval } from '../ws2-provisioning/approval.mjs';
 import { getService } from '../ws2-provisioning/services.mjs';
 import { resourceIdentity, sameFence, fenceDigest } from '../ws2-provisioning/identity.mjs';
-import { assertLiveFence, verifyLiveFence } from './fencing.mjs';
+import {
+  EXECUTION_KIND,
+  operationInExecution,
+  verifyExecution
+} from './executions.mjs';
+import {
+  assertLiveFence,
+  authorizationFactsDigest,
+  verifyLiveFence
+} from './fencing.mjs';
 import { fail } from './errors.mjs';
 
-export const WRITE_PERMIT_VERSION = 1;
+export const WRITE_PERMIT_VERSION = 2;
 export const WRITE_PERMIT_KIND = 'launch-and-own-write-permit';
 export const MAX_WRITE_PERMIT_LIFETIME_SECONDS = 300;
 
 const NONCE = /^[a-f0-9]{32}$/;
 const APPROVAL_ID = /^[a-f0-9]{32}$/;
+const EXECUTION_ID = /^[a-f0-9]{32}$/;
 const PERMIT_ID = /^[a-f0-9]{64}$/;
 const PERMIT_KEYS = Object.freeze([
   'approvalDigest', 'approvalId', 'authorizationDigest', 'authorizationEpoch',
-  'capabilityDigest', 'decision', 'expiresAt', 'fence', 'fenceDigest', 'idempotencyKey',
-  'identityDigest', 'issuedAt', 'kind', 'manifestDigest', 'nonce', 'operationId',
-  'permitDigest', 'permitId', 'provider', 'providerName', 'resourceKey', 'resourceKind',
-  'service', 'sessionHash', 'singleUse', 'v'
+  'capabilityDigest', 'decision', 'executionDigest', 'executionId', 'expiresAt',
+  'fence', 'fenceDigest', 'idempotencyKey', 'identityDigest', 'issuedAt', 'kind',
+  'manifestDigest', 'nonce', 'operationId', 'permitDigest', 'permitId', 'provider',
+  'providerName', 'resourceKey', 'resourceKind', 'service', 'sessionHash',
+  'singleUse', 'v'
 ]);
 
 function isPlainObject(value) {
@@ -88,26 +101,27 @@ function identityFor({ manifest, baseManifest, descriptor, resourceKey }) {
   });
 }
 
-export function assertPermitIssuable({ approval, consumedApprovalIds = [] } = {}) {
-  if (!approval || typeof approval !== 'object') {
-    fail('invalid_approval', 'An approval is required before a write permit');
+function assertExecutionOperation({ execution, descriptor, operation, identity }) {
+  const approved = operationInExecution(execution, descriptor.key, operation);
+  if (!approved) {
+    fail('execution_operation_missing',
+      'The execution does not approve ' + operation + ' for ' + descriptor.key);
   }
-  if (typeof approval.approvalId !== 'string' || !APPROVAL_ID.test(approval.approvalId)) {
-    fail('invalid_approval', 'The approval id is invalid');
+  if (approved.provider !== descriptor.provider ||
+      approved.resourceKind !== descriptor.kind ||
+      approved.identityDigest !== identity.identityDigest ||
+      approved.idempotencyKey !== identity.idempotencyKey ||
+      approved.providerName !== identity.providerName) {
+    fail('execution_identity_mismatch', 'The execution identity does not match the manifest');
   }
-  if (!Array.isArray(consumedApprovalIds)) {
-    fail('invalid_approval_ledger', 'The consumed approval list must be an array');
-  }
-  if (consumedApprovalIds.includes(approval.approvalId)) {
-    fail('approval_consumed', 'This approval was already used to issue a write permit');
-  }
-  return true;
+  return approved;
 }
 
 export function buildWritePermit({
   manifest,
   approval,
   preflight,
+  execution,
   authorization,
   live,
   expected,
@@ -128,6 +142,16 @@ export function buildWritePermit({
   }
 
   const normalized = validateManifest(manifest);
+  if (!execution || execution.kind !== EXECUTION_KIND) {
+    fail('invalid_execution', 'An approved execution is required before a write permit');
+  }
+  const executionResult = verifyExecution({
+    execution, approval, manifest: normalized, preflight, baseManifest, now
+  });
+  if (!executionResult.ok) {
+    fail('write_permit_execution_invalid', 'The approved execution is not valid for this write',
+      { code: executionResult.code, detail: executionResult.detail });
+  }
   const verified = verifyApproval({ approval, manifest: normalized, preflight, now, baseManifest });
   if (!verified.ok) {
     fail('write_permit_approval_invalid', 'The approval is not valid for this write',
@@ -140,17 +164,31 @@ export function buildWritePermit({
   if (descriptor.manual) fail('write_permit_manual_resource', 'Manual steps do not receive write permits');
   const operation = operationFor(normalized, descriptor, operationId);
   const identity = identityFor({ manifest: normalized, baseManifest, descriptor, resourceKey });
+  assertExecutionOperation({ execution, descriptor, operation, identity });
 
   let auth = authorization;
   if (!auth && live) {
-    auth = assertLiveFence({ manifest: normalized, baseManifest, approval, expected, live, now });
+    auth = assertLiveFence({
+      manifest: normalized,
+      baseManifest,
+      approval,
+      expected,
+      live,
+      resourceKey,
+      operationId: operation,
+      now
+    });
   }
   if (!auth || auth.ok !== true || auth.kind !== 'live-tenant-authorization' ||
-      !isDigest(auth.authorizationDigest)) {
+      !isDigest(auth.authorizationDigest) || !isDigest(auth.authorizationFactsDigest)) {
     fail('write_permit_authorization_invalid', 'A successful live tenant authorization is required');
   }
   if (!Number.isSafeInteger(auth.expiresAt) || auth.expiresAt <= now) {
     fail('write_permit_authorization_expired', 'The live tenant authorization has expired');
+  }
+  if (auth.resourceKey !== resourceKey || auth.operationId !== operation) {
+    fail('write_permit_authorization_scope_mismatch',
+      'The live authorization covers another resource or operation');
   }
   if (auth.fenceDigest !== fenceDigest(normalized.fence) ||
       !sameFence(auth.fence, normalized.fence)) {
@@ -168,22 +206,18 @@ export function buildWritePermit({
     fail('write_permit_scope_mismatch', 'The approval scope does not cover this operation');
   }
 
-  const expiresAt = Math.min(
-    now + ttlSeconds,
-    approval.expiresAt,
-    preflight.expiresAt,
-    auth.expiresAt
-  );
-  if (expiresAt <= now) fail('write_permit_expired', 'The approval or evidence expires before the permit');
+  const expiresAt = Math.min(now + ttlSeconds, execution.expiresAt, auth.expiresAt);
+  if (expiresAt <= now) fail('write_permit_expired', 'The execution or evidence expires before the permit');
 
   const permitId = digestOf({
     v: WRITE_PERMIT_VERSION,
     kind: 'write-permit-id',
+    executionId: execution.executionId,
     approvalId: approval.approvalId,
     operationId: operation,
     resourceKey,
     identityDigest: identity.identityDigest,
-    authorizationDigest: auth.authorizationDigest,
+    authorizationDigest: auth.authorizationFactsDigest,
     nonce
   });
   if (!PERMIT_ID.test(permitId)) fail('invalid_permit_id', 'The derived permit id is invalid');
@@ -193,6 +227,8 @@ export function buildWritePermit({
     kind: WRITE_PERMIT_KIND,
     permitId,
     nonce,
+    executionId: execution.executionId,
+    executionDigest: execution.executionDigest,
     approvalId: approval.approvalId,
     approvalDigest: approval.approvalDigest,
     manifestDigest: digestOf(normalized),
@@ -208,7 +244,7 @@ export function buildWritePermit({
     providerName: identity.providerName,
     identityDigest: identity.identityDigest,
     idempotencyKey: identity.idempotencyKey,
-    authorizationDigest: auth.authorizationDigest,
+    authorizationDigest: auth.authorizationFactsDigest,
     authorizationEpoch: auth.authorizationEpoch,
     sessionHash: auth.sessionHash,
     issuedAt: now,
@@ -223,6 +259,7 @@ export function verifyWritePermit({
   manifest,
   approval,
   preflight,
+  execution,
   live,
   now = Math.floor(Date.now() / 1000),
   consumedPermitIds = [],
@@ -235,8 +272,9 @@ export function verifyWritePermit({
     return reject('invalid_permit', 'Unsupported permit version or kind');
   }
   if (permit.singleUse !== true) return reject('invalid_permit', 'A permit must be single use');
-  if (!PERMIT_ID.test(permit.permitId ?? '') || !NONCE.test(permit.nonce ?? '')) {
-    return reject('invalid_permit', 'The permit id or nonce is invalid');
+  if (!PERMIT_ID.test(permit.permitId ?? '') || !NONCE.test(permit.nonce ?? '') ||
+      !APPROVAL_ID.test(permit.approvalId ?? '') || !EXECUTION_ID.test(permit.executionId ?? '')) {
+    return reject('invalid_permit', 'The permit id, nonce, approval id or execution id is invalid');
   }
   if (!Number.isSafeInteger(permit.issuedAt) || !Number.isSafeInteger(permit.expiresAt) ||
       permit.expiresAt <= permit.issuedAt ||
@@ -246,7 +284,7 @@ export function verifyWritePermit({
   if (now < permit.issuedAt) return reject('permit_not_yet_valid');
   if (now >= permit.expiresAt) return reject('permit_expired');
   if (approvalConsumed !== true) {
-    return reject('approval_not_consumed', 'The approval was not consumed when the permit was issued');
+    return reject('approval_not_consumed', 'The approval was not consumed when the execution started');
   }
   if (!Array.isArray(consumedPermitIds)) return reject('invalid_permit_ledger');
   if (consumedPermitIds.includes(permit.permitId)) return reject('write_permit_consumed', 'This permit was already used');
@@ -276,6 +314,18 @@ export function verifyWritePermit({
       fenceDigest(normalized.fence) !== permit.fenceDigest) {
     return reject('permit_fence_mismatch');
   }
+  if (!execution || execution.kind !== EXECUTION_KIND ||
+      execution.executionId !== permit.executionId ||
+      execution.executionDigest !== permit.executionDigest) {
+    return reject('permit_execution_mismatch');
+  }
+  const executionResult = verifyExecution({
+    execution, approval, manifest: normalized, preflight, baseManifest, now
+  });
+  if (!executionResult.ok) return reject('permit_execution_invalid', executionResult.code);
+  if (execution.expiresAt < permit.expiresAt) {
+    return reject('permit_execution_expired', 'The execution expires before the permit');
+  }
   const verified = verifyApproval({ approval, manifest: normalized, preflight, now, baseManifest });
   if (!verified.ok) return reject('permit_approval_invalid', verified.code);
 
@@ -304,11 +354,16 @@ export function verifyWritePermit({
       operation !== permit.operationId) {
     return reject('permit_identity_changed');
   }
+  try {
+    assertExecutionOperation({ execution, descriptor, operation, identity });
+  } catch (error) {
+    return reject(error.code ?? 'execution_operation_missing');
+  }
 
   if (!live) return reject('live_evidence_missing', 'Fresh live tenant evidence is required at consumption');
-  // Re-read live authorization immediately before the write. The permit's
-  // stored authorization digest is not evidence: the same fence, epoch, scopes
-  // and deterministic resources are re-derived from the fresh snapshot.
+  // Re-read live authorization immediately before the write. The permit binds
+  // stable tenant/session/grant/resource facts; this observation is checked for
+  // its own freshness, not for having the same timestamp as issuance.
   const authorization = verifyLiveFence({
     manifest: normalized,
     baseManifest,
@@ -318,10 +373,12 @@ export function verifyWritePermit({
       sessionHash: permit.sessionHash
     },
     live,
+    resourceKey: permit.resourceKey,
+    operationId: permit.operationId,
     now
   });
   if (!authorization.ok) return reject('permit_live_fence_changed', authorization.code);
-  if (authorization.authorizationDigest !== permit.authorizationDigest) {
+  if (authorization.authorizationFactsDigest !== permit.authorizationDigest) {
     return reject('permit_authorization_changed');
   }
   if (authorization.expiresAt < permit.expiresAt) {
@@ -331,6 +388,7 @@ export function verifyWritePermit({
   return deepFreeze({
     ok: true,
     permitId: permit.permitId,
+    executionId: permit.executionId,
     approvalId: permit.approvalId,
     operationId: permit.operationId,
     resourceKey: permit.resourceKey,

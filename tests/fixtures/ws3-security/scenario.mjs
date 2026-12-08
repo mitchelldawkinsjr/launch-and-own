@@ -8,9 +8,13 @@ import {
   buildApprovalRequest,
   buildPreflightReport,
   getService,
-  resourceIdentity
+  resourceIdentity,
+  transitiveDependencies
 } from '../../../src/ws2-provisioning/index.mjs';
-import { requiredScopesForService } from '../../../src/ws3-security/index.mjs';
+import {
+  buildApprovedExecution,
+  requiredScopesForService
+} from '../../../src/ws3-security/index.mjs';
 import {
   FENCE,
   NOW,
@@ -70,6 +74,7 @@ export function liveEvidenceFor(manifest, overrides = {}) {
         key: descriptor.key,
         provider: descriptor.provider,
         name: identity.providerName,
+        found: true,
         resourceId: 'resource-' + descriptor.key,
         identityDigest: identity.identityDigest
       };
@@ -88,6 +93,8 @@ export function liveEvidenceFor(manifest, overrides = {}) {
     observedAt: overrides.observedAt ?? NOW + 2,
     expiresAt: overrides.expiresAt ?? NOW + 600,
     siteId: overrides.siteId ?? manifest.fence.site.id,
+    appliedServices: overrides.appliedServices ??
+      [...new Set([...transitiveDependencies(manifest.service), manifest.service])].sort(),
     session: {
       hash: overrides.sessionHash ?? SESSION_HASH,
       ownerId: overrides.ownerId ?? manifest.fence.owner.id,
@@ -158,6 +165,28 @@ export function makeUninstallScenario(serviceId = 'zip_launch', {
     baseManifest
   });
   return { baseManifest, baseApproval, manifest, snapshot, preflight, approval };
+}
+
+export function liveEvidenceWith(manifest, foundByKey = {}, overrides = {}) {
+  const live = liveEvidenceFor(manifest, overrides);
+  live.resources = live.resources.map(resource => {
+    if (!Object.hasOwn(foundByKey, resource.key)) return resource;
+    if (foundByKey[resource.key] === false) {
+      return { ...resource, found: false, resourceId: null };
+    }
+    return { ...resource, found: true, resourceId: 'resource-' + resource.key };
+  });
+  return live;
+}
+
+export function executionFor(scenario, overrides = {}) {
+  return buildApprovedExecution({
+    manifest: scenario.manifest,
+    baseManifest: scenario.baseManifest,
+    approval: scenario.approval,
+    preflight: scenario.preflight,
+    now: overrides.now ?? NOW + 2
+  });
 }
 
 export function authorizationFor(scenario, overrides = {}) {

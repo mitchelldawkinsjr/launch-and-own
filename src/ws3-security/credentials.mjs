@@ -281,6 +281,10 @@ export function credentialExpiry({ classId, issuedAt, providerExpiresAt, session
   if (policy.maxLifetimeSeconds !== null) candidates.push(issued + policy.maxLifetimeSeconds);
   const providerExpiry = assertIntegerOrNull(providerExpiresAt, 'providerExpiresAt');
   const sessionExpiry = assertIntegerOrNull(sessionExpiresAt, 'sessionExpiresAt');
+  if (policy.sessionBound && sessionExpiry === null) {
+    fail('credential_session_expiry_required',
+      'A session-bound credential needs the validated session expiry', { classId });
+  }
   if (providerExpiry !== null) candidates.push(providerExpiry);
   if (sessionExpiry !== null) candidates.push(sessionExpiry);
   if (candidates.length === 0) return null;
@@ -289,12 +293,16 @@ export function credentialExpiry({ classId, issuedAt, providerExpiresAt, session
 
 export function assertCredentialUsable({
   classId, now = Math.floor(Date.now() / 1000), issuedAt, providerExpiresAt = null,
-  sessionExpiresAt = null, sessionActive = true, revokedAt = null, atRest = true,
+  sessionExpiresAt = null, sessionActive, revokedAt = null, atRest,
   storedExpiresAt = null, audience
 } = {}) {
   const policy = credentialPolicy(classId);
   if (!Number.isSafeInteger(now) || now < 1) fail('invalid_credential_time', 'now must be an epoch second');
-  if (audience !== undefined && audience !== policy.audience) {
+  if (typeof audience !== 'string' || !audience) {
+    fail('credential_audience_required', 'The credential audience must be supplied',
+      { classId, expected: policy.audience });
+  }
+  if (audience !== policy.audience) {
     fail('credential_audience_mismatch', 'This credential may not be used by ' + String(audience),
       { classId, expected: policy.audience, actual: audience });
   }
@@ -306,8 +314,16 @@ export function assertCredentialUsable({
   if (revoked !== null && revoked <= now) {
     fail('credential_revoked', 'The credential was revoked', { classId, revokedAt: revoked });
   }
-  if (policy.sessionBound && sessionActive !== true) {
-    fail('credential_session_inactive', 'The credential is bound to an owner session that is no longer active');
+  if (policy.sessionBound) {
+    if (sessionActive !== true) {
+      fail('credential_session_inactive',
+        'The credential is bound to an owner session that is no longer active');
+    }
+    if (!Number.isSafeInteger(sessionExpiresAt) || sessionExpiresAt < 1) {
+      fail('credential_session_expiry_required',
+        'A session-bound credential needs the validated session expiry',
+        { classId });
+    }
   }
   if (policy.storage.startsWith('aes-gcm') && atRest !== true) {
     fail('credential_not_at_rest', 'This credential must be sealed at rest');

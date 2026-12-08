@@ -134,7 +134,49 @@ export const SERVICE_PRIVACY_POLICY = deepFreeze({
   }
 });
 
-const FORBIDDEN_LOG_KEY = /^(?:email|owneremail|customeremail|recipientemail|message|messages|submission|submissions|conversation|conversations|prompt|prompts|response|responses|phone|telephone|postaladdress|fullname|customername|formbody|requestbody|responsebody)$/i;
+// Audit events are a closed schema of operational fields. Form rows and other
+// arbitrary payloads (including fields_json and reply_email) are not audit
+// events and must never be passed to the logger.
+const LOG_CODE = /^[A-Za-z][A-Za-z0-9._:-]{0,127}$/;
+const LOG_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+const LOG_HEX32 = /^[a-f0-9]{32}$/i;
+const LOG_HEX64 = /^[a-f0-9]{64}$/i;
+
+const logField = (name, validate, required = false) =>
+  Object.freeze({ name, validate, required });
+
+export const AUDIT_EVENT_FIELDS = deepFreeze({
+  event: logField('event', value => LOG_CODE.test(value), true),
+  code: logField('code', value => LOG_CODE.test(value)),
+  errorCode: logField('errorCode', value => LOG_CODE.test(value)),
+  messageCode: logField('messageCode', value => LOG_CODE.test(value)),
+  stage: logField('stage', value => LOG_CODE.test(value)),
+  service: logField('service', value => LOG_CODE.test(value)),
+  status: logField('status', value => LOG_CODE.test(value)),
+  severity: logField('severity', value => LOG_CODE.test(value)),
+  outcome: logField('outcome', value => LOG_CODE.test(value)),
+  provider: logField('provider', value => LOG_CODE.test(value)),
+  resourceKey: logField('resourceKey', value => LOG_CODE.test(value)),
+  operationId: logField('operationId', value => LOG_CODE.test(value)),
+  requestId: logField('requestId', value => LOG_ID.test(value)),
+  jobId: logField('jobId', value => LOG_ID.test(value)),
+  receiptId: logField('receiptId', value => LOG_ID.test(value)),
+  siteId: logField('siteId', value => LOG_ID.test(value)),
+  approvalId: logField('approvalId', value => LOG_HEX32.test(value)),
+  executionId: logField('executionId', value => LOG_HEX32.test(value)),
+  permitId: logField('permitId', value => LOG_HEX64.test(value)),
+  sessionHash: logField('sessionHash', value => LOG_HEX64.test(value)),
+  accountId: logField('accountId', value => LOG_HEX32.test(value)),
+  ownerId: logField('ownerId', value => Number.isSafeInteger(value) && value >= 0),
+  durationMs: logField('durationMs', value => Number.isFinite(value) && value >= 0),
+  count: logField('count', value => Number.isSafeInteger(value) && value >= 0),
+  bytes: logField('bytes', value => Number.isSafeInteger(value) && value >= 0),
+  retryable: logField('retryable', value => typeof value === 'boolean'),
+  at: logField('at', value => Number.isSafeInteger(value) && value >= 1),
+  observedAt: logField('observedAt', value => Number.isSafeInteger(value) && value >= 1)
+});
+
+const PERSONAL_LOG_KEY = /^(?:e?mail|reply_?email|owner_?email|customer_?email|recipient_?email|message|messages|submission|submissions|conversation|conversations|prompt|prompts|response|responses|phone|telephone|postal_?address|full_?name|customer_?name|form_?body|request_?body|response_?body|form_?data|fields_?json|payload|body)$/i;
 
 function isPlainObject(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -283,17 +325,30 @@ export function isRetentionExpired({ approvedAt, retentionDays, now = Math.floor
   return expiry !== null && now >= expiry;
 }
 
-export function assertNoPersonalDataInLogs(record, path = '$') {
-  if (Array.isArray(record)) {
-    record.forEach((item, index) => assertNoPersonalDataInLogs(item, path + '[' + index + ']'));
-    return true;
+export function assertNoPersonalDataInLogs(record) {
+  if (!isPlainObject(record)) {
+    fail('invalid_audit_event', 'An audit event must be a plain object');
   }
-  if (!isPlainObject(record)) return true;
+  if (typeof record.event !== 'string' || !AUDIT_EVENT_FIELDS.event.validate(record.event)) {
+    fail('audit_event_missing', 'An audit event needs a stable event code');
+  }
   for (const [key, value] of Object.entries(record)) {
-    if (FORBIDDEN_LOG_KEY.test(key) && value !== null && value !== undefined && value !== '') {
-      fail('personal_data_in_log', 'Logs cannot contain personal data (' + key + ')', { path: path + '.' + key });
+    if (PERSONAL_LOG_KEY.test(key)) {
+      fail('personal_data_in_log', 'Logs cannot contain personal data (' + key + ')', { field: key });
     }
-    if (value && typeof value === 'object') assertNoPersonalDataInLogs(value, path + '.' + key);
+    const field = Object.hasOwn(AUDIT_EVENT_FIELDS, key) ? AUDIT_EVENT_FIELDS[key] : null;
+    if (!field) {
+      fail('log_field_forbidden', 'The audit-event schema does not allow field ' + key, { field: key });
+    }
+    if (value === null || value === undefined) {
+      fail('log_value_forbidden', 'Audit event field ' + key + ' cannot be empty', { field: key });
+    }
+    if (typeof value === 'object' || Array.isArray(value)) {
+      fail('log_payload_forbidden', 'Audit event field ' + key + ' must be a primitive', { field: key });
+    }
+    if (!field.validate(value)) {
+      fail('log_value_forbidden', 'Audit event field ' + key + ' has an invalid value', { field: key });
+    }
   }
   return true;
 }

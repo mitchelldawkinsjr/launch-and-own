@@ -449,6 +449,27 @@ export function missingScopesForService(
   return Object.freeze([...missing].sort());
 }
 
+// A grant is provider-scoped. Pooling GitHub and Cloudflare scopes lets a
+// permission recorded against the wrong provider satisfy the intended group.
+export function missingScopesForGrants(
+  serviceId,
+  grants,
+  { includeDependencies = false, providers = null } = {}
+) {
+  const byProvider = {};
+  for (const provider of PROVIDERS) {
+    const value = isPlainObject(grants) ? grants[provider] : null;
+    byProvider[provider] = new Set(normalizedScopes(value?.scopes ?? []));
+  }
+  const missing = new Set();
+  for (const group of groupsFor(serviceId, includeDependencies, providers)) {
+    const granted = byProvider[group.provider] ?? new Set();
+    if (groupSatisfied(group, granted)) continue;
+    for (const value of preferredValues(group)) missing.add(value);
+  }
+  return Object.freeze([...missing].sort());
+}
+
 function approvedBaseScopes() {
   return [...APPROVED_BASE_SCOPES.github, ...APPROVED_BASE_SCOPES.cloudflare].sort();
 }

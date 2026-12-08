@@ -1,9 +1,12 @@
 # WS3 — Security and cost contract (M0)
 
-**Status: implemented contract, ready for Domain/OAuth review — not approved, not a
-provider write.** This document defines the security, consent, plan-limit, privacy,
-replay and revocation boundary for the WS2 provisioning contract. It does not claim
-that any optional service is live. Availability still follows
+**Status: implemented contract, approved by the accountable Domain/OAuth owner for M0 —
+not a production write and not an activation.** The owner record is in
+[`src/ws3-security/review.mjs`](../../src/ws3-security/review.mjs) and is bound to the
+exact reviewed contract digest and PR [#262](https://github.com/mitchelldawkinsjr/launch-and-own/pull/262).
+This document defines the security, consent, plan-limit, privacy, replay and revocation
+boundary for the WS2 provisioning contract. It does not claim that any optional service
+is live. Availability still follows
 [`distribution/release-matrix.json`](../../distribution/release-matrix.json) and the WS1
 baseline ([`WS1-BASELINE.md`](WS1-BASELINE.md)).
 
@@ -34,7 +37,7 @@ WS3 answers the questions a provisioning contract must not answer for itself:
 | Did the owner consent to this service, cost and data placement? | Explicit scope, cost and privacy consent bound to the exact review |
 | Can this plan carry the resource? | Current plan evidence checked against published limits and usage, never a dollar estimate |
 | Where does the data live and when is it deleted? | Per-service location allow-list, retention bound and deletion plan |
-| Can this approval or write be replayed? | One approval → one permit → one adapter call, consumed atomically |
+| Can this approval or write be replayed? | One approval → one execution → one permit per operation → one adapter call, consumed atomically |
 | What happens on sign-out? | Local session first, then provider revocation; an unconfirmed provider is reported honestly |
 
 The security contract never widens a WS2 resource, operation, provider or identity.
@@ -54,8 +57,9 @@ keep their existing ownership; shared-route changes need their owners' agreement
 | --- | ---: | --- |
 | `SCOPE_POLICY_VERSION` | 1 | Scope catalogue, tiers and purpose plan |
 | `CREDENTIAL_POLICY_VERSION` | 1 | Credential classes, storage, audience, lifetime |
-| `FENCE_CHECK_VERSION` | 1 | Live tenant evidence and authorization digest |
-| `WRITE_PERMIT_VERSION` | 1 | Single-use permit envelope |
+| `FENCE_CHECK_VERSION` | 1 | Live tenant evidence and authorization facts |
+| `EXECUTION_VERSION` | 1 | One accepted approval's exact operation set |
+| `WRITE_PERMIT_VERSION` | 2 | Single-use per-operation permit envelope |
 | `COST_POLICY_VERSION` | 1 | Provider limits, usage checks and consent |
 | `PRIVACY_POLICY_VERSION` | 1 | Data class, location, retention and deletion |
 | `REVOCATION_VERSION` | 1 | Revocation plan and receipt |
@@ -130,6 +134,7 @@ re-checks a fresh, fenced snapshot immediately before each write.
   "observedAt": 1760000000,
   "expiresAt": 1760000600,
   "siteId": "site_willow",
+  "appliedServices": ["zip_launch"],
   "session": {
     "hash": "<64 hex>",
     "ownerId": 4242,
@@ -144,16 +149,33 @@ re-checks a fresh, fenced snapshot immediately before each write.
   },
   "resources": [
     {
+      "key": "repository",
+      "provider": "github",
+      "name": "esp-willow-studio",
+      "found": true,
+      "resourceId": "<provider id>",
+      "identityDigest": "<64 hex>",
+      "ownerId": 4242,
+      "ownerLogin": "willow-owner"
+    },
+    {
       "key": "pages_project",
       "provider": "cloudflare",
       "name": "esp-willow-studio-site",
-      "resourceId": "<provider id>",
+      "found": false,
+      "resourceId": null,
       "identityDigest": "<64 hex>",
       "accountId": "<32 hex>"
     }
   ]
 }
 ```
+
+`found: false` is provider-confirmed absence in the fenced namespace, not a missing
+record. It carries the deterministic name and namespace but no provider id. `found:
+true` carries the provider id. An absent entry without a boolean `found` is treated as
+present for compatibility with older collectors, so a new collector must report
+absence explicitly.
 
 `verifyLiveFence` refuses with a stable code when:
 
@@ -170,19 +192,39 @@ re-checks a fresh, fenced snapshot immediately before each write.
   another provider/owner/account, has no usable provider id, is duplicated or is not in
   the manifest (`resource_identity_mismatch`, `resource_provider_mismatch`,
   `resource_owner_mismatch`, `resource_account_mismatch`, `resource_id_invalid`,
-  `resource_duplicate`, `resource_not_found`, `resource_unexpected`);
+  `resource_duplicate`, `resource_not_found`, `resource_unexpected`,
+  `resource_absent_with_id`);
 - the approval, manifest or uninstall base fence differs
   (`tenant_fence_mismatch`, `fence_manifest_mismatch`, `fence_base_missing`,
-  `fence_base_mismatch`).
+  `fence_base_mismatch`);
+- a service with a declared dependency has not recorded that dependency as applied
+  (`service_state_missing`, `service_dependency_missing`).
 
-Only providers actually used by this manifest's operations need a live grant. A domain
-attach depends on an existing launch, but it does not demand the GitHub grant again
-just because `zip_launch` is a service dependency. That keeps tenant fencing precise
-without turning a dependency into a re-authorization.
+Fencing is operation-aware. `verifyLiveFence` accepts `resourceKey` and `operationId`
+and checks that target plus its resource prerequisites:
+
+- a **create** target may be absent and must match the fenced namespace when present;
+- a **mutation or deletion** target must exist with its provider id, except the
+  content/upsert operations `github.files.commit`, `cloudflare.d1.schema.apply`,
+  `cloudflare.pages.domain.attach` and `cloudflare.pages.preview_policy.verify`, which
+  create their own state inside a prerequisite object;
+- a provisioning target's declared `dependsOn` resources must exist before it runs.
+  Uninstall checks the deletion target, not its retained prerequisites.
+
+This is what lets a first ZIP launch start with no repository or Pages project while
+still refusing a second stage that skipped its prerequisite. Without the operation
+scope, the general form checks every manifest resource with the same existence rule.
+
+Only the target operation's provider needs a live grant. A domain attach depends on an
+existing launch, but it does not demand the GitHub grant again just because
+`zip_launch` is a service dependency. Each requirement group is checked only against
+its own provider's grant record; pooling scopes across providers is refused.
 
 A mismatch is a refusal, never a warning. The returned `authorizationDigest` covers
-the fence, fence digest, session hash, epoch, evidence timestamps, grants, checked
-resources and required scopes.
+the full observation. `authorizationFactsDigest` covers only stable facts: fence,
+fence digest, session hash, epoch, site, service, target operation, grant scopes,
+checked resources and required scopes. Observation timestamps and expiries are not
+stable facts; each read is validated for its own freshness.
 
 ---
 
@@ -209,11 +251,13 @@ move a customer credential into a central durable store.
 | `platform-oauth-client-secret` | platform | Worker secret | durable, platform-only |
 | `token-encryption-key` | platform | Worker secret | durable, platform-only |
 
-`assertCredentialUsable` refuses an audience mismatch, an inactive session, a future
-issue time, a revoked credential, an expired credential, a missing at-rest seal for an
-AES-GCM class and a stored expiry that does not match the derived policy. The derived
-expiry is the earliest of the policy maximum, the provider expiry and the session
-expiry.
+`assertCredentialUsable` fails closed on omitted evidence. The intended audience is
+required and must match. A session-bound class requires `sessionActive: true` and a
+validated `sessionExpiresAt`; an AES-GCM class requires explicit `atRest: true`. It
+also refuses a future issue time, a revoked credential, an expired credential and a
+stored expiry that does not match the derived policy. The derived expiry is the
+earliest of the policy maximum, the provider expiry and the session expiry, and a
+session-bound class cannot be evaluated without the session expiry.
 
 `NO_DURABLE_CENTRAL_CREDENTIALS` allows only Launch & Own's own OAuth client secrets,
 the token-encryption key and single-use approval/flow/permit records. It forbids:
@@ -265,14 +309,18 @@ exact service, account, products, limits and evidence window.
 | Pages | preview builds and deployments share the account allowance; no fixed number is asserted |
 
 `evaluateCostReview` requires plan evidence no older than 900 seconds for a reviewed
-service (`forms`, `assistant`). Missing, future, stale, expired, foreign-account or
-unknown-plan evidence blocks provisioning. A free plan is checked against current
-usage; a missing usage row is a blocker, not an assumption of zero. A paid plan needs a
-separate overage acknowledgement.
+service (`forms`, `assistant`), and the caller must name the executing Cloudflare
+account (`expectedAccountId`). Missing, future, stale, expired, foreign-account,
+missing-account or unknown-plan evidence blocks provisioning. A free plan is checked
+against current usage. Every required measurement for the product must be a
+non-negative number (or a boolean for R2 subscription) in the usage row; a missing row
+and an empty or negative row are both blockers, never an assumption of zero. A paid
+plan needs a separate overage acknowledgement.
 
 `assessZipCpu` closes the ZIP Free-plan gap recorded in WS1: a 5.19 MiB archive that
-used 95 ms of CPU cannot be claimed to work on the 10 ms Free cap. A paid plan removes
-the cap; a missing measurement fails closed.
+used 95 ms of CPU cannot be claimed to work on the 10 ms Free cap. The plan evidence
+must be bound to the account that will execute ZIP processing. A paid plan removes the
+cap; a missing measurement or missing account fails closed.
 
 `auditCostFacts` checks the WS2 manifest's `providerPlan` and `costReview` against this
 policy before the manifest can proceed.
@@ -301,10 +349,14 @@ service does not allow, personal data with no retention or no deletion plan, and
 retention for a service that stores nothing. Personal data also needs an explicit
 acknowledgement.
 
-`assertDataLocation` is an allow-list. `assertNoPersonalDataInLogs` rejects a record
-that carries an email, form submission, conversation, prompt, response, phone number,
-postal address or customer name. `retentionExpiry` and `isRetentionExpired` derive a
-bounded expiry without reading a clock; the wiring stream owns the scheduled deletion.
+`assertDataLocation` is an allow-list. `assertNoPersonalDataInLogs` accepts only the
+closed `AUDIT_EVENT_FIELDS` schema: a stable `event` code plus typed operational fields
+such as `code`, `service`, `siteId`, counts, durations and provider ids. Values must be
+primitives that pass the field's validator. An unknown field, a nested object/array, a
+form row, `reply_email`, `fields_json`, a conversation or an arbitrary payload is
+refused. Form rows stay in the customer D1 and are never turned into an audit event.
+`retentionExpiry` and `isRetentionExpired` derive a bounded expiry without reading a
+clock; the wiring stream owns the scheduled deletion.
 
 `auditPrivacyFacts` checks the WS2 manifest's classification, retention, deletion,
 privacy review and `durableCentralCredentials: false`.
@@ -316,32 +368,44 @@ privacy review and `durableCentralCredentials: false`.
 The chain is deliberately narrow:
 
 ```text
-one WS2 approval  ->  one WS3 permit  ->  one adapter call
+one WS2 approval  ->  one approved execution  ->  one permit per operation  ->  one adapter call
 ```
 
-`buildWritePermit` binds the approval id and digest, manifest digest, capability
-digest, decision, tenant fence and fence digest, service, operation id, resource key
-and kind, provider, deterministic provider name, identity digest, idempotency key,
-authorization digest, authorization epoch and session hash. It expires with the
-earliest of five minutes, the approval, the preflight report and the live
-authorization.
+WS2 binds one approval to every resource operation in the manifest. WS3 does not spend
+that approval on the first write. `buildApprovedExecution` consumes the accepted
+approval once, derives its exact operation set from `approval.scope.resources`, and
+binds the manifest, capability report, tenant fence and expiry. `assertExecutionIssuable`
+refuses a second execution for the same approval (`approval_consumed`). A duplicate
+execution id is a replay.
 
-`verifyWritePermit` re-validates the manifest, approval, preflight, permit digest,
-fence, identity and operation. At consumption it **requires fresh `live` evidence**
-and recomputes `verifyLiveFence`; the permit's stored authorization digest is not
-evidence. A grant revoked, an epoch changed or a resource moved between issuance and
-consumption is `permit_live_fence_changed`.
+`buildWritePermit` binds the execution id and digest, approval id and digest, manifest
+digest, capability digest, decision, tenant fence and fence digest, service, operation
+id, resource key and kind, provider, deterministic provider name, identity digest,
+idempotency key, stable authorization facts digest, authorization epoch and session
+hash. It expires with the earliest of five minutes, the execution, and the live
+authorization. The permit only covers an operation that the execution approved; any
+other resource or operation is `execution_operation_missing` or `execution_identity_mismatch`.
+
+`verifyWritePermit` re-validates the execution, manifest, approval, preflight, permit
+digest, fence, identity and operation. At consumption it **requires fresh `live`
+evidence** and recomputes `verifyLiveFence`; the permit's stored facts digest is not
+evidence. The stable `authorizationFactsDigest` deliberately excludes observation
+timestamps and expiries: a fresh read at a later time is valid if its own freshness
+checks pass and the stable facts are unchanged. A grant revoked, an epoch changed or a
+resource moved between issuance and consumption is `permit_live_fence_changed` or
+`permit_authorization_changed`.
 
 The permit is single use. `consumeWritePermit` appends the permit id once and refuses a
 second call (`write_permit_consumed`). `assertPermitIssuable` refuses a second permit
-for one approval (`approval_consumed`). `verifyWritePermit` defaults
-`approvalConsumed` to `false`, so the wiring stream must pass `true` only after the
-approval row was consumed atomically. A second call needs a new reviewed decision,
-not the old permit.
+for the same execution/resource/operation (`permit_already_issued`).
+`verifyWritePermit` defaults `approvalConsumed` to `false`, so the wiring stream must
+pass `true` only after the approval row was consumed atomically when the execution
+started.
 
 The wiring stream still owns the atomic database update: one unique row per approval
-id and one per permit id, inserted before the adapter call. A failed provider write
-keeps its receipt `unknown`; it does not mint a new permit silently.
+id (starting one execution), one unique row per execution operation/permit id, inserted
+before the adapter call. A failed provider write keeps its receipt `unknown`; it does
+not mint a new permit silently.
 
 ---
 
@@ -358,15 +422,21 @@ Sign-out deletes the local session **before** it tries any provider call:
 6. revoke each connected provider grant with the confidential client credential;
 7. record a revocation receipt without token or response material.
 
-`verifyRevocationReceipt` proves the local steps completed and reports provider
-outcomes as `revoked`, `unconfirmed` or `not-connected`. `fullyRevoked` is true only
-when every local step is done and no provider is unconfirmed. A provider outage is
-reported as `revocation_unconfirmed`, never as success, and the deleted credential is
-never retried. `assertCredentialNotRevoked` refuses a credential whose recorded
-revocation time has passed.
+`verifyRevocationReceipt` proves the local steps completed **in plan order** and reports
+provider outcomes as `revoked` or `unconfirmed`. A provider step that was in the plan
+was connected when sign-out started; it cannot claim `not-connected` without separate
+verified absence, so the receipt reports `revocation_provider_outcome_invalid` rather
+than manufacturing a clean result. `fullyRevoked` is true only when every local step is
+done and no provider is unconfirmed. A provider outage is reported as
+`revocation_unconfirmed`, never as success, and the deleted credential is never
+retried. `assertCredentialNotRevoked` refuses a credential whose recorded revocation
+time has passed.
 
-The receipt is bound to its plan digest and its own digest, so it cannot be reused for
-another plan or edited after the fact.
+`buildRevocationReceipt` and `verifyRevocationReceipt` both refuse an order that moves a
+provider call ahead of local session deletion, cookie clearing, epoch invalidation,
+flow deletion or open-attempt fencing (`revocation_order_invalid`). The receipt is
+bound to its plan digest and its own digest, so it cannot be reused for another plan or
+edited after the fact.
 
 ---
 
@@ -379,13 +449,20 @@ privacy/retention, replay, revocation and no durable central credentials. Every
 finding names evidence, an owner, a remediation and the milestone before which it must
 be closed.
 
-The review is **ready for Domain/OAuth review**, not approved. `DOMAIN_OAUTH_SIGNOFF`
-stays `approved: false`, `approvedBy: null`, `approvedAt: null`; `validateReview`
-fails if a finding claims an external approval WS3 did not receive. Open findings
-include the current Cloudflare base scopes ahead of need, the GitHub
-`administration:write` alternative, live fence enforcement in the wiring stream,
-atomic approval/permit consumption, encryption-key rotation, the ZIP Free-plan CPU
-limit, analytics consent copy and the combined consent review.
+`CONTRACT_APPROVAL` records the accountable owner's approval of the exact contract:
+`approvedBy: mitchelldawkinsjr`, role *Domain/OAuth accountable owner (#2)*, date
+2026-12-08, evidence PR [#262](https://github.com/mitchelldawkinsjr/launch-and-own/pull/262),
+and a `contractDigest` over the reviewed scope and every finding disposition.
+`validateReview` refuses a missing approval, missing attributable evidence or a digest
+that no longer matches the contract. `DOMAIN_OAUTH_SIGNOFF` is the same record. This
+approves M0's contract; `readyForActivation` stays false because the wiring, live
+evidence and optional-service acceptance are separate milestones.
+
+Open findings remain implementation obligations for their named owners, including the
+current Cloudflare base scopes ahead of need, the GitHub `administration:write`
+alternative, live fence enforcement in the wiring stream, atomic approval/execution
+consumption, encryption-key rotation, the ZIP Free-plan CPU limit, analytics consent
+copy and the combined consent review.
 
 Ownership of the open items:
 
@@ -409,12 +486,15 @@ matrix is changed by WS3.
 2. Build the WS2 manifest, preflight report and approval request.
 3. Build the scope, cost and privacy review for the selected service; show all three
    consent records in owner language and record their digests beside the approval id.
-4. Obtain the owner decision. Consume the WS2 approval atomically when the decision is
-   recorded, and re-check the three consent digests before the first permit.
-5. Immediately before each operation, collect fresh live evidence and call
-   `verifyLiveFence`. Refuse on any mismatch; never downgrade to a warning.
-6. Build one `write-permit` for the exact resource and operation. Insert its id into
-   the unique permit ledger, then call `invokeAdapter` with one WS2 context.
+4. Obtain the owner decision. Consume the WS2 approval atomically by starting one
+   approved execution, and re-check the three consent digests before the first permit.
+5. Immediately before each operation, collect fresh live evidence with the exact
+   `resourceKey` and `operationId` and call `verifyLiveFence`. A create target may be
+   `found: false`; a mutation or deletion target must already exist. Refuse on any
+   mismatch; never downgrade to a warning.
+6. Build one `write-permit` for that operation inside the approved execution. Insert
+   its id into the unique permit ledger, then call `invokeAdapter` with one WS2 context.
+   Repeat for the next approved operation; do not start a second execution.
 7. Record one WS2 receipt per attempt. Verify the receipt chain before the next
    operation or the `live` transition.
 8. On sign-out or an account change, run the revocation plan, delete the local session
@@ -436,12 +516,14 @@ tests assert them. Common families:
 - `credential_*` / `durable_central_credential_forbidden` — audience, lifetime, storage,
   revocation and the central-store prohibition.
 - `evidence_*` / `session_*` / `tenant_*` / `grant_*` / `resource_*` /
-  `authorization_epoch_*` — live tenant fencing.
-- `approval_consumed`, `write_permit_*`, `permit_*` — replay and permit binding.
-- `plan_*`, `usage_evidence_missing`, `subscription_required`, `cost_review_*`,
-  `workers_cpu_*` — plan limits and cost consent.
+  `authorization_epoch_*` / `service_*` / `fence_*` — live tenant fencing.
+- `execution_*`, `approval_consumed`, `permit_*`, `write_permit_*` — approval
+  consumption, replay and permit binding.
+- `plan_*`, `expected_account_missing`, `usage_evidence_missing`,
+  `usage_evidence_invalid`, `subscription_required`, `cost_review_*`, `workers_cpu_*` —
+  plan limits and cost consent.
 - `privacy_*`, `retention_*`, `deletion_plan_*`, `data_location_forbidden`,
-  `personal_data_in_log` — privacy and retention.
+  `audit_event_*`, `log_*`, `personal_data_in_log` — privacy and retention.
 - `revocation_*` — sign-out and provider revocation.
 - `invalid_*` / `*_required` — input shape and missing prerequisites.
 
@@ -465,19 +547,31 @@ The suite is added to the repository test set by the wiring stream; WS3 does not
 - scope requests cannot widen, duplicate, invent or omit a required scope;
 - every service can prove a fresh fenced grant for its own used providers, including
   the provider-filtered dependency case;
+- a first launch accepts provider-confirmed absence for create targets and still
+  requires each prerequisite to exist; a mutation or deletion target must exist;
+- a service with a dependency must prove that dependency was applied;
+- a scope attributed to another provider cannot satisfy a requirement group;
 - stale, future, expired, unauthenticated, changed-session, changed-epoch, changed-owner,
   changed-account, changed-site, expired-grant, missing-scope and moved-resource
   evidence is refused;
-- credentials expire at the earliest bound, cannot be used in the wrong audience or
-  without a session, and no durable central customer credential exists;
+- credentials expire at the earliest bound, require the intended audience, an active
+  session, a session expiry and explicit at-rest sealing, and no durable central
+  customer credential exists;
+- one approval starts one execution and every approved operation gets its own permit;
 - every non-manual provision and uninstall operation can receive and verify a permit;
 - a permit cannot be replayed, reused for another resource, extended past five minutes
-  or outlive fresh evidence; a revocation between issue and consumption is refused;
-- plan evidence, usage, free/paid limits and the ZIP CPU cap block or pass correctly;
-- privacy location, retention, deletion, acknowledgement and log checks behave;
-- a revocation receipt is local-first, honest about an unconfirmed provider and bound
-  to its plan;
-- the Domain/OAuth review covers every area and stays explicitly unapproved;
+  or outlive fresh evidence; a fresh observation at a later timestamp with unchanged
+  stable facts still verifies, and a revocation between issue and consumption is
+  refused;
+- plan evidence and usage are bound to the executing account, and empty, missing or
+  negative measurements block a reviewed service; the ZIP CPU cap includes the
+  executing account;
+- privacy location, retention, deletion, acknowledgement and the closed audit-event
+  schema behave; `reply_email`, `fields_json` and nested payloads are refused;
+- a revocation receipt is local-first in plan order, cannot claim a planned provider was
+  not connected, is honest about an unconfirmed provider and is bound to its plan;
+- the Domain/OAuth review covers every area, records the accountable owner's approval
+  and refuses an approval whose contract digest no longer matches;
 - this document names every reviewed boundary and the verification command.
 
 Fixtures use the real WS2 manifest, preflight and approval builders, so a change to the

@@ -22,6 +22,7 @@ export {
   assertScopeGranted,
   assertScopeRequest,
   listScopes,
+  missingScopesForGrants,
   missingScopesForService,
   planScopeRequest,
   requiredScopesForService,
@@ -47,18 +48,35 @@ export {
 } from './credentials.mjs';
 
 export {
+  ABSENT_TARGET_ALLOWED,
+  AUTHORIZATION_FACTS_KIND,
   FENCE_CHECK_VERSION,
   LIVE_EVIDENCE_MAX_AGE_SECONDS,
   assertLiveFence,
   authorizationDigest,
+  authorizationFacts,
+  authorizationFactsDigest,
   verifyLiveFence
 } from './fencing.mjs';
+
+export {
+  APPROVAL_ID,
+  EXECUTION_ID,
+  EXECUTION_KIND,
+  EXECUTION_VERSION,
+  MAX_EXECUTION_LIFETIME_SECONDS,
+  assertExecutionIssuable,
+  assertPermitIssuable,
+  buildApprovedExecution,
+  operationInExecution,
+  sameExecutionFence,
+  verifyExecution
+} from './executions.mjs';
 
 export {
   MAX_WRITE_PERMIT_LIFETIME_SECONDS,
   WRITE_PERMIT_KIND,
   WRITE_PERMIT_VERSION,
-  assertPermitIssuable,
   assertWritePermit,
   buildWritePermit,
   canonicalPermit,
@@ -82,6 +100,7 @@ export {
 } from './cost.mjs';
 
 export {
+  AUDIT_EVENT_FIELDS,
   MAX_RETENTION_DAYS,
   PRIVACY_POLICY_VERSION,
   SERVICE_PRIVACY_POLICY,
@@ -111,6 +130,8 @@ export {
 } from './revocation.mjs';
 
 export {
+  CONTRACT_APPROVAL,
+  CONTRACT_SCOPE,
   DOMAIN_OAUTH_REVIEW,
   DOMAIN_OAUTH_SIGNOFF,
   REVIEW_AREAS,
@@ -121,6 +142,7 @@ export {
   REVIEW_STATUSES,
   REVIEW_VERSION,
   REVIEWED_AT,
+  contractDigest,
   findingsForArea,
   reviewSummary,
   unresolvedFindings,

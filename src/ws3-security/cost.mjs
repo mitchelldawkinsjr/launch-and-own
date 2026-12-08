@@ -142,6 +142,10 @@ function finding(code, severity, detail, extra = {}) {
 
 function validatePlan(planEvidence, now, expectedAccountId) {
   const findings = [];
+  if (typeof expectedAccountId !== 'string' || !ACCOUNT.test(expectedAccountId)) {
+    findings.push(finding('expected_account_missing', 'high',
+      'The executing account must be named before plan evidence can be judged'));
+  }
   if (!planEvidence) {
     findings.push(finding('plan_evidence_missing', 'high', 'No current provider plan evidence was supplied'));
     return { findings, plan: null };
@@ -170,7 +174,7 @@ function validatePlan(planEvidence, now, expectedAccountId) {
   }
   if (typeof planEvidence.accountId !== 'string' || !ACCOUNT.test(planEvidence.accountId)) {
     findings.push(finding('plan_account_missing', 'high', 'Plan evidence must name the 32-hex Cloudflare account'));
-  } else if (expectedAccountId && planEvidence.accountId !== expectedAccountId) {
+  } else if (ACCOUNT.test(expectedAccountId ?? '') && planEvidence.accountId !== expectedAccountId) {
     findings.push(finding('plan_account_mismatch', 'high', 'Plan evidence belongs to another Cloudflare account'));
   }
   return { findings, plan: planEvidence };
@@ -180,6 +184,21 @@ function usageFor(usage, product) {
   if (!isPlainObject(usage)) return null;
   const value = usage[product];
   return isPlainObject(value) ? value : null;
+}
+
+const USAGE_FIELDS = Object.freeze({
+  workers: Object.freeze(['invocationsPerDay', 'cpuMsMax']),
+  d1: Object.freeze([
+    'rowsReadPerDay', 'rowsWrittenPerDay', 'storageMbMax', 'storageGbTotal', 'databases'
+  ]),
+  ai: Object.freeze(['neuronsPerDay']),
+  kv: Object.freeze(['writesPerDay']),
+  r2: Object.freeze(['subscribed'])
+});
+
+function validMeasurement(product, field, value) {
+  if (product === 'r2' && field === 'subscribed') return typeof value === 'boolean';
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
 function exceed(code, product, label, observed, limit) {
@@ -198,42 +217,50 @@ function checkFreeLimits(policy, usage) {
         'No current ' + product + ' usage evidence was supplied', { product }));
       continue;
     }
+    const fields = USAGE_FIELDS[product] ?? [];
+    const invalid = fields.filter(field => !validMeasurement(product, field, observed[field]));
+    if (!fields.length || invalid.length) {
+      findings.push(finding('usage_evidence_invalid', 'high',
+        'The ' + product + ' usage evidence needs non-negative ' + fields.join(', '),
+        { product, invalid }));
+      continue;
+    }
     if (product === 'workers') {
       const limits = PROVIDER_LIMITS['workers-free'];
-      if (Number.isFinite(observed.invocationsPerDay) && observed.invocationsPerDay > limits.requestsPerDay) {
+      if (observed.invocationsPerDay > limits.requestsPerDay) {
         findings.push(exceed('workers_requests_exceeded', product, 'requests/day',
           observed.invocationsPerDay, limits.requestsPerDay));
       }
-      if (Number.isFinite(observed.cpuMsMax) && observed.cpuMsMax > limits.cpuMsPerInvocation) {
+      if (observed.cpuMsMax > limits.cpuMsPerInvocation) {
         findings.push(finding('plan_limit_exceeded', 'high',
           'workers CPU per invocation is ' + observed.cpuMsMax + ' ms against the Free 10 ms cap',
           { reason: 'workers_cpu_exceeded', product, observed: observed.cpuMsMax, limit: limits.cpuMsPerInvocation }));
       }
     } else if (product === 'd1') {
       const limits = PROVIDER_LIMITS['d1-free'];
-      if (Number.isFinite(observed.rowsReadPerDay) && observed.rowsReadPerDay > limits.rowsReadPerDay) {
+      if (observed.rowsReadPerDay > limits.rowsReadPerDay) {
         findings.push(exceed('d1_rows_read_exceeded', product, 'rows read/day',
           observed.rowsReadPerDay, limits.rowsReadPerDay));
       }
-      if (Number.isFinite(observed.rowsWrittenPerDay) && observed.rowsWrittenPerDay > limits.rowsWrittenPerDay) {
+      if (observed.rowsWrittenPerDay > limits.rowsWrittenPerDay) {
         findings.push(exceed('d1_rows_written_exceeded', product, 'rows written/day',
           observed.rowsWrittenPerDay, limits.rowsWrittenPerDay));
       }
-      if (Number.isFinite(observed.storageMbMax) && observed.storageMbMax > limits.storageMbPerDatabase) {
+      if (observed.storageMbMax > limits.storageMbPerDatabase) {
         findings.push(exceed('d1_storage_per_database_exceeded', product, 'storage MB/database',
           observed.storageMbMax, limits.storageMbPerDatabase));
       }
-      if (Number.isFinite(observed.storageGbTotal) && observed.storageGbTotal > limits.storageGbTotal) {
+      if (observed.storageGbTotal > limits.storageGbTotal) {
         findings.push(exceed('d1_storage_total_exceeded', product, 'storage GB total',
           observed.storageGbTotal, limits.storageGbTotal));
       }
-      if (Number.isFinite(observed.databases) && observed.databases > limits.databases) {
+      if (observed.databases > limits.databases) {
         findings.push(exceed('d1_database_count_exceeded', product, 'database count',
           observed.databases, limits.databases));
       }
     } else if (product === 'ai') {
       const limits = PROVIDER_LIMITS['workers-ai-free'];
-      if (Number.isFinite(observed.neuronsPerDay) && observed.neuronsPerDay > limits.neuronsPerDay) {
+      if (observed.neuronsPerDay > limits.neuronsPerDay) {
         findings.push(exceed('ai_neurons_exceeded', product, 'Neurons/day',
           observed.neuronsPerDay, limits.neuronsPerDay));
       }
@@ -246,7 +273,7 @@ function checkFreeLimits(policy, usage) {
       }
     } else if (product === 'kv') {
       const limits = PROVIDER_LIMITS['kv-free'];
-      if (Number.isFinite(observed.writesPerDay) && observed.writesPerDay > limits.writesPerDay) {
+      if (observed.writesPerDay > limits.writesPerDay) {
         findings.push(exceed('kv_writes_exceeded', product, 'writes/day',
           observed.writesPerDay, limits.writesPerDay));
       }
@@ -309,9 +336,9 @@ export function evaluateCostReview({
 
   const hard = new Set([
     'plan_evidence_missing', 'plan_evidence_future', 'plan_evidence_stale', 'plan_evidence_expired',
-    'plan_provider_mismatch', 'plan_unknown', 'plan_account_missing', 'plan_account_mismatch',
-    'subscription_required', 'plan_limit_exceeded', 'paid_plan_review_required',
-    'usage_evidence_missing'
+    'plan_provider_mismatch', 'plan_unknown', 'expected_account_missing', 'plan_account_missing',
+    'plan_account_mismatch', 'subscription_required', 'plan_limit_exceeded',
+    'paid_plan_review_required', 'usage_evidence_missing', 'usage_evidence_invalid'
   ]);
   const overLimit = findings.some(item => item.code === 'plan_limit_exceeded');
   const blocked = findings.some(item => hard.has(item.code));
@@ -373,8 +400,10 @@ export function assertCostReviewReady(review) {
   return true;
 }
 
-export function assessZipCpu({ planEvidence, observedCpuMs, now = Math.floor(Date.now() / 1000) } = {}) {
-  const planCheck = validatePlan(planEvidence, now);
+export function assessZipCpu({
+  planEvidence, observedCpuMs, expectedAccountId, now = Math.floor(Date.now() / 1000)
+} = {}) {
+  const planCheck = validatePlan(planEvidence, now, expectedAccountId);
   if (planCheck.findings.length) {
     return deepFreeze({ ok: false, code: planCheck.findings[0].code, findings: planCheck.findings });
   }

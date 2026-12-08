@@ -6,7 +6,7 @@
 // review when every area has a finding and every open item has a remediation;
 // it is not approved until a named Domain/OAuth reviewer signs it.
 
-import { deepFreeze } from '../ws2-provisioning/canonical.mjs';
+import { deepFreeze, digestOf, isDigest } from '../ws2-provisioning/canonical.mjs';
 
 export const REVIEW_VERSION = 1;
 export const REVIEW_KIND = 'launch-and-own-domain-oauth-review';
@@ -146,9 +146,9 @@ export const REVIEW_FINDINGS = Object.freeze([
     severity: 'high',
     status: 'open',
     owner: 'wiring',
-    summary: 'WS2 approvals are single-use by contract, but a digest check alone is not replay protection. The wiring stream must consume the approval under a unique constraint before issuing a permit or making a claim.',
-    evidence: ['src/ws2-provisioning/approval.mjs', 'docs/contracts/IMPORTED_SITE_CONTRACTS.md', 'src/ws3-security/permits.mjs'],
-    remediation: 'Use one D1 unique row per approvalId and one per permitId. Consume the approval when the permit is issued; refuse a second permit with approval_consumed.',
+    summary: 'WS2 approvals are single-use by contract, but a digest check alone is not replay protection. The wiring stream must consume the approval once to start the exact approved execution, then issue one permit per approved operation.',
+    evidence: ['src/ws2-provisioning/approval.mjs', 'docs/contracts/IMPORTED_SITE_CONTRACTS.md', 'src/ws3-security/executions.mjs'],
+    remediation: 'Use one D1 unique row per approvalId to start one execution, then one unique row per execution operation/permitId. Consume the approval at execution start and refuse a second execution with approval_consumed.',
     requiredBefore: 'Any provisioning approval that can reach a provider write.'
   }),
   finding({
@@ -157,8 +157,8 @@ export const REVIEW_FINDINGS = Object.freeze([
     severity: 'high',
     status: 'open',
     owner: 'wiring',
-    summary: 'The WS3 permit binds one approval, operation identity and live fence for at most five minutes. It only prevents replay if the wiring stream consumes it atomically immediately before the adapter call.',
-    evidence: ['src/ws3-security/permits.mjs', 'src/ws2-provisioning/adapter.mjs', 'docs/contracts/WS2-PROVISIONING.md'],
+    summary: 'The WS3 permit binds one approved execution, operation identity and live fence for at most five minutes. It only prevents replay if the wiring stream consumes it atomically immediately before the adapter call.',
+    evidence: ['src/ws3-security/permits.mjs', 'src/ws3-security/executions.mjs', 'src/ws2-provisioning/adapter.mjs', 'docs/contracts/WS2-PROVISIONING.md'],
     remediation: 'Verify the permit, insert its permitId into a unique ledger and only then call invokeAdapter. A failed write keeps the receipt unknown; a second call needs a new reviewed decision, not the old permit.',
     requiredBefore: 'Any provider write through the WS2 adapter.'
   }),
@@ -296,13 +296,54 @@ export const REVIEW_FINDINGS = Object.freeze([
   })
 ]);
 
-export const DOMAIN_OAUTH_SIGNOFF = deepFreeze({
-  required: true,
-  approved: false,
-  approvedBy: null,
-  approvedAt: null,
-  note: 'This record is ready for Domain/OAuth review. It is not approved and does not authorize a provider write.'
+export const CONTRACT_SCOPE = deepFreeze({
+  name: 'WS3-SECURITY',
+  contract: 'security and cost',
+  versions: Object.freeze({
+    scope: 1,
+    credential: 1,
+    fence: 1,
+    execution: 1,
+    permit: 2,
+    cost: 1,
+    privacy: 1,
+    revocation: 1
+  }),
+  areas: REVIEW_AREAS
 });
+
+export function contractDigest() {
+  return digestOf({
+    v: REVIEW_VERSION,
+    kind: 'launch-and-own-security-contract-scope',
+    ...CONTRACT_SCOPE,
+    findings: REVIEW_FINDINGS.map(item => ({
+      id: item.id,
+      status: item.status,
+      remediation: item.remediation,
+      requiredBefore: item.requiredBefore
+    }))
+  });
+}
+
+// Attributable owner record for the exact contract. The digest covers the
+// reviewed scope and every finding's disposition, so changing the contract
+// after approval invalidates this record. Activation still needs live wiring
+// evidence; this approves the contract, not a production deployment.
+export const CONTRACT_APPROVAL = deepFreeze({
+  required: true,
+  approved: true,
+  approvedBy: 'mitchelldawkinsjr',
+  role: 'Domain/OAuth accountable owner (#2)',
+  approvedAt: '2026-12-08',
+  evidence: 'https://github.com/mitchelldawkinsjr/launch-and-own/pull/262',
+  // Literal, not recomputed: changing a finding or its disposition must make
+  // validateReview report approval_contract_changed until the owner re-approves.
+  contractDigest: 'a3d94776c3cccf1400c9040e4ed9d23aca4c5a5314986062d372797b7bdf62c6',
+  note: 'Owner review of the revised WS3 security and cost contract in PR #262. This approves the contract only; it does not authorize a provider scope change or a production write.'
+});
+
+export const DOMAIN_OAUTH_SIGNOFF = CONTRACT_APPROVAL;
 
 export function reviewSummary() {
   const byStatus = Object.fromEntries(REVIEW_STATUSES.map(status => [status, 0]));
@@ -317,15 +358,19 @@ export function reviewSummary() {
     v: REVIEW_VERSION,
     kind: REVIEW_KIND,
     reviewedAt: REVIEWED_AT,
-    status: 'ready_for_domain_review',
-    approved: DOMAIN_OAUTH_SIGNOFF.approved,
-    approvedBy: DOMAIN_OAUTH_SIGNOFF.approvedBy,
+    status: CONTRACT_APPROVAL.approved ? 'approved' : 'ready_for_domain_review',
+    approved: CONTRACT_APPROVAL.approved,
+    approvedBy: CONTRACT_APPROVAL.approvedBy,
+    approvedAt: CONTRACT_APPROVAL.approvedAt,
+    approvalEvidence: CONTRACT_APPROVAL.evidence,
+    contractDigest: CONTRACT_APPROVAL.contractDigest,
     findingCount: REVIEW_FINDINGS.length,
     byStatus,
     bySeverity,
     missingAreas,
     openFindings: REVIEW_FINDINGS.filter(item => item.status === 'open').map(item => item.id),
     readyForDomainReview: missingAreas.length === 0,
+    readyForM0: CONTRACT_APPROVAL.approved && missingAreas.length === 0,
     readyForActivation: false
   });
 }
@@ -360,8 +405,25 @@ export function validateReview() {
   for (const area of REVIEW_AREAS) {
     if (!REVIEW_FINDINGS.some(item => item.area === area)) add('area_uncovered', area);
   }
-  if (DOMAIN_OAUTH_SIGNOFF.approved !== false) {
-    add('unexpected_external_approval', 'WS3 cannot record a Domain/OAuth sign-off it did not receive');
+  if (CONTRACT_APPROVAL.required !== true) {
+    add('contract_approval_required', 'M0 needs an explicit contract approval record');
+  }
+  if (CONTRACT_APPROVAL.approved !== true) {
+    add('contract_not_approved', 'The security contract is not approved');
+  }
+  if (typeof CONTRACT_APPROVAL.approvedBy !== 'string' || CONTRACT_APPROVAL.approvedBy.length < 3) {
+    add('approver_missing', 'The contract approval needs an accountable owner');
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(CONTRACT_APPROVAL.approvedAt ?? '')) {
+    add('approval_date_missing', 'The contract approval needs an attributable date');
+  }
+  if (typeof CONTRACT_APPROVAL.evidence !== 'string' ||
+      !CONTRACT_APPROVAL.evidence.startsWith('https://github.com/mitchelldawkinsjr/launch-and-own/')) {
+    add('approval_evidence_missing', 'The contract approval needs attributable repository evidence');
+  }
+  if (!isDigest(CONTRACT_APPROVAL.contractDigest) ||
+      CONTRACT_APPROVAL.contractDigest !== contractDigest()) {
+    add('approval_contract_changed', 'The approval does not cover the current contract');
   }
   return Object.freeze(problems);
 }
@@ -371,6 +433,7 @@ export const DOMAIN_OAUTH_REVIEW = deepFreeze({
   kind: REVIEW_KIND,
   reviewedAt: REVIEWED_AT,
   areas: REVIEW_AREAS,
+  scope: CONTRACT_SCOPE,
   findings: REVIEW_FINDINGS,
-  signoff: DOMAIN_OAUTH_SIGNOFF
+  signoff: CONTRACT_APPROVAL
 });

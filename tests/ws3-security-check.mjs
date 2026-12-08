@@ -23,11 +23,13 @@ import {
   SESSION_HASH,
   authorizationFor,
   liveEvidenceFor,
+  liveEvidenceWith,
   makeScenario,
   makeUninstallScenario,
   planEvidence
 } from './fixtures/ws3-security/scenario.mjs';
 import { FENCE, makeManifest, makeSnapshot } from './fixtures/ws2-provisioning/scenario.mjs';
+import { digestOf } from '../src/ws2-provisioning/canonical.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'src/ws3-security');
@@ -60,23 +62,55 @@ function authorizationOf(scenario, overrides = {}) {
   });
 }
 
-function permitFor(scenario, resourceKey, operationId, { authorization, live, expected, nonce, now } = {}) {
-  const input = authorizationFor(scenario);
-  return ws3.buildWritePermit({
+function executionForScenario(scenario, overrides = {}) {
+  return ws3.buildApprovedExecution({
     manifest: scenario.manifest,
+    baseManifest: scenario.baseManifest ?? overrides.baseManifest,
     approval: scenario.approval,
     preflight: scenario.preflight,
+    now: overrides.now ?? NOW + 2
+  });
+}
+
+function authorizationForOperation(scenario, resourceKey, operationId, overrides = {}) {
+  const input = authorizationFor(scenario, overrides);
+  return ws3.verifyLiveFence({
+    manifest: scenario.manifest,
+    baseManifest: scenario.baseManifest ?? overrides.baseManifest,
+    approval: scenario.approval,
+    expected: input.expected,
+    live: input.live,
+    resourceKey,
+    operationId,
+    now: input.now
+  });
+}
+
+function permitFor(scenario, resourceKey, operationId, {
+  execution, authorization, live, expected, nonce, now
+} = {}) {
+  const input = authorizationFor(scenario);
+  const permitNow = now ?? input.now + 1;
+  return ws3.buildWritePermit({
+    manifest: scenario.manifest,
+    baseManifest: scenario.baseManifest,
+    approval: scenario.approval,
+    preflight: scenario.preflight,
+    execution: execution ?? executionForScenario(scenario, { now: input.now }),
     authorization: authorization ?? ws3.verifyLiveFence({
       manifest: scenario.manifest,
+      baseManifest: scenario.baseManifest,
       approval: scenario.approval,
       expected: expected ?? input.expected,
       live: live ?? input.live,
-      now: now ?? input.now
+      resourceKey,
+      operationId,
+      now: permitNow
     }),
     resourceKey,
     operationId,
     nonce: nonce ?? 'c'.repeat(32),
-    now: now ?? input.now + 1
+    now: permitNow
   });
 }
 
@@ -351,8 +385,12 @@ test('credential lifetimes are capped by policy, provider and session', () => {
     sessionExpiresAt: NOW + 900
   }), NOW + 900);
   assert.equal(ws3.credentialExpiry({
-    classId: 'oauth-access-token', issuedAt: NOW, providerExpiresAt: NOW + 1200
+    classId: 'oauth-access-token', issuedAt: NOW, providerExpiresAt: NOW + 1200,
+    sessionExpiresAt: NOW + 3600
   }), NOW + 1200);
+  throwsCode(() => ws3.credentialExpiry({
+    classId: 'oauth-access-token', issuedAt: NOW
+  }), 'credential_session_expiry_required');
   assert.equal(ws3.credentialExpiry({
     classId: 'assistant-app-private-key', issuedAt: NOW
   }), null);
@@ -361,32 +399,61 @@ test('credential lifetimes are capped by policy, provider and session', () => {
 test('a credential is refused outside its audience, session, lifetime or revocation', () => {
   const ok = ws3.assertCredentialUsable({
     classId: 'oauth-access-token', issuedAt: NOW, providerExpiresAt: NOW + 3600,
-    sessionExpiresAt: NOW + 3600, sessionActive: true, atRest: true, now: NOW + 1
+    sessionExpiresAt: NOW + 3600, sessionActive: true, atRest: true,
+    audience: 'onboarding-worker', now: NOW + 1
   });
   assert.equal(ok.ok, true);
   assert.equal(ok.remainingSeconds, 3599);
 
   throwsCode(() => ws3.assertCredentialUsable({
-    classId: 'oauth-access-token', issuedAt: NOW, now: NOW + 1, audience: 'customer-worker'
+    classId: 'oauth-access-token', issuedAt: NOW, now: NOW + 1,
+    sessionExpiresAt: NOW + 3600, sessionActive: true, atRest: true,
+    audience: 'customer-worker'
   }), 'credential_audience_mismatch');
   throwsCode(() => ws3.assertCredentialUsable({
-    classId: 'oauth-access-token', issuedAt: NOW, now: NOW + 1, sessionActive: false
+    classId: 'oauth-access-token', issuedAt: NOW, now: NOW + 1, sessionActive: false,
+    sessionExpiresAt: NOW + 3600, atRest: true, audience: 'onboarding-worker'
   }), 'credential_session_inactive');
   throwsCode(() => ws3.assertCredentialUsable({
-    classId: 'oauth-access-token', issuedAt: NOW + 10, now: NOW + 1
+    classId: 'oauth-access-token', issuedAt: NOW + 10, now: NOW + 1,
+    sessionExpiresAt: NOW + 3600, sessionActive: true, atRest: true,
+    audience: 'onboarding-worker'
   }), 'credential_not_yet_valid');
   throwsCode(() => ws3.assertCredentialUsable({
-    classId: 'oauth-access-token', issuedAt: NOW, revokedAt: NOW + 1, now: NOW + 2
+    classId: 'oauth-access-token', issuedAt: NOW, revokedAt: NOW + 1, now: NOW + 2,
+    sessionExpiresAt: NOW + 3600, sessionActive: true, atRest: true,
+    audience: 'onboarding-worker'
   }), 'credential_revoked');
   throwsCode(() => ws3.assertCredentialUsable({
-    classId: 'oauth-access-token', issuedAt: NOW, now: NOW + 3600
+    classId: 'oauth-access-token', issuedAt: NOW, now: NOW + 3600,
+    sessionExpiresAt: NOW + 3600, sessionActive: true, atRest: true,
+    audience: 'onboarding-worker'
   }), 'credential_expired');
   throwsCode(() => ws3.assertCredentialUsable({
-    classId: 'oauth-access-token', issuedAt: NOW, now: NOW + 1, atRest: false
+    classId: 'oauth-access-token', issuedAt: NOW, now: NOW + 1, atRest: false,
+    sessionExpiresAt: NOW + 3600, sessionActive: true, audience: 'onboarding-worker'
   }), 'credential_not_at_rest');
   throwsCode(() => ws3.assertCredentialUsable({
-    classId: 'oauth-access-token', issuedAt: NOW, now: NOW + 1, storedExpiresAt: NOW + 7200
+    classId: 'oauth-access-token', issuedAt: NOW, now: NOW + 1, storedExpiresAt: NOW + 7200,
+    sessionExpiresAt: NOW + 3600, sessionActive: true, atRest: true,
+    audience: 'onboarding-worker'
   }), 'credential_expiry_mismatch');
+  throwsCode(() => ws3.assertCredentialUsable({
+    classId: 'oauth-access-token', issuedAt: NOW, now: NOW + 1,
+    sessionExpiresAt: NOW + 3600, sessionActive: true, atRest: true
+  }), 'credential_audience_required');
+  throwsCode(() => ws3.assertCredentialUsable({
+    classId: 'oauth-access-token', issuedAt: NOW, now: NOW + 1,
+    sessionActive: true, atRest: true, audience: 'onboarding-worker'
+  }), 'credential_session_expiry_required');
+  throwsCode(() => ws3.assertCredentialUsable({
+    classId: 'oauth-access-token', issuedAt: NOW, now: NOW + 1,
+    sessionExpiresAt: NOW + 3600, atRest: true, audience: 'onboarding-worker'
+  }), 'credential_session_inactive');
+  throwsCode(() => ws3.assertCredentialUsable({
+    classId: 'oauth-access-token', issuedAt: NOW, now: NOW + 1,
+    sessionExpiresAt: NOW + 3600, sessionActive: true, audience: 'onboarding-worker'
+  }), 'credential_not_at_rest');
 });
 
 test('a durable customer credential cannot be claimed as a central store', () => {
@@ -433,6 +500,135 @@ test('a fresh session may still be at authorization epoch zero', () => {
   });
   assert.equal(result.ok, true, result.code);
   assert.equal(result.authorizationEpoch, 0);
+});
+
+test('a first launch accepts provider-confirmed absence and requires prerequisites', () => {
+  const scenario = makeScenario('zip_launch');
+  const input = authorizationFor(scenario);
+  const evidence = foundByKey => liveEvidenceWith(scenario.manifest, foundByKey);
+  const check = (resourceKey, operationId, live) => ws3.verifyLiveFence({
+    manifest: scenario.manifest,
+    approval: scenario.approval,
+    expected: input.expected,
+    live,
+    resourceKey,
+    operationId,
+    now: input.now
+  });
+
+  const repository = check('repository', 'github.repository.create',
+    evidence({ repository: false, files: false, pages_project: false, analytics_site: false }));
+  assert.equal(repository.ok, true, repository.code);
+
+  const files = check('files', 'github.files.commit',
+    evidence({ repository: true, files: false, pages_project: false, analytics_site: false }));
+  assert.equal(files.ok, true, files.code);
+  assert.equal(files.resources.find(item => item.key === 'files').found, false);
+
+  const pages = check('pages_project', 'cloudflare.pages.project.create',
+    evidence({ repository: true, files: true, pages_project: false, analytics_site: false }));
+  assert.equal(pages.ok, true, pages.code);
+  assert.equal(pages.resources.some(item => item.key === 'repository' &&
+    item.found === true && item.resourceId), true);
+
+  const analytics = check('analytics_site', 'cloudflare.analytics.site.register',
+    evidence({ repository: true, files: true, pages_project: true, analytics_site: false }));
+  assert.equal(analytics.ok, true, analytics.code);
+
+  const missingPrerequisite = check('pages_project', 'cloudflare.pages.project.create',
+    evidence({ repository: false, files: true, pages_project: false, analytics_site: false }));
+  assert.equal(missingPrerequisite.code, 'resource_not_found');
+
+  const absentDelete = check('pages_project', 'cloudflare.pages.project.create',
+    evidence({ repository: true, files: true, pages_project: false, analytics_site: false }));
+  assert.equal(absentDelete.ok, true);
+
+  const replayedCreate = check('repository', 'github.repository.create',
+    evidence({ repository: true, files: false, pages_project: false, analytics_site: false }));
+  assert.equal(replayedCreate.ok, true, replayedCreate.code);
+  assert.equal(replayedCreate.resources.find(item => item.key === 'repository').found, true);
+});
+
+test('a mutation or deletion target must already exist', () => {
+  const scenario = makeScenario('zip_launch');
+  const input = authorizationFor(scenario);
+  const absent = liveEvidenceWith(scenario.manifest, {
+    repository: false, files: false, pages_project: false, analytics_site: false
+  });
+  assert.equal(ws3.verifyLiveFence({
+    manifest: scenario.manifest,
+    approval: scenario.approval,
+    expected: input.expected,
+    live: absent,
+    resourceKey: 'repository',
+    operationId: 'github.repository.create',
+    now: input.now
+  }).ok, true);
+
+  const uninstall = makeUninstallScenario('forms');
+  const uninstallInput = authorizationFor(uninstall, { baseManifest: uninstall.baseManifest });
+  const absentDatabase = liveEvidenceWith(uninstall.manifest, {
+    database: false
+  }, { baseManifest: uninstall.baseManifest });
+  assert.equal(ws3.verifyLiveFence({
+    manifest: uninstall.manifest,
+    baseManifest: uninstall.baseManifest,
+    approval: uninstall.approval,
+    expected: uninstallInput.expected,
+    live: absentDatabase,
+    resourceKey: 'database',
+    operationId: 'cloudflare.d1.database.delete',
+    now: uninstallInput.now
+  }).code, 'resource_not_found');
+
+  const absentWithId = liveEvidenceWith(scenario.manifest, {
+    analytics_site: false
+  });
+  absentWithId.resources = absentWithId.resources.map(resource => resource.key === 'analytics_site'
+    ? { ...resource, resourceId: 'sneaky' }
+    : resource);
+  assert.equal(ws3.verifyLiveFence({
+    manifest: scenario.manifest,
+    approval: scenario.approval,
+    expected: input.expected,
+    live: absentWithId,
+    resourceKey: 'analytics_site',
+    operationId: 'cloudflare.analytics.site.register',
+    now: input.now
+  }).code, 'resource_absent_with_id');
+});
+
+test('a service with a dependency must prove the dependency was applied', () => {
+  const scenario = makeScenario('forms');
+  const input = authorizationFor(scenario);
+  const live = liveEvidenceFor(scenario.manifest, { appliedServices: [] });
+  const result = ws3.verifyLiveFence({
+    manifest: scenario.manifest,
+    approval: scenario.approval,
+    expected: input.expected,
+    live,
+    now: input.now
+  });
+  assert.equal(result.code, 'service_dependency_missing');
+});
+
+test('a scope attributed to the wrong provider cannot satisfy a requirement', () => {
+  const scenario = makeScenario('zip_launch');
+  const input = authorizationFor(scenario);
+  const live = liveEvidenceFor(scenario.manifest);
+  live.grants.github.scopes = [...live.grants.github.scopes, 'page.write'];
+  live.grants.cloudflare.scopes = live.grants.cloudflare.scopes
+    .filter(scope => scope !== 'page.write');
+  const result = ws3.verifyLiveFence({
+    manifest: scenario.manifest,
+    approval: scenario.approval,
+    expected: input.expected,
+    live,
+    now: input.now
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'grant_scope_missing');
+  assert.match(result.detail, /page\.write/);
 });
 
 test('a domain attach does not demand the dependency provider grant again', () => {
@@ -717,12 +913,16 @@ test('every non-manual operation receives a verifiable permit', () => {
   for (const serviceId of SERVICE_IDS) {
     const scenario = makeScenario(serviceId);
     const input = authorizationFor(scenario);
-    const authorization = authorizationOf(scenario);
+    const execution = executionForScenario(scenario, { now: input.now });
     for (const { entry, descriptor } of nonManualResources(scenario.manifest)) {
+      const authorization = authorizationForOperation(
+        scenario, entry.key, descriptor.operations.apply
+      );
       const permit = ws3.buildWritePermit({
         manifest: scenario.manifest,
         approval: scenario.approval,
         preflight: scenario.preflight,
+        execution,
         authorization,
         resourceKey: entry.key,
         operationId: descriptor.operations.apply,
@@ -737,6 +937,7 @@ test('every non-manual operation receives a verifiable permit', () => {
         manifest: scenario.manifest,
         approval: scenario.approval,
         preflight: scenario.preflight,
+        execution,
         live: input.live,
         now: input.now + 2,
         approvalConsumed: true
@@ -746,13 +947,102 @@ test('every non-manual operation receives a verifiable permit', () => {
   }
 });
 
+test('one approval starts one execution and issues a permit for each operation', () => {
+  const scenario = makeScenario('zip_launch');
+  const input = authorizationFor(scenario);
+  const execution = executionForScenario(scenario, { now: input.now });
+  const operations = ['repository', 'files', 'pages_project', 'analytics_site'];
+  const permits = [];
+  for (const resourceKey of operations) {
+    const descriptor = ws2.getService('zip_launch').resources
+      .find(resource => resource.key === resourceKey);
+    permits.push(ws3.buildWritePermit({
+      manifest: scenario.manifest,
+      approval: scenario.approval,
+      preflight: scenario.preflight,
+      execution,
+      authorization: authorizationForOperation(scenario, resourceKey, descriptor.operations.apply),
+      resourceKey,
+      operationId: descriptor.operations.apply,
+      nonce: 'c'.repeat(32),
+      now: input.now + 1
+    }));
+  }
+  assert.equal(new Set(permits.map(permit => permit.executionId)).size, 1);
+  assert.deepEqual(permits.map(permit => permit.resourceKey).sort(), operations.slice().sort());
+  for (const permit of permits) {
+    const verified = ws3.verifyWritePermit({
+      permit,
+      manifest: scenario.manifest,
+      approval: scenario.approval,
+      preflight: scenario.preflight,
+      execution,
+      live: input.live,
+      now: input.now + 2,
+      approvalConsumed: true
+    });
+    assert.equal(verified.ok, true, permit.resourceKey + ': ' + verified.code);
+  }
+  assert.equal(ws3.assertExecutionIssuable({
+    approval: scenario.approval, consumedApprovalIds: []
+  }), true);
+  throwsCode(() => ws3.assertExecutionIssuable({
+    approval: scenario.approval,
+    consumedApprovalIds: [scenario.approval.approvalId]
+  }), 'approval_consumed');
+});
+
+test('a first launch can issue and consume a permit at each creation stage', () => {
+  const scenario = makeScenario('zip_launch');
+  const input = authorizationFor(scenario);
+  const execution = executionForScenario(scenario, { now: input.now });
+  const stages = [
+    ['repository', 'github.repository.create',
+      { repository: false, files: false, pages_project: false, analytics_site: false }],
+    ['files', 'github.files.commit',
+      { repository: true, files: false, pages_project: false, analytics_site: false }],
+    ['pages_project', 'cloudflare.pages.project.create',
+      { repository: true, files: true, pages_project: false, analytics_site: false }],
+    ['analytics_site', 'cloudflare.analytics.site.register',
+      { repository: true, files: true, pages_project: true, analytics_site: false }]
+  ];
+  for (const [resourceKey, operationId, found] of stages) {
+    const live = liveEvidenceWith(scenario.manifest, found);
+    const permit = ws3.buildWritePermit({
+      manifest: scenario.manifest,
+      approval: scenario.approval,
+      preflight: scenario.preflight,
+      execution,
+      live,
+      expected: input.expected,
+      resourceKey,
+      operationId,
+      nonce: 'c'.repeat(32),
+      now: input.now + 1
+    });
+    const verified = ws3.verifyWritePermit({
+      permit,
+      manifest: scenario.manifest,
+      approval: scenario.approval,
+      preflight: scenario.preflight,
+      execution,
+      live,
+      now: input.now + 2,
+      approvalConsumed: true
+    });
+    assert.equal(verified.ok, true, resourceKey + ': ' + verified.code);
+  }
+});
+
 test('a permit can be built directly from fresh live evidence', () => {
   const scenario = makeScenario('zip_launch');
   const input = authorizationFor(scenario);
+  const execution = executionForScenario(scenario, { now: input.now });
   const permit = ws3.buildWritePermit({
     manifest: scenario.manifest,
     approval: scenario.approval,
     preflight: scenario.preflight,
+    execution,
     live: input.live,
     expected: input.expected,
     resourceKey: 'repository',
@@ -765,6 +1055,7 @@ test('a permit can be built directly from fresh live evidence', () => {
     manifest: scenario.manifest,
     approval: scenario.approval,
     preflight: scenario.preflight,
+    execution,
     live: input.live,
     now: input.now + 2,
     approvalConsumed: true
@@ -772,15 +1063,60 @@ test('a permit can be built directly from fresh live evidence', () => {
   assert.equal(verified.ok, true);
 });
 
+test('a permit is bound to stable facts, not the observation timestamp', () => {
+  const scenario = makeScenario('zip_launch');
+  const input = authorizationFor(scenario);
+  const execution = executionForScenario(scenario, { now: input.now });
+  const permit = permitFor(scenario, 'repository', 'github.repository.create', { execution });
+  const fresh = liveEvidenceFor(scenario.manifest, {
+    observedAt: NOW + 10,
+    expiresAt: NOW + 900,
+    sessionExpiresAt: NOW + 900
+  });
+  const verified = ws3.verifyWritePermit({
+    permit,
+    manifest: scenario.manifest,
+    approval: scenario.approval,
+    preflight: scenario.preflight,
+    execution,
+    live: fresh,
+    now: NOW + 11,
+    approvalConsumed: true
+  });
+  assert.equal(verified.ok, true, verified.code);
+
+  const moved = {
+    ...fresh,
+    resources: fresh.resources.map(resource => resource.key === 'repository'
+      ? { ...resource, resourceId: 'resource-moved' }
+      : resource)
+  };
+  const changed = ws3.verifyWritePermit({
+    permit,
+    manifest: scenario.manifest,
+    approval: scenario.approval,
+    preflight: scenario.preflight,
+    execution,
+    live: moved,
+    now: NOW + 11,
+    approvalConsumed: true
+  });
+  assert.equal(changed.ok, false);
+  assert.equal(changed.code, 'permit_authorization_changed');
+});
+
 test('an uninstall permit is bound to the base identity and delete operation', () => {
   const scenario = makeUninstallScenario('zip_launch');
   const input = authorizationFor(scenario, { baseManifest: scenario.baseManifest });
+  const execution = executionForScenario(scenario, { now: input.now });
   const authorization = ws3.verifyLiveFence({
     manifest: scenario.manifest,
     baseManifest: scenario.baseManifest,
     approval: scenario.approval,
     expected: input.expected,
     live: input.live,
+    resourceKey: 'pages_project',
+    operationId: 'cloudflare.pages.project.delete',
     now: input.now
   });
   const permit = ws3.buildWritePermit({
@@ -788,6 +1124,7 @@ test('an uninstall permit is bound to the base identity and delete operation', (
     baseManifest: scenario.baseManifest,
     approval: scenario.approval,
     preflight: scenario.preflight,
+    execution,
     authorization,
     resourceKey: 'pages_project',
     operationId: 'cloudflare.pages.project.delete',
@@ -802,6 +1139,7 @@ test('an uninstall permit is bound to the base identity and delete operation', (
     baseManifest: scenario.baseManifest,
     approval: scenario.approval,
     preflight: scenario.preflight,
+    execution,
     live: input.live,
     now: input.now + 2,
     approvalConsumed: true
@@ -809,10 +1147,11 @@ test('an uninstall permit is bound to the base identity and delete operation', (
   assert.equal(verified.ok, true, verified.code);
 });
 
-test('a permit is single use and an approval can issue only one', () => {
+test('a permit is single use and an execution starts only once', () => {
   const scenario = makeScenario('zip_launch');
   const input = authorizationFor(scenario);
-  const permit = permitFor(scenario, 'repository', 'github.repository.create');
+  const execution = executionForScenario(scenario, { now: input.now });
+  const permit = permitFor(scenario, 'repository', 'github.repository.create', { execution });
   const consumed = ws3.consumeWritePermit({ permit, consumedPermitIds: [] });
   assert.deepEqual(consumed, [permit.permitId]);
   throwsCode(() => ws3.consumeWritePermit({ permit, consumedPermitIds: consumed }),
@@ -826,6 +1165,7 @@ test('a permit is single use and an approval can issue only one', () => {
     manifest: scenario.manifest,
     approval: scenario.approval,
     preflight: scenario.preflight,
+    execution,
     live: input.live,
     now: input.now + 2,
     approvalConsumed: true,
@@ -835,18 +1175,27 @@ test('a permit is single use and an approval can issue only one', () => {
   assert.equal(replay.code, 'write_permit_consumed');
 
   throwsCode(() => ws3.assertPermitIssuable({
-    approval: scenario.approval,
-    consumedApprovalIds: [scenario.approval.approvalId]
-  }), 'approval_consumed');
+    execution,
+    resourceKey: 'repository',
+    operationId: 'github.repository.create',
+    issuedPermitKeys: [execution.executionId + ':repository:github.repository.create']
+  }), 'permit_already_issued');
+  throwsCode(() => ws3.assertPermitIssuable({
+    execution,
+    resourceKey: 'repository',
+    operationId: 'cloudflare.pages.project.create'
+  }), 'execution_operation_missing');
 });
 
 test('a permit cannot outlive five minutes or the evidence it binds', () => {
   const scenario = makeScenario('zip_launch');
   const input = authorizationFor(scenario);
+  const execution = executionForScenario(scenario, { now: input.now });
   throwsCode(() => ws3.buildWritePermit({
     manifest: scenario.manifest,
     approval: scenario.approval,
     preflight: scenario.preflight,
+    execution,
     live: input.live,
     expected: input.expected,
     resourceKey: 'repository',
@@ -859,6 +1208,7 @@ test('a permit cannot outlive five minutes or the evidence it binds', () => {
     manifest: scenario.manifest,
     approval: scenario.approval,
     preflight: scenario.preflight,
+    execution,
     live: input.live,
     expected: input.expected,
     resourceKey: 'repository',
@@ -869,10 +1219,12 @@ test('a permit cannot outlive five minutes or the evidence it binds', () => {
   const shortEvidence = authorizationFor(scenario, {
     expiresAt: NOW + 2, observedAt: NOW, now: NOW + 1
   });
+  const shortestExecution = executionForScenario(scenario, { now: NOW + 1 });
   const shortest = ws3.buildWritePermit({
     manifest: scenario.manifest,
     approval: scenario.approval,
     preflight: scenario.preflight,
+    execution: shortestExecution,
     live: shortEvidence.live,
     expected: shortEvidence.expected,
     resourceKey: 'repository',
@@ -887,12 +1239,14 @@ test('a permit cannot outlive five minutes or the evidence it binds', () => {
 test('a modified permit, manifest, preflight, approval or fence is refused', () => {
   const scenario = makeScenario('zip_launch');
   const input = authorizationFor(scenario);
-  const permit = permitFor(scenario, 'repository', 'github.repository.create');
+  const execution = executionForScenario(scenario, { now: input.now });
+  const permit = permitFor(scenario, 'repository', 'github.repository.create', { execution });
   const verify = overrides => ws3.verifyWritePermit({
     permit,
     manifest: scenario.manifest,
     approval: scenario.approval,
     preflight: scenario.preflight,
+    execution,
     live: input.live,
     now: input.now + 2,
     approvalConsumed: true,
@@ -902,9 +1256,12 @@ test('a modified permit, manifest, preflight, approval or fence is refused', () 
   const tampered = { ...permit, providerName: 'esp-someone-else' };
   assert.equal(ws3.verifyWritePermit({
     ...{ permit: tampered, manifest: scenario.manifest, approval: scenario.approval,
-      preflight: scenario.preflight, live: input.live, now: input.now + 2,
+      preflight: scenario.preflight, execution, live: input.live, now: input.now + 2,
       approvalConsumed: true }
   }).code, 'permit_mismatch');
+
+  const otherExecution = executionForScenario(scenario, { now: input.now + 1 });
+  assert.equal(verify({ execution: otherExecution }).code, 'permit_execution_mismatch');
 
   assert.equal(verify({ manifest: makeManifest('zip_launch', { facts: { providerPlan: 'paid' } }) }).code,
     'permit_manifest_changed');
@@ -921,6 +1278,7 @@ test('a modified permit, manifest, preflight, approval or fence is refused', () 
     manifest: scenario.manifest,
     approval: scenario.approval,
     preflight: scenario.preflight,
+    execution,
     now: input.now + 2,
     approvalConsumed: true
   }).code, 'live_evidence_missing');
@@ -929,7 +1287,8 @@ test('a modified permit, manifest, preflight, approval or fence is refused', () 
 test('a revocation or scope change between permit issue and consumption is refused', () => {
   const scenario = makeScenario('zip_launch');
   const input = authorizationFor(scenario);
-  const permit = permitFor(scenario, 'repository', 'github.repository.create');
+  const execution = executionForScenario(scenario, { now: input.now });
+  const permit = permitFor(scenario, 'repository', 'github.repository.create', { execution });
 
   const expiredGrant = {
     ...input.live,
@@ -943,6 +1302,7 @@ test('a revocation or scope change between permit issue and consumption is refus
     manifest: scenario.manifest,
     approval: scenario.approval,
     preflight: scenario.preflight,
+    execution,
     live: expiredGrant,
     now: input.now + 3,
     approvalConsumed: true
@@ -959,6 +1319,7 @@ test('a revocation or scope change between permit issue and consumption is refus
     manifest: scenario.manifest,
     approval: scenario.approval,
     preflight: scenario.preflight,
+    execution,
     live: reauthorized,
     now: input.now + 3,
     approvalConsumed: true
@@ -970,12 +1331,14 @@ test('a revocation or scope change between permit issue and consumption is refus
 test('a permit for one resource cannot authorize another operation or identity', () => {
   const scenario = makeScenario('zip_launch');
   const input = authorizationFor(scenario);
-  const permit = permitFor(scenario, 'repository', 'github.repository.create');
+  const execution = executionForScenario(scenario, { now: input.now });
+  const permit = permitFor(scenario, 'repository', 'github.repository.create', { execution });
   const wrongResource = ws3.verifyWritePermit({
     permit: { ...permit, resourceKey: 'files' },
     manifest: scenario.manifest,
     approval: scenario.approval,
     preflight: scenario.preflight,
+    execution,
     live: input.live,
     now: input.now + 2,
     approvalConsumed: true
@@ -986,6 +1349,7 @@ test('a permit for one resource cannot authorize another operation or identity',
     manifest: scenario.manifest,
     approval: scenario.approval,
     preflight: scenario.preflight,
+    execution,
     live: input.live,
     expected: input.expected,
     resourceKey: 'repository',
@@ -997,6 +1361,7 @@ test('a permit for one resource cannot authorize another operation or identity',
     manifest: scenario.manifest,
     approval: scenario.approval,
     preflight: scenario.preflight,
+    execution,
     live: input.live,
     expected: input.expected,
     resourceKey: 'github_app',
@@ -1029,6 +1394,7 @@ test('a reviewed service needs fresh plan evidence and an explicit acknowledgeme
       planEvidence: planEvidence(),
       usage,
       acknowledgement: true,
+      expectedAccountId: FENCE.account.accountId,
       now: NOW + 1
     });
     assert.equal(ready.status, 'ready', serviceId);
@@ -1038,7 +1404,8 @@ test('a reviewed service needs fresh plan evidence and an explicit acknowledgeme
     assert.equal(ws3.assertCostReviewReady(ready), true);
 
     const unacknowledged = ws3.evaluateCostReview({
-      serviceId, planEvidence: planEvidence(), usage, acknowledgement: false, now: NOW + 1
+      serviceId, planEvidence: planEvidence(), usage, acknowledgement: false,
+      expectedAccountId: FENCE.account.accountId, now: NOW + 1
     });
     assert.equal(unacknowledged.canProvision, false);
     assert.ok(unacknowledged.findings.some(item => item.code === 'cost_acknowledgement_required'));
@@ -1046,13 +1413,17 @@ test('a reviewed service needs fresh plan evidence and an explicit acknowledgeme
 });
 
 test('missing, stale, future or foreign plan evidence blocks a reviewed service', () => {
-  const base = { serviceId: 'forms', usage: FORMS_USAGE, acknowledgement: true, now: NOW + 1000 };
+  const base = {
+    serviceId: 'forms', usage: FORMS_USAGE, acknowledgement: true,
+    expectedAccountId: FENCE.account.accountId, now: NOW + 1000
+  };
   assert.ok(ws3.evaluateCostReview({ ...base, planEvidence: null }).findings
     .some(item => item.code === 'plan_evidence_missing'));
   assert.ok(ws3.evaluateCostReview({ ...base, planEvidence: planEvidence({ observedAt: NOW - 901 }) })
     .findings.some(item => item.code === 'plan_evidence_stale'));
   assert.ok(ws3.evaluateCostReview({
     serviceId: 'forms', usage: FORMS_USAGE, acknowledgement: true, now: NOW,
+    expectedAccountId: FENCE.account.accountId,
     planEvidence: planEvidence({ observedAt: NOW + 100 })
   }).findings.some(item => item.code === 'plan_evidence_future'));
   assert.ok(ws3.evaluateCostReview({ ...base, planEvidence: planEvidence({ expiresAt: NOW }) })
@@ -1078,6 +1449,7 @@ test('a published free allowance can block a forms or assistant enablement', () 
     planEvidence: planEvidence(),
     usage: overD1,
     acknowledgement: true,
+    expectedAccountId: FENCE.account.accountId,
     now: NOW + 1
   });
   assert.equal(review.status, 'over_limit');
@@ -1089,12 +1461,24 @@ test('a published free allowance can block a forms or assistant enablement', () 
   const noUsage = ws3.evaluateCostReview({
     serviceId: 'assistant',
     planEvidence: planEvidence(),
-    usage: {},
+    usage: { workers: {}, d1: {}, ai: {} },
     acknowledgement: true,
+    expectedAccountId: FENCE.account.accountId,
     now: NOW + 1
   });
   assert.equal(noUsage.canProvision, false);
-  assert.ok(noUsage.findings.some(item => item.code === 'usage_evidence_missing'));
+  assert.ok(noUsage.findings.some(item => item.code === 'usage_evidence_invalid'));
+
+  const negative = ws3.evaluateCostReview({
+    serviceId: 'forms',
+    planEvidence: planEvidence(),
+    usage: { ...FORMS_USAGE, d1: { ...FORMS_USAGE.d1, rowsReadPerDay: -1 } },
+    acknowledgement: true,
+    expectedAccountId: FENCE.account.accountId,
+    now: NOW + 1
+  });
+  assert.equal(negative.canProvision, false);
+  assert.ok(negative.findings.some(item => item.code === 'usage_evidence_invalid'));
 });
 
 test('a paid plan needs a separate overage acknowledgement', () => {
@@ -1103,6 +1487,7 @@ test('a paid plan needs a separate overage acknowledgement', () => {
     planEvidence: planEvidence({ plan: 'paid' }),
     usage: FORMS_USAGE,
     acknowledgement: true,
+    expectedAccountId: FENCE.account.accountId,
     now: NOW + 1
   });
   assert.equal(paid.canProvision, false);
@@ -1114,6 +1499,7 @@ test('a paid plan needs a separate overage acknowledgement', () => {
     usage: FORMS_USAGE,
     acknowledgement: true,
     budgetAcknowledged: true,
+    expectedAccountId: FENCE.account.accountId,
     now: NOW + 1
   });
   assert.equal(acknowledged.status, 'ready');
@@ -1123,7 +1509,7 @@ test('a paid plan needs a separate overage acknowledgement', () => {
 test('cost consent copy names the account, products and limit, never a dollar estimate', () => {
   const review = ws3.evaluateCostReview({
     serviceId: 'forms', planEvidence: planEvidence(), usage: FORMS_USAGE,
-    acknowledgement: true, now: NOW + 1
+    acknowledgement: true, expectedAccountId: FENCE.account.accountId, now: NOW + 1
   });
   const copy = ws3.costConsentCopy(review);
   assert.ok(copy.body.includes(FENCE.account.accountId));
@@ -1134,30 +1520,70 @@ test('cost consent copy names the account, products and limit, never a dollar es
 });
 
 test('the ZIP Free-plan CPU limit fails closed and a paid plan does not', () => {
-  const free = ws3.assessZipCpu({ planEvidence: planEvidence(), observedCpuMs: 95, now: NOW + 1 });
+  const free = ws3.assessZipCpu({ planEvidence: planEvidence(), observedCpuMs: 95, expectedAccountId: FENCE.account.accountId, now: NOW + 1 });
   assert.equal(free.ok, false);
   assert.equal(free.code, 'workers_cpu_limit_exceeded');
   assert.equal(free.limit, 10);
 
-  const within = ws3.assessZipCpu({ planEvidence: planEvidence(), observedCpuMs: 8, now: NOW + 1 });
+  const within = ws3.assessZipCpu({ planEvidence: planEvidence(), observedCpuMs: 8, expectedAccountId: FENCE.account.accountId, now: NOW + 1 });
   assert.equal(within.ok, true);
   assert.equal(within.code, null);
 
-  const unmeasured = ws3.assessZipCpu({ planEvidence: planEvidence(), observedCpuMs: null, now: NOW + 1 });
+  const unmeasured = ws3.assessZipCpu({ planEvidence: planEvidence(), observedCpuMs: null, expectedAccountId: FENCE.account.accountId, now: NOW + 1 });
   assert.equal(unmeasured.ok, false);
   assert.equal(unmeasured.code, 'workers_cpu_unmeasured');
 
   const paid = ws3.assessZipCpu({
-    planEvidence: planEvidence({ plan: 'paid' }), observedCpuMs: 95, now: NOW + 1
+    planEvidence: planEvidence({ plan: 'paid' }), observedCpuMs: 95,
+    expectedAccountId: FENCE.account.accountId, now: NOW + 1
   });
   assert.equal(paid.ok, true);
   assert.equal(paid.limit, null);
 
   const stale = ws3.assessZipCpu({
-    planEvidence: planEvidence({ observedAt: NOW - 901 }), observedCpuMs: 8, now: NOW + 1
+    planEvidence: planEvidence({ observedAt: NOW - 901 }), observedCpuMs: 8,
+    expectedAccountId: FENCE.account.accountId, now: NOW + 1
   });
   assert.equal(stale.ok, false);
   assert.equal(stale.code, 'plan_evidence_stale');
+});
+
+test('plan evidence must be bound to the account whose limits govern the write', () => {
+  const noAccount = ws3.evaluateCostReview({
+    serviceId: 'forms',
+    planEvidence: planEvidence(),
+    usage: FORMS_USAGE,
+    acknowledgement: true,
+    now: NOW + 1
+  });
+  assert.equal(noAccount.canProvision, false);
+  assert.ok(noAccount.findings.some(item => item.code === 'expected_account_missing'));
+
+  const foreign = ws3.evaluateCostReview({
+    serviceId: 'forms',
+    planEvidence: planEvidence({ accountId: 'f'.repeat(32) }),
+    usage: FORMS_USAGE,
+    acknowledgement: true,
+    expectedAccountId: FENCE.account.accountId,
+    now: NOW + 1
+  });
+  assert.equal(foreign.canProvision, false);
+  assert.ok(foreign.findings.some(item => item.code === 'plan_account_mismatch'));
+
+  const zipNoAccount = ws3.assessZipCpu({
+    planEvidence: planEvidence(), observedCpuMs: 8, now: NOW + 1
+  });
+  assert.equal(zipNoAccount.ok, false);
+  assert.equal(zipNoAccount.code, 'expected_account_missing');
+
+  const zipForeign = ws3.assessZipCpu({
+    planEvidence: planEvidence({ accountId: 'f'.repeat(32) }),
+    observedCpuMs: 8,
+    expectedAccountId: FENCE.account.accountId,
+    now: NOW + 1
+  });
+  assert.equal(zipForeign.ok, false);
+  assert.equal(zipForeign.code, 'plan_account_mismatch');
 });
 
 test('manifest cost facts must match the reviewed policy', () => {
@@ -1261,13 +1687,23 @@ test('retention expiry is bounded and derived without a clock read', () => {
 });
 
 test('a log record cannot carry a form submission or conversation', () => {
-  assert.equal(ws3.assertNoPersonalDataInLogs({ event: 'launch_started', site: 'site_willow' }), true);
-  throwsCode(() => ws3.assertNoPersonalDataInLogs({ email: 'owner@willow.example' }),
-    'personal_data_in_log');
-  throwsCode(() => ws3.assertNoPersonalDataInLogs({ nested: { submission: { name: 'Ada' } } }),
-    'personal_data_in_log');
-  throwsCode(() => ws3.assertNoPersonalDataInLogs([{ conversation: ['hello'] }]),
-    'personal_data_in_log');
+  assert.equal(ws3.assertNoPersonalDataInLogs({
+    event: 'launch_started', siteId: 'site_willow', service: 'zip_launch', count: 1
+  }), true);
+  throwsCode(() => ws3.assertNoPersonalDataInLogs({ event: 'form_submitted',
+    reply_email: 'owner@willow.example' }), 'personal_data_in_log');
+  throwsCode(() => ws3.assertNoPersonalDataInLogs({ event: 'form_submitted',
+    fields_json: '{"name":"Ada"}' }), 'personal_data_in_log');
+  throwsCode(() => ws3.assertNoPersonalDataInLogs({ event: 'launch_started',
+    email: 'owner@willow.example' }), 'personal_data_in_log');
+  throwsCode(() => ws3.assertNoPersonalDataInLogs({ event: 'launch_started',
+    nested: { submission: { name: 'Ada' } } }), 'log_field_forbidden');
+  throwsCode(() => ws3.assertNoPersonalDataInLogs({ event: 'launch_started',
+    message: 'hello owner@willow.example' }), 'personal_data_in_log');
+  throwsCode(() => ws3.assertNoPersonalDataInLogs([{ event: 'launch_started' }]),
+    'invalid_audit_event');
+  throwsCode(() => ws3.assertNoPersonalDataInLogs({ event: 'launch_started', bytes: -1 }),
+    'log_value_forbidden');
 });
 
 test('manifest privacy facts must match the WS2 policy and forbid central credentials', () => {
@@ -1394,6 +1830,43 @@ test('a revocation receipt cannot be reused for another plan or modified', () =>
   assert.equal(ws3.verifyRevocationReceipt({ plan: null, receipt }).code, 'invalid_revocation_plan');
 });
 
+test('a revocation receipt cannot put provider calls before local invalidation', () => {
+  const plan = revocationPlan();
+  const receipt = ws3.buildRevocationReceipt({
+    plan, steps: revocationSteps(plan), finishedAt: NOW + 1
+  });
+  const reversed = { ...receipt, steps: [...receipt.steps].reverse() };
+  const { receiptDigest: ignored, ...envelope } = reversed;
+  const tampered = { ...envelope, receiptDigest: digestOf(envelope) };
+  const result = ws3.verifyRevocationReceipt({ plan, receipt: tampered });
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'revocation_order_invalid');
+});
+
+test('a planned connected provider cannot claim it was not connected', () => {
+  const plan = revocationPlan();
+  assert.throws(() => ws3.buildRevocationReceipt({
+    plan,
+    steps: revocationSteps(plan, { 'revoke-github-grant': 'not-connected' }),
+    finishedAt: NOW + 1
+  }), error => error.code === 'revocation_provider_outcome_invalid');
+
+  const receipt = ws3.buildRevocationReceipt({
+    plan, steps: revocationSteps(plan), finishedAt: NOW + 1
+  });
+  const changed = {
+    ...receipt,
+    steps: receipt.steps.map(step => step.id === 'revoke-github-grant'
+      ? { ...step, outcome: 'not-connected' }
+      : step)
+  };
+  const { receiptDigest: ignored, ...envelope } = changed;
+  const tampered = { ...envelope, receiptDigest: digestOf(envelope) };
+  const result = ws3.verifyRevocationReceipt({ plan, receipt: tampered });
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'revocation_provider_outcome_invalid');
+});
+
 test('an already-revoked or future-dated credential is refused', () => {
   throwsCode(() => ws3.assertCredentialNotRevoked({ revokedAt: NOW, now: NOW }), 'credential_revoked');
   assert.equal(ws3.assertCredentialNotRevoked({ revokedAt: NOW + 10, now: NOW }), true);
@@ -1406,13 +1879,18 @@ test('an already-revoked or future-dated credential is refused', () => {
 // Domain/OAuth review record and published contract
 // ---------------------------------------------------------------------------
 
-test('the Domain/OAuth review is complete, evidence-backed and explicitly unapproved', () => {
+test('the Domain/OAuth review is complete, evidence-backed and owner-approved', () => {
   const summary = ws3.reviewSummary();
-  assert.equal(summary.status, 'ready_for_domain_review');
+  assert.equal(summary.status, 'approved');
   assert.equal(summary.readyForDomainReview, true);
+  assert.equal(summary.readyForM0, true);
   assert.equal(summary.readyForActivation, false);
-  assert.equal(summary.approved, false);
-  assert.equal(ws3.DOMAIN_OAUTH_SIGNOFF.approved, false);
+  assert.equal(summary.approved, true);
+  assert.equal(summary.approvedBy, 'mitchelldawkinsjr');
+  assert.match(summary.approvalEvidence, /\/pull\/262$/);
+  assert.equal(summary.contractDigest, ws3.contractDigest());
+  assert.equal(ws3.CONTRACT_APPROVAL.contractDigest, ws3.contractDigest());
+  assert.equal(ws3.DOMAIN_OAUTH_SIGNOFF.approved, true);
   assert.equal(summary.missingAreas.length, 0);
   assert.ok(summary.findingCount >= 20);
   assert.ok(summary.openFindings.length > 0);
