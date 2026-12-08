@@ -130,10 +130,8 @@ export {
 } from './revocation.mjs';
 
 export {
-  CONTRACT_APPROVAL,
-  CONTRACT_SCOPE,
-  DOMAIN_OAUTH_REVIEW,
-  DOMAIN_OAUTH_SIGNOFF,
+  CONTRACT_ARTIFACT_PATHS,
+  DOMAIN_OAUTH_OWNER,
   REVIEW_AREAS,
   REVIEW_FINDINGS,
   REVIEW_KIND,
@@ -142,10 +140,12 @@ export {
   REVIEW_STATUSES,
   REVIEW_VERSION,
   REVIEWED_AT,
+  approvalLine,
   contractDigest,
   findingsForArea,
-  recordDomainOauthSignoff,
   reviewSummary,
+  signoffApiPath,
   unresolvedFindings,
-  validateReview
+  validateReview,
+  verifyDomainOauthSignoff
 } from './review.mjs';

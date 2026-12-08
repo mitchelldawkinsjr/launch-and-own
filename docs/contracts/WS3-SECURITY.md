@@ -1,12 +1,8 @@
 # WS3 — Security and cost contract (M0)
 
 **Status: implemented contract, Domain/OAuth signoff pending — not a production write
-and not an activation.** An in-branch record cannot approve this contract, and the PR
-[#262](https://github.com/mitchelldawkinsjr/launch-and-own/pull/262) discussion so far
-contains only SEOS changes-requested reviews. The honest pending owner record is in
-[`src/ws3-security/review.mjs`](../../src/ws3-security/review.mjs); it names the exact
-artifact awaiting signoff and refuses to report M0 ready until the accountable owner
-records an attributable signoff on a specific review or comment.
+and not an activation.** Nothing in this branch can approve the contract. M0 stays not
+ready until the accountable owner approves the exact files on GitHub (section 11).
 This document defines the security, consent, plan-limit, privacy, replay and revocation
 boundary for the WS2 provisioning contract. It does not claim that any optional service
 is live. Availability still follows
@@ -22,7 +18,8 @@ Machine-readable source: [`src/ws3-security/`](../../src/ws3-security/). Verific
 [`tests/fixtures/ws3-security/scenario.mjs`](../../tests/fixtures/ws3-security/scenario.mjs).
 
 The contract is pure. It contains no `fetch`, no provider SDK, no credential read and
-no route. The wiring stream collects live evidence server-side, asks WS3 to judge it,
+no route (the one exception is the signoff CLI in section 11, which calls `gh`).
+The wiring stream collects live evidence server-side, asks WS3 to judge it,
 then hands one WS2 operation to an adapter under one single-use WS3 permit.
 
 ---
@@ -452,37 +449,29 @@ privacy/retention, replay, revocation and no durable central credentials. Every
 finding names evidence, an owner, a remediation and the milestone before which it must
 be closed.
 
-The contract does not approve itself. `CONTRACT_APPROVAL` is an honest **pending**
-record: `approved: false`, no approver, no evidence URL, and a literal `contractDigest`
-(`a3d94776…`) that names the exact artifact awaiting signoff. A record authored inside
-this branch is not attributable evidence, and the PR
-[#262](https://github.com/mitchelldawkinsjr/launch-and-own/pull/262) discussion
-contained only SEOS changes-requested reviews of this work, so nothing in it
-substantiates Domain/OAuth approval. `reviewSummary` therefore reports
-`status: 'signoff_pending'` and `readyForM0: false`, and `validateReview` reports
-`contract_signoff_pending`.
+The contract does not approve itself, and no approval record is stored in the branch.
+`reviewSummary()` reports `status: 'signoff_pending'` and `readyForM0: false`.
 
-A signoff is closed only with `recordDomainOauthSignoff`, which builds the completed
-record and requires all of:
+To sign off, on a checkout of the revision being approved:
 
-- the accountable Domain/OAuth owner and an attributable date (`approver_missing`,
-  `approval_date_missing`);
-- a citation of the **specific** approving review or comment — an anchor such as
-  `#pullrequestreview-…`, `#issuecomment-…` or `#discussion_r…` on this repository.
-  The bare PR landing page is refused with `approval_evidence_not_specific`, and a
-  non-repository URL with `approval_evidence_missing`;
-- the exact artifact identity: the contract digest bound into the record, plus
-  optionally the full 40-hex reviewed commit SHA (`approval_artifact_unidentified`,
-  and `approval_contract_changed` when the digest no longer matches the contract).
+1. `node src/ws3-security/verify-signoff.mjs` prints
+   `WS3 Domain/OAuth: APPROVE <digest>`. The digest covers the content of this document
+   and every file in `src/ws3-security/`, including guard code, findings and their owners.
+2. The Domain/OAuth owner (`mitchelldawkinsjr`) personally posts that line, on its own
+   line, in a review or comment on PR #262, or a comment on #237 or #247.
+3. `node src/ws3-security/verify-signoff.mjs <link to that review or comment>` fetches
+   it from GitHub and exits 0 only when M0 is ready.
 
-The completed record's digest is literal: changing any finding or its disposition
-after signoff invalidates it until the owner approves the revised artifact.
-`DOMAIN_OAUTH_SIGNOFF` is the same record, and `readyForActivation` stays false
-regardless, because wiring, live evidence and optional-service acceptance are
-separate milestones.
+It refuses a landing page (`approval_evidence_not_specific`), another author or a bot
+(`approver_mismatch`), and a changes-requested or dismissed review, a missing line or a
+digest of different files (`approval_not_explicit`). Any later edit to a covered file
+needs a new approval. `readyForActivation` stays false regardless, because wiring, live
+evidence and optional-service acceptance are separate milestones.
 
-Before M0 can be reported ready, the accountable Domain/OAuth owner must still record
-the attributable signoff described above; every other open finding remains an
+Limit: GitHub attribution cannot tell the owner from a tool using the owner's token.
+Agents must never post the approval line.
+
+Every open finding remains an
 implementation obligation for its named owner, including
 the current Cloudflare base scopes ahead of need, the GitHub `administration:write`
 alternative, live fence enforcement in the wiring stream, atomic approval/execution
@@ -550,6 +539,7 @@ tests assert them. Common families:
 - `privacy_*`, `retention_*`, `deletion_plan_*`, `data_location_forbidden`,
   `audit_event_*`, `log_*`, `personal_data_in_log` — privacy and retention.
 - `revocation_*` — sign-out and provider revocation.
+- `contract_signoff_pending`, `approval_*`, `approver_mismatch` — contract signoff.
 - `invalid_*` / `*_required` — input shape and missing prerequisites.
 
 Do not reuse a code for a different meaning; add a new one.
@@ -595,9 +585,8 @@ The suite is added to the repository test set by the wiring stream; WS3 does not
   schema behave; `reply_email`, `fields_json` and nested payloads are refused;
 - a revocation receipt is local-first in plan order, cannot claim a planned provider was
   not connected, is honest about an unconfirmed provider and is bound to its plan;
-- the Domain/OAuth review covers every area, honestly reports its pending signoff,
-  refuses a signoff that cites the PR landing page instead of a specific approving
-  review or comment, and refuses an approval whose contract digest no longer matches;
+- the Domain/OAuth review covers every area and reports its pending signoff; only the
+  owner's explicit approval of the current file contents makes M0 ready;
 - this document names every reviewed boundary and the verification command.
 
 Fixtures use the real WS2 manifest, preflight and approval builders, so a change to the

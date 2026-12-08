@@ -147,10 +147,7 @@ test('every policy validates and every cited evidence path exists', () => {
   assert.deepEqual(ws3.validateCredentialPolicy(), []);
   assert.deepEqual(ws3.validateCostPolicy(), []);
   assert.deepEqual(ws3.validatePrivacyPolicy(), []);
-  // The pending Domain/OAuth signoff is the one honest open problem; the rest
-  // of the review record must still validate.
-  assert.deepEqual(ws3.validateReview().map(problem => problem.code),
-    ['contract_signoff_pending']);
+  assert.deepEqual(ws3.validateReview(), []);
 
   const paths = new Set();
   for (const finding of ws3.REVIEW_FINDINGS) {
@@ -1885,21 +1882,10 @@ test('an already-revoked or future-dated credential is refused', () => {
 test('the Domain/OAuth review is complete, evidence-backed and honest about its signoff', () => {
   const summary = ws3.reviewSummary();
   assert.equal(summary.readyForDomainReview, true);
-  assert.equal(summary.signoffPending, true);
   assert.equal(summary.status, 'signoff_pending');
+  assert.equal(summary.signoff.code, 'contract_signoff_pending');
   assert.equal(summary.readyForM0, false);
   assert.equal(summary.readyForActivation, false);
-  assert.equal(summary.approved, false);
-  assert.equal(summary.approvedBy, null);
-  assert.equal(summary.approvalEvidence, null);
-  assert.equal(summary.reviewedSha, null);
-  assert.equal(summary.contractDigest, ws3.contractDigest());
-  assert.equal(ws3.CONTRACT_APPROVAL.contractDigest, ws3.contractDigest());
-  assert.equal(ws3.DOMAIN_OAUTH_SIGNOFF.approved, false);
-  assert.match(ws3.DOMAIN_OAUTH_SIGNOFF.signoffRequired,
-    /PR landing page is not signoff evidence/);
-  assert.deepEqual(ws3.validateReview().map(problem => problem.code),
-    ['contract_signoff_pending']);
   assert.equal(summary.missingAreas.length, 0);
   assert.ok(summary.findingCount >= 20);
   assert.ok(summary.openFindings.length > 0);
@@ -1915,114 +1901,63 @@ test('the Domain/OAuth review is complete, evidence-backed and honest about its 
   assert.ok(ws3.unresolvedFindings().every(item => item.status === 'open'));
 });
 
-test('an in-branch approval citing the PR landing page cannot make M0 ready', () => {
-  const landingPage = 'https://github.com/mitchelldawkinsjr/launch-and-own/pull/262';
-  // The shape the earlier fix shipped: an in-branch record that approved itself
-  // and cited the PR landing page, which contains no approving review.
-  const selfApproved = {
-    ...ws3.CONTRACT_APPROVAL,
-    approved: true,
-    approvedBy: 'mitchelldawkinsjr',
-    approvedAt: '2026-12-08',
-    evidence: landingPage
-  };
-  assert.ok(ws3.validateReview(selfApproved)
-    .some(problem => problem.code === 'approval_evidence_not_specific'));
-  assert.equal(ws3.reviewSummary(selfApproved).status, 'signoff_pending');
-  assert.equal(ws3.reviewSummary(selfApproved).readyForM0, false);
-
-  // A specific comment still needs the exact artifact identity.
-  const noArtifact = {
-    ...ws3.CONTRACT_APPROVAL,
-    approved: true,
-    approvedBy: 'mitchelldawkinsjr',
-    approvedAt: '2026-12-08',
-    evidence: landingPage + '#issuecomment-2600000000',
-    contractDigest: null
-  };
-  assert.ok(ws3.validateReview(noArtifact)
-    .some(problem => problem.code === 'approval_artifact_unidentified'));
-  assert.equal(ws3.reviewSummary(noArtifact).readyForM0, false);
-
-  // A digest that does not match the current contract is refused.
-  const stale = {
-    ...ws3.CONTRACT_APPROVAL,
-    approved: true,
-    approvedBy: 'mitchelldawkinsjr',
-    approvedAt: '2026-12-08',
-    evidence: landingPage + '#issuecomment-2600000000',
-    contractDigest: digestOf({ changed: true })
-  };
-  assert.ok(ws3.validateReview(stale)
-    .some(problem => problem.code === 'approval_contract_changed'));
-  assert.equal(ws3.reviewSummary(stale).readyForM0, false);
-
-  // An invented or truncated SHA is not an artifact identity.
-  const badSha = {
-    ...ws3.CONTRACT_APPROVAL,
-    approved: true,
-    approvedBy: 'mitchelldawkinsjr',
-    approvedAt: '2026-12-08',
-    evidence: landingPage + '#issuecomment-2600000000',
-    reviewedSha: 'not-a-sha'
-  };
-  assert.ok(ws3.validateReview(badSha)
-    .some(problem => problem.code === 'approval_artifact_unidentified'));
+const artifactFiles = () => Object.fromEntries(
+  ws3.CONTRACT_ARTIFACT_PATHS.map(path => [path, readFileSync(join(ROOT, path), 'utf8')]));
+const PR = 'https://github.com/mitchelldawkinsjr/launch-and-own/pull/262';
+const ownerComment = (files, overrides = {}) => ({
+  id: 2600000000,
+  html_url: PR + '#issuecomment-2600000000',
+  user: { login: ws3.DOMAIN_OAUTH_OWNER, type: 'User' },
+  created_at: '2026-12-09T00:00:00Z',
+  body: 'Reviewed.\r\n' + ws3.approvalLine(files) + '\r\n',
+  ...overrides
 });
 
-test('an attributable owner signoff on a specific review or comment makes M0 ready', () => {
-  const comment = 'https://github.com/mitchelldawkinsjr/launch-and-own/pull/262#issuecomment-2600000000';
-  const review = 'https://github.com/mitchelldawkinsjr/launch-and-own/pull/262#pullrequestreview-2416900765';
+test('the signoff digest covers every contract, guard and findings file', () => {
+  assert.deepEqual(
+    [...ws3.CONTRACT_ARTIFACT_PATHS].sort(),
+    ['docs/contracts/WS3-SECURITY.md',
+      ...readdirSync(SRC).map(name => 'src/ws3-security/' + name)].sort());
+  const files = artifactFiles();
+  for (const path of ws3.CONTRACT_ARTIFACT_PATHS) {
+    assert.notEqual(ws3.contractDigest({ ...files, [path]: files[path] + ' ' }),
+      ws3.contractDigest(files), path);
+  }
+  throwsCode(() => ws3.contractDigest({}), 'approval_artifact_unidentified');
+});
 
-  // The builder refuses every shortcut validateReview refuses.
-  throwsCode(() => ws3.recordDomainOauthSignoff(), 'approver_missing');
-  throwsCode(() => ws3.recordDomainOauthSignoff({
-    approvedBy: 'mitchelldawkinsjr', approvedAt: '2026-12-09',
-    evidence: 'https://github.com/mitchelldawkinsjr/launch-and-own/pull/262'
-  }), 'approval_evidence_not_specific');
-  throwsCode(() => ws3.recordDomainOauthSignoff({
-    approvedBy: 'mitchelldawkinsjr', approvedAt: '2026-12-09',
-    evidence: 'https://example.com/approval'
-  }), 'approval_evidence_missing');
-  throwsCode(() => ws3.recordDomainOauthSignoff({
-    approvedBy: 'mitchelldawkinsjr', approvedAt: '9/9/2026', evidence: comment
-  }), 'approval_date_missing');
-  throwsCode(() => ws3.recordDomainOauthSignoff({
-    approvedBy: 'mitchelldawkinsjr', approvedAt: '2026-12-09', evidence: comment,
-    reviewedSha: 'short'
-  }), 'approval_artifact_unidentified');
+test('only the owner explicitly approving the exact files makes M0 ready', () => {
+  const files = artifactFiles();
+  const summary = ws3.reviewSummary({ record: ownerComment(files), files });
+  assert.equal(summary.status, 'approved');
+  assert.equal(summary.readyForM0, true);
+  assert.equal(summary.readyForActivation, false);
+  assert.equal(summary.signoff.approvedAt, '2026-12-09T00:00:00Z');
 
-  const signoff = ws3.recordDomainOauthSignoff({
-    approvedBy: 'mitchelldawkinsjr',
-    approvedAt: '2026-12-09',
-    evidence: comment,
-    reviewedSha: 'ebb339caaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
-  });
-  assert.equal(signoff.approved, true);
-  assert.equal(signoff.contractDigest, ws3.contractDigest());
-  assert.deepEqual(ws3.validateReview(signoff), []);
-  const completed = ws3.reviewSummary(signoff);
-  assert.equal(completed.status, 'approved');
-  assert.equal(completed.approved, true);
-  assert.equal(completed.signoffPending, false);
-  assert.equal(completed.readyForM0, true);
-  assert.equal(completed.readyForActivation, false);
-  assert.equal(completed.approvalEvidence, comment);
-  assert.equal(completed.reviewedSha, 'ebb339caaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+  const changed = { ...files, 'src/ws3-security/fencing.mjs': '// weakened' };
+  for (const [overrides, code, judged = files] of [
+    [{ html_url: PR }, 'approval_evidence_not_specific'],
+    [{ id: 1 }, 'approval_evidence_not_specific'],
+    [{ user: { login: 'someone-else', type: 'User' } }, 'approver_mismatch'],
+    [{ user: { login: ws3.DOMAIN_OAUTH_OWNER, type: 'Bot' } }, 'approver_mismatch'],
+    [{ body: 'Looks good to me' }, 'approval_not_explicit'],
+    [{ body: 'Do not post "' + ws3.approvalLine(files) + '" yet' }, 'approval_not_explicit'],
+    [{ state: 'CHANGES_REQUESTED' }, 'approval_not_explicit'],
+    [{}, 'approval_not_explicit', changed]
+  ]) {
+    const refused = ws3.reviewSummary({ record: ownerComment(files, overrides), files: judged });
+    assert.equal(refused.signoff.code, code, JSON.stringify(overrides));
+    assert.equal(refused.readyForM0, false);
+  }
+});
 
-  // A review anchor without a SHA still identifies the exact contract digest.
-  const digestOnly = ws3.recordDomainOauthSignoff({
-    approvedBy: 'mitchelldawkinsjr',
-    approvedAt: '2026-12-09',
-    evidence: review
-  });
-  assert.equal(digestOnly.reviewedSha, null);
-  assert.deepEqual(ws3.validateReview(digestOnly), []);
-  assert.equal(ws3.reviewSummary(digestOnly).readyForM0, true);
-
-  // A test signoff is a value; the module record stays pending.
-  assert.equal(ws3.reviewSummary().readyForM0, false);
-  assert.equal(ws3.DOMAIN_OAUTH_SIGNOFF.approved, false);
+test('signoff links map to the GitHub record that is fetched', () => {
+  const repo = 'repos/mitchelldawkinsjr/launch-and-own/';
+  assert.equal(ws3.signoffApiPath(PR + '#pullrequestreview-5'), repo + 'pulls/262/reviews/5');
+  assert.equal(ws3.signoffApiPath(PR + '#discussion_r5'), repo + 'pulls/comments/5');
+  assert.equal(ws3.signoffApiPath(PR + '#issuecomment-5'), repo + 'issues/comments/5');
+  assert.equal(ws3.signoffApiPath(PR), null);
+  assert.equal(ws3.signoffApiPath(PR.replace('262', '1') + '#issuecomment-5'), null);
 });
 
 test('the published contract names every reviewed boundary and the verification command', () => {

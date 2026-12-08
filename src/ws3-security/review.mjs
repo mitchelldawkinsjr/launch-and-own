@@ -2,14 +2,11 @@
 //
 // This is a review, not an approval. Every finding names evidence and an owner.
 // A finding marked "open" is a known gap that must be closed by the named owner
-// before the affected capability is enabled. The contract is ready for Domain
-// review when every area has a finding and every open item has a remediation;
-// it is not approved until the named Domain/OAuth reviewer signs the exact
-// artifact on a specific review or comment. An in-branch record cannot approve
-// itself, so CONTRACT_APPROVAL stays pending until
-// recordDomainOauthSignoff installs the owner's attributable signoff.
+// before the affected capability is enabled. Nothing in this branch can approve
+// the contract: M0 is ready only when the accountable owner's own GitHub review
+// or comment names the digest of the exact reviewed files.
 
-import { deepFreeze, digestOf, isDigest } from '../ws2-provisioning/canonical.mjs';
+import { deepFreeze, digestOf } from '../ws2-provisioning/canonical.mjs';
 import { fail } from './errors.mjs';
 
 export const REVIEW_VERSION = 1;
@@ -32,13 +29,15 @@ export const REVIEW_STATUSES = Object.freeze(['open', 'accepted', 'mitigated', '
 export const REVIEW_SEVERITIES = Object.freeze(['critical', 'high', 'medium', 'low']);
 export const REVIEW_OWNERS = Object.freeze(['Domain/OAuth', 'wiring', 'WS3', '#83', '#165']);
 
-const SHA40 = /^[0-9a-f]{40}$/i;
-// Attributable signoff evidence is a specific review or comment anchor on this
-// repository: #pullrequestreview-…, #issuecomment-…, #discussion_r… or a files
-// view #r… pointer. A PR or issue landing page shows discussion, not approval,
-// and never satisfies this pattern.
-const SPECIFIC_REVIEW_EVIDENCE =
-  /^https:\/\/github\.com\/mitchelldawkinsjr\/launch-and-own\/(?:pull|issues)\/\d+(?:\/files)?#(?:pullrequestreview-\d+|discussion_r\d+|issuecomment-\d+|r\d+)$/;
+export const DOMAIN_OAUTH_OWNER = 'mitchelldawkinsjr';
+
+// Everything the owner approves: contract text, guard code and findings.
+export const CONTRACT_ARTIFACT_PATHS = Object.freeze([
+  'docs/contracts/WS3-SECURITY.md',
+  ...['cost', 'credentials', 'errors', 'executions', 'fencing', 'index', 'permits',
+    'privacy', 'review', 'revocation', 'scopes', 'verify-signoff']
+    .map(name => 'src/ws3-security/' + name + '.mjs')
+]);
 
 const finding = (input) => Object.freeze({
   id: input.id,
@@ -202,7 +201,7 @@ export const REVIEW_FINDINGS = Object.freeze([
     severity: 'medium',
     status: 'accepted',
     owner: 'Domain/OAuth',
-    summary: 'A provider outage can leave a remote grant unrevolved even though the local session is gone. The product must say so and must never retry with the deleted credential.',
+    summary: 'A provider outage can leave a remote grant unrevoked even though the local session is gone. The product must say so and must never retry with the deleted credential.',
     evidence: ['onboarding/revoke-connections.mjs', 'src/ws3-security/revocation.mjs'],
     remediation: 'Show the unconfirmed provider in owner language, retry only from a fresh session, and keep the local session deleted.',
     requiredBefore: 'No further action; the unconfirmed state is explicit.'
@@ -308,113 +307,64 @@ export const REVIEW_FINDINGS = Object.freeze([
   })
 ]);
 
-export const CONTRACT_SCOPE = deepFreeze({
-  name: 'WS3-SECURITY',
-  contract: 'security and cost',
-  versions: Object.freeze({
-    scope: 1,
-    credential: 1,
-    fence: 1,
-    execution: 1,
-    permit: 2,
-    cost: 1,
-    privacy: 1,
-    revocation: 1
-  }),
-  areas: REVIEW_AREAS
-});
-
-export function contractDigest() {
-  return digestOf({
-    v: REVIEW_VERSION,
-    kind: 'launch-and-own-security-contract-scope',
-    ...CONTRACT_SCOPE,
-    findings: REVIEW_FINDINGS.map(item => ({
-      id: item.id,
-      status: item.status,
-      remediation: item.remediation,
-      requiredBefore: item.requiredBefore
-    }))
-  });
+export function contractDigest(files) {
+  for (const path of CONTRACT_ARTIFACT_PATHS) {
+    if (typeof files?.[path] !== 'string' || !files[path]) {
+      fail('approval_artifact_unidentified', 'The contract digest needs the content of ' + path);
+    }
+  }
+  return digestOf(Object.fromEntries(CONTRACT_ARTIFACT_PATHS.map(path => [path, files[path]])));
 }
 
-// Signoff state for the exact contract. The record is deliberately honest: an
-// in-branch record cannot approve itself, and the PR landing page shows only
-// SEOS reviews of this work, not a Domain/OAuth owner approval. Until the
-// accountable owner records an attributable signoff on a specific review or
-// comment, this stays pending and M0 is not ready.
-export const CONTRACT_APPROVAL = deepFreeze({
-  required: true,
-  approved: false,
-  approvedBy: null,
-  role: 'Domain/OAuth accountable owner (#2)',
-  approvedAt: null,
-  evidence: null,
-  reviewedSha: null,
-  // Literal, not recomputed: this names the exact contract artifact awaiting
-  // signoff. Changing a finding or its disposition invalidates this record
-  // until the owner approves the revised artifact.
-  contractDigest: 'a3d94776c3cccf1400c9040e4ed9d23aca4c5a5314986062d372797b7bdf62c6',
-  signoffRequired: 'An attributable signoff by the accountable Domain/OAuth owner: a GitHub review or comment on PR #262 that names the reviewed commit SHA or this contract digest. The PR landing page is not signoff evidence, and an in-branch record cannot approve itself.',
-  note: 'Pending. The PR #262 discussion contains only SEOS changes-requested reviews of this work; no Domain/OAuth owner has approved the revised contract. Close this only with recordDomainOauthSignoff once the owner review or comment exists. M0 stays not ready until then.'
-});
+export function approvalLine(files) {
+  return 'WS3 Domain/OAuth: APPROVE ' + contractDigest(files);
+}
 
-export const DOMAIN_OAUTH_SIGNOFF = CONTRACT_APPROVAL;
+// Maps a specific review or comment link on this work to its GitHub API path.
+// A PR or issue landing page shows discussion, not approval, and maps to null.
+export function signoffApiPath(url) {
+  const match = /^https:\/\/github\.com\/mitchelldawkinsjr\/launch-and-own\/(?:pull\/262#(pullrequestreview-|discussion_r|issuecomment-)|issues\/(?:237|247)#(issuecomment-))(\d+)$/
+    .exec(typeof url === 'string' ? url : '');
+  if (!match) return null;
+  const kind = match[1] ?? match[2];
+  const repo = 'repos/mitchelldawkinsjr/launch-and-own/';
+  if (kind === 'pullrequestreview-') return repo + 'pulls/262/reviews/' + match[3];
+  if (kind === 'discussion_r') return repo + 'pulls/comments/' + match[3];
+  return repo + 'issues/comments/' + match[3];
+}
 
-// The only supported way to complete the signoff record. It refuses a bare PR
-// landing page and requires the exact artifact identity, so a future signoff
-// cannot repeat the self-approval this record replaced. The returned record is
-// a value; installing it into CONTRACT_APPROVAL is a reviewed commit, not a
-// runtime decision.
-export function recordDomainOauthSignoff({
-  approvedBy, approvedAt, evidence, reviewedSha = null
-} = {}) {
-  if (typeof approvedBy !== 'string' || approvedBy.trim().length < 3) {
-    fail('approver_missing', 'The signoff needs the accountable Domain/OAuth owner');
+// `record` is the review or comment object exactly as the GitHub REST API
+// returns it. This function cannot prove where the object came from, so M0 is
+// judged with verify-signoff.mjs, which fetches it from GitHub itself.
+// shortcut: an agent holding the owner's GitHub token could post the line;
+// use a signed approval or separate reviewer identity if that must be ruled out.
+export function verifyDomainOauthSignoff({ record, files } = {}) {
+  const refuse = code => deepFreeze({ ok: false, code });
+  if (!record) return refuse('contract_signoff_pending');
+  const path = signoffApiPath(record.html_url);
+  if (!path || !path.endsWith('/' + record.id)) return refuse('approval_evidence_not_specific');
+  if (record.user?.login !== DOMAIN_OAUTH_OWNER || record.user?.type !== 'User') {
+    return refuse('approver_mismatch');
   }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(approvedAt ?? '')) {
-    fail('approval_date_missing', 'The signoff needs its attributable date');
+  // Comments have no state; a review must not be a refusal, dismissal or draft.
+  if (record.state !== undefined && !['APPROVED', 'COMMENTED'].includes(record.state)) {
+    return refuse('approval_not_explicit');
   }
-  if (typeof evidence !== 'string' ||
-      !evidence.startsWith('https://github.com/mitchelldawkinsjr/launch-and-own/')) {
-    fail('approval_evidence_missing', 'The signoff must cite repository evidence');
-  }
-  if (!SPECIFIC_REVIEW_EVIDENCE.test(evidence)) {
-    fail('approval_evidence_not_specific',
-      'The signoff must cite the specific approving review or comment, not the PR landing page');
-  }
-  if (reviewedSha !== null && !SHA40.test(reviewedSha)) {
-    fail('approval_artifact_unidentified',
-      'The signoff must name a full 40-hex commit SHA or omit it to approve the exact contract digest');
+  const expected = approvalLine(files);
+  if (typeof record.body !== 'string' ||
+      !record.body.split('\n').some(line => line.trim() === expected)) {
+    return refuse('approval_not_explicit');
   }
   return deepFreeze({
-    ...CONTRACT_APPROVAL,
-    approved: true,
-    approvedBy: approvedBy.trim(),
-    approvedAt,
-    evidence,
-    reviewedSha: reviewedSha === null ? null : reviewedSha.toLowerCase(),
-    contractDigest: contractDigest(),
-    note: 'Domain/OAuth owner signoff of the WS3 security and cost contract, identified by contractDigest and reviewedSha and cited to the approving review or comment. This approves the contract only; it does not authorize a provider scope change or a production write.'
+    ok: true,
+    approvedBy: record.user.login,
+    approvedAt: record.submitted_at ?? record.created_at ?? null,
+    evidence: record.html_url,
+    contractDigest: contractDigest(files)
   });
 }
 
-// Codes that make a signoff record invalid as approval evidence. A record may
-// claim approved: true and still be refused here, so reporting M0 ready
-// requires the record to validate, not just to assert itself.
-const SIGNOFF_PROBLEM_CODES = new Set([
-  'contract_approval_required',
-  'contract_signoff_pending',
-  'approval_role_missing',
-  'approval_artifact_unidentified',
-  'approval_contract_changed',
-  'approver_missing',
-  'approval_date_missing',
-  'approval_evidence_missing',
-  'approval_evidence_not_specific'
-]);
-
-export function reviewSummary(approval = CONTRACT_APPROVAL) {
+export function reviewSummary(input = {}) {
   const byStatus = Object.fromEntries(REVIEW_STATUSES.map(status => [status, 0]));
   const bySeverity = Object.fromEntries(REVIEW_SEVERITIES.map(severity => [severity, 0]));
   for (const item of REVIEW_FINDINGS) {
@@ -423,28 +373,20 @@ export function reviewSummary(approval = CONTRACT_APPROVAL) {
   }
   const covered = new Set(REVIEW_FINDINGS.map(item => item.area));
   const missingAreas = REVIEW_AREAS.filter(area => !covered.has(area));
-  const signoffValid = approval.approved === true &&
-    !validateReview(approval).some(problem => SIGNOFF_PROBLEM_CODES.has(problem.code));
+  const signoff = verifyDomainOauthSignoff(input);
   return deepFreeze({
     v: REVIEW_VERSION,
     kind: REVIEW_KIND,
     reviewedAt: REVIEWED_AT,
-    status: signoffValid ? 'approved' : 'signoff_pending',
-    approved: signoffValid,
-    approvedBy: approval.approvedBy ?? null,
-    approvedAt: approval.approvedAt ?? null,
-    approvalEvidence: approval.evidence ?? null,
-    reviewedSha: approval.reviewedSha ?? null,
-    contractDigest: approval.contractDigest,
-    signoffPending: !signoffValid,
-    signoffRequired: approval.signoffRequired ?? null,
+    status: signoff.ok ? 'approved' : 'signoff_pending',
+    signoff,
     findingCount: REVIEW_FINDINGS.length,
     byStatus,
     bySeverity,
     missingAreas,
     openFindings: REVIEW_FINDINGS.filter(item => item.status === 'open').map(item => item.id),
     readyForDomainReview: missingAreas.length === 0,
-    readyForM0: signoffValid && missingAreas.length === 0,
+    readyForM0: signoff.ok && missingAreas.length === 0,
     readyForActivation: false
   });
 }
@@ -458,7 +400,7 @@ export function findingsForArea(area) {
   return Object.freeze(REVIEW_FINDINGS.filter(item => item.area === area));
 }
 
-export function validateReview(approval = CONTRACT_APPROVAL) {
+export function validateReview() {
   const problems = [];
   const add = (code, detail) => problems.push(Object.freeze({ code, detail }));
   const ids = new Set();
@@ -479,52 +421,5 @@ export function validateReview(approval = CONTRACT_APPROVAL) {
   for (const area of REVIEW_AREAS) {
     if (!REVIEW_FINDINGS.some(item => item.area === area)) add('area_uncovered', area);
   }
-  if (approval.required !== true) {
-    add('contract_approval_required', 'M0 needs an explicit contract approval record');
-  }
-  if (typeof approval.role !== 'string' ||
-      !approval.role.toLowerCase().includes('domain/oauth')) {
-    add('approval_role_missing', 'The signoff record must name the Domain/OAuth accountable owner role');
-  }
-  // The record must identify the exact artifact: the contract digest, and when a
-  // SHA is recorded it must be a full commit SHA.
-  if (typeof approval.contractDigest !== 'string' || !isDigest(approval.contractDigest)) {
-    add('approval_artifact_unidentified',
-      'The signoff record must name the reviewed SHA or the exact contract digest');
-  } else if (approval.contractDigest !== contractDigest()) {
-    add('approval_contract_changed', 'The approval does not cover the current contract');
-  }
-  if (approval.reviewedSha !== null && approval.reviewedSha !== undefined &&
-      !SHA40.test(approval.reviewedSha)) {
-    add('approval_artifact_unidentified', 'The recorded reviewed SHA is not a full commit SHA');
-  }
-  if (approval.approved === true) {
-    if (typeof approval.approvedBy !== 'string' || approval.approvedBy.length < 3) {
-      add('approver_missing', 'The contract approval needs an accountable owner');
-    }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(approval.approvedAt ?? '')) {
-      add('approval_date_missing', 'The contract approval needs an attributable date');
-    }
-    if (typeof approval.evidence !== 'string' ||
-        !approval.evidence.startsWith('https://github.com/mitchelldawkinsjr/launch-and-own/')) {
-      add('approval_evidence_missing', 'The contract approval needs attributable repository evidence');
-    } else if (!SPECIFIC_REVIEW_EVIDENCE.test(approval.evidence)) {
-      add('approval_evidence_not_specific',
-        'The contract approval must cite the specific approving review or comment, not the PR landing page');
-    }
-  } else {
-    add('contract_signoff_pending',
-      'The security contract has no attributable Domain/OAuth signoff yet');
-  }
   return Object.freeze(problems);
 }
-
-export const DOMAIN_OAUTH_REVIEW = deepFreeze({
-  v: REVIEW_VERSION,
-  kind: REVIEW_KIND,
-  reviewedAt: REVIEWED_AT,
-  areas: REVIEW_AREAS,
-  scope: CONTRACT_SCOPE,
-  findings: REVIEW_FINDINGS,
-  signoff: CONTRACT_APPROVAL
-});
