@@ -1,0 +1,161 @@
+// WS9 assistant scenario helpers.
+//
+// The manifest, evidence and adapters are built through the shared contracts
+// (src/ws2-provisioning, src/ws3-security) and the truthful mock providers the
+// WS4 suite already uses, so this suite proves the assistant consumes the same
+// contract rather than a parallel one.
+//
+// No network, no credential, no secret material.
+
+import { createMockAdapter } from '../ws4-orchestration/scenario.mjs';
+import { createInertAdapter } from '../../src/ws2-provisioning/index.mjs';
+import {
+  assistantCapabilitySnapshot,
+  assistantFacts,
+  assistantFence,
+  assistantResourceParams,
+  assistantSourceArtifact,
+  buildAssistantManifest,
+  buildAssistantPreflight,
+  buildAssistantReview
+} from '../../assistant/provisioning/contract.mjs';
+
+export { createMockAdapter, createInertAdapter };
+
+export const NOW = 1_760_000_000;
+
+export const OWNER = Object.freeze({ login: 'willow-owner', id: 4242 });
+export const ACCOUNT_ID = 'a'.repeat(32);
+export const SITE = Object.freeze({ slug: 'willow-studio', id: 'site_willow' });
+export const UPSTREAM_SHA = 'a'.repeat(40);
+export const WORKER_SOURCE = '2'.repeat(64);
+export const BINDINGS = '3'.repeat(64);
+
+export const APPROVAL_IDS = Object.freeze({
+  provision: '1a'.repeat(16),
+  provisionAlt: '2b'.repeat(16),
+  uninstall: '3c'.repeat(16)
+});
+
+export function fence() {
+  return assistantFence({
+    ownerLogin: OWNER.login,
+    ownerId: OWNER.id,
+    accountId: ACCOUNT_ID,
+    siteSlug: SITE.slug,
+    siteId: SITE.id
+  });
+}
+
+export function makeAssistantManifest({ facts = {}, kind, base } = {}) {
+  return buildAssistantManifest({
+    fence: fence(),
+    upstreamSha: UPSTREAM_SHA,
+    kind,
+    base,
+    resources: assistantResourceParams({
+      description: 'Willow Studio assistant',
+      upstreamSha: UPSTREAM_SHA,
+      bindingsDigest: BINDINGS,
+      compatibilityDate: '2026-01-01'
+    }),
+    facts: assistantFacts(facts)
+  });
+}
+
+// Owner-run evidence: connected providers and exactly the scopes the catalogue
+// asks for, observed now. `overrides` lets a test withhold a scope or drift the
+// account to prove preflight refuses it.
+export function makeEvidence({
+  observedAt = NOW, expiresAt = NOW + 600, github = {}, cloudflare = {}
+} = {}) {
+  return assistantCapabilitySnapshot({
+    fence: fence(),
+    observedAt,
+    expiresAt,
+    github: {
+      connected: true,
+      plan: 'free',
+      scopes: ['repository_creation:write', 'contents:write'],
+      ...github
+    },
+    cloudflare: {
+      connected: true,
+      plan: 'free',
+      scopes: ['d1.write', 'workers-scripts.admin', 'ai.write'],
+      ...cloudflare
+    }
+  });
+}
+
+export function preflightFor(manifest, { evidence = makeEvidence(), now = NOW + 1 } = {}) {
+  const snapshot = evidence;
+  return buildAssistantPreflight({
+    manifest,
+    now,
+    evidence: {
+      observedAt: snapshot.observedAt,
+      expiresAt: snapshot.expiresAt,
+      github: snapshot.providers.github,
+      cloudflare: snapshot.providers.cloudflare
+    }
+  });
+}
+
+export function reviewFor(manifest, {
+  evidence = makeEvidence(), now = NOW + 1, approvalId = APPROVAL_IDS.provision,
+  lifetimeSeconds = 600, baseManifest, upstreamSha = UPSTREAM_SHA
+} = {}) {
+  const preflight = preflightFor(manifest, { evidence, now });
+  return buildAssistantReview({
+    manifest,
+    preflight,
+    approvalId,
+    now,
+    lifetimeSeconds,
+    baseManifest,
+    upstreamSha
+  });
+}
+
+// The `/provenance` body a deployed Worker returns for this revision.
+export function provenanceFor(upstreamSha = UPSTREAM_SHA) {
+  return { upstreamSha, sourceSha256: assistantSourceArtifact({ upstreamSha }).sourceSha256 };
+}
+
+export function createAdapters({ outcomes = {}, github, cloudflare } = {}) {
+  const gh = github ?? createMockAdapter('github', { outcomes });
+  const cf = cloudflare ?? createMockAdapter('cloudflare', { outcomes });
+  // The cloudflare mock reads the repository record the github mock created,
+  // exactly like the WS4 harness wires them.
+  cf.connectGithub(gh);
+  return {
+    github: gh.adapter,
+    cloudflare: cf.adapter,
+    mocks: { github: gh, cloudflare: cf }
+  };
+}
+
+// Minimal resumable setup state, the shape `assistant/setup/provision.mjs`
+// writes to disk.
+export function setupState(overrides = {}) {
+  const steps = ['preflight', 'repo', 'd1', 'worker', 'access', 'github-app', 'install', 'self-check'];
+  return {
+    version: 1,
+    runId: 'ws9-run',
+    siteSlug: SITE.slug,
+    owner: OWNER.login,
+    steps: Object.fromEntries(steps.map(id => [id, { status: 'pending' }])),
+    ...overrides
+  };
+}
+
+export function withSteps(state, done) {
+  return {
+    ...state,
+    steps: Object.fromEntries(Object.entries(state.steps).map(([id, value]) => [
+      id,
+      done.includes(id) ? { status: 'done' } : value
+    ]))
+  };
+}

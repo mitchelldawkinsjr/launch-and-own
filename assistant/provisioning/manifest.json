@@ -1,4 +1,11 @@
 {
+  "contract": {
+    "service": "assistant",
+    "manifestVersion": 1,
+    "serviceCatalogVersion": 1,
+    "lifecycleVersion": 1,
+    "note": "Stamped from src/ws2-provisioning + src/ws3-security. `node assistant/provisioning/plan.mjs` fails when this drifts from the shared contract."
+  },
   "manifestVersion": 1,
   "assistantVersion": "0.1.0",
   "upstreamSha": "REPLACE_WITH_PINNED_UPSTREAM_SHA",
@@ -12,7 +19,8 @@
       "nameTemplate": "{owner}/{siteSlug}-assistant",
       "createdBy": "customer-script",
       "cost": "free",
-      "rollback": "delete_if_created_this_run"
+      "rollback": "retain",
+      "note": "The shared uninstall/rollback contract retains owner repositories; remove one manually only if you do not want it."
     },
     {
       "id": "d1",

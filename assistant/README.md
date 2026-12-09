@@ -18,36 +18,46 @@ node assistant/setup/provision.mjs \
   --website-repo <owner/website-repo> \
   --upstream-sha <40-hex> \
   --email <owner-email> \
+  [--owner-id <numeric-github-id>] \
+  [--account-id <32-hex-cloudflare-account>] \
   [--workers-plan free|paid] \
   [--origin https://lo-assistant-<slug>.workers.dev] \
-  [--dry-run]
+  --dry-run
 ```
 
-Resume after a pause or interruption:
+The checked-in CLI supports simulated planning. Its provider-backed execution
+requires the owner integration to verify the account, website repository,
+effective grants and pinned deployment artifact. For customer setup, use the
+owner-operated flow below. A simulated state cannot be resumed in live mode.
+
+When connected to verified provider adapters, the executor preserves receipts
+and the complete approval history on resume. It records an attempt before each
+provider call and stops on an inconclusive readback. The owner performs Access
+and GitHub App configuration. Final verification uses the authenticated
+`/status` and `/self-check` routes and matches the provider's deployed artifact
+to the approved Worker receipt. For removal, see [the owner removal guide](UNINSTALL.md)
+and the shared uninstall contract.
+
+### Shared provisioning contract
+
+The CLI's plan is a view of the shared WS2/WS3 contracts, not a second catalogue. `provisioning/manifest.json` is stamped with the contract versions and [the plan command](provisioning/CONTRACT.md) refuses a local plan that drifts from the catalogue:
 
 ```bash
-node assistant/setup/provision.mjs --resume assistant/provisioning/state.<runId>.json
+node assistant/provisioning/plan.mjs \
+  --owner <github-login> --owner-id <numeric-id> --account-id <32-hex> \
+  --site-slug <slug> --upstream-sha <40-hex> \
+  --bindings-sha <64-hex> [--evidence <json>] [--state <state.json>]
 ```
 
-The script:
-
-1. Prefights Node ≥ 22.12, `wrangler whoami`, and D1 capacity.
-2. Shows a consent/cost screen (no “free forever”); type `YES` to continue.
-3. Walks you through creating the private assistant repo from the pinned template, then creates D1 + migrations and deploys a bootstrap Worker with `KEK` via wrangler.
-4. **Pauses** for you to create the Cloudflare Access application (email-only policy), then asks you to paste team domain / AUD / sub into `wrangler.jsonc` and redeploys.
-5. Points you at [`setup/manifest-exchange.mjs`](setup/manifest-exchange.mjs) for your private GitHub App, then collects the App id/slug.
-6. **Pauses** for you to install that App on **only** the website repo, then stores installation + repo ids.
-7. Calls `/self-check` and writes local `provisioning/state.<runId>.json` (resource IDs and step status; never secrets).
-
-Dry-run (`--dry-run`) touches no providers. Rollback deletes only resources this run marked as created. Access and the GitHub App stay manual checklist items — see [`UNINSTALL.md`](UNINSTALL.md). Live provider use needs owner-authorized disposable accounts first.
+It prints the deterministic provider names, the incremental `purpose=assistant` scopes, the pinned upstream revision and source digest, the preflight result and the exact approval digest. Without an owner evidence file it reports preflight as *not run* and approves nothing; a blocked preflight still prints the planned mutations and the blocker codes, with the approval withheld. Uninstall uses the shared plan: Worker and database delete in reverse order, the repository is retained, and deleting the private database requires an explicit data acknowledgement.
 
 `npx wrangler login` is still required beforehand. Launch & Own never receives your tokens.
 
-### Manual steps (if you prefer not to use the script)
+### Owner-operated setup
 
 1. Create a **private** assistant repo from the upstream template. Copy `template/UPSTREAM.example.json` to `assistant/UPSTREAM.json`, and copy `template/.github/workflows/` to the repo root.
 2. `npx wrangler login` (Node ≥ 22.12), then `npx wrangler d1 create lo-assistant-<site>` and `npx wrangler d1 migrations apply DB --remote`.
-3. Copy `wrangler.example.jsonc` to `wrangler.jsonc` and fill it in. Run `npx wrangler secret put KEK` with a random value of 32 characters or more, then `npx wrangler deploy`. Until Access is configured, every route except `/healthz` returns 503.
+3. Copy `wrangler.example.jsonc` to `wrangler.jsonc` and fill it in. Run `npx wrangler secret put KEK` with a random value of 32 characters or more, then `npx wrangler deploy`. Until Access is configured, every route except `/healthz` and `/provenance` returns 503.
 4. In the Cloudflare dashboard, create an **Access application** for the assistant hostname that allows **only your email**. Put its team domain, AUD and your Access `sub` into `wrangler.jsonc`, then redeploy.
 5. Run `node assistant/setup/manifest-exchange.mjs --name <site>-assistant --origin https://<assistant-host> --repo <owner>/<website-repo>` and open the printed local address. This creates your private GitHub App. Its key goes straight into the Worker secret `GH_APP_PRIVATE_KEY`. Install the App on **only** the website repo, then set `GH_APP_ID`, `GH_INSTALLATION_ID` and `WEBSITE_REPO_ID`.
 6. Open `/status` and run **Self-check**: Access ok, GitHub ok (read-only).
