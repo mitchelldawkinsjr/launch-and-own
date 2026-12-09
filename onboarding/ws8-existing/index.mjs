@@ -70,6 +70,17 @@ export {
 } from './removal.mjs';
 
 export {
+  EXISTING_DECISION_BODY_KEYS,
+  EXISTING_DECISION_FILE_KEYS,
+  EXISTING_DECISION_KIND,
+  EXISTING_DECISION_KINDS,
+  EXISTING_DECISION_VERSION,
+  buildPublicationDecision,
+  publicationDecisionDigest,
+  verifyPublicationDecision
+} from './decisions.mjs';
+
+export {
   NO_WRITE_CODES,
   applyExisting,
   readState,

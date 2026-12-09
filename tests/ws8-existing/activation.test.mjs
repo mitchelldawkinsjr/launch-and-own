@@ -91,7 +91,8 @@ test('a domain attaches once, repeats from the receipt and revokes only the host
     issuedAt: now(),
     expiresAt: now() + 600
   });
-  const revoked = await adapter.revoke({ review, removalAuthorization: removal });
+  harness.grantRemoval(removal);
+  const revoked = await adapter.revoke({ review, removalAuthorizationId: REMOVAL_ID });
   assert.equal(revoked.kind, 'domain-revocation');
   assert.equal(revoked.detached, true);
   assert.equal(revoked.dnsDeleted, false);
@@ -105,13 +106,13 @@ test('a domain attaches once, repeats from the receipt and revokes only the host
   assert.equal(cloudflare.calls.some(call => /dns|mx|nameserver/i.test(call.path)), false);
 
   const callsAfter = cloudflare.calls.length;
-  const again = await adapter.revoke({ review, removalAuthorization: removal });
+  const again = await adapter.revoke({ review, removalAuthorizationId: REMOVAL_ID });
   assert.equal(again.alreadyRevoked, true);
   assert.equal(cloudflare.calls.length, callsAfter);
 });
 
 test('a tampered removal envelope is refused before a destructive call', async () => {
-  const { review, store, cloudflare, adapter } = setup('domain');
+  const { review, harness, store, cloudflare, adapter } = setup('domain');
   await adapter.apply({ review, authorizationId: APPROVAL_ID });
   const removal = buildExistingRemovalAuthorization({
     service: 'domain', review, receipt: store.value.receipt,
@@ -120,7 +121,8 @@ test('a tampered removal envelope is refused before a destructive call', async (
     approvalId: REMOVAL_ID, issuedAt: now(), expiresAt: now() + 600
   });
   const tampered = { ...removal, expiresAt: now() + 7200 };
-  await assert.rejects(adapter.revoke({ review, removalAuthorization: tampered }),
+  harness.grantRemoval(tampered);
+  await assert.rejects(adapter.revoke({ review, removalAuthorizationId: REMOVAL_ID }),
     error => error.code === 'removal_authorization_changed');
   const wrong = buildExistingRemovalAuthorization({
     service: 'domain', review, receipt: store.value.receipt,
@@ -128,7 +130,8 @@ test('a tampered removal envelope is refused before a destructive call', async (
       providerId: review.site.pagesProjectId }],
     approvalId: REMOVAL_ID, issuedAt: now(), expiresAt: now() + 600
   });
-  await assert.rejects(adapter.revoke({ review, removalAuthorization: wrong }),
+  harness.grantRemoval(wrong);
+  await assert.rejects(adapter.revoke({ review, removalAuthorizationId: REMOVAL_ID }),
     error => error.code === 'removal_resources_changed');
   assert.equal(cloudflare.calls.some(call => call.method === 'DELETE'), false,
     'no destructive call ran');
@@ -316,7 +319,8 @@ test('email records the fixed rule, keeps MX and the mailbox, and revokes only t
     resources: [{ resourceKey: 'email_rule', providerName: 'contact@' + HOSTNAME, providerId: RULE_ID }],
     approvalId: REMOVAL_ID, issuedAt: now(), expiresAt: now() + 600
   });
-  const revoked = await adapter.revoke({ review, removalAuthorization: removal });
+  harness.grantRemoval(removal);
+  const revoked = await adapter.revoke({ review, removalAuthorizationId: REMOVAL_ID });
   assert.equal(revoked.kind, 'email-revocation');
   assert.equal(revoked.ruleDeleted, true);
   assert.equal(revoked.mxWritten, false);
@@ -343,7 +347,7 @@ test('email refuses when the destination is not verified or the MX set is incomp
 });
 
 test('analytics registers a site, claims no beacon, and revokes collection only', async () => {
-  const { review, provider, store, cloudflare, adapter } = setup('analytics');
+  const { review, harness, provider, store, cloudflare, adapter } = setup('analytics');
   const applied = await adapter.apply({ review, authorizationId: APPROVAL_ID });
   assert.equal(applied.kind, 'analytics-activation');
   assert.equal(applied.siteTag, ANALYTICS_TAG);
@@ -360,7 +364,8 @@ test('analytics registers a site, claims no beacon, and revokes collection only'
       providerId: ANALYTICS_TAG }],
     approvalId: REMOVAL_ID, issuedAt: now(), expiresAt: now() + 600
   });
-  const revoked = await adapter.revoke({ review, removalAuthorization: removal });
+  harness.grantRemoval(removal);
+  const revoked = await adapter.revoke({ review, removalAuthorizationId: REMOVAL_ID });
   assert.equal(revoked.kind, 'analytics-revocation');
   assert.equal(revoked.collectionStopped, true);
   assert.equal(revoked.historicalDataRetained, true);
@@ -402,6 +407,10 @@ test('email and analytics reconcile from an observed resource after a lost respo
   }), error => error.code === 'provider_temporarily_unavailable');
   analytics.provider.enablePagesAnalytics = originalEnable;
   analytics.harness.recordVerifiedProgress({}, APPROVAL_ID);
+  await assert.rejects(analytics.adapter.reconcile({
+    review: analytics.review, authorizationId: APPROVAL_ID
+  }), error => error.code === 'analytics_pages_beacon_unverified');
+  analytics.cloudflare.state.analyticsTag = ANALYTICS_TAG;
   const analyticsReceipt = await analytics.adapter.reconcile({
     review: analytics.review, authorizationId: APPROVAL_ID
   });
@@ -410,7 +419,7 @@ test('email and analytics reconcile from an observed resource after a lost respo
 });
 
 test('a revoked activation cannot replay as complete', async () => {
-  const { review, store, cloudflare, adapter } = setup('domain');
+  const { review, harness, store, cloudflare, adapter } = setup('domain');
   await adapter.apply({ review, authorizationId: APPROVAL_ID });
   const removal = buildExistingRemovalAuthorization({
     service: 'domain', review, receipt: store.value.receipt,
@@ -418,7 +427,8 @@ test('a revoked activation cannot replay as complete', async () => {
       providerId: review.site.pagesProjectId }],
     approvalId: REMOVAL_ID, issuedAt: now(), expiresAt: now() + 600
   });
-  await adapter.revoke({ review, removalAuthorization: removal });
+  harness.grantRemoval(removal);
+  await adapter.revoke({ review, removalAuthorizationId: REMOVAL_ID });
   await assert.rejects(adapter.apply({ review, authorizationId: APPROVAL_ID }),
     error => error.code === 'activation_withdrawn_requires_new_review');
   assert.equal(cloudflare.state.domain, null);

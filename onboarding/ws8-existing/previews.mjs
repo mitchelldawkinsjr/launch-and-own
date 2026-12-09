@@ -20,6 +20,13 @@ const POLICY_STATES = Object.freeze([
   'unavailable'
 ]);
 
+// A read that failed for permission, authorization or availability is not a
+// completed check. Keep it retryable so a repeat re-reads after the provider or
+// the owner recovers, instead of returning a stale result forever.
+const RETRYABLE_STATES = Object.freeze([
+  'permission-required', 'reauthorization-required', 'unavailable'
+]);
+
 function answer(review, receipt, alreadyComplete) {
   return {
     kind: 'previews-verification',
@@ -82,9 +89,12 @@ export function createPreviewAdapter({ store, reader } = {}) {
       if (state?.status === 'withdrawn') refuse('preview_request_withdrawn_requires_new_review');
       if (state?.status === 'applied') {
         if (state.reviewDigest !== review.reviewDigest) refuse('preview_review_changed');
-        return Object.freeze(await answer(review, state.receipt, true));
+        if (!RETRYABLE_STATES.includes(state.receipt?.state))
+          return Object.freeze(await answer(review, state.receipt, true));
+        // A retryable result is not complete: fall through and read again.
       }
-      if (state?.status === 'applying') refuse('preview_check_in_progress');
+      // `applying` can be left by an interrupted read. This adapter writes
+      // nothing, so re-reading is always safe and recovers the request.
 
       await store.record({ ...fenceOf(review),
         service: review.service,
@@ -101,12 +111,16 @@ export function createPreviewAdapter({ store, reader } = {}) {
           finishedAt: nowSeconds() });
         throw error;
       }
-      if (!result || typeof result.state !== 'string' || !POLICY_STATES.includes(result.state))
+      if (!result || typeof result.state !== 'string' || !POLICY_STATES.includes(result.state)) {
+        await store.record({ ...fenceOf(review), status: 'failed', code: 'preview_status_invalid',
+          finishedAt: nowSeconds() });
         refuse('preview_status_invalid');
+      }
       const receipt = Object.freeze({ state: result.state });
+      const retryable = RETRYABLE_STATES.includes(result.state);
       await store.record({ ...fenceOf(review),
-        status: 'applied',
-        code: null,
+        status: retryable ? 'retryable' : 'applied',
+        code: retryable ? result.state : null,
         receipt,
         reviewDigest: review.reviewDigest,
         finishedAt: nowSeconds()

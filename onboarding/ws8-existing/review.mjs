@@ -190,7 +190,7 @@ export function buildEmailAdapterReview({ owner, site, hostname, mailbox, domain
   review.hostname = host;
   review.steps = emailSteps({
     accountId: review.owner.cloudflareAccountId,
-    zoneId: '{owned-zone-id}',
+    zoneId: null,
     hostname: host,
     mailbox: destination
   });
@@ -295,7 +295,8 @@ async function publicationReview({
     repository: review.site.repositoryName,
     baseBranch: 'main',
     files,
-    merge: merge === true
+    merge: merge === true,
+    proposalDigest: lower(proposal.digest)
   });
   review.approval = Object.freeze({
     kind,

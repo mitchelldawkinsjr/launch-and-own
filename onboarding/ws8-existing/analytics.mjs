@@ -41,7 +41,8 @@ function accept(result, { review } = {}) {
 export function createAnalyticsAdapter({ provider, store, authorizations, boundary } = {}) {
   if (!boundary || typeof boundary.listAnalyticsSites !== 'function' ||
       typeof boundary.observeAnalyticsSite !== 'function' ||
-      typeof boundary.deleteAnalyticsSite !== 'function')
+      typeof boundary.deleteAnalyticsSite !== 'function' ||
+      typeof boundary.readPagesProject !== 'function')
     refuse('removal_provider_required');
 
   async function withSiteTag(receipt) {
@@ -79,13 +80,25 @@ export function createAnalyticsAdapter({ provider, store, authorizations, bounda
             ? await boundary.observeAnalyticsSite({ siteTag: receipt.siteTag, hostname: review.hostname })
             : await boundary.listAnalyticsSites({ hostname: review.hostname });
           if (!site) refuse('reconcile_resource_missing');
-          return site;
+          // Registration alone is not activation. Read the owned Pages project
+          // and require the beacon tag it will inject to match this site.
+          const project = await boundary.readPagesProject({
+            projectName: review.site.pagesProjectName
+          });
+          const tag = site.siteTag ?? site.site_tag ?? null;
+          return Object.freeze({
+            siteTag: typeof tag === 'string' ? tag.toLowerCase() : null,
+            pagesTag: typeof project?.build_config?.web_analytics_tag === 'string'
+              ? project.build_config.web_analytics_tag.toLowerCase()
+              : null
+          });
         },
         async accept(observed) {
-          const tag = observed.siteTag ?? observed.site_tag ?? null;
+          if (!observed.siteTag || observed.pagesTag !== observed.siteTag)
+            refuse('analytics_pages_beacon_unverified');
           return Object.freeze({
             hostname: review.hostname,
-            siteTag: typeof tag === 'string' ? tag.toLowerCase() : null,
+            siteTag: observed.siteTag,
             status: 'analytics_enabled'
           });
         },
@@ -93,9 +106,9 @@ export function createAnalyticsAdapter({ provider, store, authorizations, bounda
       });
     },
 
-    async revoke({ review, removalAuthorization } = {}) {
+    async revoke({ review, removalAuthorizationId } = {}) {
       return revokeExisting({
-        review, removalAuthorization, store, authorizations,
+        review, removalAuthorizationId, store, authorizations,
         expectedResources: receipt => {
           if (!receipt.siteTag) refuse('analytics_site_identity_required');
           return [{

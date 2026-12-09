@@ -270,17 +270,22 @@ export async function reconcileExisting({
 }
 
 /**
- * Revoke exactly the resources a removal envelope names. The envelope is
- * verified before any destructive call, and the provider boundary is narrowed
- * to the feature's own observe/delete methods.
+ * Revoke exactly the resources a stored removal decision names.
  *
+ * The authorization is never accepted as a caller-built object: the adapter
+ * asks the trusted store to atomically consume one stored envelope, verifies it
+ * against the exact review and applied receipt, and re-checks the live tenant
+ * authorization before and after the provider write. A missing store is a
+ * refusal, not an implicit "authorized".
+ *
+ * @param {string} input.removalAuthorizationId stored, single-use approval id
  * @param {(receipt) => Promise<boolean>} input.observe true when the resource exists
  * @param {(receipt) => Promise<{deleted: boolean}>} input.remove exact deletion
  * @param {(receipt) => Array<object>} input.expectedResources
  * @param {(input) => Promise<object>} input.buildResult owner result
  */
 export async function revokeExisting({
-  review, removalAuthorization, store, authorizations, expectedResources,
+  review, removalAuthorizationId, store, authorizations, expectedResources,
   observe, remove, buildResult
 } = {}) {
   assertExistingReviewUnchanged(review);
@@ -294,10 +299,43 @@ export async function revokeExisting({
   if (state?.status !== 'applied' || !state.receipt || state.reviewDigest !== review.reviewDigest)
     refuse('activation_not_applied');
 
+  if (!authorizations || typeof authorizations !== 'object' ||
+      typeof authorizations.consumeRemoval !== 'function' ||
+      typeof authorizations.assertCurrentRemoval !== 'function' ||
+      typeof authorizations.siteStore?.readLiveSite !== 'function' ||
+      typeof authorizations.assertCurrentAuthorization !== 'function')
+    refuse('removal_authorization_store_required');
+  if (typeof removalAuthorizationId !== 'string' || !/^[a-f0-9]{32}$/.test(removalAuthorizationId))
+    refuse('removal_authorization_required');
+
+  const owner = review.owner;
+  const assertLiveOwner = async () => {
+    const site = await authorizations.siteStore.readLiveSite({
+      jobId: review.site.jobId,
+      githubUserId: owner.githubUserId,
+      cloudflareAccountId: owner.cloudflareAccountId
+    });
+    if (!sameReviewedSite(review, site)) refuse('review_site_changed');
+    if (await authorizations.assertCurrentAuthorization({ owner, site }) !== true)
+      refuse('removal_authorization_changed');
+    return site;
+  };
+  const site = await assertLiveOwner();
+
+  let stored;
+  try {
+    stored = await authorizations.consumeRemoval({
+      authorizationId: removalAuthorizationId, review, receipt: state.receipt
+    });
+  } catch (error) {
+    refuse(error?.code || 'removal_authorization_required');
+  }
   const verified = verifyExistingRemovalAuthorization({
-    authorization: removalAuthorization, review, receipt: state.receipt
+    authorization: stored, review, receipt: state.receipt
   });
-  if (!verified.ok) refuse(verified.code);
+  if (!verified.ok || verified.approvalId !== removalAuthorizationId)
+    refuse(verified.code || 'removal_authorization_invalid');
+
   const expected = expectedResources(state.receipt);
   if (!Array.isArray(expected) || expected.length !== verified.resources.length ||
       expected.some((item, index) => {
@@ -308,19 +346,26 @@ export async function revokeExisting({
       }))
     refuse('removal_resources_changed');
 
-  const assertCurrentRemoval = typeof authorizations?.assertCurrentRemoval === 'function'
-    ? () => authorizations.assertCurrentRemoval({
-      authorizationId: verified.approvalId,
+  const assertCurrentRemoval = async () => {
+    await assertLiveOwner();
+    if (await authorizations.assertCurrentRemoval({
+      authorizationId: removalAuthorizationId,
       approvalDigest: verified.approvalDigest,
       review,
-      receipt: state.receipt
-    })
-    : async () => true;
+      receipt: state.receipt,
+      site,
+      owner
+    }) !== true) refuse('removal_authorization_changed');
+    const current = verifyExistingRemovalAuthorization({
+      authorization: stored, review, receipt: state.receipt
+    });
+    if (!current.ok) refuse(current.code);
+  };
 
   const present = await observe(state.receipt);
   let deleted = false;
   if (present) {
-    if (await assertCurrentRemoval() !== true) refuse('removal_authorization_changed');
+    await assertCurrentRemoval();
     const outcome = await remove(state.receipt);
     if (outcome?.deleted !== true) refuse('removal_unconfirmed');
     deleted = true;

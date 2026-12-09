@@ -1,16 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { digestOf } from '../../src/ws2-provisioning/index.mjs';
 import {
   buildDomainAdapterReview,
+  buildRedirectsAdapterReview,
   createMigrationRegistry
 } from '../../onboarding/ws8-existing/index.mjs';
 import {
-  BASE, HOSTNAME, OWNER, PROJECT_ID, SITE
+  BASE, HOSTNAME, OWNER, PROJECT, PROJECT_ID, SITE
 } from './support.mjs';
 
 const now = () => Math.floor(Date.now() / 1000);
+const RECEIPT = Object.freeze({
+  hostname: HOSTNAME, projectId: PROJECT_ID, status: 'attached_active'
+});
 
-function evidence() {
+function activationFor(review) {
+  return {
+    status: 'applied',
+    service: review.service,
+    jobId: review.site.jobId,
+    reviewDigest: review.reviewDigest,
+    receipt: RECEIPT
+  };
+}
+
+function evidence(review, overrides = {}) {
   return {
     v: 1,
     service: 'domain',
@@ -23,6 +38,8 @@ function evidence() {
       ownerAccepted: true, consentId: 'consent-2026-12-09', consentedAt: now() - 600
     },
     observedAt: now() - 60,
+    reviewDigest: review.reviewDigest,
+    receiptDigest: digestOf(RECEIPT),
     claims: ['hostname_active'],
     correlation: {
       hostname: HOSTNAME,
@@ -31,8 +48,15 @@ function evidence() {
       servedCommitSha: BASE,
       httpsResponded: true,
       dnsRecordsChanged: false
-    }
+    },
+    ...overrides
   };
+}
+
+function domainReview() {
+  return buildDomainAdapterReview({
+    owner: OWNER, site: SITE, hostname: HOSTNAME, domainConsent: true
+  });
 }
 
 test('the registry plans every service independently and allows one migration at a time', () => {
@@ -52,30 +76,61 @@ test('the registry plans every service independently and allows one migration at
     'a blocked second migration is untouched');
 });
 
-test('promotion needs the service applied and owner-consented live evidence', async () => {
+test('record cannot jump a service to live or verified', () => {
   const registry = createMigrationRegistry();
-  const review = buildDomainAdapterReview({
-    owner: OWNER, site: SITE, hostname: HOSTNAME, domainConsent: true
-  });
-  assert.throws(() => registry.promote({ service: 'domain', review, evidence: evidence() }),
+  registry.begin({ service: 'domain' });
+  assert.throws(() => registry.record({ service: 'domain', state: 'live' }),
+    error => error.code === 'promotion_required');
+  assert.throws(() => registry.record({ service: 'domain', state: 'verified' }),
+    error => error.code === 'promotion_required');
+  assert.equal(registry.status('domain').state, 'in_progress');
+});
+
+test('promotion needs the trusted applied activation and owner-consented live evidence', async () => {
+  const registry = createMigrationRegistry();
+  const review = domainReview();
+  await assert.rejects(registry.promote({ service: 'domain', review, evidence: evidence(review) }),
     error => error.code === 'migration_not_applied');
 
   registry.begin({ service: 'domain' });
   registry.record({ service: 'domain', state: 'applied' });
-  const local = registry.promote({
-    service: 'domain', review,
-    evidence: { ...evidence(), liveProvider: false, source: 'local-contract-proof' }
-  });
-  assert.equal(local.promoted, false);
-  assert.equal(local.reason, 'source_not_live');
-  assert.equal(registry.status('domain').state, 'applied');
 
-  const promoted = registry.promote({ service: 'domain', review, evidence: evidence() });
+  // No trusted activation reader: a caller-supplied object is not authority.
+  await assert.rejects(registry.promote({ service: 'domain', review, evidence: evidence(review) }),
+    error => error.code === 'activation_store_required');
+
+  const forged = createMigrationRegistry({
+    states: { domain: 'applied' },
+    readActivation: async () => null
+  });
+  await assert.rejects(forged.promote({ service: 'domain', review, evidence: evidence(review) }),
+    error => error.code === 'applied_activation_required');
+
+  const local = createMigrationRegistry({
+    states: { domain: 'applied' },
+    readActivation: async () => activationFor(review)
+  });
+  const localProof = await local.promote({
+    service: 'domain', review,
+    evidence: evidence(review, { liveProvider: false, source: 'local-contract-proof' })
+  });
+  assert.equal(localProof.promoted, false);
+  assert.equal(localProof.reason, 'source_not_live');
+  assert.equal(local.status('domain').state, 'applied');
+
+  const mismatched = await local.promote({
+    service: 'domain', review,
+    evidence: evidence(review, { receiptDigest: 'a'.repeat(64) })
+  });
+  assert.equal(mismatched.promoted, false);
+  assert.equal(mismatched.reason, 'evidence_receipt_mismatch');
+
+  const promoted = await local.promote({ service: 'domain', review, evidence: evidence(review) });
   assert.equal(promoted.promoted, true);
   assert.equal(promoted.state, 'live');
   assert.deepEqual(promoted.claims, ['hostname_active']);
-  assert.equal(registry.status('domain').state, 'live');
-  assert.equal(registry.status('email_routing').state, 'not_started',
+  assert.equal(local.status('domain').state, 'live');
+  assert.equal(local.status('email_routing').state, 'not_started',
     'the other services are unaffected');
 });
 
@@ -92,13 +147,81 @@ test('a migration can be recorded failed without blocking another service', () =
     error => error.code === 'unknown_existing_service');
 });
 
-test('an already live service does not promote twice', () => {
-  const registry = createMigrationRegistry({ states: { domain: 'live' } });
-  const review = buildDomainAdapterReview({
-    owner: OWNER, site: SITE, hostname: HOSTNAME, domainConsent: true
+test('an already live service does not promote twice', async () => {
+  const registry = createMigrationRegistry({
+    states: { domain: 'live' },
+    readActivation: async () => null
   });
-  const again = registry.promote({ service: 'domain', review, evidence: evidence() });
+  const review = domainReview();
+  const again = await registry.promote({ service: 'domain', review, evidence: evidence(review) });
   assert.equal(again.promoted, false);
   assert.equal(again.reason, 'already_live');
   assert.equal(registry.history().length, 0);
+});
+
+test('a publication promotes from the applied receipt, never a caller-supplied head', async () => {
+  const HEAD = '4'.repeat(40);
+  const review = await buildRedirectsAdapterReview({
+    owner: OWNER, site: SITE, hostname: HOSTNAME,
+    paths: ['public/index.html'], pathRules: [{ from: '/old', to: '/new' }],
+    wwwMode: 'none', redirectConsent: true
+  });
+  const receipt = Object.freeze({
+    number: 7, url: 'https://github.com/tester/esp-willow/pull/7', merged: false,
+    files: Object.freeze(['public/_redirects']), headSha: HEAD, baseCommitSha: BASE
+  });
+  const activation = {
+    status: 'applied', service: 'redirects', jobId: review.site.jobId,
+    reviewDigest: review.reviewDigest, receipt
+  };
+  const live = {
+    v: 1,
+    service: 'redirects',
+    jobId: SITE.jobId,
+    githubUserId: OWNER.githubUserId,
+    cloudflareAccountId: OWNER.cloudflareAccountId,
+    liveProvider: true,
+    source: 'owner-live',
+    consented: {
+      ownerAccepted: true, consentId: 'consent-2026-12-09', consentedAt: now() - 600
+    },
+    observedAt: now() - 60,
+    reviewDigest: review.reviewDigest,
+    receiptDigest: digestOf(receipt),
+    claims: ['files_published', 'redirect_301', 'served_commit_match'],
+    correlation: {
+      files: review.publication.files.map(file => ({ path: file.path, sha256: file.sha256 })),
+      publishedHeadSha: HEAD,
+      deployedCommitSha: HEAD,
+      pagesProjectId: PROJECT_ID,
+      pagesProjectName: PROJECT,
+      deploymentOrigin: 'https://' + PROJECT + '.pages.dev',
+      path: '/old',
+      status: 301,
+      location: 'https://' + HOSTNAME + '/new',
+      externalTarget: false
+    }
+  };
+
+  const registry = createMigrationRegistry({
+    states: { redirects: 'applied' },
+    readActivation: async () => activation
+  });
+  const promoted = await registry.promote({ service: 'redirects', review, evidence: live });
+  assert.equal(promoted.promoted, true, JSON.stringify(promoted.verdict?.problems));
+  assert.equal(registry.status('redirects').state, 'live');
+  assert.equal(registry.status('domain').state, 'not_started',
+    'the other services are unaffected');
+
+  const forged = createMigrationRegistry({
+    states: { redirects: 'applied' },
+    readActivation: async () => activation
+  });
+  const refused = await forged.promote({
+    service: 'redirects', review, evidence: live,
+    publication: Object.freeze({ ...receipt, headSha: '6'.repeat(40) })
+  });
+  assert.equal(refused.promoted, false);
+  assert.equal(refused.reason, 'publication_receipt_mismatch');
+  assert.equal(forged.status('redirects').state, 'applied');
 });

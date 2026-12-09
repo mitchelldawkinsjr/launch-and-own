@@ -93,9 +93,9 @@ export function createDomainAdapter({ provider, store, authorizations, boundary 
       });
     },
 
-    async revoke({ review, removalAuthorization } = {}) {
+    async revoke({ review, removalAuthorizationId } = {}) {
       return revokeExisting({
-        review, removalAuthorization, store, authorizations,
+        review, removalAuthorizationId, store, authorizations,
         expectedResources: receipt => [{
           resourceKey: 'pages_domain',
           providerName: receipt.hostname,

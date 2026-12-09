@@ -137,9 +137,9 @@ export function createEmailAdapter({ provider, store, authorizations, boundary }
       });
     },
 
-    async revoke({ review, removalAuthorization } = {}) {
+    async revoke({ review, removalAuthorizationId } = {}) {
       return revokeExisting({
-        review, removalAuthorization, store, authorizations,
+        review, removalAuthorizationId, store, authorizations,
         expectedResources: receipt => [{
           resourceKey: 'email_rule',
           providerName: receipt.alias,

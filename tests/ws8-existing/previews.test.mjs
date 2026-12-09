@@ -56,6 +56,8 @@ test('an unknown policy state or a failed read is refused and recorded', async (
   });
   await assert.rejects(invalid.apply({ review: review() }),
     error => error.code === 'preview_status_invalid');
+  assert.equal(store.value.status, 'failed', 'an invalid read is not left applying');
+  assert.equal(store.value.code, 'preview_status_invalid');
 
   const failingStore = createMemoryStore();
   const failing = createPreviewAdapter({
@@ -65,6 +67,53 @@ test('an unknown policy state or a failed read is refused and recorded', async (
   await assert.rejects(failing.apply({ review: review() }),
     error => error.code === 'provider_unavailable');
   assert.equal(failingStore.value.status, 'failed');
+});
+
+test('permission, reauthorization and unavailable reads stay retryable', async () => {
+  for (const state of ['permission-required', 'reauthorization-required', 'unavailable']) {
+    const store = createMemoryStore();
+    let calls = 0;
+    const adapter = createPreviewAdapter({
+      store,
+      reader: async () => {
+        calls += 1;
+        return calls === 1 ? { state } : { state: 'disabled' };
+      }
+    });
+    const first = await adapter.apply({ review: review() });
+    assert.equal(first.policyState, state);
+    assert.equal(store.value.status, 'retryable', state + ' is not a completed check');
+
+    const recovered = await adapter.apply({ review: review() });
+    assert.equal(recovered.policyState, 'disabled', state + ' recovers after the provider does');
+    assert.equal(recovered.alreadyComplete, false);
+    assert.equal(store.value.status, 'applied');
+
+    const repeat = await adapter.apply({ review: review() });
+    assert.equal(repeat.alreadyComplete, true);
+    assert.equal(calls, 2, 'the recovered result is reused');
+  }
+});
+
+test('an interrupted read is recovered by re-reading, never left applying', async () => {
+  const store = createMemoryStore();
+  let calls = 0;
+  const adapter = createPreviewAdapter({
+    store,
+    reader: async () => {
+      calls += 1;
+      return { state: 'configured-unverified' };
+    }
+  });
+  const prepared = review();
+  await store.record({
+    service: prepared.service, jobId: prepared.site.jobId, status: 'applying',
+    reviewDigest: prepared.reviewDigest
+  });
+  const recovered = await adapter.apply({ review: prepared });
+  assert.equal(recovered.policyState, 'configured-unverified');
+  assert.equal(store.value.status, 'applied');
+  assert.equal(calls, 1);
 });
 
 test('withdrawal keeps the request record and leaves the Pages setting to the owner', async () => {

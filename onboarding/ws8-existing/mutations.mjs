@@ -12,8 +12,9 @@ import { FORBIDDEN_MUTATIONS } from './catalog.mjs';
 const refuse = code => { throw new ExistingAdapterError(code); };
 
 const step = ({ key, label, method, path, body = null, deferred = false, secret = false,
-  destructive = false, note = null }) => Object.freeze({
-  key, label, method, path, body, deferred, secret, destructive, note
+  destructive = false, providerIssued = [], note = null }) => Object.freeze({
+  key, label, method, path, body, deferred, secret, destructive,
+  providerIssued: Object.freeze([...providerIssued]), note
 });
 
 const pageProject = (accountId, projectName) =>
@@ -53,20 +54,27 @@ export function domainRemovalSteps({ accountId, projectName, hostname }) {
 }
 
 export function emailSteps({ accountId, zoneId, hostname, mailbox }) {
+  const zonePath = typeof zoneId === 'string' && /^[a-f0-9]{32}$/i.test(zoneId)
+    ? zoneId
+    : '{provider-issued-zone-id}';
   return Object.freeze([
     step({
       key: 'create_email_rule',
       label: 'Create the fixed contact@' + hostname + ' forwarding rule',
       method: 'POST',
-      path: '/zones/' + zoneId + '/email/routing/rules',
+      path: '/zones/' + zonePath + '/email/routing/rules',
       body: Object.freeze({
+        name: 'Launch & Own contact forwarding for ' + hostname,
         enabled: true,
         source: 'api',
         matchers: Object.freeze([Object.freeze({ type: 'literal', field: 'to', value: 'contact@' + hostname })]),
         actions: Object.freeze([Object.freeze({ type: 'forward', value: Object.freeze([mailbox]) })])
       }),
-      note: 'Only the fixed contact alias is created. MX, routing enablement and the destination ' +
-        'mailbox stay with the owner. This is not mailbox hosting and no delivery is claimed.'
+      deferred: zonePath.startsWith('{'),
+      providerIssued: Object.freeze(['zoneId']),
+      note: 'Only the fixed contact alias is created. The zone id is read from the verified owned ' +
+        'zone at execution time. MX, routing enablement and the destination mailbox stay with the ' +
+        'owner. This is not mailbox hosting and no delivery is claimed.'
     }),
     step({
       key: 'email_routing_enablement',
@@ -99,14 +107,27 @@ export function analyticsSteps({ accountId, projectName, hostname }) {
       label: 'Register the Web Analytics site for ' + hostname,
       method: 'POST',
       path: '/accounts/' + accountId + '/rum/site_info',
-      body: Object.freeze({ host: hostname, auto_install: false })
+      body: Object.freeze({ host: hostname, auto_install: false }),
+      providerIssued: Object.freeze(['site_tag', 'site_token'])
     }),
     step({
       key: 'enable_pages_beacon',
       label: 'Set the Web Analytics tag and token on the owned Pages project',
       method: 'PATCH',
       path: pageProject(accountId, projectName),
+      body: Object.freeze({
+        build_config: Object.freeze({
+          build_command: '',
+          destination_dir: 'public',
+          root_dir: '/',
+          web_analytics_tag: '{provider-issued-site-tag}',
+          web_analytics_token: '{provider-issued-site-token}'
+        })
+      }),
       deferred: true,
+      providerIssued: Object.freeze([
+        'build_config.web_analytics_tag', 'build_config.web_analytics_token'
+      ]),
       note: 'The tag and token are read from the provider response. They never appear in the ' +
         'review, the receipt or this file, and the adapter never claims the beacon is live.'
     }),
@@ -151,27 +172,98 @@ export function previewSteps({ accountId, projectName }) {
   ]);
 }
 
-export function publicationSteps({ kind, owner, repository, baseBranch, files, merge }) {
-  const steps = [step({
-    key: 'open_files_pull_request',
-    label: 'Open one reviewed pull request that only adds new files',
-    method: 'POST',
-    path: '/repos/' + owner + '/' + repository + '/pulls',
-    body: Object.freeze({
-      base: baseBranch,
-      files: Object.freeze(files.map(file => Object.freeze({
-        path: file.path, sha256: file.sha256, bytes: file.bytes
-      })))
+export function publicationSteps({
+  kind, owner, repository, baseBranch, files, merge, proposalDigest
+}) {
+  if (typeof proposalDigest !== 'string' || !/^[a-f0-9]{64}$/i.test(proposalDigest))
+    refuse('publication_digest_required');
+  const root = '/repos/' + owner + '/' + repository;
+  const branch = 'launch-and-own/site-files-' + proposalDigest.slice(0, 20);
+  const steps = [
+    step({
+      key: 'create_file_blobs',
+      label: 'Create one Git blob per reviewed file',
+      method: 'POST',
+      path: root + '/git/blobs',
+      body: Object.freeze({
+        encoding: 'base64',
+        files: Object.freeze(files.map(file => Object.freeze({
+          path: file.path, content_sha256: file.sha256, bytes: file.bytes
+        })))
+      }),
+      providerIssued: Object.freeze(['files[].sha']),
+      note: 'Content is committed byte-for-byte. The blob sha is provider-issued and verified by the publisher.'
     }),
-    note: kind === 'redirects'
-      ? 'A same-host public/_redirects file only. An existing file is refused, not replaced.'
-      : 'Only missing public/robots.txt and public/sitemap.xml. Existing pages are never edited.'
-  })];
+    step({
+      key: 'create_tree',
+      label: 'Create the tree that adds only the reviewed files',
+      method: 'POST',
+      path: root + '/git/trees',
+      body: Object.freeze({
+        base_tree: '{provider-issued-base-tree-sha}',
+        tree: Object.freeze(files.map(file => Object.freeze({
+          path: file.path, mode: '100644', type: 'blob', sha: '{provider-issued-blob-sha}'
+        })))
+      }),
+      deferred: true,
+      providerIssued: Object.freeze(['base_tree', 'tree[].sha'])
+    }),
+    step({
+      key: 'create_commit',
+      label: 'Create one commit whose only parent is the approved base commit',
+      method: 'POST',
+      path: root + '/git/commits',
+      body: Object.freeze({
+        message: 'Add approved site files: ' + files.map(file => file.path.slice(7)).join(', '),
+        tree: '{provider-issued-tree-sha}',
+        parents: Object.freeze(['{provider-issued-base-commit-sha}'])
+      }),
+      deferred: true,
+      providerIssued: Object.freeze(['tree', 'parents[0]', 'sha'])
+    }),
+    step({
+      key: 'create_branch',
+      label: 'Point the deterministic review branch at that exact commit',
+      method: 'POST',
+      path: root + '/git/refs',
+      body: Object.freeze({
+        ref: 'refs/heads/' + branch,
+        sha: '{provider-issued-commit-sha}'
+      }),
+      deferred: true,
+      providerIssued: Object.freeze(['sha'])
+    }),
+    step({
+      key: 'open_files_pull_request',
+      label: 'Open one reviewed pull request that only adds new files',
+      method: 'POST',
+      path: root + '/pulls',
+      body: Object.freeze({
+        title: 'Add approved site files',
+        head: branch,
+        base: baseBranch,
+        body: 'Adds only new files the site owner reviewed and approved in Launch & Own. ' +
+          'No existing file is changed.'
+      }),
+      deferred: true,
+      providerIssued: Object.freeze(['number', 'html_url', 'head.sha']),
+      note: kind === 'redirects'
+        ? 'A same-host public/_redirects file only. An existing file is refused, not replaced.'
+        : 'Only missing public/robots.txt and public/sitemap.xml. Existing pages are never edited.'
+    })
+  ];
   if (merge) steps.push(step({
     key: 'merge_files_pull_request',
     label: 'Merge the exact reviewed pull request',
     method: 'PUT',
-    path: '/repos/' + owner + '/' + repository + '/pulls/{number}/merge',
+    path: root + '/pulls/{provider-issued-number}/merge',
+    body: Object.freeze({
+      sha: '{provider-issued-head-sha}',
+      merge_method: 'squash',
+      commit_title: 'Publish approved website change (#{provider-issued-number})'
+    }),
+    deferred: true,
+    providerIssued: Object.freeze(['number', 'sha', 'merged', 'mergedCommitSha']),
     note: 'Only the head commit whose tree adds exactly the reviewed files is merged.'
   }));
   return Object.freeze(steps);

@@ -7,6 +7,10 @@
 import { buildDomainApprovalReview } from '../../pipeline/domain-approval-review.mjs';
 import { gitBlobSha, base64Decode } from '../../imported/bytes.mjs';
 import { createExistingRemovalProvider } from '../../onboarding/ws8-existing/provider.mjs';
+import { buildPublicationDecision } from '../../onboarding/ws8-existing/decisions.mjs';
+import { verifyExistingRemovalAuthorization } from '../../onboarding/ws8-existing/removal.mjs';
+
+const now = () => Math.floor(Date.now() / 1000);
 
 export const ACCOUNT = 'abcdef0123456789abcdef0123456789';
 export const ZONE = 'b'.repeat(32);
@@ -162,6 +166,7 @@ export function createFakeExtensionProvider({ domainStatus = 'active' } = {}) {
 export function createApprovalHarness({ review } = {}) {
   const executions = new Map();
   const progress = new Map();
+  const removals = new Map();
   let currentAuthorization = true;
   const raw = {
     id: APPROVAL_ID,
@@ -247,6 +252,10 @@ export function createApprovalHarness({ review } = {}) {
         fields: fields ?? {}
       });
     },
+    grantRemoval(envelope) {
+      removals.set(envelope.approvalId, { envelope, claimed: false });
+      return envelope.approvalId;
+    },
     reauthorize(authorizationId = RESUME_ID) {
       executions.set(authorizationId, { status: 'approved' });
       return authorizationId;
@@ -257,8 +266,125 @@ export function createApprovalHarness({ review } = {}) {
       async assertCurrentAuthorization() { return currentAuthorization; },
       async readVerifiedActivationProgress({ authorizationId }) {
         return progress.get(authorizationId) ?? null;
+      },
+      async consumeRemoval({ authorizationId, review: currentReview, receipt }) {
+        const entry = removals.get(authorizationId);
+        if (!entry)
+          throw Object.assign(new Error('removal_authorization_required'),
+            { code: 'removal_authorization_required' });
+        if (entry.claimed)
+          throw Object.assign(new Error('removal_already_consumed'),
+            { code: 'removal_already_consumed' });
+        const verified = verifyExistingRemovalAuthorization({
+          authorization: entry.envelope, review: currentReview, receipt
+        });
+        if (!verified.ok) throw Object.assign(new Error(verified.code), { code: verified.code });
+        entry.claimed = true;
+        return entry.envelope;
+      },
+      async assertCurrentRemoval({ authorizationId, review: currentReview, receipt }) {
+        const entry = removals.get(authorizationId);
+        if (!entry || !currentAuthorization) return false;
+        const verified = verifyExistingRemovalAuthorization({
+          authorization: entry.envelope, review: currentReview, receipt
+        });
+        return verified.ok;
       }
     }
+  };
+}
+
+/** Stored single-use publication decisions plus the live tenant/site fence. */
+export function createPublicationHarness({ review } = {}) {
+  const decisions = new Map();
+  let currentAuthorization = true;
+  const liveSite = {
+    jobId: review.site.jobId,
+    githubUserId: review.owner.githubUserId,
+    githubLogin: review.owner.githubLogin,
+    cloudflareAccountId: review.owner.cloudflareAccountId,
+    repositoryId: review.site.repositoryId,
+    repositoryName: review.site.repositoryName,
+    pagesProjectId: review.site.pagesProjectId,
+    pagesProjectName: review.site.pagesProjectName,
+    productionBranch: 'main',
+    expectedCommitSha: review.site.baseCommitSha,
+    status: 'live'
+  };
+
+  function grant({ decision, decisionId, receipt = null } = {}) {
+    const envelope = buildPublicationDecision({
+      review, decision, decisionId,
+      issuedAt: now(), expiresAt: now() + 600,
+      ...(decision === 'revert' ? { receipt } : {})
+    });
+    decisions.set(decisionId, { envelope, status: 'approved', decision });
+    return envelope;
+  }
+
+  const decisionStore = {
+    async readDecision({ decisionId, decision }) {
+      const entry = decisions.get(decisionId);
+      return entry && entry.decision === decision ? entry.envelope : null;
+    },
+    async claimDecision({ decisionId, decision, envelopeDigest }) {
+      const entry = decisions.get(decisionId);
+      if (!entry || entry.decision !== decision || entry.status !== 'approved' ||
+          entry.envelope.approvalDigest !== envelopeDigest) return false;
+      entry.status = 'applying';
+      return true;
+    },
+    async resumeDecision({ decisionId, decision, evidence }) {
+      const entry = decisions.get(decisionId);
+      if (!entry || entry.decision !== decision || entry.status !== 'applying' ||
+          evidence?.status !== 'absent') return false;
+      entry.status = 'approved';
+      return true;
+    },
+    async finishDecision({ decisionId, decision, status, receipt }) {
+      const entry = decisions.get(decisionId);
+      if (!entry || entry.decision !== decision) return false;
+      entry.status = status;
+      entry.receipt = receipt ?? null;
+      return true;
+    }
+  };
+
+  return {
+    decisions,
+    liveSite,
+    setAuthorization(value) { currentAuthorization = value; },
+    grant,
+    authorizations: {
+      decisionStore,
+      siteStore: { async readLiveSite() { return liveSite; } },
+      async assertCurrentAuthorization() { return currentAuthorization; }
+    }
+  };
+}
+
+/** Trusted Pages deployment record for the exact reviewed publication. */
+export function createDeploymentRecord({
+  review, publication, origin, files = null, commitSha
+} = {}) {
+  return {
+    readBy: 'cloudflare-pages-deployment-read',
+    verifiedAt: now(),
+    status: 'success',
+    pagesProjectId: review.site.pagesProjectId,
+    pagesProjectName: review.site.pagesProjectName,
+    deploymentId: 'deployment-1',
+    origin,
+    commitSha: commitSha ?? publication.headSha,
+    ...(files ? { filesReadBy: 'github-deployed-source-read', files } : {})
+  };
+}
+
+/** Map the authorized Pages origin onto a loopback server for the test only. */
+export function loopbackFetch(serverOrigin) {
+  return async (url, options) => {
+    const target = new URL(url);
+    return fetch(serverOrigin + target.pathname + target.search, options);
   };
 }
 
@@ -282,17 +408,31 @@ export function createCloudflareHarness({ domainPresent = true, rulePresent = tr
   const state = {
     domain: domainPresent ? { name: HOSTNAME, status: 'active' } : null,
     rule: rulePresent ? {
-      id: RULE_ID, enabled: true, zone: { tag: ZONE },
+      id: RULE_ID, enabled: true, zone: { tag: ZONE }, source: 'api',
+      name: 'Launch & Own contact forwarding for ' + HOSTNAME,
+      priority: 0,
       matchers: [{ type: 'literal', field: 'to', value: ALIAS }],
       actions: [{ type: 'forward', value: [MAILBOX] }]
     } : null,
-    rum: rumPresent ? { host: PROJECT + '.pages.dev', site_tag: ANALYTICS_TAG } : null
+    rum: rumPresent ? { host: PROJECT + '.pages.dev', site_tag: ANALYTICS_TAG } : null,
+    analyticsTag: null
+  };
+  const project = () => {
+    const value = managedProject();
+    value.build_config.web_analytics_tag = state.analyticsTag;
+    return value;
   };
   const json = result => ({ success: true, result });
+  const ruleGet = rule => {
+    if (!rule) return null;
+    const { zone, ...documented } = rule;
+    void zone;
+    return documented;
+  };
   const request = async ({ method, path }) => {
     calls.push({ method, path });
     const pagesRoot = '/accounts/' + ACCOUNT + '/pages/projects/' + PROJECT;
-    if (method === 'GET' && path === pagesRoot) return json(managedProject());
+    if (method === 'GET' && path === pagesRoot) return json(project());
     if (method === 'GET' && path === pagesRoot + '/domains/' + HOSTNAME)
       return state.domain ? json(state.domain) : null;
     if (method === 'DELETE' && path === pagesRoot + '/domains/' + HOSTNAME) {
@@ -302,8 +442,8 @@ export function createCloudflareHarness({ domainPresent = true, rulePresent = tr
     if (method === 'GET' && path === '/accounts/' + ACCOUNT + '/email/routing/rules?page=1&per_page=50')
       return { ...json(state.rule ? [state.rule] : []),
         result_info: { page: 1, total_pages: 1, total_count: state.rule ? 1 : 0 } };
-    if (method === 'GET' && path === '/accounts/' + ACCOUNT + '/email/routing/rules/' + RULE_ID)
-      return state.rule ? json(state.rule) : null;
+    if (method === 'GET' && path === '/zones/' + ZONE + '/email/routing/rules/' + RULE_ID)
+      return state.rule ? json(ruleGet(state.rule)) : null;
     if (method === 'DELETE' && path === '/zones/' + ZONE + '/email/routing/rules/' + RULE_ID) {
       if (!state.rule) throw new Error('rule already absent');
       state.rule = null;
@@ -339,13 +479,15 @@ export function createGitHubHarness({ files = [{ path: 'public/index.html', cont
     head: '4'.repeat(40),
     pulls: [],
     changed: [],
-    merged: false
+    merged: false,
+    branch: null
   };
   const root = '/repos/' + LOGIN + '/' + REPOSITORY;
   const json = (value, status = 200) => Response.json(value, { status });
   const fetchFn = async (url, options = {}) => {
     const method = options.method || 'GET';
-    const path = decodeURIComponent(new URL(url).pathname);
+    const parsed = new URL(url);
+    const path = decodeURIComponent(parsed.pathname);
     const body = options.body ? JSON.parse(options.body) : null;
     if (path === root) return json({
       id: REPOSITORY_ID, name: REPOSITORY, private: true, default_branch: 'main',
@@ -373,8 +515,15 @@ export function createGitHubHarness({ files = [{ path: 'public/index.html', cont
     }
     if (path === root + '/git/commits' && method === 'POST')
       return json({ sha: state.head }, 201);
-    if (path === root + '/git/refs' && method === 'POST')
+    if (path === root + '/git/refs' && method === 'POST') {
+      state.branch = body.ref.replace(/^refs\/heads\//, '');
       return json({ ref: body.ref, object: { sha: state.head } }, 201);
+    }
+    if (path.startsWith(root + '/git/ref/heads/') && method === 'GET') {
+      const branch = path.slice((root + '/git/ref/heads/').length);
+      if (state.branch !== branch) return json({ message: 'Not Found' }, 404);
+      return json({ ref: 'refs/heads/' + branch, object: { sha: state.head } });
+    }
     if (path === root + '/commits/' + state.head) return json({
       sha: state.head,
       parents: [{ sha: state.base }],
@@ -382,16 +531,37 @@ export function createGitHubHarness({ files = [{ path: 'public/index.html', cont
         filename: file.path, status: 'added', sha: file.sha
       }))
     });
+    if (path === root + '/pulls' && method === 'GET') {
+      const listed = state.pulls.map(pull => ({
+        ...pull,
+        merged: state.merged,
+        merged_at: state.merged ? '2026-12-09T00:00:00Z' : null
+      }));
+      return json(listed);
+    }
     if (path === root + '/pulls' && method === 'POST') {
       const pull = {
         number: 7,
         state: 'open',
         html_url: 'https://github.com/' + LOGIN + '/' + REPOSITORY + '/pull/7',
-        head: { ref: body.head, sha: state.head },
-        base: { ref: 'main', sha: state.base }
+        head: { ref: body.head, sha: state.head, repo: { id: REPOSITORY_ID } },
+        base: { ref: 'main', sha: state.base },
+        merged: false,
+        merged_at: null,
+        merge_commit_sha: null
       };
       state.pulls.push(pull);
       return json(pull, 201);
+    }
+    if (path === root + '/pulls/7' && method === 'GET') {
+      const pull = state.pulls[0];
+      if (!pull) return json({ message: 'Not Found' }, 404);
+      return json({
+        ...pull,
+        merged: state.merged,
+        merged_at: state.merged ? '2026-12-09T00:00:00Z' : null,
+        merge_commit_sha: state.merged ? '7'.repeat(40) : null
+      });
     }
     if (path === root + '/pulls/7/merge' && method === 'PUT') {
       state.merged = true;
@@ -399,7 +569,8 @@ export function createGitHubHarness({ files = [{ path: 'public/index.html', cont
     }
     throw new Error('unmocked GitHub request: ' + method + ' ' + path);
   };
-  // The shipped publisher does not return the head commit; the wiring adds it.
+  // The shipped publisher does not return the head commit; the adapter reads
+  // the exact PR/commit back from GitHub instead of trusting this value.
   const publisher = async (input, options) => {
     const { publishSiteFiles } = await import('../../pipeline/publish-site-files.mjs');
     const out = await publishSiteFiles(input, { ...options, fetchFn });
@@ -409,7 +580,7 @@ export function createGitHubHarness({ files = [{ path: 'public/index.html', cont
 }
 
 /** A real loopback HTTP server that serves reviewed files and redirects. */
-export async function startPublicationServer({ files, redirects = [] }) {
+export async function startPublicationServer({ files = [], redirects = [] }) {
   const { createServer } = await import('node:http');
   const byPath = new Map(files.map(file => [
     '/' + file.path.replace(/^public\//, ''), file.content

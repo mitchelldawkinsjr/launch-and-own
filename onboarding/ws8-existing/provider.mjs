@@ -35,8 +35,16 @@ function exactPage(data) {
   return list;
 }
 
-function exactRule(rule, { zoneId, alias, destination }) {
-  return Boolean(rule) && rule.enabled === true && rule.zone?.tag === zoneId &&
+/**
+ * Validate the documented Email Routing rule shape. The account/zone list
+ * response carries `zone.tag`; the zone-scoped single-rule GET does not, so the
+ * zone is only required when the caller read the account list.
+ */
+function exactRule(rule, { zoneId, alias, destination, ruleId = null, requireZone = false }) {
+  return Boolean(rule) && rule.enabled === true &&
+    (ruleId === null || rule.id === ruleId) &&
+    (requireZone ? rule.zone?.tag === zoneId : true) &&
+    (rule.source === undefined || rule.source === 'api') &&
     Array.isArray(rule.matchers) && rule.matchers.length === 1 &&
     rule.matchers[0]?.type === 'literal' && rule.matchers[0]?.field === 'to' &&
     lower(rule.matchers[0]?.value) === lower(alias) &&
@@ -122,22 +130,38 @@ export function createExistingRemovalProvider({ accountId, request } = {}) {
     if (typeof alias !== 'string' || typeof destination !== 'string')
       refuse('email_rule_identity_required');
     const data = await call('GET', root + '/email/routing/rules?page=1&per_page=50');
-    const rules = exactPage(data).filter(rule =>
+    const matches = exactPage(data).filter(rule =>
       Array.isArray(rule?.matchers) &&
       rule.matchers.some(matcher => matcher?.type === 'literal' && matcher.field === 'to' &&
         lower(matcher.value) === lower(alias)));
-    if (rules.length > 1) refuse('email_rule_identity_changed');
-    return rules[0] ?? null;
+    // The account list can contain unrelated zones. An exact alias in another
+    // zone is a conflict, never an authorized match for this zone.
+    if (matches.length > 1 || matches.some(rule => rule?.zone?.tag !== ownedZone))
+      refuse('email_rule_identity_changed');
+    return matches[0] ?? null;
   }
 
   async function observeEmailRule({ zoneId: zone, ruleId: id, alias, destination } = {}) {
     const ownedZone = zoneId(zone);
-    const rule = id
-      ? (await call('GET', root + '/email/routing/rules/' + ruleId(id), { allow404: true }))?.result ?? null
-      : await listEmailRules({ zoneId: ownedZone, alias, destination });
-    if (!rule) return null;
-    if (!exactRule(rule, { zoneId: ownedZone, alias, destination }))
-      refuse('email_rule_identity_changed');
+    let rule;
+    if (id) {
+      // Cloudflare documents the single-rule GET at the zone path. The
+      // zone-scoped response has no `zone` object, so validate the documented
+      // shape and the exact stored id instead.
+      const data = await call('GET', '/zones/' + ownedZone + '/email/routing/rules/' + ruleId(id),
+        { allow404: true });
+      rule = data?.result ?? null;
+      if (!rule) return null;
+      if (!exactRule(rule, {
+        zoneId: ownedZone, ruleId: ruleId(id), alias, destination, requireZone: false
+      })) refuse('email_rule_identity_changed');
+    } else {
+      rule = await listEmailRules({ zoneId: ownedZone, alias, destination });
+      if (!rule) return null;
+      if (!exactRule(rule, {
+        zoneId: ownedZone, alias, destination, requireZone: true
+      })) refuse('email_rule_identity_changed');
+    }
     return Object.freeze({
       found: true,
       ruleId: rule.id ?? id ?? null,

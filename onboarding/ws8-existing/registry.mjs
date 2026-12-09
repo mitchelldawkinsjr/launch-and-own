@@ -4,6 +4,11 @@
 // (#165) or a failing email adapter must not stop the domain adapter from
 // shipping, and only one service may be mid-migration at a time so a shared
 // owner session never carries two half-applied resources.
+//
+// Promotion is not a free-text state write. `live` can only be reached through
+// `promote`, which reads the trusted applied activation record, binds the
+// evidence to that exact receipt and the exact review, and then re-runs the
+// consented live-evidence gate. `record` cannot jump to `live` or `verified`.
 import { ExistingAdapterError } from './errors.mjs';
 import { WS8_SERVICE_IDS, findExistingService } from './catalog.mjs';
 import { verifyExistingLiveEvidence } from './evidence.mjs';
@@ -31,6 +36,10 @@ const NEXT = Object.freeze({
   withdrawn: 'new-review-required'
 });
 
+// States only a verified promotion may set. `record` is for lifecycle
+// bookkeeping (started, applied, failed, withdrawn), never for a claim.
+const PROMOTION_ONLY = new Set(['verified', 'live']);
+
 function normalizeStates(initial) {
   const states = new Map();
   for (const service of WS8_SERVICE_IDS) states.set(service, 'not_started');
@@ -44,7 +53,14 @@ function normalizeStates(initial) {
   return states;
 }
 
-export function createMigrationRegistry({ states: initial } = {}) {
+/**
+ * @param {object} [options]
+ * @param {object} [options.states] initial lifecycle states (tests/fixtures only)
+ * @param {(input: {service: string, review: object}) => Promise<object|null>} [options.readActivation]
+ *   trusted store reader for the exact applied activation record. Promotion is
+ *   refused without it, so a caller-supplied object is never authority.
+ */
+export function createMigrationRegistry({ states: initial, readActivation } = {}) {
   const states = normalizeStates(initial);
   const details = new Map();
   const history = [];
@@ -80,6 +96,7 @@ export function createMigrationRegistry({ states: initial } = {}) {
   function record({ service, state, detail = null } = {}) {
     if (!findExistingService(service)) refuse('unknown_existing_service');
     if (!MIGRATION_STATES.includes(state)) refuse('invalid_migration_state');
+    if (PROMOTION_ONLY.has(state)) refuse('promotion_required');
     states.set(service, state);
     details.set(service, detail ?? details.get(service) ?? null);
     history.push({ service, state, at: nowSeconds() });
@@ -87,16 +104,35 @@ export function createMigrationRegistry({ states: initial } = {}) {
   }
 
   /**
-   * Promote one service only. The verdict is the only promotion authority: a
-   * local proof, a merged pull request or an injected fake never qualifies.
+   * Promote one service only from its trusted applied activation and its own
+   * consented live evidence. A local proof, a merged pull request, an injected
+   * fake or a caller-supplied "applied" object never qualifies.
    */
-  function promote({ service, review, evidence, publication = null, activation = null } = {}) {
+  async function promote({ service, review, evidence, publication = null } = {}) {
     if (!findExistingService(service)) refuse('unknown_existing_service');
     const current = states.get(service);
     if (current === 'live') return Object.freeze({ promoted: false, reason: 'already_live', ...status(service) });
     if (current !== 'applied' && current !== 'verified') refuse('migration_not_applied');
+    if (typeof readActivation !== 'function') refuse('activation_store_required');
+    if (!review || review.service !== service || typeof review.reviewDigest !== 'string')
+      refuse('review_required');
 
-    const verdict = verifyExistingLiveEvidence({ service, review, evidence, publication });
+    let activation;
+    try {
+      activation = await readActivation({ service, review });
+    } catch {
+      activation = null;
+    }
+    if (!activation || typeof activation !== 'object' || Array.isArray(activation) ||
+        activation.status !== 'applied' || activation.service !== service ||
+        activation.jobId !== review.site.jobId ||
+        activation.reviewDigest !== review.reviewDigest ||
+        !activation.receipt || typeof activation.receipt !== 'object')
+      refuse('applied_activation_required');
+
+    const verdict = verifyExistingLiveEvidence({
+      service, review, evidence, publication, activation
+    });
     if (!verdict.ok) {
       states.set(service, 'applied');
       details.set(service, { problems: verdict.problems, checkedAt: nowSeconds() });
@@ -109,6 +145,7 @@ export function createMigrationRegistry({ states: initial } = {}) {
     states.set(service, 'live');
     details.set(service, {
       reviewDigest: review.reviewDigest,
+      receiptDigest: verdict.receiptDigest,
       claims: verdict.grantedClaims,
       promotedAt: nowSeconds(),
       releaseMatrixGoverns: true
