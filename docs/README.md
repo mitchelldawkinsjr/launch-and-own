@@ -37,6 +37,18 @@ The M2 streams of the [universal service provisioning engine](https://github.com
 
 `npm test` covers all three suites, and the stream READMEs document their `demo-run.mjs` walkthroughs (not part of CI). The WS7 `live-siteverify.mjs` check is opt-in because it calls the real Siteverify endpoint. Owner-only or local evidence never promotes a service: availability follows [`distribution/release-matrix.json`](../distribution/release-matrix.json), and each adapter needs exact mutation review, repeat/resume/revoke coverage and consented live evidence.
 
+## M3 — extensible catalogue and first new service — `onboarding/` and `assistant/`
+
+The three M3 streams of the [universal service provisioning engine](https://github.com/mitchelldawkinsjr/launch-and-own/issues/237) add a trusted, versioned catalogue that a new service reuses instead of a second onboarding pipeline. WS10 and WS12 are route-less offline modules. WS11 is a Worker, Wrangler template and D1 migration that the customer deploys into their own Cloudflare account; its reviewed WS2/WS3 catalogue revision is not installed until the owner records a scope decision and the M0 contract owners land the exact patch.
+
+| Stream | Module README | Implements | Verification |
+| --- | --- | --- | --- |
+| WS10 — catalogue and extension SDK | [ws10-catalog/README.md](../onboarding/ws10-catalog/README.md) | Versioned trusted registry built only from reviewed code, compatible-site detection, dependency/permission/cost display and the adapter SDK over the shared WS5 lifecycle; uploaded, cloned and executable manifests are refused | `node --test tests/ws10-catalog/*.test.mjs` |
+| WS11 — first new adapter (customer AI chatbot) | [chatbot/README.md](../assistant/chatbot/README.md) | Dated provider availability/limits/embed-security evidence, three owner-selectable scopes with a digest-bound decision and no default, and a grounded public Worker with Turnstile, rate/daily/monthly/Neuron limits, same-site citations and short-lived transcripts, bound to WS10 and the shared lifecycle; no private-assistant or site-edit access and no live claim | `node --test tests/ws11-first/*.test.mjs` |
+| WS12 — operational UX | [ws12-operational/README.md](../onboarding/ws12-operational/README.md) | One tenant-fenced installed-service inventory that keeps provisioned, connected and live verified as three separate facts, verified open/manage links, published limits, and staged update/revoke/uninstall decisions over the shared lifecycle | `node --test tests/ws12-operational/*.test.mjs` |
+
+`npm test` covers all three suites and [`tests/m3-wiring-check.mjs`](../tests/m3-wiring-check.mjs) guards the wiring. The stream READMEs document their `demo-run.mjs` / `demo.mjs` / `preview-lifecycle.mjs` walkthroughs (not part of CI). M3 adds no hosted onboarding route, Wrangler key, D1 migration or release-matrix surface: availability is unchanged, and WS11's `/chat`, `/widget.js`, `/chatbot/healthz` and `/chatbot/provenance` routes live in the customer-owned Worker, not `onboard`. Mocked coverage is not live-service acceptance.
+
 ## Product and architecture
 
 - [architecture.html](architecture.html) — interactive customer-journey diagram

@@ -2,6 +2,8 @@
 
 **Planned, not released.** This code runs entirely in the customer's own GitHub and Cloudflare accounts. Launch & Own holds no credentials for it and plays no part at runtime. The design is in [`docs/design/personal-assistant/`](../docs/design/personal-assistant/README.md), and the build is tracked in #195. `distribution/release-matrix.json` decides availability.
 
+The [customer AI chatbot](chatbot/README.md) is a **separate, public** service built through the shared WS10 catalogue and the shared WS4/WS5 lifecycle, not part of this private assistant: it answers visitors from indexed public pages with its own customer-owned Worker, Turnstile and D1, and cannot read or edit the site. `npm test` runs its WS11 suite (`tests/ws11-first/*.test.mjs`).
+
 ## Setup paths
 
 1. **Hosted bootstrap (owner / invite beta, no wrangler)** — when Domain enables `OPTION_ASSISTANT_BOOTSTRAP_ENABLED` on onboard: open **Your website toolkit** → **Set up private assistant** for a live site. Consent → Cloudflare `purpose=assistant` grant → create repo/D1/Worker → paste Access → paste GitHub App → open your assistant URL. See ADR-001 amendment. Flag stays off until Domain confirms scopes.

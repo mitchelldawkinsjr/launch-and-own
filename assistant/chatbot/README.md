@@ -21,9 +21,11 @@ route or credential, so the distinction is enforced rather than documented.
 
 - **Proposed, not installed.** The WS11 catalogue revision is carried as reviewed
   data in `catalogue-revision.mjs` (operations, name templates, service, site
-  rules, scope purposes, cost and privacy policy). The shared catalogue files
-  belong to the wiring stream; `installationStatus()` lists the exact insertions
-  and `assertInstalled()` refuses until they land.
+  rules, scope purposes, cost and privacy policy). `installationStatus()` lists
+  the exact insertions and `assertInstalled()` refuses until they land. Six of
+  the seven targets are the M0 contract modules in `src/`, which the M3 wiring
+  stream does not own, so the reviewed patch lands as a separate change after
+  the owner records a scope decision.
 - **Not live verified.** No AI Search instance, Worker, database or Turnstile
   widget has been created in a Cloudflare account and no page has been crawled.
   The demo, tests and lifecycle rehearsal are offline.
@@ -224,7 +226,7 @@ becomes a silent default.
 node assistant/chatbot/demo.mjs            # end-to-end demonstration over HTTP
 node assistant/chatbot/demo.mjs --evidence # plus the provider dossier
 node assistant/chatbot/select-scope.mjs --list # the owner's choice, then --option ...
-node --test assistant/ws11-first.test.mjs  # the WS11 suite
+node --test tests/ws11-first/*.test.mjs   # the WS11 suite (also part of npm test)
 ```
 
 The demo starts a real loopback HTTP server in front of the Worker, a real
@@ -241,6 +243,20 @@ reachability probe against the configured Worker.
 imports production code and never patches the working tree; it copies the tree,
 applies the exact `WIRING_PATCH` insertions generated from the reviewed data, and
 runs the unchanged shared modules there.
+
+## Wiring
+
+- `tests/ws11-first/*.test.mjs` runs in `npm test`; the same run covers the WS10
+  catalogue and WS12 inventory suites this adapter reuses.
+- [`catalogue-revision.mjs`](catalogue-revision.mjs) owns `WIRING_PATCH`, the
+  exact insertions into `src/ws2-provisioning/`, `src/ws3-security/` and the
+  WS10 `SERVICE_SITE_RULES` table. It is reviewed data, not an upload path.
+- [`wrangler.example.jsonc`](wrangler.example.jsonc),
+  [`migrations/0001_init.sql`](migrations/0001_init.sql) and
+  [`worker.mjs`](worker.mjs) are the customer-owned deployment. They never load
+  in the hosted onboarding Worker, which adds no chatbot route, `wrangler.jsonc`
+  key or migration.
+- No release-matrix surface is added here; availability stays `not_available`.
 
 ## Not claimed
 

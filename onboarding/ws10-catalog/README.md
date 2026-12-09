@@ -223,7 +223,7 @@ ignores unrelated database columns. It derives:
 ## Verification
 
 ```sh
-node --test onboarding/ws10-catalog.test.mjs
+node --test "tests/ws10-catalog/*.test.mjs"
 node tests/ws10-catalog/demo-run.mjs
 ```
 
@@ -236,9 +236,10 @@ one-click idempotency, the post-live refusal, and the staged uninstall. The
 demonstration prints the registry, the detected site, the board, the cards and
 the full lifecycle run.
 
-`npm test` and the hosted Worker binding are the wiring stream's responsibility:
-this directory adds no route, Wrangler key or D1 migration, and
-`onboarding/worker.mjs` does not import it.
+`npm test` runs this suite directly from `tests/ws10-catalog/*.test.mjs`. Binding
+the registry to the hosted Worker stays a separate release decision: this
+directory adds no route, Wrangler key or D1 migration, and `onboarding/worker.mjs`
+does not import it.
 
 ## Truthfulness
 

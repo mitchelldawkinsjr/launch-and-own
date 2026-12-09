@@ -32,6 +32,17 @@ Neither directory adds a route, `wrangler.jsonc` key or D1 migration. M2 reuses 
 
 `npm test` runs `tests/ws7-forms/*.test.mjs` and `tests/ws8-existing/*.test.mjs`. The WS9 assistant integration lives in [`assistant/provisioning/`](../assistant/provisioning/CONTRACT.md) and runs as a customer-owned CLI, not inside this Worker. Availability is unchanged; a green mocked suite is not live-service acceptance.
 
+## Extensible catalogue and first new service (M3)
+
+The [M3 streams](https://github.com/mitchelldawkinsjr/launch-and-own/issues/237) add the catalogue a new service reuses instead of a second onboarding pipeline. Neither directory below adds a route, `wrangler.jsonc` key or D1 migration, so the deployed Worker is unchanged:
+
+- [ws10-catalog/](ws10-catalog/README.md) — the versioned trusted service registry, compatible-site detection, dependency/permission/cost display and the extension SDK over the shared WS5 lifecycle. Only reviewed code can register a service; uploaded or executable manifests are refused.
+- [ws12-operational/](ws12-operational/README.md) — the installed-service inventory and status/evidence model that keeps provisioned, connected and live verified separate, the verified open/manage links, published limits and the staged update/revoke/uninstall decisions.
+
+The first new service is the [customer AI chatbot](../assistant/chatbot/README.md). It is **not** hosted here: its Worker, Wrangler template and D1 migration are deployed into the customer's own Cloudflare account. Owner scope selection is still pending, so its reviewed WS2/WS3 catalogue revision stays uninstalled; the exact insertions are in its `WIRING_PATCH` and land as a separate reviewed change owned by the M0 contract modules.
+
+`npm test` runs `tests/ws10-catalog/*.test.mjs`, `tests/ws11-first/*.test.mjs` and `tests/ws12-operational/*.test.mjs`. Availability is unchanged; a green mocked suite is not live-service acceptance.
+
 ## Operator setup
 
 1. The dedicated **Launch & Own beta D1** (`launch-and-own-onboarding-beta`) is provisioned and has **migrations 0001–0004 applied** and recorded in the ordered ledger. Its nonsecret UUID is set in `wrangler.jsonc`. Do not reapply migrations from old setup notes; verify the actual ledger and required schema. Never reuse a customer's contact-form database or the older prototype D1.
