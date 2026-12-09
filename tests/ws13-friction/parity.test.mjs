@@ -244,7 +244,11 @@ test('assertParity refuses a failure but allows an unmeasured target', () => {
     error => error instanceof FrictionError && error.code === 'friction_parity_pending');
 });
 
-test('the ZIP trace must still match both WS1 recorded journeys', () => {
+// The real ZIP trace is re-run and compared in journeys.test.mjs
+// (`measureZipLaunchBaseline`). This test keeps the derived baseline pinned
+// to the WS1 inventory's recorded counts and proves drift is refused in
+// either journey; it does not re-run the trace itself.
+test('the derived baseline stays pinned to the WS1 recorded counts and drift is refused', () => {
   const recorded = { connected: baseline.counts, firstTime: baseline.firstTime.counts };
   assert.equal(assertBaselineConsistency({
     recorded,

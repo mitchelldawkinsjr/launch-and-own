@@ -120,7 +120,11 @@ node onboarding/ws13-friction/cli.mjs --trace owner-trace.json
 | `controls.test.mjs` | rendered-control reading: textareas, selects, inputs and every acknowledgement box; undeclared controls are refused; known facts are re-entry, secrets are secret and copied ids are identifiers |
 
 `run.mjs` prints the whole report and exits non-zero on a measured parity failure.
-`--strict` also exits non-zero when a supported service is blocked.
+`--strict` also exits non-zero when a supported service is blocked. Until the
+findings below are fixed, that means exit 1 today: forms, custom domain and
+email forwarding fail the effort criterion, and `--strict` adds the blocked
+update-previews service. The exit code returns to zero only when a fixed
+activation path re-measures at or under the already-connected baseline.
 
 The wiring stream adds `tests/ws13-friction/*.test.mjs` to the repository test
 set; WS13 does not edit `package.json`. Until that wiring lands, the repository
