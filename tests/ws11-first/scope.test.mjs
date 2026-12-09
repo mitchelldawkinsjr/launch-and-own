@@ -11,7 +11,7 @@ import {
   getScopeOption,
   recommendedScopeOption
 } from '../../assistant/chatbot/scope.mjs';
-import { ownerDecision } from './support.mjs';
+import { TODAY, ownerDecision } from './support.mjs';
 
 test('three scopes are offered, exactly one is recommended, and none is a default', () => {
   assert.deepEqual([...SCOPE_OPTION_IDS], ['search_widget', 'grounded_chat_worker', 'managed_chat_endpoint']);
@@ -29,6 +29,7 @@ test('each scope states its front door, abuse controls and what it does not clai
     assert.ok(option.embed.abuseControls.length > 0);
     assert.ok(option.notClaimed.length > 0);
     assert.ok(option.limits.maxQuestionsPerMonth > 0);
+    assert.ok(option.resources.includes('settings'), 'every option records its effective settings');
   }
   const worker = SCOPE_OPTIONS.grounded_chat_worker;
   assert.equal(worker.embed.turnstile, true);
@@ -42,13 +43,15 @@ test('each scope states its front door, abuse controls and what it does not clai
     assert.ok(SCOPE_OPTIONS[id].notClaimed.some(text => /unauthenticated|access control/i.test(text)));
   }
   assert.ok(SCOPE_OPTIONS.managed_chat_endpoint.acknowledgements.includes('public-endpoint-unauthenticated'));
+  assert.ok(SCOPE_OPTIONS.managed_chat_endpoint.notClaimed.some(text => /Cloudflare processes each question/i.test(text)));
 });
 
-test('an owner decision needs an option, an owner, a date and every acknowledgement', () => {
+test('an owner decision needs an option, an owner, a date, a monthly cap and every acknowledgement', () => {
   const base = {
     option: 'grounded_chat_worker',
     selectedBy: 'owner@willow.example',
-    selectedAt: '2026-12-09',
+    selectedAt: TODAY,
+    monthlyQuestions: 1000,
     acknowledgements: getScopeOption('grounded_chat_worker').acknowledgements
   };
   assert.throws(() => createOwnerScopeDecision({ ...base, option: undefined }),
@@ -63,21 +66,28 @@ test('an owner decision needs an option, an owner, a date and every acknowledgem
     error => error.code === 'scope_decision_acknowledgement_unknown');
   assert.throws(() => createOwnerScopeDecision({ ...base, monthlyCeilingUsd: -1 }),
     error => error.code === 'scope_decision_ceiling_invalid');
+  assert.throws(() => createOwnerScopeDecision({ ...base, monthlyQuestions: undefined }),
+    error => error.code === 'scope_decision_monthly_questions_invalid');
+  assert.throws(() => createOwnerScopeDecision({ ...base, monthlyQuestions: 5001 }),
+    error => error.code === 'scope_decision_monthly_questions_invalid');
+  assert.throws(() => createOwnerScopeDecision({ ...base, monthlyQuestions: 0 }),
+    error => error.code === 'scope_decision_monthly_questions_invalid');
 
   const decision = createOwnerScopeDecision(base);
   assert.match(decision.digest, /^[a-f0-9]{64}$/);
   assert.equal(decision.option, 'grounded_chat_worker');
+  assert.equal(decision.monthlyQuestions, 1000);
   assert.equal(decision.kind, 'launch-and-own-chatbot-scope-decision');
 });
 
 test('a decision is bound to its option, its digest and a freshness window', () => {
   const decision = ownerDecision();
-  assert.equal(assertOwnerScopeDecision(decision, { option: 'grounded_chat_worker' }), decision);
-  assert.throws(() => assertOwnerScopeDecision(decision, { option: 'search_widget' }),
+  assert.equal(assertOwnerScopeDecision(decision, { option: 'grounded_chat_worker', today: TODAY }), decision);
+  assert.throws(() => assertOwnerScopeDecision(decision, { option: 'search_widget', today: TODAY }),
     error => error.code === 'scope_decision_option_mismatch');
-  assert.throws(() => assertOwnerScopeDecision({ ...decision, option: 'search_widget' }),
+  assert.throws(() => assertOwnerScopeDecision({ ...decision, option: 'search_widget' }, { today: TODAY }),
     error => error.code === 'scope_decision_tampered');
-  assert.throws(() => assertOwnerScopeDecision({ ...decision, scopeDigest: 'f'.repeat(64) }),
+  assert.throws(() => assertOwnerScopeDecision({ ...decision, scopeDigest: 'f'.repeat(64) }, { today: TODAY }),
     error => error.code === 'scope_decision_tampered');
   assert.throws(() => assertOwnerScopeDecision(decision, { today: '2028-12-09' }),
     error => error.code === 'scope_decision_stale');

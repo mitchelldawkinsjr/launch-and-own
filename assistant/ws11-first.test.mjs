@@ -4,5 +4,8 @@
 import '../tests/ws11-first/provider-evidence.test.mjs';
 import '../tests/ws11-first/scope.test.mjs';
 import '../tests/ws11-first/catalogue-revision.test.mjs';
+import '../tests/ws11-first/plan.test.mjs';
 import '../tests/ws11-first/worker.test.mjs';
+import '../tests/ws11-first/widget.test.mjs';
 import '../tests/ws11-first/adapter.test.mjs';
+import '../tests/ws11-first/lifecycle.test.mjs';

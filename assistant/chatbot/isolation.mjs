@@ -8,8 +8,11 @@
 // suite and by `demo.mjs`.
 
 import { readFileSync } from 'node:fs';
+import { CHATBOT_ROUTES } from './limits.mjs';
 
-export const CHATBOT_RUNTIME_FILES = Object.freeze(['worker.mjs', 'store.mjs', 'prompt.mjs', 'usage.mjs', 'widget.mjs']);
+export const CHATBOT_RUNTIME_FILES = Object.freeze([
+  'worker.mjs', 'store.mjs', 'prompt.mjs', 'usage.mjs', 'widget.mjs', 'limits.mjs'
+]);
 
 // Anything that belongs to the private assistant or the publishing stack.
 const FORBIDDEN_IMPORTS = Object.freeze([
@@ -24,7 +27,7 @@ const FORBIDDEN_IMPORTS = Object.freeze([
   '../../onboarding/'
 ]);
 
-// Routes that would expose owner state. `/provenance` is ours and public.
+// Routes that would expose owner state. `/chatbot/provenance` is ours and public.
 const FORBIDDEN_ROUTES = Object.freeze([
   '/status',
   '/self-check',
@@ -85,6 +88,7 @@ export function inspectChatbotRuntime({ read = source } = {}) {
   }
 
   const worker = files['worker.mjs'];
+  const limits = files['limits.mjs'] ?? '';
   for (const route of FORBIDDEN_ROUTES) {
     if (worker.includes("'" + route + "'") || worker.includes('"' + route + '"')) {
       problems.push({ code: 'forbidden_route', route });
@@ -93,8 +97,17 @@ export function inspectChatbotRuntime({ read = source } = {}) {
   for (const identifier of FORBIDDEN_IDENTIFIERS) {
     if (worker.includes(identifier)) problems.push({ code: 'forbidden_identifier', identifier });
   }
-  for (const required of ["'/chat'", "'/provenance'", "'/healthz'"]) {
-    if (!worker.includes(required)) problems.push({ code: 'required_route_missing', route: required });
+  // The route literals live in limits.mjs (shared with the plan builder), so
+  // check both the runtime constants and that the Worker dispatches on them.
+  for (const route of CHATBOT_ROUTES) {
+    if (!limits.includes("'" + route + "'")) {
+      problems.push({ code: 'required_route_missing', route });
+    }
+  }
+  for (const name of ['chat', 'widget', 'health', 'provenance']) {
+    if (!worker.includes('CHATBOT_ROUTE_PATHS.' + name) && !worker.includes('WIDGET_PATH')) {
+      problems.push({ code: 'required_route_missing', route: name });
+    }
   }
   if (!worker.includes(TURNSTILE_ENDPOINT)) {
     problems.push({ code: 'turnstile_missing' });

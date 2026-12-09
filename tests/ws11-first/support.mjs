@@ -15,6 +15,8 @@ import { createOwnerScopeDecision, getScopeOption } from '../../assistant/chatbo
 export { SITE_ORIGIN };
 export const SITE_HOSTNAME = 'willow.example';
 export const OTHER_ORIGIN = 'https://not-willow.example';
+export const TODAY = '2026-12-09';
+export const GROUNDED_ANSWER = 'Willow Studio opens at 9am on weekdays.';
 
 export const SITE_PROFILE = Object.freeze({
   siteId: 'site-willow',
@@ -32,8 +34,9 @@ export function ownerDecision(optionId = 'grounded_chat_worker', overrides = {})
   return createOwnerScopeDecision({
     option: optionId,
     selectedBy: 'owner@willow.example',
-    selectedAt: '2026-12-09',
+    selectedAt: TODAY,
     acknowledgements: getScopeOption(optionId).acknowledgements,
+    monthlyQuestions: 1000,
     monthlyCeilingUsd: 5,
     ...overrides
   });

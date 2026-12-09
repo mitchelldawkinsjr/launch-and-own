@@ -24,10 +24,11 @@ import { OPERATIONS } from '../../src/ws2-provisioning/operations.mjs';
 import { SCOPE_CATALOG, SERVICE_PURPOSES } from '../../src/ws3-security/scopes.mjs';
 import { stableDigest } from './digest.mjs';
 import { SERVICE_COST_POLICY } from '../../src/ws3-security/cost.mjs';
+import { SERVICE_PRIVACY_POLICY } from '../../src/ws3-security/privacy.mjs';
 import { SERVICE_SITE_RULES, SITE_RULE_KEYS } from '../../onboarding/ws10-catalog/index.mjs';
 
 export const CHATBOT_SERVICE_ID = 'chatbot';
-export const CHATBOT_RESOURCE_KEYS = Object.freeze(['index', 'database', 'schema', 'worker', 'widget']);
+export const CHATBOT_RESOURCE_KEYS = Object.freeze(['index', 'database', 'schema', 'worker', 'widget', 'settings']);
 export const CHATBOT_MANUAL_STEPS = Object.freeze([
   Object.freeze({
     id: 'chatbot-public-content-review',
@@ -50,11 +51,18 @@ export const CHATBOT_MANUAL_STEPS = Object.freeze([
 const string = (pattern, { max = 2048 } = {}) => Object.freeze({ type: 'string', pattern, max });
 const integer = (min, max) => Object.freeze({ type: 'integer', min, max });
 const literal = value => Object.freeze({ type: 'literal', value });
+const boolean = () => Object.freeze({ type: 'boolean' });
+const strEnum = values => Object.freeze({ type: 'enum', values: Object.freeze([...values]) });
+const array = (items, { min = 1, max = 128 } = {}) => Object.freeze({ type: 'array', items, min, max });
 const object = fields => Object.freeze({
   type: 'object', fields: Object.freeze({ ...fields }), exact: true
 });
 const empty = object({});
 const hostname = () => string(PARAM_PATTERNS.HOSTNAME, { max: 253 });
+const model = () => string(/^@cf\/[a-z0-9][a-z0-9._/-]{2,78}$/, { max: 80 });
+// A same-origin chatbot path such as `/chat` or `/chatbot/provenance`. Never a
+// URL: a manifest cannot describe a call to another origin.
+const routePath = () => string(/^\/(?!\/)[A-Za-z0-9._/-]{1,120}$/, { max: 120 });
 
 const operation = input => deepFreeze({
   v: OPERATION_VERSION,
@@ -66,7 +74,7 @@ const operation = input => deepFreeze({
 
 export const CHATBOT_OPERATION_PROPOSALS = Object.freeze([
   operation({
-    id: 'cloudflare.ai_search.instance.create',
+    id: 'cloudflare.aisearch.instance.create',
     provider: 'cloudflare',
     resourceKinds: ['ai-search-instance'],
     effect: 'create',
@@ -78,7 +86,7 @@ export const CHATBOT_OPERATION_PROPOSALS = Object.freeze([
     summary: 'Create one AI Search instance named from the deterministic identity and index the reviewed public hostname.'
   }),
   operation({
-    id: 'cloudflare.ai_search.instance.read',
+    id: 'cloudflare.aisearch.instance.read',
     provider: 'cloudflare',
     resourceKinds: ['ai-search-instance'],
     effect: 'read',
@@ -86,12 +94,37 @@ export const CHATBOT_OPERATION_PROPOSALS = Object.freeze([
     summary: 'Read the recorded instance and its index status. This operation writes nothing.'
   }),
   operation({
-    id: 'cloudflare.ai_search.instance.delete',
+    id: 'cloudflare.aisearch.instance.delete',
     provider: 'cloudflare',
     resourceKinds: ['ai-search-instance'],
     effect: 'delete',
     input: empty,
     summary: 'Delete the recorded AI Search instance and its index. Destructive and only valid in an approved uninstall plan.'
+  }),
+  operation({
+    id: 'cloudflare.chatbot.settings.create',
+    provider: 'cloudflare',
+    resourceKinds: ['chatbot-settings'],
+    effect: 'create',
+    input: object({
+      scope: strEnum(['search_widget', 'grounded_chat_worker', 'managed_chat_endpoint']),
+      model: model(),
+      routes: array(routePath(), { min: 0, max: 4 }),
+      publicEndpoints: array(strEnum(['search', 'chat']), { min: 0, max: 2 }),
+      retrieval: literal('ai_search_semantic'),
+      maxResults: integer(1, 10),
+      // The reviewed scope decides whether Turnstile is on: it is required by
+      // `grounded_chat_worker` and absent for the two AI Search-only scopes.
+      // The plan binds this value to the selected option; the operation itself
+      // must not demand `true` or the other two options could never be applied.
+      turnstile: boolean(),
+      retentionDays: integer(0, 30),
+      dailyQuestions: integer(1, 1000),
+      monthlyQuestions: integer(1, 5000),
+      perMinute: integer(1, 60),
+      dailyNeurons: integer(1, 100000)
+    }),
+    summary: 'Apply the reviewed chatbot scope to the recorded instance and Worker: model, public endpoint state, routes, the scope-bound Turnstile state, retention and every runtime limit.'
   })
 ]);
 
@@ -101,11 +134,36 @@ const CHATBOT_WIDGET = /^lo-chatbot-[a-z0-9]+(?:-[a-z0-9]+)*-widget$/;
 const INTERNAL_NAME = /^[a-z0-9][a-z0-9._#\/-]{0,254}$/;
 
 export const CHATBOT_NAME_TEMPLATES = deepFreeze({
-  'chatbot-instance': { max: 63, pattern: CHATBOT_NAME, build: 'lo-chatbot-<slug>' },
-  'chatbot-database': { max: 63, pattern: CHATBOT_NAME, build: 'lo-chatbot-<slug>' },
-  'chatbot-schema': { max: 255, pattern: INTERNAL_NAME, build: 'lo-chatbot-<slug>#schema' },
-  'chatbot-worker': { max: 63, pattern: CHATBOT_NAME, build: 'lo-chatbot-<slug>' },
-  'chatbot-widget': { max: 128, pattern: CHATBOT_WIDGET, build: 'lo-chatbot-<slug>-widget' }
+  'chatbot-instance': {
+    max: 63,
+    pattern: CHATBOT_NAME,
+    build: names => 'lo-chatbot-' + names.slug
+  },
+  'chatbot-database': {
+    max: 63,
+    pattern: CHATBOT_NAME,
+    build: names => 'lo-chatbot-' + names.slug
+  },
+  'chatbot-schema': {
+    max: 255,
+    pattern: INTERNAL_NAME,
+    build: names => 'lo-chatbot-' + names.slug + '#schema'
+  },
+  'chatbot-worker': {
+    max: 63,
+    pattern: CHATBOT_NAME,
+    build: names => 'lo-chatbot-' + names.slug
+  },
+  'chatbot-widget': {
+    max: 128,
+    pattern: CHATBOT_WIDGET,
+    build: names => 'lo-chatbot-' + names.slug + '-widget'
+  },
+  'chatbot-settings': {
+    max: 255,
+    pattern: INTERNAL_NAME,
+    build: names => 'lo-chatbot-' + names.slug + '#settings'
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -184,8 +242,8 @@ export const CHATBOT_SERVICE = service({
       logicalName: 'chatbot-index',
       nameTemplate: 'chatbot-instance',
       operations: {
-        apply: 'cloudflare.ai_search.instance.create',
-        remove: 'cloudflare.ai_search.instance.delete'
+        apply: 'cloudflare.aisearch.instance.create',
+        remove: 'cloudflare.aisearch.instance.delete'
       },
       requires: [scopes('cloudflare', ['ai.write'])],
       uninstall: {
@@ -251,6 +309,21 @@ export const CHATBOT_SERVICE = service({
       identityParams: ['domains'],
       requires: [scopes('cloudflare', ['account-settings.write'])],
       uninstall: { disposition: 'delete', reason: 'Removes the widget after the Worker is gone.' }
+    }),
+    // The approved effective settings: the selected scope, model, public
+    // endpoint state, routes, retention window and every runtime cap. It is a
+    // distinct resource so those values appear in the reviewed mutation plan
+    // instead of only in a deployment file outside the approval.
+    resource({
+      key: 'settings',
+      kind: 'chatbot-settings',
+      provider: 'cloudflare',
+      logicalName: 'chatbot-settings',
+      nameTemplate: 'chatbot-settings',
+      operations: { apply: 'cloudflare.chatbot.settings.create', remove: null },
+      dependsOn: ['index'],
+      requires: [scopes('cloudflare', ['ai.write'])],
+      uninstall: { disposition: 'cascade', cascadeWith: 'index', reason: 'The settings record disappears with the recorded instance.' }
     })
   ]
 });
@@ -290,9 +363,25 @@ export const CHATBOT_COST_POLICY = deepFreeze({
   review: 'reviewed',
   billing: 'customer',
   owner: 'customer',
-  products: ['ai-search', 'workers', 'd1', 'ai'],
+  // 'ai-search' is deliberately not listed as a measured product: the shared
+  // WS3 evaluator has no usage schema for it yet, so listing it would block
+  // every review with `usage_evidence_invalid`. AI Search cost is estimated
+  // from PROVIDER_EVIDENCE and disclosed in the plan instead.
+  products: ['workers', 'd1', 'ai'],
   limits: { retentionDays: [0, 30], questionsPerMonth: [1, 5000], bodyBytes: [1, 2048] },
-  note: 'Customer AI Search, Worker, D1 and Workers AI. The owner approves the scope, the monthly question cap and the daily Neuron budget; AI Search billing started 2026-12-01.'
+  note: 'Customer Worker, D1 and Workers AI, plus metered AI Search queries and ingestion. The owner approves the scope, the monthly question cap and the daily Neuron budget; AI Search billing started 2026-12-01.'
+});
+
+export const CHATBOT_PRIVACY_POLICY = deepFreeze({
+  classification: 'personal',
+  retentionDays: [7, 30],
+  deletionPlans: ['time-bound'],
+  privacyReviewed: true,
+  locations: ['customer-d1', 'customer-worker', 'cloudflare-ai-search'],
+  centralStore: false,
+  onboardingDatabase: false,
+  ownerExport: 'owner-d1-export',
+  note: 'Visitor questions and answers stay in the customer D1 for the reviewed retention window and are deleted by the scheduled job. Options with no customer transcript store (search_widget, managed_chat_endpoint) keep no personal record in the owner account; Cloudflare-side processing of those requests is disclosed in the plan and is not deleted by Launch & Own.'
 });
 
 // ---------------------------------------------------------------------------
@@ -335,6 +424,12 @@ export const WIRING_PATCH = deepFreeze([
     what: 'Add the chatbot cost policy',
     keys: [CHATBOT_SERVICE_ID],
     module: 'assistant/chatbot/catalogue-revision.mjs#CHATBOT_COST_POLICY'
+  },
+  {
+    file: 'src/ws3-security/privacy.mjs',
+    what: 'Add the chatbot privacy policy and data locations',
+    keys: [CHATBOT_SERVICE_ID],
+    module: 'assistant/chatbot/catalogue-revision.mjs#CHATBOT_PRIVACY_POLICY'
   }
 ]);
 
@@ -459,6 +554,15 @@ export function validateCatalogueRevision() {
       problems.push({ code: 'cost_product_unknown', product });
     }
   }
+  const privacy = CHATBOT_PRIVACY_POLICY;
+  if (privacy.classification === 'personal' &&
+      (!privacy.deletionPlans.includes('time-bound') || privacy.privacyReviewed !== true ||
+       privacy.retentionDays[0] < 1 || privacy.retentionDays[1] > 30)) {
+    problems.push({ code: 'chatbot_privacy_policy_invalid' });
+  }
+  if (privacy.centralStore !== false || privacy.onboardingDatabase !== false) {
+    problems.push({ code: 'chatbot_privacy_policy_central_store' });
+  }
 
   return deepFreeze({
     ok: problems.length === 0,
@@ -508,6 +612,9 @@ export function installationStatus() {
   }
   if (!SERVICE_COST_POLICY[CHATBOT_SERVICE_ID]) {
     missing.push({ file: 'src/ws3-security/cost.mjs', what: 'cost policy', keys: [CHATBOT_SERVICE_ID] });
+  }
+  if (!SERVICE_PRIVACY_POLICY[CHATBOT_SERVICE_ID]) {
+    missing.push({ file: 'src/ws3-security/privacy.mjs', what: 'privacy policy', keys: [CHATBOT_SERVICE_ID] });
   }
   for (const [scope, purpose] of Object.entries(CHATBOT_SCOPE_ADDITIONS)) {
     const id = scope.split('.').slice(1).join('.');

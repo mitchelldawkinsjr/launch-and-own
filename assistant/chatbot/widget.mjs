@@ -8,21 +8,33 @@
 // When Turnstile is configured but the challenge script did not load, the
 // widget disables the composer instead of falling back to an unprotected POST.
 // The server refuses unverified tokens anyway; this only avoids a dead click.
+//
+// The panel starts hidden and stays hidden while collapsed: the `hidden`
+// attribute is honoured with an explicit display rule so the author flex style
+// cannot override it. Reopening reuses the single Turnstile instance instead of
+// rendering a second widget into the same container.
 
-export const WIDGET_PATH = '/widget.js';
-export const WIDGET_VERSION = 1;
+import { CHATBOT_ROUTE_PATHS } from './limits.mjs';
+
+export const WIDGET_PATH = CHATBOT_ROUTE_PATHS.widget;
+export const WIDGET_VERSION = 2;
 const SITE_KEY = /^[A-Za-z0-9_-]{10,64}$/;
 
-export function widgetScript({ siteKey, turnstile = true } = {}) {
+export function widgetScript({ siteKey, turnstile = true, endpoint = CHATBOT_ROUTE_PATHS.chat } = {}) {
   if (typeof siteKey !== 'string' || !SITE_KEY.test(siteKey)) {
     const error = new Error('A Turnstile site key is required to render the chatbot widget');
     error.code = 'widget_site_key_invalid';
     throw error;
   }
+  if (typeof endpoint !== 'string' || !/^\/(?!\/)[A-Za-z0-9._/-]{1,120}$/.test(endpoint)) {
+    const error = new Error('The widget endpoint must be a same-origin path');
+    error.code = 'widget_endpoint_invalid';
+    throw error;
+  }
   const config = JSON.stringify({
     v: WIDGET_VERSION,
     siteKey,
-    endpoint: '/chat',
+    endpoint,
     turnstile: turnstile === true
   });
 
@@ -43,6 +55,7 @@ export function widgetScript({ siteKey, turnstile = true } = {}) {
     '[data-lo-chatbot] .lo-panel{width:min(340px,calc(100vw - 36px));max-height:min(460px,',
     'calc(100vh - 36px));margin-bottom:10px;background:#fff;border-radius:14px;',
     'box-shadow:0 18px 48px rgba(0,0,0,.26);display:flex;flex-direction:column;overflow:hidden}',
+    '[data-lo-chatbot] .lo-panel[hidden]{display:none!important}',
     '[data-lo-chatbot] .lo-head{padding:12px 14px;border-bottom:1px solid #eceef2;font-weight:600}',
     '[data-lo-chatbot] .lo-log{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:10px}',
     '[data-lo-chatbot] .lo-msg{margin:0;white-space:pre-wrap;word-break:break-word}',
@@ -53,6 +66,7 @@ export function widgetScript({ siteKey, turnstile = true } = {}) {
     '[data-lo-chatbot] button[type=submit]{border:0;border-radius:8px;padding:0 14px;background:#16181d;color:#fff;cursor:pointer}',
     '[data-lo-chatbot] button[disabled]{opacity:.55;cursor:not-allowed}',
     '[data-lo-chatbot] .lo-status{padding:0 14px 12px;font-size:12px;color:#7b4b00}',
+    '[data-lo-chatbot] .lo-status[hidden]{display:none!important}',
     '[data-lo-chatbot] .lo-turnstile{padding:0 14px 12px}'
   ].join('');
   document.head.appendChild(css);
@@ -149,6 +163,14 @@ export function widgetScript({ siteKey, turnstile = true } = {}) {
       submit.disabled = true;
       return false;
     }
+    if (widgetId !== null) {
+      // Reopening the panel reuses the existing instance. Rendering again into
+      // the same container would stack two challenges and lose the callback.
+      token = '';
+      if (typeof window.turnstile.reset === 'function') window.turnstile.reset(widgetId);
+      submit.disabled = false;
+      return true;
+    }
     widgetId = window.turnstile.render(turnstileBox, {
       sitekey: CONFIG.siteKey,
       callback: function (value) { token = value; setStatus(''); submit.disabled = busy; },
@@ -162,8 +184,12 @@ export function widgetScript({ siteKey, turnstile = true } = {}) {
     var open = panel.hidden;
     panel.hidden = !open;
     launch.setAttribute('aria-expanded', String(open));
-    if (open && !mountTurnstile()) return;
-    if (open) input.focus();
+    if (!open) {
+      token = '';
+      return;
+    }
+    if (!mountTurnstile()) return;
+    input.focus();
   });
 
   form.addEventListener('submit', function (event) {
@@ -204,7 +230,9 @@ export function widgetScript({ siteKey, turnstile = true } = {}) {
       busy = false;
       submit.disabled = CONFIG.turnstile ? !token : false;
       token = '';
-      if (widgetId !== null && window.turnstile) window.turnstile.reset(widgetId);
+      if (widgetId !== null && window.turnstile && typeof window.turnstile.reset === 'function') {
+        window.turnstile.reset(widgetId);
+      }
     });
   });
 })();`;

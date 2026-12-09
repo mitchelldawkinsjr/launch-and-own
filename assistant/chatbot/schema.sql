@@ -1,11 +1,17 @@
 -- Customer-owned chatbot D1 (WS11). Lives in the customer's own Cloudflare account.
--- The Worker writes only what this schema allows: a daily usage counter, fixed-window
--- rate buckets keyed by a hash (never a raw IP), and short-lived transcripts.
+-- The Worker writes only what this schema allows: a daily usage counter, a monthly
+-- usage counter, fixed-window rate buckets keyed by a hash (never a raw IP), and
+-- short-lived transcripts (none at all when RETENTION_DAYS is 0).
 
 CREATE TABLE IF NOT EXISTS chatbot_usage (
   day TEXT PRIMARY KEY CHECK (length(day) = 10),
   questions INTEGER NOT NULL DEFAULT 0 CHECK (questions >= 0),
   neurons INTEGER NOT NULL DEFAULT 0 CHECK (neurons >= 0)
+);
+
+CREATE TABLE IF NOT EXISTS chatbot_usage_month (
+  month TEXT PRIMARY KEY CHECK (length(month) = 7),
+  questions INTEGER NOT NULL DEFAULT 0 CHECK (questions >= 0)
 );
 
 CREATE TABLE IF NOT EXISTS chatbot_rate (

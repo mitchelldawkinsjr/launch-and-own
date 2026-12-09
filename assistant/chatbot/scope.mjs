@@ -38,7 +38,7 @@ export const SCOPE_OPTIONS = deepFreeze({
     models: ['@cf/baai/bge-small-en-v1.5'],
     retrieval: 'ai_search_semantic',
     generates: false,
-    resources: ['index'],
+    resources: ['index', 'settings'],
     providerScopes: { cloudflare: ['ai.write'] },
     manualSteps: ['chatbot-public-content-review'],
     embed: {
@@ -65,7 +65,7 @@ export const SCOPE_OPTIONS = deepFreeze({
     models: ['@cf/openai/gpt-oss-120b', '@cf/google/gemma-4-26b-a4b-it'],
     retrieval: 'ai_search_semantic',
     generates: true,
-    resources: ['index', 'database', 'schema', 'worker', 'widget'],
+    resources: ['index', 'database', 'schema', 'worker', 'widget', 'settings'],
     providerScopes: { cloudflare: ['ai.write', 'd1.write', 'workers-scripts.admin', 'account-settings.write'] },
     manualSteps: ['chatbot-public-content-review', 'chatbot-crawler-allowlist'],
     embed: {
@@ -92,7 +92,7 @@ export const SCOPE_OPTIONS = deepFreeze({
     models: ['@cf/openai/gpt-oss-120b'],
     retrieval: 'ai_search_semantic',
     generates: true,
-    resources: ['index'],
+    resources: ['index', 'settings'],
     providerScopes: { cloudflare: ['ai.write'] },
     manualSteps: ['chatbot-public-content-review'],
     embed: {
@@ -107,7 +107,8 @@ export const SCOPE_OPTIONS = deepFreeze({
     acknowledgements: ['public-content-reviewed', 'model-cost-approved', 'public-endpoint-unauthenticated'],
     notClaimed: [
       'The public chat endpoint is unauthenticated; anyone with the URL can spend your Neurons within the provider rate limit.',
-      'There is no transcript store, so there is no retention control and no per-visitor rate limit of your own.'
+      'There is no customer transcript store, no per-visitor rate limit of your own and no customer-side deletion control.',
+      'Cloudflare processes each question and answer to run the endpoint; that provider-side handling is not controlled or deleted by Launch & Own.'
     ]
   })
 });
@@ -137,7 +138,8 @@ const isPlainObject = value => Boolean(value) && typeof value === 'object' && !A
  * and no "recommended unless told otherwise": `option` is required.
  */
 export function createOwnerScopeDecision({
-  option: optionId, selectedBy, selectedAt, acknowledgements = [], monthlyCeilingUsd = null, note = ''
+  option: optionId, selectedBy, selectedAt, acknowledgements = [],
+  monthlyQuestions, monthlyCeilingUsd = null, note = ''
 } = {}) {
   const chosen = getScopeOption(optionId);
   assertScopeSupported(chosen);
@@ -177,6 +179,16 @@ export function createOwnerScopeDecision({
     error.code = 'scope_decision_ceiling_invalid';
     throw error;
   }
+  // The monthly question cap is a runtime limit, so it must be recorded in the
+  // decision rather than assumed. Nobody may deploy a cap the owner did not see.
+  if (!Number.isSafeInteger(monthlyQuestions) || monthlyQuestions < 1 ||
+      monthlyQuestions > chosen.limits.maxQuestionsPerMonth) {
+    const error = new Error('monthlyQuestions must be an integer from 1 to ' +
+      chosen.limits.maxQuestionsPerMonth);
+    error.code = 'scope_decision_monthly_questions_invalid';
+    error.details = { option: chosen.id, cap: chosen.limits.maxQuestionsPerMonth, monthlyQuestions };
+    throw error;
+  }
   const payload = {
     v: SCOPE_DECISION_VERSION,
     kind: SCOPE_DECISION_KIND,
@@ -185,6 +197,7 @@ export function createOwnerScopeDecision({
     selectedBy: selectedBy.trim(),
     selectedAt,
     acknowledgements: provided,
+    monthlyQuestions,
     monthlyCeilingUsd,
     note: typeof note === 'string' ? note.slice(0, 500) : ''
   };

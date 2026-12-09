@@ -20,28 +20,51 @@ route or credential, so the distinction is enforced rather than documented.
 ## Status
 
 - **Proposed, not installed.** The WS11 catalogue revision is carried as reviewed
-  data in `catalogue-revision.mjs`. The shared catalogue files belong to the
-  wiring stream; `installationStatus()` lists the exact insertions and
-  `assertInstalled()` refuses until they land.
+  data in `catalogue-revision.mjs` (operations, name templates, service, site
+  rules, scope purposes, cost and privacy policy). The shared catalogue files
+  belong to the wiring stream; `installationStatus()` lists the exact insertions
+  and `assertInstalled()` refuses until they land.
 - **Not live verified.** No AI Search instance, Worker, database or Turnstile
-  widget has been created and no page has been crawled. The demo and tests are
-  an offline rehearsal.
-- Owner scope selection is **required**. There is no default.
+  widget has been created in a Cloudflare account and no page has been crawled.
+  The demo, tests and lifecycle rehearsal are offline.
+- Owner scope selection is **required**. There is no default, and the owner also
+  records the monthly question cap and the monthly cost ceiling.
 
 ## Owner-selectable scopes
 
-The owner selects one exactly; `createOwnerScopeDecision()` records it against a
-digest, and the adapter refuses a manifest for any other option.
+The owner selects one exactly; `createOwnerScopeDecision()` records it — with
+`monthlyQuestions` and `monthlyCeilingUsd` — against a digest, and the adapter
+refuses a manifest for any other option.
 
 | Scope | What it creates | Generated answers | Transcripts |
 | --- | --- | --- | --- |
 | `search_widget` | AI Search index + the pre-built search components | No | None |
-| `grounded_chat_worker` (recommended) | Index, customer Worker, D1 + schema, Turnstile widget | Yes, behind the Worker | 7 days by default |
-| `managed_chat_endpoint` | Index + AI Search public `/chat/completions` | Yes, directly from AI Search | None |
+| `grounded_chat_worker` (recommended) | Index, customer Worker, D1 + schema, Turnstile widget, settings record | Yes, behind the Worker | 7 days by default |
+| `managed_chat_endpoint` | Index + AI Search public `/chat/completions` | Yes, directly from AI Search | None (Cloudflare processes the request) |
 
 `grounded_chat_worker` is the only scope the shipped Worker accepts
 (`CHATBOT_SCOPE`). The other two are AI Search-only surfaces with no Turnstile
 front door, and their `notClaimed` text says so.
+
+## The canonical plan
+
+`plan.mjs` builds the one object the owner approves. It carries:
+
+- the selected scope and every effective setting: model, public endpoint state,
+  the four approved routes, Turnstile, the retention window, the daily,
+  monthly and per-minute caps and the daily Neuron budget;
+- the reviewed operations with their typed parameters, including a
+  `cloudflare.chatbot.settings.create` record, so the settings are inside the
+  mutation plan instead of only in a deployment file;
+- the explicit owner steps, the cost estimate under the recorded ceiling and the
+  provider-evidence date the decision was made against;
+- a `planDigest` that the deployed Worker reports from `/chatbot/provenance`.
+
+`verifyChatbotPlan()` re-checks the digest, the owner decision's freshness, the
+provider evidence's freshness, the monthly ceiling and — once the shared
+registrations are installed — every operation against the real WS2 registry. The
+preview lifecycle checks all three owner-selectable scopes that way, not just the
+recommended one, so the two AI Search-only options are known to be applicable.
 
 ## Verified provider facts (checked 2026-12-09)
 
@@ -72,14 +95,21 @@ Every fact below was re-read from the linked Cloudflare page.
   API token in the Worker or the page. **Keep the instance's public endpoints
   off** for this scope.
 - The origin allowlist narrows which page can post, but CORS is a browser control,
-  not access control. Turnstile, the per-client rate limit, the daily question
-  cap and the daily Neuron budget are the real controls.
+  not access control. Turnstile, the per-client rate limit, the daily and monthly
+  question caps and the daily Neuron budget are the real controls.
 - If the site blocks bots (Bot Management, WAF or Turnstile rules), the owner
   must allow the AI Search crawler: Bot Detection ID `122933950`, action `Skip`,
   placed first.
-- The model gets no tools, no site credentials and no conversation history. If
-  retrieval finds nothing above the grounding threshold, the Worker returns the
-  fixed refusal **before** calling the model, so it spends no Neuron.
+- The model gets no tools, no site credentials and no conversation history.
+  Retrieval results whose source is not the approved hostname are dropped
+  **before** the prompt; if no approved source survives, the Worker returns the
+  fixed refusal without calling the model.
+- The request body is read through a 2 KiB byte budget, so a chunked request with
+  no `Content-Length` cannot be buffered past the limit.
+- Workers AI answers are decoded in either verified shape: the native
+  `{ response }` and the Chat Completions `choices[0].message.content` the
+  binding returns for `messages` (per the Workers AI changelog). An unknown
+  shape is a 502, never a silently blank answer.
 - Citations are same-site only and answers are stripped of markup.
 
 ## Deploy (customer-owned)
@@ -95,8 +125,10 @@ for it.
 3. **Create the Turnstile widget** for the site hostname. Put the site key in
    `wrangler.jsonc` and the secret in `wrangler secret put TURNSTILE_SECRET`.
 4. **Deploy the Worker** with `wrangler deploy` using `wrangler.example.jsonc`.
-   The two routes intercept only `<site-hostname>/chat` and
-   `<site-hostname>/widget.js`; the rest of the site is untouched.
+   Copy `workerVars` from the plan. The four routes intercept only
+   `<site-hostname>/chat`, `/widget.js`, `/chatbot/healthz` and
+   `/chatbot/provenance`; the rest of the site is untouched. The template also
+   sets a daily cron for transcript expiration.
 5. **Add the embed snippet** to the site yourself (this service writes no site
    file):
 
@@ -105,11 +137,15 @@ for it.
    <script src="/widget.js" defer></script>
    ```
 
-6. **Verify before claiming anything:**
-   - `GET /healthz` returns `200 ok`.
-   - `GET /provenance` returns `configured: true` and no secret.
+6. **Verify before claiming anything** (`verifyChatbotReachability` does this
+   from the plan):
+   - `GET /chatbot/healthz` returns `200 ok`.
+   - `GET /chatbot/provenance` returns `configured: true`, the approved
+     `planDigest`, model, routes, retention and monthly cap, and no secret.
+   - `/widget.js` is served as JavaScript from the site's own origin.
    - A grounded question returns an answer with same-site citations.
-   - An ungrounded question returns the fixed refusal and spends no Neuron.
+   - An ungrounded or off-site question returns the fixed refusal and spends no
+     Neuron.
    - A request from another origin, without a Turnstile token, or above a limit
      is refused.
 
@@ -118,11 +154,18 @@ for it.
 | Setting | Default | Max |
 | --- | --- | --- |
 | `DAILY_QUESTION_LIMIT` | 300 | 1,000 |
+| `MONTHLY_QUESTION_LIMIT` | 5,000 | 5,000 |
 | `PER_MINUTE_LIMIT` | 6 | 60 |
 | `DAILY_NEURON_BUDGET` | 8,000 | 100,000 |
 | `RETENTION_DAYS` | 7 | 30 |
 
-A missing or malformed binding is reported through `/provenance` and an
+The monthly cap is enforced in the Worker, so the default daily cap cannot add
+up to 9,000 questions over 30 days. `RETENTION_DAYS=0` writes no transcript at
+all. Expiration is a scheduled job (`wrangler.example.jsonc` sets the cron), not
+a side effect of the next visitor question; a failed purge rejects the
+invocation instead of being swallowed.
+
+A missing or malformed binding is reported through `/chatbot/provenance` and an
 `error: "chat_not_configured"` response with the missing reasons; it never
 becomes a silent default.
 
@@ -133,14 +176,18 @@ becomes a silent default.
 | `provider-evidence.mjs` | Dated provider facts, rates and unsupported claims |
 | `scope.mjs` | The three owner-selectable scopes, the decision record and cost |
 | `catalogue-revision.mjs` | Reviewed WS2/WS3/WS10 revision and the wiring patch |
-| `build.mjs` | Pinned source, schema and bindings digests |
+| `build.mjs` | Pinned source, schema and settings-aware bindings digests |
+| `limits.mjs` | Shared routes, binding names and clamped limits |
+| `plan.mjs` | Canonical plan, verification and expected provenance |
 | `isolation.mjs` | Enforces separation from the private assistant |
-| `adapter.mjs` | Descriptor + manifest builder over the WS10 SDK |
+| `adapter.mjs` | Descriptor + plan/manifest builders over the WS10 SDK |
+| `reachability.mjs` | Proves a configured deployment answers and reports the plan |
 | `worker.mjs` | The customer-owned public Worker |
-| `prompt.mjs` | Grounding, refusal and citation rules |
-| `store.mjs`, `schema.sql` | D1 counters and short-lived transcripts |
+| `prompt.mjs` | Grounding, source allowlist, refusal, citations and answer decoding |
+| `store.mjs`, `schema.sql` | D1 counters, rate buckets, transcripts and expiry |
 | `widget.mjs` | The self-hosted embed snippet |
 | `usage.mjs` | Neuron arithmetic from the published rates |
+| `preview-catalogue.mjs` | Preview-installs the wiring patch in a disposable copy |
 | `harness.mjs`, `demo.mjs` | Offline rehearsal (never deployed) |
 
 ## Run it
@@ -153,9 +200,18 @@ node --test assistant/ws11-first.test.mjs  # the WS11 suite
 
 The demo starts a real loopback HTTP server in front of the Worker, a real
 `node:sqlite` database with the shipped schema, and a real loopback Turnstile
-verification endpoint. It exercises grounding, refusals, CORS, Turnstile,
-body limits, rate/daily/Neuron budgets, retention and provenance, then shows the
-same WS5 phase order the adapter binds to.
+verification endpoint. It exercises answer decoding, grounding, the source
+allowlist, CORS, Turnstile, streamed body limits, rate/daily/monthly/Neuron
+budgets, retention and scheduled expiry, and provenance. It then
+**preview-installs** the reviewed catalogue registrations into a disposable copy
+of the repository and runs the real WS4 engine and WS5 manager for the chatbot:
+begin → review → owner decision → authorize → apply → verify, followed by a
+reachability probe against the configured Worker.
+
+`preview-catalogue.mjs` is a rehearsal tool. It never runs in the Worker, never
+imports production code and never patches the working tree; it copies the tree,
+applies the exact `WIRING_PATCH` insertions generated from the reviewed data, and
+runs the unchanged shared modules there.
 
 ## Not claimed
 
