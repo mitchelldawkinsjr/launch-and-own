@@ -13,6 +13,18 @@ Machine-checked boundary contracts. The three M0 contracts of the [universal ser
 | [WS3-SECURITY.md](contracts/WS3-SECURITY.md) | Least-privilege scopes, tenant fencing, permits, consent, plan limits, privacy, revocation | Implemented contract, Domain/OAuth signoff pending | `node --test tests/ws3-security-check.mjs` |
 | [IMPORTED_SITE_CONTRACTS.md](contracts/IMPORTED_SITE_CONTRACTS.md) | Imported-site edit/preview/approval interfaces (#165) | Approved, revision 2 | Implemented by `onboarding/` and `assistant/` modules covered by `npm test` |
 
+## M1 — shared provisioning engine — `onboarding/`
+
+The three M1 streams of the [universal service provisioning engine](https://github.com/mitchelldawkinsjr/launch-and-own/issues/237) implement and test the engine on top of the M0 contracts. They are offline, route-less and provider-less: nothing in the onboarding Worker imports them, and they add no route, Wrangler key or D1 migration, so deployed behavior and service availability are unchanged.
+
+| Stream | Module README | Implements | Verification |
+| --- | --- | --- | --- |
+| WS4 — orchestration | [ws4-orchestration/README.md](../onboarding/ws4-orchestration/README.md) | Shared preflight/review/authorization/provisioning/verification path, typed provider allowlist, owner-bound mutation plans, redacted checkpoints and receipts, retry/resume and ambiguous-response reconciliation | `node --test tests/ws4-orchestration/*.test.mjs` |
+| WS5 — lifecycle and failure recovery | [ws5-lifecycle/README.md](../onboarding/ws5-lifecycle/README.md) | Click idempotency, rollback of only the approved run's creations, explicit uninstall/data export, version pinning and safe update approvals | `node --test tests/ws5-lifecycle/*.test.mjs` |
+| WS6 — browser activation shell | [activation-shell/README.md](../onboarding/activation-shell/README.md) | Truthful service cards and the Add → review → missing-provider-consent → progress → verified open/manage surface with accessibility and recovery paths; route-less until a separate release binds it | `node --test onboarding/activation-shell.test.mjs` · `npx playwright test tests/ws6-browser/accessibility.spec.mjs` |
+
+`npm test` covers all three Node suites. The [onboarding browser workflow](../.github/workflows/onboarding-browser.yml) runs the WS6 Playwright spec on pull requests and main. The stream READMEs also document the runnable `demo-run.mjs` walkthroughs (not part of CI). Mocked and adversarial coverage is not live-service acceptance.
+
 ## Product and architecture
 
 - [architecture.html](architecture.html) — interactive customer-journey diagram

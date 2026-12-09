@@ -25,6 +25,16 @@ M0 of [the provisioning-engine epic](https://github.com/mitchelldawkinsjr/launch
 
 The machine-readable sources are `src/ws1-baseline/`, `src/ws2-provisioning/` and `src/ws3-security/`, and `npm test` runs their checks (`tests/ws1-baseline-check.mjs`, `tests/ws2-provisioning-check.mjs`, `tests/ws3-security-check.mjs`). Build on these contracts; do not fork a second provisioning path, and do not treat a green contract check as live-service acceptance.
 
+## M1 shared provisioning engine (#237)
+
+M1 composes the M0 contracts into one orchestration path, a lifecycle layer and a route-less browser activation shell. Read the stream README before changing an orchestration, activation or recovery path:
+
+- [WS4 orchestration](onboarding/ws4-orchestration/README.md) — preflight, review, authorization, provisioning/integration dispatch, verification, redacted checkpoints and receipts, safe retry/resume and reconciliation of ambiguous provider responses.
+- [WS5 lifecycle](onboarding/ws5-lifecycle/README.md) — one-job click idempotency, rollback limited to the approved run's own creations, explicit uninstall/data export, version pinning and safe update approvals.
+- [WS6 activation shell](onboarding/activation-shell/README.md) — truthful service cards and the Add → review → missing-provider-consent → progress → verified open/manage surface. It reuses signed-in discovery and never asks for terminal commands, credentials, resource ids or already-known account data.
+
+The wiring entry points are `onboarding/ws4-orchestration/index.mjs`, `onboarding/ws5-lifecycle/index.mjs` and `onboarding/activation-shell/index.mjs`. `npm test` runs the WS4/WS5 suites and the WS6 Node suite; the [browser workflow](.github/workflows/onboarding-browser.yml) runs the WS6 Playwright accessibility spec on pull requests and main. M1 is offline-only: `onboarding/worker.mjs` does not import these modules, and M1 adds no route, app-config key or migration, so live availability is unchanged. Do not bind a route or change availability without a separate release approval, and do not fork a second provisioning path. A green mocked suite is not live service acceptance.
+
 ## Customer-owned assistant (#165)
 
 These rules apply the ones above to the planned customer-owned assistant. Its design is in [PR #170](https://github.com/mitchelldawkinsjr/launch-and-own/pull/170) (`docs/design/personal-assistant/`). It's design-only until M1.5 acceptance.
