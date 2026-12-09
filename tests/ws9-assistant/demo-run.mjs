@@ -5,11 +5,13 @@
 // Drives the assistant through the shared WS2 manifest, WS3 scope/cost and WS2
 // lifecycle contracts against the truthful WS4 mock providers (no network, no
 // credentials): an exact mutation review, the owner pauses, a provision, a
-// repeated click, an ambiguous write reconciled, live verification, an
-// uninstall that refuses to destroy private data before acknowledgement, and a
-// drift check that refuses a local plan the catalogue no longer supports.
-// Every step asserts its honest outcome; the process exits non-zero on the
-// first dishonest one.
+// repeated click, an ambiguous write reconciled, live verification, a new
+// pinned revision as an approved update (only the changed resource written,
+// live again only when the deployed revision matches the new pin), an
+// uninstall on top of that update that refuses to destroy private data before
+// acknowledgement, and a drift check that refuses a local plan the catalogue
+// no longer supports. Every step asserts its honest outcome; the process exits
+// non-zero on the first dishonest one.
 
 import { readFile } from 'node:fs/promises';
 
@@ -31,11 +33,13 @@ import {
   reconcileAssistantAttempt,
   runAssistantProvisioning,
   runAssistantUninstall,
-  verifyAssistantProvisioning
+  runAssistantUpdate,
+  verifyAssistantProvisioning,
+  verifyAssistantUpdate
 } from '../../assistant/provisioning/run.mjs';
 import {
-  APPROVAL_IDS, NOW, UPSTREAM_SHA, createAdapters, makeAssistantManifest, makeEvidence,
-  provenanceFor, reviewFor, setupState, withSteps
+  APPROVAL_IDS, NOW, UPSTREAM_SHA, UPSTREAM_SHA_2, createAdapters, makeAssistantManifest,
+  makeAssistantUpdate, makeEvidence, provenanceFor, reviewFor, setupState, withSteps
 } from './scenario.mjs';
 
 const record = { passed: 0, failed: 0 };
@@ -185,6 +189,60 @@ phase('only an owner-confirmed, self-checked assistant is live');
     live.lifecycle === 'live' && live.summary.ownerObservable === true);
 }
 
+// --------------------------------------------------------------------- update
+phase('a new pinned revision is an update, not a second install');
+const updated = await (async () => {
+  const { manifest: update, review: updateReview } = makeAssistantUpdate(manifest, review.approval);
+  check('the review shows exactly the changed mutation and what it builds on',
+    updateReview.ownerSummary.resources.length === 1 &&
+    updateReview.ownerSummary.resources[0].resourceKey === 'worker' &&
+    JSON.stringify(updateReview.ownerSummary.unchanged) === JSON.stringify(['database', 'repository']) &&
+    updateReview.ownerSummary.base.manifestDigest === assistantManifestDigest(manifest),
+    updateReview.ownerSummary.resources[0].action);
+  const githubCalls = adapters.mocks.github.calls.length;
+  const result = await runAssistantUpdate({
+    baseManifest: manifest, baseApproval: review.approval,
+    manifest: update, approval: updateReview.approval, preflight: updateReview.preflight,
+    adapters, receipts: first.receipts, now: NOW + 9
+  });
+  check('only the Worker is written; unchanged resources carry their verified state',
+    result.writes.length === 1 && result.writes[0].resourceKey === 'worker' &&
+    result.resources.repository.carriedForward === true &&
+    result.resources.database.carriedForward === true,
+    result.writes.map(write => write.resourceKey + '=' + write.outcome).join(', '));
+  check('the existing deterministic identity is reused, never duplicated',
+    result.writes[0].outcome === 'reused' &&
+    adapters.mocks.github.calls.length === githubCalls &&
+    adapters.mocks.cloudflare.deletedCount() === 0,
+    result.writes[0].providerName);
+  check('an applied update waits for a verified deployment, never live',
+    result.lifecycle === 'pending_deployment' &&
+    JSON.stringify(result.nextActions) === JSON.stringify([{ action: 'verify-source' }]),
+    result.nextActions.map(action => action.action).join(','));
+
+  const shared = {
+    manifest: update, approval: updateReview.approval, preflight: updateReview.preflight,
+    baseManifest: manifest, baseApproval: review.approval, receipts: result.receipts
+  };
+  const stale = verifyAssistantUpdate({
+    ...shared, now: NOW + 10,
+    manualStepsConfirmed: ['assistant-access-application', 'assistant-github-app'],
+    selfCheck: { ok: true }, deployedSource: provenanceFor(UPSTREAM_SHA)
+  });
+  check('a reused write alone never reports live; the old revision is refused',
+    stale.lifecycle === 'pending_deployment' && stale.sourceError === 'upstream_not_pinned',
+    stale.nextActions.map(action => action.action).join(','));
+  const redeployed = verifyAssistantUpdate({
+    ...shared, now: NOW + 10,
+    manualStepsConfirmed: ['assistant-access-application', 'assistant-github-app'],
+    selfCheck: { ok: true }, deployedSource: provenanceFor(UPSTREAM_SHA_2)
+  });
+  check('a deployed revision matching the new pin is live again',
+    redeployed.lifecycle === 'live' && redeployed.sourceVerified === true,
+    redeployed.summary.state);
+  return { update, updateReview, receipts: result.receipts };
+})();
+
 // ---------------------------------------------------- authorization re-check
 phase('authorization is re-checked immediately before every provider write');
 {
@@ -238,10 +296,11 @@ phase('an ambiguous database write blocks the Worker until it is reconciled');
 }
 
 // -------------------------------------------------------------------- revoke
-phase('uninstall deletes only what was approved and keeps the repository');
+phase('uninstall on top of the update deletes only what was approved and keeps the repository');
 {
-  const base = manifest;
-  const baseReview = review;
+  const base = updated.update;
+  const baseReview = updated.updateReview;
+  const history = [{ manifest, approval: review.approval, receipts: first.receipts }];
   const buildUninstall = deleteData => buildAssistantManifest({
     fence: base.fence,
     kind: 'uninstall',
@@ -273,14 +332,19 @@ phase('uninstall deletes only what was approved and keeps the repository');
   };
 
   await refuse(runAssistantUninstall({
-    baseManifest: base, baseApproval: baseReview.approval, receipts: first.receipts,
-    uninstall: uninstall(false), adapters, now: NOW + 11
+    baseManifest: base, baseApproval: baseReview.approval, receipts: updated.receipts,
+    uninstall: uninstall(false), adapters, history, now: NOW + 11
   }), 'data_deletion_acknowledgement_required', 'private data needs an explicit acknowledgement');
+
+  await refuse(runAssistantUninstall({
+    baseManifest: base, baseApproval: baseReview.approval, receipts: updated.receipts,
+    uninstall: uninstall(true), adapters, now: NOW + 11
+  }), 'base_required', 'an update base without its recorded history cannot be proven');
 
   const approvedUninstall = uninstall(true);
   const result = await runAssistantUninstall({
-    baseManifest: base, baseApproval: baseReview.approval, receipts: first.receipts,
-    uninstall: approvedUninstall, adapters, now: NOW + 12
+    baseManifest: base, baseApproval: baseReview.approval, receipts: updated.receipts,
+    uninstall: approvedUninstall, adapters, history, now: NOW + 12
   });
   check('deletions run in reverse dependency order',
     result.plan.deletions.map(item => item.resourceKey).join(',') === 'worker,database',
@@ -288,16 +352,28 @@ phase('uninstall deletes only what was approved and keeps the repository');
   check('the repository is retained and the owner steps are listed',
     result.retained.map(item => item.resourceKey).join(',') === 'repository' &&
     result.manualSteps.map(item => item.resourceKey).sort().join(',') === 'access_application,github_app');
-  check('the service reaches uninstalled', result.lifecycle === 'uninstalled');
+  check('the service reaches uninstalled without touching owner code',
+    result.lifecycle === 'uninstalled' &&
+    adapters.mocks.github.deletedCount() === 0 &&
+    adapters.mocks.cloudflare.deletedCount() === 2,
+    'worker + database deleted, repository retained');
   const chain = verifyReceiptChain({
     manifest: approvedUninstall.manifest,
     approval: approvedUninstall.approval,
-    baseManifest: base,
-    baseApproval: baseReview.approval,
-    receipts: [...first.receipts, ...result.deletions],
+    receipts: [...updated.receipts, ...result.deletions],
+    history: [
+      ...history,
+      {
+        manifest: base,
+        approval: baseReview.approval,
+        receipts: updated.receipts.filter(receipt =>
+          receipt.approvalDigest === baseReview.approval.approvalDigest)
+      }
+    ],
     now: NOW + 20
   });
-  check('the two-phase receipt chain validates', chain.ok && chain.complete,
+  check('the three-phase receipt chain (install, update, uninstall) validates',
+    chain.ok && chain.complete,
     chain.codes.map(code => code.code).join(',') || 'no codes');
 }
 

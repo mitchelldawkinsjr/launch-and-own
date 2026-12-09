@@ -17,7 +17,8 @@ import {
   assistantSourceArtifact,
   buildAssistantManifest,
   buildAssistantPreflight,
-  buildAssistantReview
+  buildAssistantReview,
+  buildAssistantUpdate
 } from '../../assistant/provisioning/contract.mjs';
 
 export { createMockAdapter, createInertAdapter };
@@ -28,12 +29,14 @@ export const OWNER = Object.freeze({ login: 'willow-owner', id: 4242 });
 export const ACCOUNT_ID = 'a'.repeat(32);
 export const SITE = Object.freeze({ slug: 'willow-studio', id: 'site_willow' });
 export const UPSTREAM_SHA = 'a'.repeat(40);
+export const UPSTREAM_SHA_2 = 'b'.repeat(40);
 export const WORKER_SOURCE = '2'.repeat(64);
 export const BINDINGS = '3'.repeat(64);
 
 export const APPROVAL_IDS = Object.freeze({
   provision: '1a'.repeat(16),
   provisionAlt: '2b'.repeat(16),
+  update: '5e'.repeat(16),
   uninstall: '3c'.repeat(16)
 });
 
@@ -121,6 +124,25 @@ export function reviewFor(manifest, {
 // The `/provenance` body a deployed Worker returns for this revision.
 export function provenanceFor(upstreamSha = UPSTREAM_SHA) {
   return { upstreamSha, sourceSha256: assistantSourceArtifact({ upstreamSha }).sourceSha256 };
+}
+
+// A new pinned revision of an already-provisioned assistant: the shared
+// update contract in scenario form. Only the Worker's pinned source changes;
+// every other resource and identity is carried over from the base.
+export function makeAssistantUpdate(base, baseApproval, {
+  upstreamSha = UPSTREAM_SHA_2, bindingsDigest, compatibilityDate, facts,
+  approvalId = APPROVAL_IDS.update, now = NOW + 9, lifetimeSeconds = 600
+} = {}) {
+  const manifest = buildAssistantUpdate({
+    base,
+    baseApproval,
+    upstreamSha,
+    ...(bindingsDigest === undefined ? {} : { bindingsDigest }),
+    ...(compatibilityDate === undefined ? {} : { compatibilityDate }),
+    ...(facts === undefined ? {} : { facts })
+  });
+  const review = reviewFor(manifest, { now, approvalId, lifetimeSeconds, baseManifest: base, upstreamSha });
+  return { manifest, review, preflight: review.preflight, approval: review.approval };
 }
 
 export function createAdapters({ outcomes = {}, github, cloudflare } = {}) {
