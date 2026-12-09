@@ -64,7 +64,9 @@ import {
   deepFreeze,
   digestOf,
   manifestDigest,
-  validateManifest
+  sameFence,
+  validateManifest,
+  verifyApproval
 } from '../../src/ws2-provisioning/index.mjs';
 import { invokeAdapter, getService } from '../../src/ws2-provisioning/index.mjs';
 import { adapterContext } from '../ws4-orchestration/dispatch.mjs';
@@ -234,6 +236,47 @@ export function createLifecycleManager({
     });
     exportLedger.save(record);
     return deepFreeze({ record });
+  }
+
+  async function runReviewedExport({
+    jobId, manifest, preflight, approval, baseManifest, baseApproval, reviewedCheckpoint, isCurrent
+  } = {}) {
+    return gateway.locked(jobId, async () => {
+      const normalized = validateManifest(manifest);
+      const base = validateManifest(baseManifest);
+      const obligation = buildExportObligation({ manifest: normalized, baseManifest: base });
+      if (!obligation.destructive || !sameFence(normalized.fence, base.fence) ||
+          normalized.base.manifestDigest !== manifestDigest(base) ||
+          normalized.base.approvalDigest !== baseApproval?.approvalDigest ||
+          normalized.base.artifactDigest !== (base.artifact.digest ?? digestOf(base.artifact))) {
+        fail('invalid_export_manifest', 'The export must cover the exact reviewed uninstall and its base');
+      }
+
+      const consent = await deriveConsent(normalized);
+      assertConsentRecordsReady(consent);
+      const consumedApprovalIds = await store.consumedApprovals();
+      const checkpoint = await loadJob(jobId);
+      const at = time();
+      if (typeof isCurrent !== 'function' || !isCurrent() || !reviewedCheckpoint ||
+          digestOf(checkpoint) !== digestOf(reviewedCheckpoint) ||
+          checkpoint.executionId !== null || checkpoint.decision !== 'uninstall' ||
+          checkpoint.manifestDigest !== manifestDigest(normalized) ||
+          checkpoint.reviewApprovalId !== approval?.approvalId ||
+          checkpoint.reviewApprovalDigest !== approval?.approvalDigest || at >= checkpoint.expiresAt ||
+          digestOf(checkpoint.consentDigests) !== digestOf(consentDigestsOf(consent))) {
+        fail('export_review_changed', 'The export needs the current reviewed uninstall and consent');
+      }
+      const verified = verifyApproval({
+        approval, manifest: normalized, preflight, baseManifest: base, consumedApprovalIds, now: at
+      });
+      if (!verified.ok) fail(verified.code, 'The reviewed export approval is no longer valid');
+      assertBaseVerifiedLive({ store, baseManifest: base, baseApproval });
+      if (store.jobForApproval(baseApproval.approvalDigest)?.approvalDigest !== baseApproval.approvalDigest) {
+        fail('base_not_verified', 'The export must use the active verified base approval');
+      }
+
+      return runExport({ manifest: normalized, baseManifest: base, resourceKeys: obligation.resourceKeys });
+    });
   }
 
   function exportObligationFor({ manifest, baseManifest = null }) {
@@ -430,6 +473,7 @@ export function createLifecycleManager({
     verifyJob,
     reconcileJob,
     runExport,
+    runReviewedExport,
     exportObligationFor,
     prepareRollback,
     authorizeRollback,
