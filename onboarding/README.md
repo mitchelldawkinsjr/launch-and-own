@@ -14,6 +14,15 @@ The [M1 shared provisioning engine](https://github.com/mitchelldawkinsjr/launch-
 
 Nothing in these directories is imported by `worker.mjs`: M1 adds no route, `wrangler.jsonc` key or D1 migration, so the deployed Worker and live service availability are unchanged. Binding a hosted route is a separate release decision. `npm test` runs `tests/ws4-orchestration/*.test.mjs`, `tests/ws5-lifecycle/*.test.mjs` and `activation-shell.test.mjs`; `npm run test:browser` runs the WS6 Playwright spec in [`tests/ws6-browser/`](../tests/ws6-browser/accessibility.spec.mjs).
 
+## Migrated-service adapters (M2)
+
+The [M2 adapters](https://github.com/mitchelldawkinsjr/launch-and-own/issues/237) move the services that already exist onto the shared provisioning path, one service at a time, instead of rebuilding them:
+
+- [ws7-forms/](ws7-forms/README.md) — reuses the customer-owned forms Worker, dedicated D1, Turnstile widget, #89 cost/privacy consent, connect-form pull request and owner inbox. It adds one fixed standard contact form for sites without one; there is no advanced intake builder. The review/digest module is consumed by the existing option-execution store; the adapter itself is not bound to a live execution path.
+- [ws8-existing/](ws8-existing/README.md) — custom domain, email routing, visitor insights, SEO/redirects and preview access, each keeping its own DNS, security and publication checks. Provider calls are injected and creation still runs through the shipped consumer and publisher; no unsafe DNS/MX change and no mailbox-hosting, delivery or traffic claim without evidence.
+
+Neither directory adds a route, `wrangler.jsonc` key or D1 migration: M2 reuses the existing option flags (`OPTION_FORMS_ENABLED`, `OPTION_DOMAIN_ENABLED`, `OPTION_EMAIL_ENABLED`, `OPTION_ANALYTICS_ENABLED`, `OPTION_SITE_FILES_ENABLED`) and schema. `npm test` runs `tests/ws7-forms/*.test.mjs` and `tests/ws8-existing/*.test.mjs`. The WS9 assistant integration lives in [`assistant/provisioning/`](../assistant/provisioning/CONTRACT.md) and runs as a customer-owned CLI, not inside this Worker. Availability is unchanged; a green mocked suite is not live-service acceptance.
+
 ## Operator setup
 
 1. The dedicated **Launch & Own beta D1** (`launch-and-own-onboarding-beta`) is provisioned and has **migrations 0001–0004 applied** and recorded in the ordered ledger. Its nonsecret UUID is set in `wrangler.jsonc`. Do not reapply migrations from old setup notes; verify the actual ledger and required schema. Never reuse a customer's contact-form database or the older prototype D1.

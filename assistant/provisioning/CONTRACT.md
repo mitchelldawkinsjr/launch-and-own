@@ -118,7 +118,10 @@ node assistant/provisioning/plan.mjs --owner <login> --owner-id <id> \
 ```
 
 `plan.mjs` exits `1` when the checked-in plan drifts from the catalogue and `2`
-on missing inputs.
+on missing inputs. `npm test` runs the WS9 suite (`tests/ws9-assistant/*.test.mjs`)
+and `assistant/setup/provision.test.mjs`; `tests/ws9-assistant/demo-run.mjs` and the
+`plan.mjs` command above are manual checks, not CI. A green suite is simulated
+contract coverage, not live assistant acceptance.
 
 ## Follow-ups owned elsewhere
 

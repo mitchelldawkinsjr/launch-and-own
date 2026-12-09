@@ -25,6 +25,18 @@ The three M1 streams of the [universal service provisioning engine](https://gith
 
 `npm test` covers all three Node suites. The [onboarding browser workflow](../.github/workflows/onboarding-browser.yml) runs the WS6 Playwright spec on pull requests and main. The stream READMEs also document the runnable `demo-run.mjs` walkthroughs (not part of CI). Mocked and adversarial coverage is not live-service acceptance.
 
+## M2 — migrate and prove existing services — `onboarding/` and `assistant/`
+
+The M2 streams of the [universal service provisioning engine](https://github.com/mitchelldawkinsjr/launch-and-own/issues/237) move services that already exist onto the shared path one at a time. Each reuses the shipped provider, consent and publication code. M2 adds no new onboarding route, Wrangler key or D1 migration; the WS7 review/digest module is consumed by the existing option-execution store, and the forms adapter is not bound to a live execution path.
+
+| Stream | Module README | Implements | Verification |
+| --- | --- | --- | --- |
+| WS7 — forms adapter | [ws7-forms/README.md](../onboarding/ws7-forms/README.md) | Customer-owned Worker/D1/Turnstile, #89 cost/privacy consent, connect-form PR and owner inbox; one fixed standard contact form; exact removal envelope and a promotion gate that rejects local proofs | `node --test tests/ws7-forms/*.test.mjs` |
+| WS8 — existing toolkit adapters | [ws8-existing/README.md](../onboarding/ws8-existing/README.md) | Domain, email routing, analytics, SEO/redirects and preview access with per-service mutation review, repeat/resume/reconcile/revoke and a receipt-bound promotion gate; no DNS/MX/mailbox/Access claim without evidence | `node --test tests/ws8-existing/*.test.mjs` |
+| WS9 — assistant integration | [assistant provisioning contract](../assistant/provisioning/CONTRACT.md) | Customer-run assistant manifests, update pins, receipts, revoke and lifecycle projected from the WS2/WS3 contracts; Access/GitHub App automation and the runtime stay with #165 | `node --test tests/ws9-assistant/*.test.mjs` · `node --test assistant/setup/provision.test.mjs` |
+
+`npm test` covers all three suites, and the stream READMEs document their `demo-run.mjs` walkthroughs (not part of CI). The WS7 `live-siteverify.mjs` check is opt-in because it calls the real Siteverify endpoint. Owner-only or local evidence never promotes a service: availability follows [`distribution/release-matrix.json`](../distribution/release-matrix.json), and each adapter needs exact mutation review, repeat/resume/revoke coverage and consented live evidence.
+
 ## Product and architecture
 
 - [architecture.html](architecture.html) — interactive customer-journey diagram
