@@ -1,0 +1,66 @@
+// Template for the customer-owned chatbot Worker.
+//
+// Copy this file (and the chatbot directory it sits in) into your own
+// repository, rename it to `wrangler.jsonc`, and fill in the placeholders.
+// Deploy it with your own `wrangler login`; Launch & Own never holds this
+// account's credentials.
+//
+// Secrets (never in this file): TURNSTILE_SECRET. Set it with
+// `wrangler secret put TURNSTILE_SECRET`.
+//
+// Every value in `vars` is the reviewed value from the approved plan
+// (`assistant/chatbot/plan.mjs` -> workerVars). AI Search public endpoints stay
+// OFF for the `grounded_chat_worker` scope: the only front door is this Worker.
+{
+  "$schema": "https://json.schemastore.org/wrangler-config-schema",
+  "name": "lo-chatbot-<site-slug>",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-09",
+  // Public by design, but only through the reviewed hostname and routes.
+  "workers_dev": false,
+  "preview_urls": false,
+  // Intercept only the chatbot paths on the site's own hostname. The chat and
+  // widget paths are used by the embed; the verification paths are routed so
+  // `/chatbot/healthz` and `/chatbot/provenance` are actually reachable.
+  "routes": [
+    { "pattern": "<site-hostname>/chat", "zone_name": "<zone-name>" },
+    { "pattern": "<site-hostname>/widget.js", "zone_name": "<zone-name>" },
+    { "pattern": "<site-hostname>/chatbot/healthz", "zone_name": "<zone-name>" },
+    { "pattern": "<site-hostname>/chatbot/provenance", "zone_name": "<zone-name>" }
+  ],
+  // Bounded transcript expiration: the Worker's scheduled handler deletes
+  // transcripts outside RETENTION_DAYS even when no visitor ever returns.
+  "triggers": {
+    "crons": ["17 3 * * *"]
+  },
+  "vars": {
+    "CHATBOT_VERSION": "0.2.0",
+    "CHATBOT_SCOPE": "grounded_chat_worker",
+    "CHATBOT_PLAN_DIGEST": "<64-hex plan digest from assistant/chatbot/plan.mjs>",
+    "CHATBOT_SOURCE_SHA256": "<64-hex digest from assistant/chatbot/build.mjs>",
+    "AI_SEARCH_INSTANCE": "lo-chatbot-<site-slug>",
+    "CHATBOT_SITE_ORIGIN": "https://<site-hostname>",
+    "CHATBOT_ALLOWED_ORIGINS": "https://<site-hostname>",
+    "AI_MODEL": "@cf/openai/gpt-oss-120b",
+    "TURNSTILE_SITE_KEY": "<Turnstile site key>",
+    "DAILY_QUESTION_LIMIT": "300",
+    "MONTHLY_QUESTION_LIMIT": "5000",
+    "PER_MINUTE_LIMIT": "6",
+    "DAILY_NEURON_BUDGET": "8000",
+    "RETENTION_DAYS": "7"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "lo-chatbot-<site-slug>",
+      "database_id": "<id>",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "ai": { "binding": "AI" },
+  // No token in the browser: the Worker queries AI Search through this binding.
+  // Keep the instance's public endpoints disabled.
+  "ai_search_namespaces": [
+    { "binding": "AI_SEARCH", "namespace": "default" }
+  ]
+}
