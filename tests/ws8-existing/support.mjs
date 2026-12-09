@@ -1,0 +1,442 @@
+// Shared fakes for the WS8 existing-toolkit adapter tests and demonstration.
+//
+// No network and no credential is claimed. The fakes implement exactly the
+// provider, approval-store and HTTP surfaces the shipped modules already call,
+// so the adapters exercise the real `consumeStoredToolkitApproval` and
+// `publishSiteFiles` code paths instead of a parallel harness.
+import { buildDomainApprovalReview } from '../../pipeline/domain-approval-review.mjs';
+import { gitBlobSha, base64Decode } from '../../imported/bytes.mjs';
+import { createExistingRemovalProvider } from '../../onboarding/ws8-existing/provider.mjs';
+
+export const ACCOUNT = 'abcdef0123456789abcdef0123456789';
+export const ZONE = 'b'.repeat(32);
+export const ANALYTICS_TAG = 'c'.repeat(32);
+export const ANALYTICS_TOKEN = 'd'.repeat(32);
+export const JOB = '11111111-1111-4111-8111-111111111111';
+export const GITHUB_USER = 42;
+export const LOGIN = 'tester';
+export const REPOSITORY = 'esp-willow';
+export const REPOSITORY_ID = 101;
+export const PROJECT = 'esp-willow-site';
+export const PROJECT_ID = 'pages-project-101';
+export const BASE = 'a'.repeat(40);
+export const HOSTNAME = 'willow.example';
+export const MAILBOX = 'owner@example.net';
+export const ALIAS = 'contact@' + HOSTNAME;
+export const RULE_ID = 'e'.repeat(32);
+export const APPROVAL_ID = '12345678-1234-4234-8234-123456789abc';
+export const RESUME_ID = 'f8b9b0ed-ca61-44b2-829b-33a3dc2fc23a';
+export const REMOVAL_ID = '1'.repeat(32);
+
+export const SITE = Object.freeze({
+  jobId: JOB,
+  repositoryId: REPOSITORY_ID,
+  repositoryName: REPOSITORY,
+  pagesProjectId: PROJECT_ID,
+  pagesProjectName: PROJECT,
+  productionBranch: 'main',
+  baseCommitSha: BASE
+});
+
+export const OWNER = Object.freeze({
+  githubUserId: GITHUB_USER,
+  githubLogin: LOGIN,
+  cloudflareAccountId: ACCOUNT
+});
+
+export const DOMAIN_DIGEST = buildDomainApprovalReview({
+  githubUserId: GITHUB_USER,
+  cloudflareAccountId: ACCOUNT,
+  hostname: HOSTNAME,
+  domainConsent: true
+}).approvalDigest;
+
+export function managedProject(site = {}) {
+  const name = site.pagesProjectName ?? PROJECT;
+  return {
+    id: site.pagesProjectId ?? PROJECT_ID,
+    name,
+    subdomain: name + '.pages.dev',
+    production_branch: 'main',
+    uses_functions: false,
+    build_config: {
+      build_command: '', root_dir: '', destination_dir: 'public',
+      web_analytics_tag: null, web_analytics_token: null
+    },
+    source: {
+      type: 'github',
+      config: {
+        owner: LOGIN,
+        owner_id: String(GITHUB_USER),
+        repo_name: REPOSITORY,
+        repo_id: String(REPOSITORY_ID),
+        production_deployments_enabled: true,
+        preview_deployment_setting: 'none',
+        pr_comments_enabled: false
+      }
+    }
+  };
+}
+
+/** Fake of the shipped Cloudflare extension provider surface (never network). */
+export function createFakeExtensionProvider({ domainStatus = 'active' } = {}) {
+  const calls = [];
+  const state = {
+    domains: new Map(),
+    zoneId: ZONE,
+    rule: null,
+    rum: null,
+    destinationVerified: true,
+    routing: { enabled: true, status: 'ready' },
+    mx: ['route1.mx.cloudflare.net', 'route2.mx.cloudflare.net', 'route3.mx.cloudflare.net']
+      .map((content, index) => ({
+        type: 'MX', name: HOSTNAME, priority: index * 10, content
+      })),
+    commit: BASE
+  };
+  const enter = step => { calls.push({ step }); };
+
+  return {
+    calls,
+    state,
+    async readPagesProject() { enter('read_pages'); return managedProject(); },
+    async readGithubRepository() {
+      enter('read_repository');
+      return {
+        id: REPOSITORY_ID, name: REPOSITORY, private: true, default_branch: 'main',
+        owner: { id: GITHUB_USER, login: LOGIN }
+      };
+    },
+    async readGithubBranchHead() { enter('read_branch'); return { commit: { sha: state.commit } }; },
+    async readPagesDomain(_site, hostname) {
+      enter('read_domain');
+      return state.domains.get(hostname) ?? null;
+    },
+    async attachPagesDomain(_site, { name }) {
+      enter('attach_domain');
+      state.domains.set(name, { name, status: domainStatus });
+      return { name, status: domainStatus };
+    },
+    async readOwnedZone() {
+      enter('read_zone');
+      return { id: ZONE, name: HOSTNAME, status: 'active', account: { id: ACCOUNT } };
+    },
+    async readEmailRoutingSettings() { enter('read_routing'); return state.routing; },
+    async readRoutingMxRecords() { enter('read_mx'); return state.mx; },
+    async readVerifiedDestination() {
+      enter('read_destination');
+      return state.destinationVerified
+        ? { email: MAILBOX, verified: '2026-12-01T00:00:00Z' }
+        : null;
+    },
+    async readEmailRoutingRule() {
+      enter('read_rule');
+      return state.rule;
+    },
+    async createEmailRoutingRule(_zoneId, rule) {
+      enter('create_rule');
+      state.rule = {
+        id: RULE_ID,
+        enabled: true,
+        source: 'api',
+        zone: { tag: ZONE },
+        matchers: rule.matchers,
+        actions: rule.actions
+      };
+      return state.rule;
+    },
+    async ensureWebAnalyticsSite() {
+      enter('ensure_analytics');
+      state.rum = { host: PROJECT + '.pages.dev', site_tag: ANALYTICS_TAG };
+      return { tag: ANALYTICS_TAG, token: ANALYTICS_TOKEN };
+    },
+    async enablePagesAnalytics(_site, beacon) {
+      enter('enable_beacon');
+      if (beacon.tag !== ANALYTICS_TAG) throw new Error('wrong beacon');
+      return { enabled: true };
+    }
+  };
+}
+
+/** Fake stored-approval store, live-site store and fence for the shared consumer. */
+export function createApprovalHarness({ review } = {}) {
+  const executions = new Map();
+  const progress = new Map();
+  let currentAuthorization = true;
+  const raw = {
+    id: APPROVAL_ID,
+    job_id: review.site.jobId,
+    github_user_id: review.owner.githubUserId,
+    cloudflare_account_id: review.owner.cloudflareAccountId,
+    kind: review.approval.kind,
+    approval_digest: review.approval.digest,
+    payload_json: JSON.stringify(review.authorizationRequest.payload),
+    status: 'approved'
+  };
+  executions.set(APPROVAL_ID, { status: 'approved', result: null });
+
+  const liveSite = {
+    jobId: review.site.jobId,
+    githubUserId: review.owner.githubUserId,
+    githubLogin: review.owner.githubLogin,
+    cloudflareAccountId: review.owner.cloudflareAccountId,
+    repositoryId: review.site.repositoryId,
+    repositoryName: review.site.repositoryName,
+    pagesProjectId: review.site.pagesProjectId,
+    pagesProjectName: review.site.pagesProjectName,
+    productionBranch: 'main',
+    expectedCommitSha: review.site.baseCommitSha,
+    status: 'live'
+  };
+
+  const approvalStore = {
+    async readApproved({ id }) {
+      const execution = executions.get(id);
+      if (execution?.status !== 'approved') return null;
+      return { ...raw, id, kind: review.approval.kind, status: execution.status };
+    },
+    async claimApproved(row) {
+      const execution = executions.get(row.id);
+      if (execution?.status !== 'approved') return false;
+      execution.status = 'applying';
+      return true;
+    },
+    async finish(row, result) {
+      const execution = executions.get(row.id);
+      if (execution?.status !== 'applying') return false;
+      execution.status = 'applied';
+      execution.result = result;
+      return true;
+    },
+    async fail(row, { reason } = {}) {
+      const execution = executions.get(row.id);
+      if (execution) {
+        execution.status = 'failed';
+        execution.reason = reason || 'unknown';
+      }
+      return true;
+    },
+    async readAppliedDomain() {
+      return review.service === 'email_routing'
+        ? {
+          id: '22222222-2222-4222-8222-222222222222',
+          job_id: review.site.jobId,
+          github_user_id: review.owner.githubUserId,
+          cloudflare_account_id: review.owner.cloudflareAccountId,
+          kind: 'domain',
+          approval_digest: DOMAIN_DIGEST,
+          payload_json: JSON.stringify({ hostname: HOSTNAME }),
+          status: 'applied'
+        }
+        : null;
+    }
+  };
+
+  return {
+    approvalStore,
+    liveSite,
+    executions,
+    raw,
+    get status() { return executions.get(APPROVAL_ID)?.status; },
+    setAuthorization(value) { currentAuthorization = value; },
+    recordVerifiedProgress(fields, authorizationId = APPROVAL_ID) {
+      progress.set(authorizationId, {
+        authorizationId,
+        reviewDigest: review.reviewDigest,
+        unresolved: false,
+        fields: fields ?? {}
+      });
+    },
+    reauthorize(authorizationId = RESUME_ID) {
+      executions.set(authorizationId, { status: 'approved' });
+      return authorizationId;
+    },
+    authorizations: {
+      approvalStore,
+      siteStore: { async readLiveSite() { return liveSite; } },
+      async assertCurrentAuthorization() { return currentAuthorization; },
+      async readVerifiedActivationProgress({ authorizationId }) {
+        return progress.get(authorizationId) ?? null;
+      }
+    }
+  };
+}
+
+/** Fenced `{read, record}` state with merge semantics. */
+export function createMemoryStore() {
+  let state = null;
+  return {
+    get value() { return state; },
+    async read() { return state; },
+    async record(fields) {
+      if (!fields || typeof fields !== 'object') return null;
+      state = Object.freeze({ ...(state || {}), ...fields });
+      return state;
+    }
+  };
+}
+
+/** Account-scoped fake Cloudflare API behind the real removal provider. */
+export function createCloudflareHarness({ domainPresent = true, rulePresent = true, rumPresent = true } = {}) {
+  const calls = [];
+  const state = {
+    domain: domainPresent ? { name: HOSTNAME, status: 'active' } : null,
+    rule: rulePresent ? {
+      id: RULE_ID, enabled: true, zone: { tag: ZONE },
+      matchers: [{ type: 'literal', field: 'to', value: ALIAS }],
+      actions: [{ type: 'forward', value: [MAILBOX] }]
+    } : null,
+    rum: rumPresent ? { host: PROJECT + '.pages.dev', site_tag: ANALYTICS_TAG } : null
+  };
+  const json = result => ({ success: true, result });
+  const request = async ({ method, path }) => {
+    calls.push({ method, path });
+    const pagesRoot = '/accounts/' + ACCOUNT + '/pages/projects/' + PROJECT;
+    if (method === 'GET' && path === pagesRoot) return json(managedProject());
+    if (method === 'GET' && path === pagesRoot + '/domains/' + HOSTNAME)
+      return state.domain ? json(state.domain) : null;
+    if (method === 'DELETE' && path === pagesRoot + '/domains/' + HOSTNAME) {
+      state.domain = null;
+      return { success: true };
+    }
+    if (method === 'GET' && path === '/accounts/' + ACCOUNT + '/email/routing/rules?page=1&per_page=50')
+      return { ...json(state.rule ? [state.rule] : []),
+        result_info: { page: 1, total_pages: 1, total_count: state.rule ? 1 : 0 } };
+    if (method === 'GET' && path === '/accounts/' + ACCOUNT + '/email/routing/rules/' + RULE_ID)
+      return state.rule ? json(state.rule) : null;
+    if (method === 'DELETE' && path === '/zones/' + ZONE + '/email/routing/rules/' + RULE_ID) {
+      if (!state.rule) throw new Error('rule already absent');
+      state.rule = null;
+      return { success: true };
+    }
+    if (method === 'GET' && path === '/accounts/' + ACCOUNT + '/rum/site_info/list?per_page=100')
+      return json(state.rum ? [state.rum] : []);
+    if (method === 'GET' && path === '/accounts/' + ACCOUNT + '/rum/site_info/' + ANALYTICS_TAG)
+      return state.rum ? json(state.rum) : null;
+    if (method === 'DELETE' && path === '/accounts/' + ACCOUNT + '/rum/site_info/' + ANALYTICS_TAG) {
+      state.rum = null;
+      return { success: true };
+    }
+    throw new Error('unmocked Cloudflare request: ' + method + ' ' + path);
+  };
+  return {
+    state,
+    calls,
+    provider: createExistingRemovalProvider({ accountId: ACCOUNT, request })
+  };
+}
+
+/**
+ * Fake GitHub API sufficient for the shipped `publishSiteFiles` path. The
+ * publisher adds `headSha` from `state.head` so the demonstration can correlate
+ * served bytes with the exact commit.
+ */
+export function createGitHubHarness({ files = [{ path: 'public/index.html', content: '<h1>Willow</h1>' }] } = {}) {
+  const state = {
+    base: BASE,
+    treeSha: '2'.repeat(40),
+    nextTree: '3'.repeat(40),
+    head: '4'.repeat(40),
+    pulls: [],
+    changed: [],
+    merged: false
+  };
+  const root = '/repos/' + LOGIN + '/' + REPOSITORY;
+  const json = (value, status = 200) => Response.json(value, { status });
+  const fetchFn = async (url, options = {}) => {
+    const method = options.method || 'GET';
+    const path = decodeURIComponent(new URL(url).pathname);
+    const body = options.body ? JSON.parse(options.body) : null;
+    if (path === root) return json({
+      id: REPOSITORY_ID, name: REPOSITORY, private: true, default_branch: 'main',
+      description: 'Launch & Own managed site: willow',
+      owner: { login: LOGIN, id: GITHUB_USER }
+    });
+    if (path === root + '/branches/main')
+      return json({ commit: { sha: state.merged ? state.head : state.base } });
+    if (path === root + '/git/commits/' + state.base)
+      return json({ sha: state.base, tree: { sha: state.treeSha } });
+    if (path === root + '/git/trees/' + state.treeSha)
+      return json({
+        sha: state.treeSha, truncated: false,
+        tree: [{ path: 'public', mode: '040000', type: 'tree', sha: '5'.repeat(40) },
+          ...files.map(file => ({ path: file.path, mode: '100644', type: 'blob',
+            sha: '6'.repeat(40) }))]
+      });
+    if (path === root + '/git/blobs' && method === 'POST') {
+      const value = base64Decode(body.content);
+      return json({ sha: await gitBlobSha(value) }, 201);
+    }
+    if (path === root + '/git/trees' && method === 'POST') {
+      state.changed = body.tree.map(file => ({ path: file.path, sha: file.sha }));
+      return json({ sha: state.nextTree }, 201);
+    }
+    if (path === root + '/git/commits' && method === 'POST')
+      return json({ sha: state.head }, 201);
+    if (path === root + '/git/refs' && method === 'POST')
+      return json({ ref: body.ref, object: { sha: state.head } }, 201);
+    if (path === root + '/commits/' + state.head) return json({
+      sha: state.head,
+      parents: [{ sha: state.base }],
+      files: state.changed.map(file => ({
+        filename: file.path, status: 'added', sha: file.sha
+      }))
+    });
+    if (path === root + '/pulls' && method === 'POST') {
+      const pull = {
+        number: 7,
+        state: 'open',
+        html_url: 'https://github.com/' + LOGIN + '/' + REPOSITORY + '/pull/7',
+        head: { ref: body.head, sha: state.head },
+        base: { ref: 'main', sha: state.base }
+      };
+      state.pulls.push(pull);
+      return json(pull, 201);
+    }
+    if (path === root + '/pulls/7/merge' && method === 'PUT') {
+      state.merged = true;
+      return json({ merged: true, sha: '7'.repeat(40) });
+    }
+    throw new Error('unmocked GitHub request: ' + method + ' ' + path);
+  };
+  // The shipped publisher does not return the head commit; the wiring adds it.
+  const publisher = async (input, options) => {
+    const { publishSiteFiles } = await import('../../pipeline/publish-site-files.mjs');
+    const out = await publishSiteFiles(input, { ...options, fetchFn });
+    return { ...out, headSha: state.merged ? '7'.repeat(40) : state.head };
+  };
+  return { state, fetchFn, publisher, files };
+}
+
+/** A real loopback HTTP server that serves reviewed files and redirects. */
+export async function startPublicationServer({ files, redirects = [] }) {
+  const { createServer } = await import('node:http');
+  const byPath = new Map(files.map(file => [
+    '/' + file.path.replace(/^public\//, ''), file.content
+  ]));
+  const rules = new Map(redirects.map(rule => [rule.from, rule.to]));
+  const requests = [];
+  const server = createServer((request, response) => {
+    const url = new URL(request.url, 'http://127.0.0.1');
+    requests.push(url.pathname);
+    if (rules.has(url.pathname)) {
+      response.writeHead(301, { location: rules.get(url.pathname) });
+      response.end();
+      return;
+    }
+    if (byPath.has(url.pathname)) {
+      response.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
+      response.end(byPath.get(url.pathname));
+      return;
+    }
+    response.writeHead(404);
+    response.end('not found');
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  return {
+    origin: 'http://127.0.0.1:' + port,
+    requests,
+    close: () => new Promise(resolve => server.close(resolve))
+  };
+}
