@@ -250,12 +250,26 @@ test('an uninstall stops before a write whose approval expired and resumes after
   const fresh = uninstallFor(manifest, review, {
     lifetimeSeconds: 600, now: NOW + 101, approvalId: '4d'.repeat(16)
   });
+  await rejectsCode(runAssistantUninstall({
+    baseManifest: manifest, baseApproval: review.approval, receipts: first.receipts,
+    uninstall: fresh, adapters, now: NOW + 101
+  }), 'assistant_receipt_chain_invalid');
+  const supersededApprovals = {
+    [fresh.approval.approvalDigest]: [uninstall.approval.approvalDigest]
+  };
+  const staleTarget = first.receipts.map(receipt => receipt.outcome === 'deleted'
+    ? { ...receipt, provider: { ...receipt.provider, resourceId: 'another-worker' } } : receipt);
+  await rejectsCode(runAssistantUninstall({
+    baseManifest: manifest, baseApproval: review.approval, receipts: staleTarget,
+    uninstall: fresh, adapters, supersededApprovals, now: NOW + 101
+  }), 'assistant_receipt_chain_invalid');
   const resumed = await runAssistantUninstall({
     baseManifest: manifest,
     baseApproval: review.approval,
     receipts: first.receipts,
     uninstall: fresh,
     adapters,
+    supersededApprovals,
     now: NOW + 101
   });
   assert.equal(resumed.lifecycle, 'uninstalled');

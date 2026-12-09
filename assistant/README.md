@@ -22,30 +22,21 @@ node assistant/setup/provision.mjs \
   [--account-id <32-hex-cloudflare-account>] \
   [--workers-plan free|paid] \
   [--origin https://lo-assistant-<slug>.workers.dev] \
-  [--dry-run]
+  --dry-run
 ```
 
-The numeric owner and account ids are read from your own sessions (`gh api user`, `wrangler whoami`) when the flags are omitted. They are part of the tenant fence, so the script stops rather than guess.
+The checked-in CLI supports simulated planning. Its provider-backed execution
+requires the owner integration to verify the account, website repository,
+effective grants and pinned deployment artifact. For customer setup, use the
+owner-operated flow below. A simulated state cannot be resumed in live mode.
 
-Resume after a pause or interruption:
-
-```bash
-node assistant/setup/provision.mjs --resume assistant/provisioning/state.<runId>.json
-```
-
-Resume reuses the recorded receipts, so a repeated step is answered from the receipt chain instead of being re-run. If the one-hour approval has expired, the script asks for a fresh exact approval and records the previous one as superseded for those receipts. An ambiguous provider outcome stops the run until it is reconciled; an invalid or foreign receipt chain is refused before any write.
-
-The script:
-
-1. Prefights Node ≥ 22.12, `wrangler whoami`, D1 capacity, and the tenant identity.
-2. Shows a consent/cost screen (no “free forever”); type `YES` to continue, then type the first 12 characters of the exact manifest approval digest to authorise the mutations. The review lists every provider object, the pinned upstream revision, the incremental scopes and both owner pauses.
-3. Walks you through creating the private assistant repo from the pinned template, then creates D1 + migrations and deploys a bootstrap Worker with `KEK` via wrangler. Each write is executed through the shared manifest adapters, re-checks the approval immediately before it runs, and appends a receipt to the local state file.
-4. **Pauses** for you to create the Cloudflare Access application (email-only policy), then asks you to paste team domain / AUD / sub into `wrangler.jsonc` and redeploys.
-5. Points you at [`setup/manifest-exchange.mjs`](setup/manifest-exchange.mjs) for your private GitHub App, then collects the App id/slug.
-6. **Pauses** for you to install that App on **only** the website repo, then stores installation + repo ids.
-7. Calls `/self-check`, compares the deployed `/provenance` revision with the approved upstream commit, and writes local `provisioning/state.<runId>.json` (resource ids, receipts and step status; never secrets). A dry run is recorded as simulated and never reports live.
-
-Dry-run (`--dry-run`) touches no providers. Rollback deletes only resources this run marked as created, except the repository, which the shared rollback contract retains so owner git history is never destroyed — the script prints what it kept. Access and the GitHub App stay manual checklist items — see [`UNINSTALL.md`](UNINSTALL.md). Live provider use needs owner-authorized disposable accounts first.
+When connected to verified provider adapters, the executor preserves receipts
+and the complete approval history on resume. It records an attempt before each
+provider call and stops on an inconclusive readback. The owner performs Access
+and GitHub App configuration. Final verification uses the authenticated
+`/status` and `/self-check` routes and matches the provider's deployed artifact
+to the approved Worker receipt. For removal, see [the owner removal guide](UNINSTALL.md)
+and the shared uninstall contract.
 
 ### Shared provisioning contract
 
@@ -62,7 +53,7 @@ It prints the deterministic provider names, the incremental `purpose=assistant` 
 
 `npx wrangler login` is still required beforehand. Launch & Own never receives your tokens.
 
-### Manual steps (if you prefer not to use the script)
+### Owner-operated setup
 
 1. Create a **private** assistant repo from the upstream template. Copy `template/UPSTREAM.example.json` to `assistant/UPSTREAM.json`, and copy `template/.github/workflows/` to the repo root.
 2. `npx wrangler login` (Node ≥ 22.12), then `npx wrangler d1 create lo-assistant-<site>` and `npx wrangler d1 migrations apply DB --remote`.

@@ -150,6 +150,7 @@ test('T-ACC-7: POSTs need the per-owner CSRF token; cross-site Origin is refused
   assert.notEqual(await csrfToken(env, 'someone-else'), csrf);
   const ok = await req('/self-check', { token, method: 'POST', origin: ORIGIN, form: { csrf } });
   assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get('x-assistant-repository-id'), '42');
   assert.deepEqual(await ok.json(), { github: 'ok' });
 });
 

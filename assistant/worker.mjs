@@ -59,7 +59,9 @@ async function selfCheck(env, fetchFn) {
     });
     if (response.status === 401 || response.status === 403 || response.status === 404) return { github: 'credentials_revoked' };
     const repo = response.ok ? await response.json() : null;
-    return { github: repo?.id === gh.repositoryId ? 'ok' : 'repository_mismatch' };
+    return repo?.id === gh.repositoryId
+      ? { github: 'ok', repositoryId: gh.repositoryId }
+      : { github: 'repository_mismatch' };
   } catch (error) {
     return { github: error instanceof ImportedEditError ? error.code : 'unavailable' };
   }
@@ -137,7 +139,12 @@ export async function handle(request, env, { fetchFn = fetch, now = () => Date.n
     if (response) return response;
     try { env = manifestRuntimeEnv(env, manifest); } catch { return send(503, 'Assistant setup incomplete'); }
   }
-  if (request.method === 'POST' && url.pathname === '/self-check') return asJson(200, await selfCheck(env, fetchFn));
+  if (request.method === 'POST' && url.pathname === '/self-check') {
+    const { repositoryId, ...result } = await selfCheck(env, fetchFn);
+    const response = asJson(200, result);
+    if (repositoryId) response.headers.set('x-assistant-repository-id', String(repositoryId));
+    return response;
+  }
 
   if (request.method === 'GET' && url.pathname.startsWith('/site-editor/') && env.ASSETS?.fetch) {
     const relative = url.pathname.slice('/site-editor'.length);

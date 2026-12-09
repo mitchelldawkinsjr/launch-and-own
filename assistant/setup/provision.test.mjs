@@ -4,10 +4,11 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  accessGuide, consentText, contractAdapters, fillName, installGuide, newState,
+  accessGuide, consentText, contractAdapters, defaultAdapters, fillName, installGuide,
   preflight, rollback, runProvision
 } from './provision.mjs';
 import { projectSetupState, assistantSourceArtifact } from '../provisioning/contract.mjs';
+import { digestOf } from '../../src/ws2-provisioning/index.mjs';
 
 const SHA = 'a'.repeat(40);
 const ACCOUNT = 'a'.repeat(32);
@@ -20,6 +21,28 @@ function baseAdapters(overrides = {}) {
     listD1: async () => [],
     accountId: async () => ACCOUNT,
     ownerId: async () => OWNER_ID,
+    readProviderAuthority: async ({ origin, owner }) => {
+      const now = Math.floor(Date.now() / 1000);
+      return {
+        ownerLogin: owner, ownerId: OWNER_ID, accountId: ACCOUNT,
+        origin, workersPlan: 'free', websiteRepositoryId: 67890,
+        evidence: {
+          observedAt: now, expiresAt: now + 600,
+          github: { connected: true, plan: 'free',
+            scopes: ['repository_creation:write', 'administration:write', 'contents:write'] },
+          cloudflare: { connected: true, plan: 'free', accountId: ACCOUNT,
+            scopes: ['d1.write', 'workers-scripts.admin', 'ai.write'] }
+        }
+      };
+    },
+    authorizeMutation: async mutation => ({
+      authorized: true, approvalDigest: mutation.approvalDigest, mutationDigest: digestOf(mutation),
+      ownerId: OWNER_ID, accountId: ACCOUNT, artifact: { upstreamSha: mutation.upstreamSha, digest: 'b'.repeat(64) }
+    }),
+    inspectDeployment: async ({ origin, worker }) => ({
+      ...assistantSourceArtifact({ upstreamSha: SHA }), origin, workerId: worker.resourceId,
+      accountId: ACCOUNT, deploymentId: 'deployed-version', artifactDigest: 'b'.repeat(64)
+    }),
     ...overrides
   };
 }
@@ -68,12 +91,15 @@ test('the live flow executes the shared contract, requires exact approval and pe
   const adapters = baseAdapters({
     createD1: async (name) => { calls.push(['createD1', name]); return { name, id: 'db-1' }; },
     migrateD1: async (name) => { calls.push(['migrateD1', name]); },
-    deploy: async () => { calls.push(['deploy']); },
+    deploy: async () => {
+      calls.push(['deploy']);
+      return { workerId: 'lo-assistant-willow', artifactDigest: 'b'.repeat(64) };
+    },
     secretPut: async (name) => { calls.push(['secretPut', name]); },
     deleteD1: async (name) => { calls.push(['deleteD1', name]); },
     deleteWorker: async (name) => { calls.push(['deleteWorker', name]); },
     healthz: async () => ({ status: 200, body: 'ok' }),
-    selfCheck: async () => ({ status: 200, body: '{"access":"ok","github":"ok"}' }),
+    selfCheck: async () => ({ status: 200, body: '{"github":"ok"}', repositoryId: 67890 }),
     provenance: async () => provenance,
     ensureRepo: async () => ({ name: 'tester/willow-assistant', id: 'tester/willow-assistant', created: true }),
     writeWranglerVars: async (vars) => { calls.push(['vars', Object.keys(vars).join(',')]); },
@@ -88,11 +114,7 @@ test('the live flow executes the shared contract, requires exact approval and pe
     if (/Type YES/.test(question)) return 'YES';
     const code = /Type ([a-f0-9]{12}) to approve/.exec(question);
     if (code) { approvedDigest = code[1]; return code[1]; }
-    if (/Access team domain/.test(question)) return 'team.example.com';
-    if (/Access AUD/.test(question)) return 'aud-1';
-    if (/Access sub/.test(question)) return 'owner-sub';
-    if (/Installation id/.test(question)) return '12345';
-    if (/Website repository id/.test(question)) return '67890';
+    if (/Type CONFIGURED/.test(question)) return 'CONFIGURED';
     if (/Press Enter/.test(question)) return '';
     if (answers.has(question)) return answers.get(question);
     throw Error('unexpected prompt: ' + question);
@@ -125,8 +147,8 @@ test('the live flow executes the shared contract, requires exact approval and pe
     assert.deepEqual(result.state.createdThisRun.map(item => item.id),
       ['d1', 'assistant-repo', 'worker']);
     assert.equal(calls.filter(call => call[0] === 'createD1').length, 1);
-    assert.equal(calls.filter(call => call[0] === 'deploy').length, 3,
-      'worker deploy plus the Access and install redeploys');
+    assert.equal(calls.filter(call => call[0] === 'deploy').length, 1,
+      'owner setup does not redeploy the Worker from the CLI');
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -139,10 +161,13 @@ test('an interrupted run resumes from persisted receipts without repeating provi
   const makeAdapters = () => baseAdapters({
     createD1: async (name) => { calls.push(['createD1', name]); return { name, id: 'db-1' }; },
     migrateD1: async (name) => { calls.push(['migrateD1', name]); },
-    deploy: async () => { calls.push(['deploy']); },
+    deploy: async () => {
+      calls.push(['deploy']);
+      return { workerId: 'lo-assistant-willow', artifactDigest: 'b'.repeat(64) };
+    },
     secretPut: async (name) => { calls.push(['secretPut', name]); },
     healthz: async () => ({ status: 200, body: 'ok' }),
-    selfCheck: async () => ({ status: 200, body: '{"access":"ok","github":"ok"}' }),
+    selfCheck: async () => ({ status: 200, body: '{"github":"ok"}', repositoryId: 67890 }),
     provenance: async () => provenance,
     ensureRepo: async () => ({ name: 'tester/willow-assistant', id: 'tester/willow-assistant', created: true }),
     writeWranglerVars: async (vars) => { calls.push(['vars', Object.keys(vars).join(',')]); },
@@ -154,15 +179,10 @@ test('an interrupted run resumes from persisted receipts without repeating provi
     if (/Type YES/.test(question)) return 'YES';
     const code = /Type ([a-f0-9]{12}) to approve/.exec(question);
     if (code) return code[1];
-    if (/Access team domain/.test(question)) {
-      // First pass: the owner stops here, after the three provider writes.
+    if (/Type CONFIGURED/.test(question)) {
       if (phase === 'interrupt') throw Error('paused by test');
-      return 'team.example.com';
+      return 'CONFIGURED';
     }
-    if (/Access AUD/.test(question)) return 'aud-1';
-    if (/Access sub/.test(question)) return 'owner-sub';
-    if (/Installation id/.test(question)) return '12345';
-    if (/Website repository id/.test(question)) return '67890';
     if (/Press Enter/.test(question)) return '';
     throw Error('unexpected prompt: ' + question);
   };
@@ -192,7 +212,8 @@ test('an interrupted run resumes from persisted receipts without repeating provi
     const repeatedCreates = calls.filter(call => call[0] === 'createD1').length;
     assert.equal(repeatedCreates, 1, 'the D1 database was never created twice');
     assert.ok(calls.filter(call => ['createD1', 'migrateD1'].includes(call[0])).length <= 2);
-    assert.ok(calls.length > before, 'the resume continued with the owner pauses');
+    assert.equal(calls.filter(call => ['createD1', 'migrateD1', 'deploy'].includes(call[0])).length, before);
+    assert.equal(resumed.state.steps.install.status, 'done');
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -235,25 +256,11 @@ test('dry-run builds the contract plan but never reports live and creates nothin
     assert.equal(saved.simulated, true);
     assert.doesNotMatch(JSON.stringify(saved), /pem|BEGIN/);
 
-    // Rollback retains the repository, matching the shared rollback contract.
-    const live = newState({
-      siteSlug: 'willow', owner: 'tester', websiteRepo: 'tester/esp-willow', upstreamSha: SHA, runId: 'run-live'
-    });
-    live.createdThisRun = [
-      { id: 'assistant-repo', name: 'tester/willow-assistant' },
-      { id: 'd1', name: 'lo-assistant-willow' },
-      { id: 'worker', name: 'lo-assistant-willow' }
-    ];
-    const report = await rollback(live, adapters);
-    assert.deepEqual(report, [
-      'deleted worker lo-assistant-willow',
-      'deleted d1 lo-assistant-willow',
-      'retained repo tester/willow-assistant (remove it yourself if you do not want it)'
-    ]);
-    assert.deepEqual(calls, [
-      ['deleteWorker', 'lo-assistant-willow'],
-      ['deleteD1', 'lo-assistant-willow']
-    ]);
+    await assert.rejects(runProvision({}, { adapters, resumePath: result.path }),
+      /setup_mode_changed/);
+    await assert.rejects(rollback(), /approved_uninstall_required/);
+    assert.deepEqual(calls, []);
+
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -263,14 +270,16 @@ test('contract adapters return the exact WS2 result shape for every operation', 
   const adapters = baseAdapters({
     createD1: async (name) => ({ name, id: 'db-1' }),
     migrateD1: async () => {},
-    deploy: async () => {},
+    deploy: async () => ({ workerId: 'lo-assistant-willow', artifactDigest: 'b'.repeat(64) }),
     secretPut: async () => {},
     healthz: async () => ({ status: 200, body: 'ok' }),
     writeWranglerVars: async () => {},
     ensureRepo: async () => ({ name: 'tester/willow-assistant', id: 'tester/willow-assistant', created: true })
   });
   const state = { owner: 'tester', siteSlug: 'willow' };
-  const built = contractAdapters({ adapters, state, upstreamSha: SHA, origin: 'https://assistant.example.com' });
+  const built = contractAdapters({ adapters, state, upstreamSha: SHA,
+    origin: 'https://assistant.example.com',
+    authorize: async () => ({ artifact: { upstreamSha: SHA, digest: 'b'.repeat(64) } }) });
   assert.equal(built.github.provider, 'github');
   assert.equal(built.cloudflare.provider, 'cloudflare');
   const implementation = built.cloudflare.implementations['cloudflare.workers.script.upload'];
@@ -289,4 +298,58 @@ test('contract adapters return the exact WS2 result shape for every operation', 
   assert.equal(result.provider.resourceName, 'lo-assistant-willow');
   assert.match(result.output.digest, /^[a-f0-9]{64}$/);
   assert.equal(result.output.revision, SHA);
+});
+
+test('owner self-check supplies Access credentials and the CSRF token for the actual route', async () => {
+  const origin = 'https://assistant.example.com';
+  const requests = [];
+  const csrf = 'a'.repeat(64);
+  const adapters = defaultAdapters({
+    getAccessToken: async value => { assert.equal(value, origin); return 'a.b.c'; },
+    fetchFn: async (url, options) => {
+      requests.push({ url, options });
+      return url.endsWith('/status')
+        ? Response.json({ access: 'ok', csrf })
+        : Response.json({ github: 'ok' }, { headers: { 'x-assistant-repository-id': '67890' } });
+    }
+  });
+  const result = await adapters.selfCheck(origin);
+  assert.equal(result.status, 200);
+  assert.equal(result.repositoryId, 67890);
+  assert.deepEqual(requests.map(request => request.url), [origin + '/status', origin + '/self-check']);
+  assert.equal(requests[1].options.body.get('csrf'), csrf);
+  assert.equal(requests[1].options.headers['cf-access-jwt-assertion'], 'a.b.c');
+  assert.equal(requests[1].options.redirect, 'manual');
+});
+
+test('an interrupted migration preserves the database ID and blocks duplicate creation', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'lo-migration-resume-'));
+  let count = 0;
+  let observedId;
+  const adapters = baseAdapters({
+    createD1: async () => { count += 1; return { id: 'db-1' }; },
+    migrateD1: async () => { throw Error('migration connection lost'); },
+    observeResource: async (_context, target) => {
+      observedId = target.targetResourceId;
+      return { found: false, provider: null, output: null,
+        error: { code: 'provider_observation_unavailable', retryable: true } };
+    }
+  });
+  const input = {
+    siteSlug: 'willow', owner: 'tester', websiteRepo: 'tester/esp-willow', upstreamSha: SHA,
+    origin: 'https://assistant.example.com'
+  };
+  const prompt = async question => /Type ([a-f0-9]{12}) to approve/.exec(question)?.[1] ?? 'YES';
+  try {
+    await assert.rejects(runProvision(input, { adapters, prompt, stateDir: dir }), /migration connection lost/);
+    const path = join(dir, (await readdir(dir)).find(name => name.startsWith('state.')));
+    const saved = JSON.parse(await readFile(path, 'utf8'));
+    assert.equal(saved.contract.provisionalDatabase.resourceId, 'db-1');
+    assert.equal(saved.contract.receipts[0].outcome, 'unknown');
+    await assert.rejects(runProvision(input, { adapters, prompt, resumePath: path }), /observation failed/);
+    assert.equal(observedId, 'db-1');
+    assert.equal(count, 1);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

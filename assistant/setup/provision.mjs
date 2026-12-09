@@ -1,15 +1,15 @@
 // Customer-run assistant provisioning (ADR-001 B1, provisioning-plan.md).
-// Automates preflight, D1, bootstrap Worker + KEK, and state/resume/rollback.
-// Access policy and GitHub App install stay explicit owner pauses.
-// Launch & Own never receives credentials. Nothing runs against live accounts unless the owner runs this CLI.
+// Builds the shared plan and runs it when an authenticated provider backend
+// can verify the tenant and the pinned artifact. The owner configures Access
+// and the GitHub App in their own accounts.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile, access } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, rename, rm } from 'node:fs/promises';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 
-import { sha256Hex } from '../../src/ws2-provisioning/index.mjs';
+import { digestOf, sha256Hex } from '../../src/ws2-provisioning/index.mjs';
 import {
   assistantFence,
   assistantManifestDigest,
@@ -19,7 +19,9 @@ import {
   buildAssistantReview,
   verifyAssistantApproval
 } from '../provisioning/contract.mjs';
-import { runAssistantProvisioning, verifyAssistantProvisioning } from '../provisioning/run.mjs';
+import {
+  reconcileAssistantAttempt, runAssistantProvisioning, verifyAssistantProvisioning
+} from '../provisioning/run.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_MANIFEST = join(ROOT, 'provisioning', 'manifest.json');
@@ -65,7 +67,7 @@ export function accessGuide({ siteSlug, origin }) {
     '2. Application domain: ' + origin.replace(/^https:\/\//, ''),
     '3. Policy: Allow only your email. Session duration ≤ 24 hours.',
     '4. Copy the team domain and Application Audience (AUD).',
-    '5. Resume this script with those values; it writes them into wrangler.jsonc and redeploys.',
+    '5. Configure those values and redeploy the approved artifact in your account, then resume.',
     'Until Access is configured, every route except /healthz returns 503.'
   ].join('\n');
 }
@@ -76,7 +78,7 @@ export function installGuide({ appSlug, websiteRepo }) {
     '1. Open https://github.com/apps/' + encodeURIComponent(appSlug) + '/installations/new',
     '2. Choose Only select repositories → ' + websiteRepo + ' (never the assistant repo).',
     '3. Copy the installation id and the website repository numeric id.',
-    '4. Resume this script so it can store GH_INSTALLATION_ID and WEBSITE_REPO_ID.'
+    '4. Set GH_INSTALLATION_ID and WEBSITE_REPO_ID on the approved Worker in your account, then resume.'
   ].join('\n');
 }
 
@@ -110,7 +112,13 @@ export async function loadManifest(path = DEFAULT_MANIFEST) {
 
 export async function saveState(path, state) {
   await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, JSON.stringify(state, null, 2) + '\n', { mode: 0o600 });
+  const staged = path + '.' + randomUUID() + '.tmp';
+  try {
+    await writeFile(staged, JSON.stringify(state, null, 2) + '\n', { mode: 0o600, flag: 'wx' });
+    await rename(staged, path);
+  } finally {
+    await rm(staged, { force: true });
+  }
 }
 
 function runCmd(cmd, args, { cwd, env, spawnFn = spawn } = {}) {
@@ -126,7 +134,11 @@ function runCmd(cmd, args, { cwd, env, spawnFn = spawn } = {}) {
   });
 }
 
-export function defaultAdapters({ cwd = process.cwd(), spawnFn = spawn } = {}) {
+export function defaultAdapters({
+  cwd = process.cwd(), spawnFn = spawn, fetchFn = fetch,
+  getAccessToken = async origin => (await runCmd('cloudflared', ['access', 'token', '-app=' + origin],
+    { spawnFn })).out.trim()
+} = {}) {
   const wrangler = (args) => runCmd('npx', ['wrangler', ...args], { cwd, spawnFn });
   return {
     nodeVersion: () => process.versions.node,
@@ -138,25 +150,6 @@ export function defaultAdapters({ cwd = process.cwd(), spawnFn = spawn } = {}) {
       const { out } = await wrangler(['d1', 'list', '--json']);
       try { return JSON.parse(out); } catch { return []; }
     },
-    createD1: async (name) => {
-      const { out } = await wrangler(['d1', 'create', name]);
-      const id = /database_id\s*[:=]\s*["']?([0-9a-f-]{36})/i.exec(out)?.[1] || null;
-      return { name, id, out };
-    },
-    migrateD1: async (name) => wrangler(['d1', 'migrations', 'apply', name, '--remote']),
-    deleteD1: async (name) => wrangler(['d1', 'delete', name, '--skip-confirmation']),
-    deploy: async () => wrangler(['deploy']),
-    deleteWorker: async (name) => wrangler(['delete', name, '--force']),
-    secretPut: async (name, value) => {
-      await new Promise((resolvePromise, reject) => {
-        const child = spawnFn('npx', ['wrangler', 'secret', 'put', name], { cwd, stdio: ['pipe', 'ignore', 'inherit'] });
-        child.on('error', reject);
-        child.on('exit', code => code === 0 ? resolvePromise() : reject(Error('secret put ' + name + ' exited ' + code)));
-        child.stdin.end(value);
-      });
-    },
-    ensureRepo: async () => { throw Error('ensureRepo adapter required for live runs (create private assistant repo from the pinned template)'); },
-    deleteRepo: async () => { throw Error('deleteRepo adapter required'); },
     // The shared fence needs the numeric owner and account ids. They come from
     // the owner's own sessions; a flag overrides either one.
     accountId: async () => {
@@ -172,21 +165,33 @@ export function defaultAdapters({ cwd = process.cwd(), spawnFn = spawn } = {}) {
         return Number.isSafeInteger(id) && id > 0 ? id : null;
       } catch { return null; }
     },
-    provenance: async (origin) => {
-      const response = await fetch(origin + '/provenance', { redirect: 'manual' });
-      if (response.status !== 200) throw Error('provenance unavailable: ' + response.status);
-      return response.json();
-    },
     healthz: async (origin) => {
-      const response = await fetch(origin + '/healthz', { redirect: 'manual' });
+      const response = await fetchFn(origin + '/healthz', { redirect: 'manual' });
       return { status: response.status, body: await response.text() };
     },
-    selfCheck: async (origin, headers = {}) => {
-      const response = await fetch(origin + '/self-check', { method: 'POST', headers: { ...headers, origin }, redirect: 'manual' });
-      return { status: response.status, body: await response.text() };
+    selfCheck: async value => {
+      if (!isHttpsOrigin(value)) throw Error('assistant HTTPS origin required');
+      const origin = value;
+      let token;
+      try { token = await getAccessToken(origin); }
+      catch { throw Error('Sign in as the assistant owner through Cloudflare Access'); }
+      if (typeof token !== 'string' || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token))
+        throw Error('Sign in as the assistant owner through Cloudflare Access');
+      const headers = { 'cf-access-jwt-assertion': token };
+      const status = await fetchFn(origin + '/status', { headers, redirect: 'manual', cache: 'no-store' });
+      if (status.status !== 200) throw Error('Authenticated assistant status is unavailable');
+      const { csrf, access: accessState } = await status.json();
+      if (accessState !== 'ok' || typeof csrf !== 'string' || !/^[a-f0-9]{64}$/.test(csrf))
+        throw Error('Authenticated assistant status did not supply a CSRF token');
+      const response = await fetchFn(origin + '/self-check', {
+        method: 'POST', headers: { ...headers, origin }, body: new URLSearchParams({ csrf }),
+        redirect: 'manual', cache: 'no-store'
+      });
+      return {
+        status: response.status, body: await response.text(),
+        repositoryId: Number(response.headers.get('x-assistant-repository-id'))
+      };
     },
-    writeWranglerVars: async () => { throw Error('writeWranglerVars adapter required for live runs'); },
-    runManifestExchange: async () => { throw Error('runManifestExchange adapter required for live runs'); }
   };
 }
 
@@ -250,6 +255,13 @@ function nowSeconds() {
   return Math.floor(Date.now() / 1000);
 }
 
+function isHttpsOrigin(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && value === url.origin;
+  } catch { return false; }
+}
+
 function sha256(value) {
   return createHash('sha256').update(String(value)).digest('hex');
 }
@@ -264,10 +276,8 @@ async function compatibilityDateFor() {
   }
 }
 
-// The CLI acts inside the owner's own provider sessions: there is no third
-// party holding a narrower grant to prove. The hosted path must use the WS4
-// server-side evidence collector instead of this projection.
-function capabilityEvidence(report, now) {
+// Hypothetical scopes are only used for the simulated plan.
+function simulatedCapabilityEvidence(report, now) {
   return {
     observedAt: now,
     expiresAt: now + 600,
@@ -300,6 +310,9 @@ function reviewerText(review, approvalCode) {
     '',
     'Scopes:      ' + summary.scope.newScopes.join(', '),
     'Owner pauses: ' + summary.manualSteps.map(step => step.id).join(', '),
+    'Cloudflare actions: create the named database, apply the pinned migrations there, ' +
+      'deploy the pinned Worker artifact, and set its KEK.',
+    'Access and GitHub App configuration, secrets and redeploys are performed by the owner.',
     'Data:        ' + summary.facts.dataClassification + ', ' +
       summary.facts.retentionDays + ' days, ' + summary.facts.deletionPlan,
     '',
@@ -323,7 +336,7 @@ async function approveManifest({ manifest, preflight: report, upstreamSha, ask }
 
 // Provider adapters over the CLI's own provider actions. Every wrapper returns
 // the exact WS2 adapter result shape; nothing here invents a URL or a secret.
-export function contractAdapters({ adapters, state, upstreamSha, origin }) {
+export function contractAdapters({ adapters, state, upstreamSha, origin, authorize, recordDatabase }) {
   const outputDigest = context => sha256('assistant-output-v1:' +
     context.identity.idempotencyKey + ':' + upstreamSha);
   const applied = (provider, context, extra = {}) => ({
@@ -333,7 +346,7 @@ export function contractAdapters({ adapters, state, upstreamSha, origin }) {
       resourceId: extra.resourceId ?? context.identity.providerName,
       resourceName: context.identity.providerName
     },
-    output: { digest: outputDigest(context), revision: upstreamSha },
+    output: { digest: extra.outputDigest ?? outputDigest(context), revision: upstreamSha },
     error: null
   });
   const deleted = (provider, context, targetResourceId) => ({
@@ -346,6 +359,14 @@ export function contractAdapters({ adapters, state, upstreamSha, origin }) {
     output: { digest: null, revision: null },
     error: null
   });
+  const confirmDeletion = async (context, targetResourceId) => {
+    const observation = await observe(context, { targetResourceId });
+    const result = deleted('cloudflare', context, targetResourceId);
+    if (observation?.found !== false || observation.error) {
+      return { ...result, outcome: 'unknown', output: null, error: null };
+    }
+    return result;
+  };
   const failed = code => ({
     outcome: 'failed',
     provider: null,
@@ -353,7 +374,26 @@ export function contractAdapters({ adapters, state, upstreamSha, origin }) {
     error: { code, retryable: true }
   });
   const preflight = async () => ({ ok: true, observations: [] });
-  const absent = async () => ({ found: false, provider: null, output: null, error: null });
+  const inconclusive = () => ({
+    found: false, provider: null, output: null,
+    error: { code: 'provider_observation_unavailable', retryable: true }
+  });
+  const observe = async (context, target) => {
+    if (typeof adapters.observeResource !== 'function') return inconclusive();
+    const database = context.operationId === 'cloudflare.d1.database.create'
+      ? state.contract?.provisionalDatabase : null;
+    const observed = await adapters.observeResource(context, {
+      ...target, fence: state.contract?.fence, upstreamSha, origin,
+      ...(database ? { targetResourceId: database.resourceId } : {})
+    });
+    if (database && (!observed.found || observed.provider?.resourceId !== database.resourceId))
+      return inconclusive();
+    return observed;
+  };
+  const permit = async (context, action, target = {}) => {
+    if (typeof authorize !== 'function') throw Error('verified provider authorization required');
+    return authorize({ context, action, target: { name: context.identity.providerName, ...target } });
+  };
 
   return {
     github: {
@@ -366,17 +406,19 @@ export function contractAdapters({ adapters, state, upstreamSha, origin }) {
           operation: 'github.repository.create',
           preflight,
           apply: async context => {
+            const options = await permit(context, 'repository');
             const created = await adapters.ensureRepo({
               owner: state.owner,
               siteSlug: state.siteSlug,
               upstreamSha
-            });
+            }, options);
+            if (!created?.id) throw Error('provider repository identity is unavailable');
             return applied('github', context, {
               reused: created?.created === false,
               resourceId: created?.id ?? created?.name
             });
           },
-          observe: absent,
+          observe,
           remove: null
         }
       }
@@ -392,11 +434,18 @@ export function contractAdapters({ adapters, state, upstreamSha, origin }) {
           preflight,
           apply: async context => {
             const name = context.identity.providerName;
-            const created = await adapters.createD1(name);
-            await adapters.migrateD1(name);
-            return applied('cloudflare', context, { resourceId: created?.id ?? name });
+            const options = await permit(context, 'database');
+            const created = await adapters.createD1(name, options);
+            if (typeof created?.id !== 'string' || !created.id)
+              throw Error('provider database identity is unavailable');
+            if (recordDatabase) await recordDatabase({
+              resourceId: created.id, name, approvalDigest: context.approvalDigest
+            });
+            const migration = await permit(context, 'database_migrations', { resourceId: created.id });
+            await adapters.migrateD1(created.id, migration);
+            return applied('cloudflare', context, { resourceId: created.id });
           },
-          observe: absent,
+          observe,
           remove: null
         },
         'cloudflare.d1.database.delete': {
@@ -404,10 +453,12 @@ export function contractAdapters({ adapters, state, upstreamSha, origin }) {
           operation: 'cloudflare.d1.database.delete',
           preflight,
           apply: null,
-          observe: absent,
+          observe,
           remove: async (context, { targetResourceId } = {}) => {
-            await adapters.deleteD1(context.identity.providerName);
-            return deleted('cloudflare', context, targetResourceId);
+            if (!targetResourceId) throw Error('installed database ID required');
+            const options = await permit(context, 'delete_database', { resourceId: targetResourceId });
+            await adapters.deleteD1(targetResourceId, options);
+            return confirmDeletion(context, targetResourceId);
           }
         },
         'cloudflare.workers.script.upload': {
@@ -415,16 +466,23 @@ export function contractAdapters({ adapters, state, upstreamSha, origin }) {
           operation: 'cloudflare.workers.script.upload',
           preflight,
           apply: async context => {
-            // The deployed Worker reports this revision on /provenance, which
-            // is what verification compares with the approved manifest.
-            await adapters.writeWranglerVars({ UPSTREAM_SHA: upstreamSha });
-            await adapters.deploy();
-            await adapters.secretPut('KEK', randomBytes(32).toString('base64url'));
+            const options = await permit(context, 'worker_artifact');
+            if (!/^[a-f0-9]{64}$/.test(options.artifact?.digest || ''))
+              throw Error('pinned deploy artifact required');
+            const deployed = await adapters.deploy(options);
+            if (!deployed?.workerId || deployed.artifactDigest !== options.artifact.digest)
+              throw Error('provider did not verify the pinned Worker artifact');
+            const secret = await permit(context, 'worker_secret', {
+              resourceId: deployed.workerId, secretName: 'KEK'
+            });
+            await adapters.secretPut('KEK', randomBytes(32).toString('base64url'), secret);
             const health = await adapters.healthz(origin);
             if (health.status !== 200) return failed('worker_unhealthy');
-            return applied('cloudflare', context);
+            return applied('cloudflare', context, {
+              resourceId: deployed.workerId, outputDigest: deployed.artifactDigest
+            });
           },
-          observe: absent,
+          observe,
           remove: null
         },
         'cloudflare.workers.script.delete': {
@@ -432,10 +490,12 @@ export function contractAdapters({ adapters, state, upstreamSha, origin }) {
           operation: 'cloudflare.workers.script.delete',
           preflight,
           apply: null,
-          observe: absent,
+          observe,
           remove: async (context, { targetResourceId } = {}) => {
-            await adapters.deleteWorker(context.identity.providerName);
-            return deleted('cloudflare', context, targetResourceId);
+            if (!targetResourceId) throw Error('installed Worker ID required');
+            const options = await permit(context, 'delete_worker', { resourceId: targetResourceId });
+            await adapters.deleteWorker(context.identity.providerName, options);
+            return confirmDeletion(context, targetResourceId);
           }
         }
       }
@@ -460,10 +520,37 @@ export async function runProvision(input, {
     state = newState(input);
     path = statePath(stateDir, state.runId);
   }
+  const simulatedState = state.simulated === true || state.contract?.simulated === true ||
+    Object.values(state.steps).some(step => step.dryRun === true);
+  if (resumePath && simulatedState !== dryRun)
+    throw Error('setup_mode_changed: start a new run to change the provisioning mode');
+  if (state.origin && input.origin && state.origin !== input.origin)
+    throw Error('assistant_origin_changed: the owner handoff belongs to this run\'s original origin');
+  if (!dryRun && ['readProviderAuthority', 'authorizeMutation', 'inspectDeployment']
+    .some(method => typeof adapters[method] !== 'function')) {
+    throw Error('live_provider_verification_required: use the owner setup handoff or run a simulated plan');
+  }
+
+  const provider = dryRun ? null : await adapters.readProviderAuthority({
+    owner: state.owner, siteSlug: state.siteSlug, websiteRepo: state.websiteRepo,
+    accountId: state.accountId ?? input.accountId, upstreamSha: state.upstreamSha,
+    origin: state.origin ?? input.origin
+  });
+  if (!dryRun && (!provider || typeof provider.ownerLogin !== 'string' ||
+      provider.ownerLogin.toLowerCase() !== state.owner.toLowerCase() ||
+      !Number.isSafeInteger(provider.ownerId) || provider.ownerId < 1 ||
+      !Number.isSafeInteger(provider.websiteRepositoryId) || provider.websiteRepositoryId < 1 ||
+      !/^[a-f0-9]{32}$/.test(provider.accountId || '') ||
+      (state.ownerId ?? input.ownerId ?? provider.ownerId) !== provider.ownerId ||
+      (state.accountId ?? input.accountId ?? provider.accountId) !== provider.accountId ||
+      (state.websiteRepositoryId ?? provider.websiteRepositoryId) !== provider.websiteRepositoryId ||
+      !isHttpsOrigin(provider.origin) ||
+      (state.origin ?? input.origin ?? provider.origin) !== provider.origin ||
+      !provider.evidence)) throw Error('live_provider_authority_changed');
 
   // A completed live run is idempotent: reopening it never re-prompts or
   // re-writes, even after the original approval has expired.
-  if (!dryRun && state.contract?.lifecycle === 'live' &&
+  if (!dryRun && state.contract?.verified?.artifactDigest && state.contract.lifecycle === 'live' &&
       state.steps['self-check']?.status === 'done') {
     return { state, path, dryRun, contract: state.contract };
   }
@@ -485,9 +572,11 @@ export async function runProvision(input, {
     if (!check.ok) throw Error('preflight failed: ' + check.errors.join('; '));
     report = check.report;
     if (!dryRun) {
+      report = { ...report, ownerId: provider.ownerId, accountId: provider.accountId,
+        workersPlan: provider.workersPlan };
       const consent = consentText({
         owner: state.owner, siteSlug: state.siteSlug, websiteRepo: state.websiteRepo,
-        workersPlan: input.workersPlan || 'free', email: input.email
+        workersPlan: provider.workersPlan, email: input.email
       });
       const answer = await ask(consent + '\n\nType YES to continue: ');
       if (String(answer).trim() !== 'YES') throw Error('consent declined');
@@ -499,20 +588,20 @@ export async function runProvision(input, {
     if (!refreshed.ok) throw Error('preflight failed: ' + refreshed.errors.join('; '));
     report = refreshed.report;
   }
-  state.ownerId = report.ownerId;
-  state.accountId = report.accountId;
+  state.ownerId = provider?.ownerId ?? report.ownerId;
+  state.accountId = provider?.accountId ?? report.accountId;
+  if (provider) state.websiteRepositoryId = provider.websiteRepositoryId;
 
   const workerName = 'lo-assistant-' + state.siteSlug;
-  const d1Name = 'lo-assistant-' + state.siteSlug;
-  const origin = input.origin || state.origin || ('https://' + workerName + '.workers.dev');
+  const origin = provider?.origin ?? (input.origin || state.origin || ('https://' + workerName + '.workers.dev'));
   state.origin = origin;
 
   // The shared manifest is rebuilt from the persisted inputs on every call, so
   // resume cannot drift from what the owner approved.
   const fence = assistantFence({
     ownerLogin: state.owner,
-    ownerId: report.ownerId,
-    accountId: report.accountId,
+    ownerId: state.ownerId,
+    accountId: state.accountId,
     siteSlug: state.siteSlug
   });
   const compatibilityDate = state.compatibilityDate ?? await compatibilityDateFor();
@@ -526,7 +615,7 @@ export async function runProvision(input, {
   });
   const manifestDigest = assistantManifestDigest(manifest);
   const source = assistantSourceArtifact({ upstreamSha: state.upstreamSha });
-  const evidence = capabilityEvidence(report, nowSeconds());
+  const evidence = provider?.evidence ?? simulatedCapabilityEvidence(report, nowSeconds());
 
   state.contract = state.contract ?? {};
   if (state.contract.manifestDigest && state.contract.manifestDigest !== manifestDigest) {
@@ -567,7 +656,7 @@ export async function runProvision(input, {
         state.contract.supersededApprovals = {
           ...(state.contract.supersededApprovals ?? {}),
           [approval.approvalDigest]: [
-            ...(state.contract.supersededApprovals?.[approval.approvalDigest] ?? []),
+            ...(state.contract.supersededApprovals?.[prior.approvalDigest] ?? []),
             prior.approvalDigest
           ]
         };
@@ -590,18 +679,58 @@ export async function runProvision(input, {
 
   // Steps 1–3 — provider writes through the shared executor.
   if (!dryRun) {
+    const authorize = async ({ context, action, target }) => {
+      if (context.approvalDigest !== approval.approvalDigest || context.manifestDigest !== manifestDigest)
+        throw Error('provider_mutation_outside_review');
+      const mutation = {
+        fence, upstreamSha: state.upstreamSha, origin, approvalDigest: approval.approvalDigest,
+        manifestDigest, operationId: context.operationId, action, target
+      };
+      const verified = await adapters.authorizeMutation(mutation);
+      if (verified?.authorized !== true || verified.approvalDigest !== approval.approvalDigest ||
+          verified.mutationDigest !== digestOf(mutation) ||
+          verified.accountId !== fence.account.accountId || verified.ownerId !== fence.owner.id ||
+          (action === 'worker_artifact' && verified.artifact?.upstreamSha !== state.upstreamSha))
+        throw Error('live_provider_mutation_refused');
+      const at = nowSeconds();
+      const current = verifyAssistantApproval({ approval, manifest, preflight: preflightReport, now: at });
+      if (!current.ok) throw Error(current.code ?? 'approval_expired');
+      return { fence, target, origin, artifact: verified.artifact };
+    };
+    const configuredAdapters = contractAdapters({
+      adapters, state, upstreamSha: state.upstreamSha, origin, authorize,
+      recordDatabase: async target => {
+        state.contract.provisionalDatabase = target;
+        await saveState(path, state);
+      }
+    });
+    const supersededApprovals = state.contract.supersededApprovals ?? {};
+    for (const attempt of state.contract.receipts.filter(receipt => receipt.outcome === 'unknown')) {
+      const reconciliation = await reconcileAssistantAttempt({
+        manifest, approval, adapters: configuredAdapters, receipts: state.contract.receipts,
+        resourceKey: attempt.resourceKey, supersededApprovals, now: nowSeconds
+      });
+      state.contract.receipts = reconciliation.receipts;
+      await saveState(path, state);
+    }
     let run;
     try {
       run = await runAssistantProvisioning({
         manifest,
         approval,
         preflight: preflightReport,
-        adapters: contractAdapters({ adapters, state, upstreamSha: state.upstreamSha, origin }),
+        adapters: configuredAdapters,
         receipts: state.contract.receipts,
-        supersededApprovals: state.contract.supersededApprovals ?? {},
+        supersededApprovals,
         now: nowSeconds,
-        onStep: async ({ step, receipt }) => {
+        onAttempt: async ({ receipt }) => {
           state.contract.receipts = [...state.contract.receipts, receipt];
+          state.contract.lifecycle = 'provisioning';
+          await saveState(path, state);
+        },
+        onStep: async ({ step, receipt }) => {
+          state.contract.receipts = state.contract.receipts.map(saved =>
+            saved.receiptId === receipt.receiptId ? receipt : saved);
           state.contract.lifecycle = 'provisioning';
           const stepId = step.resourceKey === 'repository' ? 'repo'
             : step.resourceKey === 'database' ? 'd1' : 'worker';
@@ -647,61 +776,23 @@ export async function runProvision(input, {
     }
   }
 
-  // Step 4 — Access (manual pause).
-  if (state.steps.access.status !== 'done') {
-    if (dryRun) await mark('access', 'done', { dryRun: true });
-    else {
-      await mark('access', 'waiting', { guide: accessGuide({ siteSlug: state.siteSlug, origin }) });
-      const teamDomain = String(await ask(accessGuide({ siteSlug: state.siteSlug, origin }) + '\n\nAccess team domain: ')).trim();
-      const aud = String(await ask('Access AUD: ')).trim();
-      const ownerSub = String(await ask('Your Access sub (from a JWT or /cdn-cgi/access/get-identity): ')).trim();
-      if (!teamDomain || !aud || !ownerSub) throw Error('Access values required');
-      await adapters.writeWranglerVars({
-        ACCESS_TEAM_DOMAIN: teamDomain, ACCESS_AUD: aud, OWNER_SUB: ownerSub, ASSISTANT_ORIGIN: origin
-      });
-      await adapters.deploy();
-      state.access = { teamDomain, aud, ownerSub };
-      await mark('access', 'done', { teamDomain, audSet: true });
-    }
-  }
-
-  // Step 5 — GitHub App exchange (manual).
-  if (state.steps['github-app'].status !== 'done') {
-    if (dryRun) await mark('github-app', 'done', { dryRun: true });
-    else {
-      const result = await adapters.runManifestExchange({
-        name: state.siteSlug + '-assistant',
-        origin,
-        repo: state.websiteRepo
-      });
-      state.githubApp = { appId: result.appId, slug: result.slug };
-      if (result.appId) {
-        await adapters.writeWranglerVars({ GH_APP_ID: String(result.appId) });
-        state.secrets.push('GH_APP_PRIVATE_KEY');
-      }
-      await mark('github-app', 'done', state.githubApp);
-    }
-  }
-
-  // Step 6 — install (manual pause).
-  if (state.steps.install.status !== 'done') {
-    if (dryRun) await mark('install', 'done', { dryRun: true });
-    else {
-      const slug = state.githubApp?.slug || (state.siteSlug + '-assistant');
-      await mark('install', 'waiting', { guide: installGuide({ appSlug: slug, websiteRepo: state.websiteRepo }) });
-      const installationId = String(await ask(installGuide({ appSlug: slug, websiteRepo: state.websiteRepo }) + '\n\nInstallation id: ')).trim();
-      const repoId = String(await ask('Website repository id: ')).trim();
-      if (!/^\d+$/.test(installationId) || !/^\d+$/.test(repoId)) throw Error('installation id and repo id must be numeric');
-      await adapters.secretPut('GH_INSTALLATION_ID', installationId);
-      await adapters.writeWranglerVars({
-        GH_INSTALLATION_ID: installationId, WEBSITE_REPO_ID: repoId,
-        WEBSITE_OWNER: state.websiteRepo.split('/')[0], WEBSITE_REPO: state.websiteRepo.split('/')[1]
-      });
-      await adapters.deploy();
-      state.install = { installationId, repoId };
-      state.secrets.push('GH_INSTALLATION_ID');
-      await mark('install', 'done', state.install);
-    }
+  // Access, GitHub App creation and installation are owner-operated. They
+  // never cause the CLI to mutate the Worker outside the approved steps.
+  if (!dryRun) {
+    const confirm = async (step, guide) => {
+      if (state.steps[step].status === 'done') return;
+      await mark(step, 'waiting', { guide });
+      if (String(await ask(guide + '\n\nType CONFIGURED when finished: ')).trim() !== 'CONFIGURED')
+        throw Error('owner_setup_pending: ' + step);
+      await mark(step, 'done');
+    };
+    await confirm('access', accessGuide({ siteSlug: state.siteSlug, origin }));
+    await confirm('github-app',
+      'Use assistant/setup/manifest-exchange.mjs to create your private App, then configure the ' +
+      'App ID and private key on the approved Worker in your own account.');
+    await confirm('install', installGuide({
+      appSlug: state.siteSlug + '-assistant', websiteRepo: state.websiteRepo
+    }));
   }
 
   // Step 7 — self-check plus contract verification.
@@ -715,20 +806,30 @@ export async function runProvision(input, {
       await saveState(path, state);
     } else {
       const check = await adapters.selfCheck(origin);
-      if (check.status !== 200) throw Error('self-check failed: ' + check.status + ' ' + check.body.slice(0, 200));
-      let body = {};
-      try { body = JSON.parse(check.body); } catch { body = { raw: check.body.slice(0, 200) }; }
-      if (body.github && body.github !== 'ok') throw Error('self-check github: ' + body.github);
-      const provenance = typeof adapters.provenance === 'function'
-        ? await adapters.provenance(origin).catch(() => null)
-        : null;
+      if (check.status !== 200) throw Error('Authenticated assistant self-check failed: ' + check.status);
+      let body;
+      try { body = JSON.parse(check.body); } catch { throw Error('Invalid assistant self-check response'); }
+      if (body.github !== 'ok' || check.repositoryId !== state.websiteRepositoryId)
+        throw Error('Assistant self-check did not verify the approved GitHub repository');
+      const worker = state.contract.receipts.find(receipt =>
+        receipt.resourceKey === 'worker' && ['applied', 'reused'].includes(receipt.outcome));
+      const deployment = await adapters.inspectDeployment({
+        fence, worker: worker?.provider, origin, upstreamSha: state.upstreamSha
+      });
+      const provenance = deployment?.accountId === fence.account.accountId &&
+        deployment.workerId === worker?.provider?.resourceId && deployment.origin === origin &&
+        typeof deployment.deploymentId === 'string' && deployment.deploymentId &&
+        /^[a-f0-9]{64}$/.test(deployment.artifactDigest || '') &&
+        deployment.artifactDigest === worker?.output?.digest &&
+        deployment.upstreamSha === state.upstreamSha ? deployment : null;
       const verified = verifyAssistantProvisioning({
         manifest,
         approval,
         preflight: preflightReport,
         receipts: state.contract.receipts,
+        supersededApprovals: state.contract.supersededApprovals ?? {},
         manualStepsConfirmed: ['assistant-access-application', 'assistant-github-app'],
-        selfCheck: { ok: true, ...body },
+        selfCheck: { ok: true },
         deployedSource: provenance,
         now: nowSeconds()
       });
@@ -736,7 +837,10 @@ export async function runProvision(input, {
       state.contract.verified = {
         lifecycle: verified.lifecycle,
         sourceVerified: verified.sourceVerified,
-        selfCheckOk: verified.selfCheckOk
+        selfCheckOk: verified.selfCheckOk,
+        ...(verified.lifecycle === 'live' ? {
+          artifactDigest: provenance.artifactDigest, deploymentId: provenance.deploymentId
+        } : {})
       };
       if (verified.lifecycle !== 'live') {
         await mark('self-check', 'waiting', {
@@ -756,26 +860,15 @@ export async function runProvision(input, {
     }
   }
 
+  if (!dryRun && state.contract.lifecycle !== 'live')
+    throw Error('verification_incomplete: the assistant has not been verified live');
   return { state, path, dryRun, contract: state.contract ?? null };
 }
 
-export async function rollback(state, adapters) {
-  const created = [...(state.createdThisRun || [])].reverse();
-  const report = [];
-  for (const item of created) {
-    if (item.id === 'worker') {
-      await adapters.deleteWorker(item.name);
-      report.push('deleted worker ' + item.name);
-    } else if (item.id === 'd1') {
-      await adapters.deleteD1(item.name);
-      report.push('deleted d1 ' + item.name);
-    } else if (item.id === 'assistant-repo') {
-      // The shared WS2/WS5 rollback contract retains owner repositories even
-      // when this run created them, so a failed run never destroys git history.
-      report.push('retained repo ' + item.name + ' (remove it yourself if you do not want it)');
-    }
-  }
-  return report;
+// The old convenience path deleted names from an editable local file. Send
+// removal through the exact authority and base receipts in runAssistantUninstall.
+export async function rollback() {
+  throw Error('approved_uninstall_required: use the shared uninstall plan or the owner removal guide');
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -803,24 +896,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
     const adapters = defaultAdapters({ cwd: process.cwd() });
-    // Live repo/wrangler-var helpers stay explicit so dry-run and tests do not invent provider writes.
-    adapters.ensureRepo = async ({ owner: o, siteSlug: s }) => {
-      const name = o + '/' + s + '-assistant';
-      console.log('Create private repo ' + name + ' from the pinned upstream template (or confirm it already exists).');
-      const created = String(await rl.question('Did this run create that repo? [y/N]: ')).trim().toLowerCase() === 'y';
-      return { name, id: name, created };
-    };
-    adapters.writeWranglerVars = async (vars) => {
-      console.log('Set these in wrangler.jsonc (then this script redeploys):');
-      console.log(JSON.stringify(vars, null, 2));
-      await rl.question('Press Enter after editing wrangler.jsonc: ');
-    };
-    adapters.runManifestExchange = async ({ name, origin: o, repo }) => {
-      console.log('Run: node assistant/setup/manifest-exchange.mjs --name ' + name + ' --origin ' + o + ' --repo ' + repo);
-      const appId = await rl.question('GH_APP_ID: ');
-      const slug = await rl.question('App slug: ');
-      return { appId: Number(appId), slug, secretSaved: true };
-    };
     const saved = resume ? JSON.parse(await readFile(resume, 'utf8')) : null;
     const input = resume ? {
       siteSlug: saved.siteSlug,
@@ -844,7 +919,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       ' · lifecycle ' + (result.contract?.lifecycle ?? 'unknown'));
     console.log(dryRun
       ? 'Dry run complete (simulated). No provider resources were created and nothing is live.'
-      : 'Provisioning complete. Open ' + (origin || ('https://lo-assistant-' + result.state.siteSlug + '.workers.dev')) + '/status');
+      : 'Provisioning complete. Open ' + result.state.origin + '/status');
   } finally {
     rl.close();
   }

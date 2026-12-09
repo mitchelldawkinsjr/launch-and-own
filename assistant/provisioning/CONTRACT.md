@@ -26,10 +26,9 @@ shared contracts published by M0 and proven by the other workstreams:
 - `plan.mjs` — the owner-facing dry run. Prints provider names, scopes, the
   pinned revision, the preflight result and the approval digest. A blocked
   preflight still prints the plan and the blocker codes, with no approval.
-- `../setup/provision.mjs` — the documented setup entry point. It builds the
-  same manifest, asks for the exact approval digest, runs the provider writes
-  through these adapters, persists receipts, and only reports live after
-  `/self-check` and the deployed `/provenance` revision match the approval.
+- `../setup/provision.mjs` — builds the simulated manifest or runs the guarded
+  executor with verified provider adapters. The checked-in CLI lacks the live
+  authority integration and stops before opening a live execution.
 
 ## The source artifact
 
@@ -38,9 +37,10 @@ upstream commit. `assistantSourceArtifact` derives
 `sha256("launch-and-own-assistant-source-v1:" + upstreamSha)` and that digest is
 the Worker's `sourceSha256` param. Changing only the upstream SHA changes the
 manifest and approval digests, so the revision the review displays is the
-revision the owner approved. The deployed Worker reports the same revision and
-digest at `GET /provenance` (public, non-secret); verification compares them and
-will not report live without a match.
+revision the owner approved. The Worker reports its configured revision at
+`GET /provenance`. The setup verifier uses a separate provider read of the
+deployed artifact and compares the observed content digest with the receipt
+from uploading the pinned build.
 - `manifest.json` — the human-readable plan, stamped with the contract versions.
   `compareProvisioningManifest` fails when it drifts from the catalogue.
 
@@ -48,6 +48,19 @@ Node-only by construction: the shared canonicalizer uses `node:crypto`. That is
 right for the customer-run CLI (run from the Launch & Own checkout, not from the
 copied assistant repo) and this test suite. The deployed assistant
 Worker provisions nothing; the #165 epic owns its independent runtime.
+
+The live adapter reads the authenticated owner, account, grants and exact
+website repository in `readProviderAuthority`. `authorizeMutation` rechecks
+that authority and binds it to the requested account, operation, target and
+approval. It supplies the clean artifact for Worker deployment. The provider
+adapter must explicitly use those targets. Authentication for the final
+read-only check uses the owner's Access token and the CSRF token from
+`/status`. Access and GitHub App setup remain owner actions.
+
+Resume preserves the original attempt receipts and the authorized approval
+lineage. An ambiguous response requires a provider observation against the
+original target. For uninstall, the deletion history must belong to that
+lineage and must refer to the provider ID recorded at installation.
 
 ## Boundaries this workstream does not cross
 

@@ -220,13 +220,24 @@ function assertChainValid(chain) {
     { codes: chain.codes });
 }
 
+function assertRemovalTarget(receipt, target) {
+  if (!['unknown', 'deleted'].includes(receipt.outcome)) return;
+  if (!target || receipt.provider?.provider !== target.provider ||
+      receipt.provider?.resourceId !== target.resourceId ||
+      receipt.provider?.resourceName !== target.resourceName) {
+    fail('assistant_uninstall_target_mismatch', 'Removal receipt differs from the installed resource', {
+      resourceKey: receipt.resourceKey
+    });
+  }
+}
+
 // Provision or resume. `receipts` are the prior attempts; the chain decides
 // what is already terminal. Authorization is re-checked immediately before
 // each write, so an approval that expires mid-run stops the run with its
 // recorded progress intact.
 export async function runAssistantProvisioning({
   manifest, approval, preflight, adapters = {}, receipts = [], now = Math.floor(Date.now() / 1000),
-  supersededApprovals = {}, onStep
+  supersededApprovals = {}, onAttempt, onStep
 } = {}) {
   const normalized = validateManifest(manifest);
   if (normalized.kind !== 'provision') {
@@ -309,6 +320,14 @@ export async function runAssistantProvisioning({
     const attemptNumber = all.filter(receipt => receipt.resourceKey === step.resourceKey).length + 1;
     const id = attemptId(step.resourceKey, attemptNumber);
     const startedAt = clock.next();
+    if (onAttempt) {
+      const receipt = receiptFor({
+        manifest: normalized, approval, step, attempt: attemptNumber,
+        provider: null, outcome: 'unknown', output: null, error: null,
+        startedAt, finishedAt: startedAt
+      });
+      await onAttempt({ step, receipt });
+    }
     let result;
     try {
       result = await invokeAdapter(selected.get(step.provider), {
@@ -391,21 +410,31 @@ export async function runAssistantProvisioning({
 // the deletion target is the resource the install approval created.
 export async function reconcileAssistantAttempt({
   manifest, approval, baseManifest, baseApproval, adapters = {}, receipts = [], resourceKey,
-  now = Math.floor(Date.now() / 1000)
+  supersededApprovals = {}, now = Math.floor(Date.now() / 1000)
 } = {}) {
   const normalized = validateManifest(manifest);
   const clock = makeClock(now);
-  const ambiguous = [...receipts].reverse().find(receipt =>
-    receipt.resourceKey === resourceKey && receipt.outcome === 'unknown' &&
-    receipt.reconcile?.required === true);
-  if (!ambiguous) {
-    fail('assistant_reconcile_not_needed', 'No ambiguous receipt for ' + String(resourceKey));
-  }
   const removal = normalized.kind === 'uninstall';
   if (removal && !baseManifest) {
     fail('base_required', 'Reconciling an uninstall deletion needs the base manifest');
   }
   const source = removal ? validateManifest(baseManifest) : normalized;
+  const chainArgs = {
+    manifest: normalized, approval, supersededApprovals,
+    ...(removal ? { baseManifest: source, baseApproval } : {})
+  };
+  const before = assertChainValid(verifyReceiptChain({ ...chainArgs, receipts, now: clock.peek() }));
+  const phaseApprovals = new Set([
+    approval.approvalDigest, ...(supersededApprovals[approval.approvalDigest] ?? [])
+  ]);
+  const ambiguous = [...receipts].reverse().find(receipt =>
+    phaseApprovals.has(receipt.approvalDigest) && receipt.resourceKey === resourceKey &&
+    receipt.outcome === 'unknown' && receipt.reconcile?.required === true);
+  if (!before.requiresReconciliation.includes(resourceKey) || !ambiguous) {
+    fail('assistant_reconcile_not_needed', 'No ambiguous receipt for ' + String(resourceKey));
+  }
+  const target = removal ? before.resources[resourceKey].provider : null;
+  if (removal) assertRemovalTarget(ambiguous, target);
   const plan = assistantPlan({ manifest: normalized, ...(removal ? { baseManifest: source } : {}) });
   const step = plan.steps.find(candidate => candidate.resourceKey === resourceKey);
   if (!step || step.kind !== 'provider') {
@@ -438,6 +467,7 @@ export async function reconcileAssistantAttempt({
     // A deletion that still finds the resource did not land; an absent
     // resource only proves deletion when the attempt recorded its identity.
     if (observed.found) {
+      assertRemovalTarget({ ...ambiguous, provider: observed.provider }, target);
       replacement = {
         ...ambiguous,
         outcome: 'failed',
@@ -490,13 +520,9 @@ export async function reconcileAssistantAttempt({
   }, { manifest: normalized, ...(removal ? { baseManifest: source } : {}) });
   const updated = receipts.map(receipt =>
     receipt.receiptId === resolved.receiptId ? resolved : receipt);
-  const chain = verifyReceiptChain({
-    manifest: normalized,
-    approval,
-    receipts: updated,
-    ...(removal ? { baseManifest: source, ...(baseApproval ? { baseApproval } : {}) } : {}),
-    now: clock.peek()
-  });
+  const chain = assertChainValid(verifyReceiptChain({
+    ...chainArgs, receipts: updated, now: clock.peek()
+  }));
   return Object.freeze({
     resolved,
     receipts: Object.freeze(updated),
@@ -509,7 +535,7 @@ export async function reconcileAssistantAttempt({
 // matches the approved source may report `live`.
 export function verifyAssistantProvisioning({
   manifest, approval, preflight, receipts = [], manualStepsConfirmed = [], selfCheck = null,
-  deployedSource = null, now = Math.floor(Date.now() / 1000)
+  deployedSource = null, supersededApprovals = {}, now = Math.floor(Date.now() / 1000)
 } = {}) {
   const normalized = validateManifest(manifest);
   if (normalized.kind !== 'provision') {
@@ -523,7 +549,7 @@ export function verifyAssistantProvisioning({
     fail(verified.code ?? 'approval_invalid', verified.detail ?? 'The approval could not be verified');
   }
   const chain = assertChainValid(verifyReceiptChain({
-    manifest: normalized, approval, receipts, now: clock.peek()
+    manifest: normalized, approval, receipts, supersededApprovals, now: clock.peek()
   }));
   const manual = manualRequirements(normalized);
   const confirmed = new Set(manualStepsConfirmed);
@@ -606,7 +632,7 @@ export function verifyAssistantProvisioning({
 // resources are skipped, and authorization is re-checked before every remove.
 export async function runAssistantUninstall({
   baseManifest, baseApproval, receipts = [], uninstall, adapters = {},
-  serviceState, history, now = Math.floor(Date.now() / 1000), onStep
+  serviceState, history, supersededApprovals = {}, now = Math.floor(Date.now() / 1000), onStep
 } = {}) {
   const base = validateManifest(baseManifest);
   if (base.kind !== 'provision') {
@@ -623,7 +649,8 @@ export async function runAssistantUninstall({
   // Two phases, two approvals: a provision receipt belongs to the install
   // approval, a deletion receipt to the uninstall approval.
   const baseReceipts = receipts.filter(receipt => receipt.approvalDigest === baseApproval?.approvalDigest);
-  const deletionReceipts = receipts.filter(receipt => receipt.approvalDigest === uninstall.approval.approvalDigest);
+  const uninstallDigest = uninstall.approval.approvalDigest;
+  const deletions = receipts.filter(receipt => receipt.approvalDigest !== baseApproval?.approvalDigest);
 
   const plan = buildUninstallPlan({
     manifest: target,
@@ -637,55 +664,32 @@ export async function runAssistantUninstall({
     now: clock.peek()
   });
 
-  let chain = assertChainValid(verifyReceiptChain({
-    manifest: target,
-    approval: uninstall.approval,
-    baseManifest: base,
-    baseApproval,
-    receipts: [...baseReceipts, ...deletionReceipts],
-    now: clock.peek()
-  }));
-
+  const baseTargets = new Map(baseReceipts
+    .filter(receipt => ['applied', 'reused'].includes(receipt.outcome))
+    .map(receipt => [receipt.resourceKey, receipt.provider]));
+  const verify = () => {
+    const chain = assertChainValid(verifyReceiptChain({
+      manifest: target,
+      approval: uninstall.approval,
+      baseManifest: base,
+      baseApproval,
+      supersededApprovals: { [uninstallDigest]: supersededApprovals[uninstallDigest] ?? [] },
+      receipts: [...baseReceipts, ...deletions],
+      now: clock.peek()
+    }));
+    for (const receipt of deletions) {
+      assertRemovalTarget(receipt, baseTargets.get(receipt.resourceKey));
+    }
+    return chain;
+  };
+  let chain = verify();
   const selected = adaptersFor(target, adapters);
-  const service = getService(base.service);
-
-  // A deletion recorded under an earlier (now expired) uninstall approval is
-  // still this service's verified progress: the receipt names the same
-  // operation, identity and approval-bound manifest. Carrying it forward is
-  // what lets a re-authorized uninstall resume instead of deleting twice.
-  const targetKeys = new Set(target.resources.map(entry => entry.key));
-  const carried = receipts
-    .filter(receipt =>
-      receipt.approvalDigest !== uninstall.approval.approvalDigest &&
-      receipt.approvalDigest !== baseApproval?.approvalDigest &&
-      targetKeys.has(receipt.resourceKey) &&
-      ['deleted', 'unknown'].includes(receipt.outcome))
-    .map(receipt => validateReceipt(receipt, { manifest: target, baseManifest: base }));
-  const carriedDeleted = new Set(carried
-    .filter(receipt => receipt.outcome === 'deleted')
-    .map(receipt => receipt.resourceKey));
-  const carriedUnknown = new Set(carried
-    .filter(receipt => receipt.outcome === 'unknown')
-    .map(receipt => receipt.resourceKey));
-
-  // `currentDeletions` are the receipts of this approval (the only ones that
-  // may enter its chain); `deletions` is the owner-visible history.
-  const currentDeletions = [...deletionReceipts];
-  const deletions = [...carried, ...currentDeletions];
   const nextActions = [];
   let lifecycle = 'uninstalling';
 
   const pending = plan.deletions.filter(deletion =>
-    !carriedDeleted.has(deletion.resourceKey) &&
     chain.resources[deletion.resourceKey]?.state !== 'deleted');
-  if (chain.requiresReconciliation.length || carriedUnknown.size) {
-    for (const resourceKey of [...new Set([
-      ...chain.requiresReconciliation,
-      ...carriedUnknown
-    ])]) {
-      nextActions.push(Object.freeze({ action: 'reconcile', resourceKey }));
-    }
-  } else {
+  if (!chain.requiresReconciliation.length) {
     for (const deletion of pending) {
       const reauthorized = verifyAssistantApproval({
         approval: uninstall.approval,
@@ -699,14 +703,8 @@ export async function runAssistantUninstall({
         nextActions.push(Object.freeze({ action: 'reauthorize' }));
         break;
       }
-      const descriptor = service.resources.find(resource => resource.key === deletion.resourceKey);
-      const baseEntry = base.resources.find(resource => resource.key === deletion.resourceKey);
-      if (!descriptor || !baseEntry) {
-        fail('assistant_uninstall_target_missing', 'No base resource for ' + deletion.resourceKey);
-      }
-      const baseReceipt = [...baseReceipts].reverse().find(receipt =>
-        receipt.resourceKey === deletion.resourceKey && receipt.provider);
-      if (!baseReceipt) {
+      const targetProvider = baseTargets.get(deletion.resourceKey);
+      if (!targetProvider) {
         fail('assistant_uninstall_target_missing',
           'No applied receipt records ' + deletion.resourceKey + '; reconcile before uninstall');
       }
@@ -715,7 +713,7 @@ export async function runAssistantUninstall({
       if (!identity) {
         fail('assistant_uninstall_target_missing', 'No deterministic identity for ' + deletion.resourceKey);
       }
-      const attemptNumber = receipts.filter(receipt =>
+      const attemptNumber = [...baseReceipts, ...deletions].filter(receipt =>
         receipt.resourceKey === deletion.resourceKey).length + 1;
       const id = attemptId(deletion.resourceKey, attemptNumber);
       const startedAt = clock.next();
@@ -735,11 +733,7 @@ export async function runAssistantUninstall({
           baseManifest: base,
           approval: uninstall.approval,
           attemptId: id,
-          targetProvider: {
-            provider: baseReceipt.provider.provider,
-            resourceId: baseReceipt.provider.resourceId,
-            resourceName: baseReceipt.provider.resourceName
-          }
+          targetProvider
         });
       } catch (error) {
         fail(error.code ?? 'assistant_adapter_failed', error.message, {
@@ -760,7 +754,7 @@ export async function runAssistantUninstall({
         attempt: attemptNumber,
         identityDigest: identity.identityDigest,
         idempotencyKey: identity.idempotencyKey,
-        provider: result.provider,
+        provider: result.outcome === 'unknown' ? result.provider ?? targetProvider : result.provider,
         outcome: result.outcome,
         output: result.output,
         error: result.error,
@@ -771,51 +765,31 @@ export async function runAssistantUninstall({
         startedAt,
         finishedAt
       }, { manifest: target, baseManifest: base });
-      currentDeletions.push(receipt);
+      assertRemovalTarget(receipt, targetProvider);
       deletions.push(receipt);
       if (onStep) await onStep({ deletion, receipt });
+      // Verify all phases before proceeding to another provider write.
+      chain = verify();
       if (receipt.outcome === 'failed' || receipt.outcome === 'unknown') break;
-      chain = assertChainValid(verifyReceiptChain({
-        manifest: target,
-        approval: uninstall.approval,
-        baseManifest: base,
-        baseApproval,
-        receipts: [...baseReceipts, ...currentDeletions],
-        now: clock.peek()
-      }));
     }
   }
 
-  chain = assertChainValid(verifyReceiptChain({
-    manifest: target,
-    approval: uninstall.approval,
-    baseManifest: base,
-    baseApproval,
-    receipts: [...baseReceipts, ...currentDeletions],
-    now: clock.next()
-  }));
-
-  const failed = deletions.find(receipt => receipt.outcome === 'failed');
-  const unknown = deletions.find(receipt => receipt.outcome === 'unknown');
   if (lifecycle === 'needs_reauthorization') {
     // Keep the recorded deletions; a fresh approval resumes from them.
-  } else if (chain.requiresReconciliation.length || unknown) {
-    // WS2 cannot move `reconciling` back to `uninstalling`, so the job stays
-    // in uninstalling with the reconciliation obligation recorded.
-    lifecycle = 'uninstalling';
+  } else if (chain.requiresReconciliation.length) {
     for (const resourceKey of chain.requiresReconciliation) {
       nextActions.push(Object.freeze({ action: 'reconcile', resourceKey }));
     }
-    if (unknown && !nextActions.some(action => action.resourceKey === unknown.resourceKey)) {
-      nextActions.push(Object.freeze({ action: 'reconcile', resourceKey: unknown.resourceKey }));
-    }
-  } else if (failed) {
-    lifecycle = 'failed';
-    nextActions.push(Object.freeze({ action: 'resume', resourceKey: failed.resourceKey }));
   } else if (plan.deletions.every(deletion =>
-    carriedDeleted.has(deletion.resourceKey) ||
     chain.resources[deletion.resourceKey]?.state === 'deleted')) {
     lifecycle = 'uninstalled';
+  } else {
+    const failed = plan.deletions.find(deletion =>
+      chain.resources[deletion.resourceKey]?.state === 'failed');
+    if (failed) {
+      lifecycle = 'failed';
+      nextActions.push(Object.freeze({ action: 'resume', resourceKey: failed.resourceKey }));
+    }
   }
 
   assertReachable('uninstall', lifecycle);

@@ -312,6 +312,14 @@ test('an approval that expires mid-run stops before the next write and keeps pro
   assert.deepEqual(resumed.writes.map(write => write.resourceKey), ['repository', 'worker'],
     'the first authorized write is not repeated');
   assert.equal(adapters.mocks.cloudflare.appliedCount.get('cloudflare.d1.database.create'), 1);
+  const finalized = verifyAssistantProvisioning({
+    manifest, approval: fresh.approval, preflight: fresh.preflight, receipts: resumed.receipts,
+    supersededApprovals: superseded, manualStepsConfirmed: [
+      'assistant-access-application', 'assistant-github-app'
+    ],
+    selfCheck: { ok: true }, deployedSource: provenanceFor(), now: NOW + 100
+  });
+  assert.equal(finalized.lifecycle, 'live');
 });
 
 test('an invalid prior receipt chain is refused before any provider write', async () => {
