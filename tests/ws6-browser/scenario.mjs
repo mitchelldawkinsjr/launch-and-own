@@ -46,6 +46,7 @@ import {
   createServiceManifest,
   deepFreeze,
   getService,
+  manualRequirements,
   siteNames
 } from '../../src/ws2-provisioning/index.mjs';
 import { NOW } from '../fixtures/ws2-provisioning/scenario.mjs';
@@ -145,7 +146,10 @@ export function serviceInputsFor(fence) {
       artifact: ARTIFACT
     }),
     domain: () => ({ resources: { pages_domain: {} }, artifact: undefined }),
-    email_routing: () => ({ resources: { email_rule: {} }, artifact: undefined }),
+    email_routing: () => ({
+      resources: { email_rule: { alias: 'contact' } },
+      artifact: undefined
+    }),
     previews: () => ({ resources: { preview_policy: {} }, artifact: undefined })
   });
 }
@@ -207,11 +211,15 @@ export function createShellHarness({
   providerSession = defaultProviderSession(),
   startAt = NOW,
   sites = DISCOVERED_SITES,
-  capabilities = null
+  capabilities = null,
+  launchEvidence = null,
+  siteDomains = null
 } = {}) {
   const gh = github ?? createMockAdapter('github');
   const cf = cloudflare ?? createMockAdapter('cloudflare');
-  const now = clock(startAt);
+  const baseClock = clock(startAt);
+  let offset = 0;
+  const now = () => baseClock() + offset;
   const store = createMemoryJobStore();
 
   // The evidence collector re-reads the live session epoch and the store's
@@ -294,6 +302,12 @@ export function createShellHarness({
         : value;
     },
     serviceInputs,
+    launchEvidence: launchEvidence
+      ? ({ fence: runFence, site }) => launchEvidence({ fence: runFence, site, harness: api })
+      : null,
+    siteDomains: siteDomains
+      ? ({ fence: runFence, site }) => siteDomains({ fence: runFence, site, harness: api })
+      : null,
     collectConsentInputs: () => formsConsentInputs(),
     csrfOf: () => record.csrf,
     ids: {
@@ -321,11 +335,20 @@ export function createShellHarness({
     record.authorization_epoch = providerSession.authorizationEpoch;
   };
 
-  return deepFreeze({
+  // Move the harness clock without touching the job store, so a later render
+  // cannot be mistaken for the moment a provider verification happened.
+  const advance = seconds => {
+    if (!Number.isSafeInteger(seconds) || seconds < 0) throw new Error('advance needs whole seconds');
+    offset += seconds;
+  };
+
+  // The approval form names the exact review it was rendered from; tests read
+  // it from the server-side context instead of inventing it.
+  const reviewId = jobId => shell.jobContext.read(jobId)?.approvalRequest?.approvalId ?? null;
+
+  const api = {
     shell, manager, store, now,
     github: gh, cloudflare: cf,
-    // Read-only views: the mutable session/provider state stays inside the
-    // closure so the frozen harness cannot freeze the live session.
     sessionRecord: () => ({ ...record }),
     providerSessionView: () => ({
       connected: { ...providerSession.connected },
@@ -337,7 +360,7 @@ export function createShellHarness({
       sessionHash: providerSession.sessionHash
     }),
     fence,
-    form, grant, rekeySession,
+    form, grant, rekeySession, advance, reviewId,
     screen: () => screens.at(-1),
     screenAt: index => screens[index] ?? null,
     allScreens: () => [...screens],
@@ -351,7 +374,9 @@ export function createShellHarness({
       for (const screen of screens) assertScreenHonest(screen.body, screen.title);
       return screens.length;
     }
-  });
+  };
+
+  return deepFreeze(api);
 }
 
 function consentRecordsFor(harness, manifest) {
@@ -411,6 +436,57 @@ export async function seedLiveFoundation(harness, { jobId = 'was-seed-zip' } = {
   });
   if (verified.result.verified !== true) {
     throw new Error('the seeded foundation did not verify live');
+  }
+  return manifest;
+}
+
+// Seed any other service live through the same engine. Used to put `domain`
+// live so email forwarding is genuinely available before the test looks at it.
+export async function seedLiveService(harness, serviceId, { jobId, params = {} } = {}) {
+  const id = jobId ?? 'was-seed-' + serviceId;
+  const fence = harness.fence();
+  const derived = serviceInputsFor(fence)[serviceId]();
+  const resources = {};
+  for (const [key, value] of Object.entries(derived.resources ?? {})) {
+    resources[key] = { ...value, ...(params[key] ?? {}) };
+  }
+  const manifest = createServiceManifest({
+    service: serviceId,
+    fence,
+    resources,
+    artifact: derived.artifact,
+    facts: {
+      providerPlan: 'free',
+      retentionDays: 0,
+      manualStepsAcknowledged: manualRequirements(serviceId).map(step => step.id)
+    }
+  });
+  const expected = () => ({
+    authorizationEpoch: harness.providerSessionView().authorizationEpoch,
+    sessionHash: harness.providerSessionView().sessionHash
+  });
+  const begin = await harness.manager.beginActivation({
+    jobId: id, manifest, snapshot: snapshotFor(fence, harness.providerSessionView()),
+    clickKey: 'seed-' + serviceId + '-click'
+  });
+  const consent = consentRecordsFor(harness, manifest);
+  const review = await harness.manager.reviewJob({
+    jobId: id, manifest, preflight: begin.report, approvalId: 'cd'.repeat(16), consent
+  });
+  const authorized = await harness.manager.authorizeJob({
+    jobId: id, manifest, preflight: begin.report,
+    approval: review.result.approvalRequest, consent, expected: expected()
+  });
+  await harness.manager.runJob({
+    jobId: id, manifest, preflight: begin.report,
+    approval: review.result.approvalRequest,
+    execution: authorized.result.execution, expected: expected()
+  });
+  const verified = await harness.manager.verifyJob({
+    jobId: id, manifest, preflight: begin.report, approval: review.result.approvalRequest
+  });
+  if (verified.result.verified !== true) {
+    throw new Error('the seeded ' + serviceId + ' did not verify live');
   }
   return manifest;
 }

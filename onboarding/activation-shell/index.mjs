@@ -14,11 +14,14 @@ export {
   fenceForSite,
   missingConsentFor,
   serviceBoard,
-  verifiedActions
+  verifiedActions,
+  verifiedHostnames,
+  verifiedLaunchEvidence
 } from './availability.mjs';
 
 export {
   SERVICE_INPUTS,
+  SERVICE_HOSTNAME_SELECTIONS,
   serviceInputSpec,
   validateOwnerInputs
 } from './inputs.mjs';

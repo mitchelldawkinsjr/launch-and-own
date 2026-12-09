@@ -23,13 +23,14 @@
 // credential read.
 
 import {
+  PARAM_PATTERNS,
   getService,
   manualRequirements,
   siteNames,
   validateFence
 } from '../../src/ws2-provisioning/index.mjs';
 import { scopeRequirementsForService } from '../../src/ws3-security/index.mjs';
-import { SERVICE_INPUTS, SLUG } from './inputs.mjs';
+import { SERVICE_HOSTNAME_SELECTIONS, SERVICE_INPUTS, SLUG } from './inputs.mjs';
 
 export const SHELL_STATES = Object.freeze([
   'live', 'in_flight', 'ready', 'needs_consent', 'needs_plan', 'needs_site',
@@ -70,6 +71,104 @@ export function fenceForSite(principal, site) {
     account: { provider: 'cloudflare', accountId: principal.cloudflareAccountId },
     site: { id: site.siteId, slug }
   });
+}
+
+const GIT_SHA40 = /^[a-f0-9]{40}$/i;
+const MAX_HOSTNAMES = 20;
+
+// The verified launch evidence existing onboarding already stores in
+// `onboarding_launch_jobs` (or an equivalent server-derived summary carrying
+// the same owner/account/site fields), normalized to the two facts this shell
+// may rely on: it is this exact tenant's live site, and it is pinned to one
+// verified deployment commit.
+//
+// The reader is injected by the wiring stream, but nothing it returns is
+// trusted as given: owner, account, site, repository, project and branch must
+// agree with the current fence and the discovered site, the status must be a
+// verified live state, the commit must be a full SHA, and the current
+// production commit (when supplied) must be the same commit. A launch read
+// failure is not evidence of a launch.
+export function verifiedLaunchEvidence({ evidence, fence, site, now } = {}) {
+  try {
+    if (!evidence || typeof evidence !== 'object' || !fence || !site) return null;
+    if (!Number.isSafeInteger(now) || now < 1) return null;
+
+    const ownerId = evidence.githubUserId ?? evidence.github_user_id;
+    const ownerLogin = evidence.githubLogin ?? evidence.github_login ?? evidence.githubOwner;
+    const accountId = evidence.cloudflareAccountId ?? evidence.cloudflare_account_id;
+    if (ownerId !== fence.owner.id) return null;
+    if (typeof ownerLogin !== 'string' ||
+        ownerLogin.toLowerCase() !== fence.owner.login.toLowerCase()) return null;
+    if (accountId !== fence.account.accountId) return null;
+
+    const siteId = evidence.siteId ?? evidence.site_id;
+    const repositoryId = evidence.repositoryId ?? evidence.repository_id;
+    const pagesProjectId = evidence.pagesProjectId ?? evidence.pages_project_id;
+    // At least one site identifier must bind the launch evidence to this
+    // site; owner and account alone are not enough.
+    if (siteId === undefined && repositoryId === undefined && pagesProjectId === undefined) {
+      return null;
+    }
+    if (siteId !== undefined && siteId !== site.siteId) return null;
+    if (repositoryId !== undefined && site.repositoryId !== undefined &&
+        repositoryId !== site.repositoryId) return null;
+    if (pagesProjectId !== undefined && site.pagesProjectId !== undefined &&
+        pagesProjectId !== site.pagesProjectId) return null;
+    const branch = evidence.branch ?? evidence.productionBranch ?? evidence.production_branch;
+    if (branch !== undefined && site.branch !== undefined && branch !== site.branch) return null;
+
+    const deployment = evidence.deployment ?? null;
+    if (deployment && deployment.state !== undefined &&
+        deployment.state !== 'verified_deployment') return null;
+    const live = evidence.status === 'live' || deployment?.state === 'verified_deployment';
+    if (!live) return null;
+
+    const pinned = evidence.expectedCommitSha ?? evidence.expected_commit_sha ??
+      deployment?.lastVerified?.commitSha ?? deployment?.productionCommitSha;
+    if (typeof pinned !== 'string' || !GIT_SHA40.test(pinned)) return null;
+    const production = evidence.productionCommitSha ?? deployment?.productionCommitSha ??
+      site.productionCommitSha;
+    if (typeof production === 'string' && production.toLowerCase() !== pinned.toLowerCase()) {
+      return null;
+    }
+
+    let verifiedAt = null;
+    for (const value of [evidence.verifiedAt, evidence.updated_at, evidence.approved_at,
+      deployment?.lastVerified?.verifiedAt]) {
+      if (value === undefined || value === null) continue;
+      if (!Number.isSafeInteger(value) || value < 1 || value > now) return null;
+      verifiedAt = value;
+      break;
+    }
+
+    return Object.freeze({
+      commitSha: pinned.toLowerCase(),
+      verifiedAt,
+      siteId: site.siteId,
+      sourceJobId: typeof evidence.id === 'string' ? evidence.id : null,
+      href: 'https://' + siteNames(fence).hostname
+    });
+  } catch {
+    return null;
+  }
+}
+
+// The hostnames already verified on this exact site, from the trusted
+// site-domain evidence the wiring passes. Only well-formed hostnames survive;
+// an entry that is not explicitly verified is ignored rather than guessed at.
+export function verifiedHostnames(raw) {
+  if (!Array.isArray(raw)) return Object.freeze([]);
+  const found = new Set();
+  for (const entry of raw) {
+    if (found.size >= MAX_HOSTNAMES) break;
+    const value = typeof entry === 'string' ? entry
+      : entry && typeof entry === 'object' && entry.verified === true ? entry.hostname : null;
+    if (typeof value !== 'string') continue;
+    const hostname = value.trim().toLowerCase();
+    if (!PARAM_PATTERNS.HOSTNAME.test(hostname)) continue;
+    found.add(hostname);
+  }
+  return Object.freeze([...found].sort());
 }
 
 // The missing permissions one service still needs, from the recorded grants.
@@ -152,10 +251,16 @@ function cardAction(state, serviceId, { jobId = null } = {}) {
  * @param {Array<{service:string,jobId:string,phase:string,nextAction:string}>} [input.openJobs]
  *   in-flight (gating) activation checkpoints for this site
  * @param {object} [input.liveJobIds] the verified job per live service
+ * @param {object|null} [input.verifiedSite] tenant-fenced, SHA-pinned launch
+ *   evidence from an existing verified onboarding launch
+ *   (`verifiedLaunchEvidence`)
+ * @param {string[]} [input.knownHostnames] hostnames already verified on this
+ *   exact site (`verifiedHostnames`)
  * @returns {Array<object>} card models for the board screen
  */
 export function serviceBoard({
-  serviceIds, snapshot, liveServices = new Set(), openJobs = [], liveJobIds = {}
+  serviceIds, snapshot, liveServices = new Set(), openJobs = [], liveJobIds = {},
+  verifiedSite = null, knownHostnames = []
 } = {}) {
   const ids = [...(serviceIds ?? [
     'zip_launch', 'forms', 'domain', 'redirects', 'email_routing', 'analytics',
@@ -163,11 +268,17 @@ export function serviceBoard({
   ])];
   const openByService = new Map();
   for (const job of openJobs) openByService.set(job.service, job);
+  // A site verified by the existing launch flow already has its foundation,
+  // even when no WS4 checkpoint exists for it. That is the same evidence the
+  // dependency gate needs, so dependent services become available instead of
+  // being told to launch again.
+  const live = new Set(liveServices);
+  if (verifiedSite) live.add(FOUNDATION_SERVICE);
 
   return ids.map(serviceId => {
     const descriptor = getService(serviceId);
     const dependencies = descriptor.dependsOn.map(id => ({
-      id, live: liveServices.has(id)
+      id, live: live.has(id)
     }));
     const missingDeps = dependencies.filter(dep => !dep.live);
     const open = openByService.get(serviceId) ?? null;
@@ -175,7 +286,7 @@ export function serviceBoard({
     const missing = snapshot ? missingConsentFor(serviceId, snapshot) : null;
 
     let state;
-    if (liveServices.has(serviceId)) state = 'live';
+    if (live.has(serviceId)) state = 'live';
     else if (open) state = 'in_flight';
     else if (serviceId === FOUNDATION_SERVICE) state = 'needs_launch';
     else if (missingDeps.length) state = 'needs_site';
@@ -183,6 +294,14 @@ export function serviceBoard({
     else if (missing?.some(item => item.connection || item.scopes.length)) state = 'needs_consent';
     else if (missing?.some(item => item.features.length)) state = 'needs_plan';
     else state = 'ready';
+
+    const foundationVerified = Boolean(verifiedSite) && serviceId === FOUNDATION_SERVICE;
+    const hostnameSelection = state === 'ready' && Object.hasOwn(SERVICE_HOSTNAME_SELECTIONS, serviceId)
+      ? Object.freeze({
+        ...SERVICE_HOSTNAME_SELECTIONS[serviceId],
+        options: Object.freeze([...knownHostnames])
+      })
+      : null;
 
     return Object.freeze({
       id: serviceId,
@@ -194,7 +313,10 @@ export function serviceBoard({
       dependencies: Object.freeze(dependencies),
       manualSteps: Object.freeze(manualSteps),
       inputs: SERVICE_INPUTS[serviceId] ?? Object.freeze([]),
+      hostnameSelection,
       liveJobId: liveJobIds[serviceId] ?? null,
+      siteHref: foundationVerified ? verifiedSite.href : null,
+      launchEvidence: foundationVerified ? verifiedSite : null,
       action: Object.freeze(cardAction(state, serviceId,
         { jobId: open?.jobId ?? null })),
       inFlight: open ? Object.freeze({

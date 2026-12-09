@@ -31,8 +31,12 @@ recover  cancel, reconcile, re-authorize, rollback, data export
   WS3 scope catalogue — never from a guess. A stale snapshot says so; it is
   not turned into a consent request.
 - **Fences by site.** Every job screen and action first proves the checkpoint's
-  site is in the signed-in discovery. A guessed job id from another tenant is
-  answered as if it did not exist.
+  fence digest is the current signed-in principal plus the discovered site —
+  not merely the same site id. A job from another owner or account, like a
+  guessed job id, is answered as if it did not exist.
+- **Reuses the existing verified launch.** A site whose launch is already
+  verified by the onboarding flow is live for dependency purposes and keeps
+  its verified site action, even when no WS4 checkpoint exists for it.
 - **An empty discovery is not a failure.** A signed-in owner with no discovered
   website is told so and pointed at the existing launch flow; a genuine failed
   read is the only state that offers a retry.
@@ -55,16 +59,42 @@ createActivationShell({
   manager, store, now,                // WS5 manager, WS4 store, epoch seconds
   session, sites, snapshot,           // existing sign-in + discovery + WS5 read
   serviceInputs,                      // trusted per-service defaults from the fence
+  launchEvidence,                     // existing verified launch for this site
+  siteDomains,                        // hostnames already verified on this site
   collectConsentInputs,               // trusted WS3 cost evidence
   grantPath, paths, csrfOf, jobContext, ids
 })
 ```
 
 `snapshot({ fence, site })` must be a fresh WS2 capability snapshot for that
-exact fence or `null`. `jobContext` is the server-side presentation drawer for
-the exact reviewed envelopes; the hosted wiring must back it with the same
-sealed storage the other flows use, never with the browser. The default is
-in-process memory, which is enough for tests and for a single worker process.
+exact fence or `null`. The shell applies the same fence, maximum-age and expiry
+rules as WS2 preflight, so evidence the preflight would reject is shown as a
+recheck rather than as Ready. `jobContext` is the server-side presentation
+drawer for the exact reviewed envelopes; the hosted wiring must back it with
+the same sealed storage the other flows use, never with the browser. The
+default is in-process memory, which is enough for tests and for a single worker
+process.
+
+`launchEvidence({ fence, site })` returns the existing onboarding evidence for
+a site the owner already launched — an `onboarding_launch_jobs` live row or the
+toolkit's current publication summary — or `null`. The shell accepts it only
+when the owner id/login, Cloudflare account, site, repository, project and
+branch agree with the current fence and discovery, the status is a verified
+live state, the commit is a full SHA, and any current production commit is that
+same SHA. That evidence enables the dependency gate and the verified site
+action without inventing a second launch record; the wiring must feed the same
+evidence to the engine's live-evidence collector so preflight agrees with the
+board.
+
+`siteDomains({ fence, site })` returns the hostnames already verified on that
+exact site (strings, or `{ hostname, verified: true }`). Email forwarding uses
+one automatically when only one exists, or lets the owner select among them
+when there are several; it never asks the owner to retype a hostname it already
+verified. Only the destination inbox is collected.
+
+Every approval form names the exact review it was rendered from. A submission
+from a tab whose review was replaced is answered with the current review (or an
+honest refusal) and never authorizes the replacement.
 
 ## Evidence
 
@@ -75,13 +105,15 @@ npx playwright test tests/ws6-browser/accessibility.spec.mjs
 ```
 
 The Node suite covers the normal journey, missing-provider consent, empty and
-stale discovery, a lost review context, a fully owner-decided input, stale
-evidence, a missing plan capability, duplicate/CSRF/foreign/crafted posts,
-re-key recovery, interrupted-response reconciliation, rollback with the data
-export gate, and the audit's own negative cases. The Playwright spec renders
-the same screens in the real onboarding shell and checks axe, 390 px overflow,
-44 px touch targets (including disclosures), keyboard access and
-progress/status semantics across the journey and its recovery screens.
+stale discovery, too-old evidence, an existing verified launch, a foreign-fence
+checkpoint, a lost review context, a superseded review, a fully owner-decided
+input, verified-domain reuse for email forwarding, a missing plan capability,
+duplicate/CSRF/foreign/crafted posts, re-key recovery, interrupted-response
+reconciliation, rollback with the data export gate, persisted verification
+times, and the audit's own negative cases. The Playwright spec renders the same
+screens in the real onboarding shell and checks axe, 390 px overflow, 44 px
+touch targets (including disclosures), keyboard access and progress/status
+semantics across the journey and its recovery screens.
 
 All providers are mocks. This work does not change live availability or the
 release matrix; owner-only evidence is not independent customer acceptance.

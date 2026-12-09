@@ -30,10 +30,14 @@ import { OrchestrationError } from '../ws4-orchestration/errors.mjs';
 import { buildConsentRecords } from '../ws4-orchestration/review.mjs';
 import { isJobId, validateCheckpoint } from '../ws4-orchestration/checkpoints.mjs';
 import {
+  DEFAULT_MAX_EVIDENCE_AGE_SECONDS,
+  SERVICE_IDS,
   createServiceManifest,
   deepFreeze,
+  digestOf,
   getService,
-  sameFence
+  sameFence,
+  validateCapabilitySnapshot
 } from '../../src/ws2-provisioning/index.mjs';
 import { SERVICE_COST_POLICY } from '../../src/ws3-security/index.mjs';
 import { escape as defaultEscape } from '../ui.mjs';
@@ -42,7 +46,9 @@ import {
   FOUNDATION_SERVICE,
   fenceForSite,
   serviceBoard,
-  verifiedActions
+  verifiedActions,
+  verifiedHostnames,
+  verifiedLaunchEvidence
 } from './availability.mjs';
 import { validateOwnerInputs } from './inputs.mjs';
 import {
@@ -148,6 +154,11 @@ function stableError(error) {
  *   for that exact fence, or null when it could not be read
  * @param {Function} deps.serviceInputs ({serviceId, fence, site}) => reviewed
  *   per-service resource defaults and artifact (trusted server)
+ * @param {Function} [deps.launchEvidence] ({fence, site}) => the existing
+ *   onboarding launch record / current publication summary for that exact
+ *   tenant and site, or null. Only the verified, SHA-pinned form is used.
+ * @param {Function} [deps.siteDomains] ({fence, site}) => hostnames already
+ *   verified on that exact site (strings or {hostname, verified: true})
  * @param {Function} [deps.collectConsentInputs] trusted cost evidence source
  * @param {Function} [deps.grantPath] hosted provider allow-flow URL builder
  * @param {object} [deps.paths] the paths the wiring stream binds
@@ -159,6 +170,7 @@ export function createActivationShell({
   view, fail, escape = defaultEscape,
   manager, store, now,
   session, sites, snapshot, serviceInputs, collectConsentInputs,
+  launchEvidence, siteDomains,
   grantPath = defaultGrantPath, paths = DEFAULT_PATHS,
   csrfOf = record => record.csrf, jobContext = createActivationContext(),
   ids = defaultIds()
@@ -210,14 +222,26 @@ export function createActivationShell({
   }
 
   function cardFor(serviceId) {
-    const descriptor = getService(serviceId);
-    return { id: serviceId, label: descriptor.label, summary: descriptor.summary };
+    // Availability may have gone stale for a service id the browser invented
+    // (or inherited from Object.prototype). Rendering a refusal must never
+    // throw because of it, so an unknown id gets neutral copy.
+    try {
+      const descriptor = getService(serviceId);
+      return { id: serviceId, label: descriptor.label, summary: descriptor.summary };
+    } catch {
+      return { id: String(serviceId), label: 'That service', summary: '' };
+    }
+  }
+
+  function isSupportedService(serviceId) {
+    return typeof serviceId === 'string' && SERVICE_IDS.includes(serviceId);
   }
 
   // ------------------------------------------------------------ shared state
 
-  function liveJobsFor(siteId) {
+  function liveJobsFor(siteId, expectedFenceDigest) {
     const found = new Map();
+    if (!expectedFenceDigest) return found;
     for (const job of store.snapshot?.().jobs ?? []) {
       let checkpoint;
       try {
@@ -225,20 +249,24 @@ export function createActivationShell({
       } catch {
         continue;
       }
-      if (checkpoint.siteId === siteId && checkpoint.decision === 'provision' &&
-          checkpoint.phase === 'live') {
+      // Site identity alone is not ownership: a checkpoint from the same site
+      // under a different GitHub owner or Cloudflare account must never be
+      // listed, opened or acted on.
+      if (checkpoint.siteId === siteId && checkpoint.fenceDigest === expectedFenceDigest &&
+          checkpoint.decision === 'provision' && checkpoint.phase === 'live') {
         found.set(checkpoint.service, checkpoint.jobId);
       }
     }
     return found;
   }
 
-  function liveServicesFor(siteId) {
-    return new Set(liveJobsFor(siteId).keys());
+  function liveServicesFor(siteId, expectedFenceDigest) {
+    return new Set(liveJobsFor(siteId, expectedFenceDigest).keys());
   }
 
-  function openJobsFor(siteId, at) {
+  function openJobsFor(siteId, at, expectedFenceDigest) {
     const open = [];
+    if (!expectedFenceDigest) return open;
     for (const job of store.snapshot?.().jobs ?? []) {
       let checkpoint;
       try {
@@ -246,7 +274,8 @@ export function createActivationShell({
       } catch {
         continue;
       }
-      if (checkpoint.siteId !== siteId || checkpoint.decision !== 'provision') continue;
+      if (checkpoint.siteId !== siteId || checkpoint.fenceDigest !== expectedFenceDigest ||
+          checkpoint.decision !== 'provision') continue;
       if (['uninstalled', 'cancelled', 'expired', 'live'].includes(checkpoint.phase)) continue;
       if (checkpoint.phase === 'failed' && (at >= checkpoint.expiresAt ||
           checkpoint.nextAction === 'none')) continue;
@@ -288,18 +317,59 @@ export function createActivationShell({
       return null;
     }
     const site = ownedSite(checkpoint.siteId);
-    return site ? { checkpoint, site } : null;
+    if (!site) return null;
+    // The discovered site is only half of ownership. Rebuild the current fence
+    // from the signed-in principal and this site, and require the checkpoint's
+    // recorded digest to be exactly that fence before showing or acting on it.
+    const principal = ownerPrincipalFromSession(session());
+    const fence = principal ? fenceForSite(principal, site) : null;
+    if (!fence || checkpoint.fenceDigest !== digestOf(fence)) return null;
+    return { checkpoint, site, fence };
   }
 
-  // A fresh snapshot for this exact fence. An expired snapshot or one recorded
-  // against another site/account is not fresh evidence: the board says so
-  // instead of claiming availability from it.
+  // A fresh snapshot for this exact fence. WS2 preflight refuses evidence that
+  // is fenced to another tenant, future-dated, older than its maximum age or
+  // past its own expiry; the board must use the same rules, or it would offer
+  // an Add the preflight rejects a moment later.
   function currentSnapshot(fence, site = null) {
+    if (!fence) return null;
     const value = snapshot({ fence, site });
     if (!value) return null;
-    if (value.fence && !sameFence(value.fence, fence)) return null;
-    if (Number.isSafeInteger(value.expiresAt) && time() >= value.expiresAt) return null;
-    return value;
+    let normalized;
+    try {
+      normalized = validateCapabilitySnapshot(value, fence);
+    } catch {
+      return null;
+    }
+    if (!sameFence(normalized.fence, fence)) return null;
+    const at = time();
+    const age = at - normalized.observedAt;
+    if (age < 0 || age >= DEFAULT_MAX_EVIDENCE_AGE_SECONDS || normalized.expiresAt <= at) {
+      return null;
+    }
+    return normalized;
+  }
+
+  // The existing onboarding launch evidence for this exact tenant and site.
+  // Anything less than a verified, SHA-pinned launch is not evidence, and a
+  // reader failure is treated the same way: no claim is better than a guess.
+  async function launchFor(fence, site) {
+    if (!fence || !site || typeof launchEvidence !== 'function') return null;
+    try {
+      const raw = await launchEvidence({ fence, site, now: time() });
+      return verifiedLaunchEvidence({ evidence: raw, fence, site, now: time() });
+    } catch {
+      return null;
+    }
+  }
+
+  async function hostnamesFor(fence, site) {
+    if (!fence || !site || typeof siteDomains !== 'function') return Object.freeze([]);
+    try {
+      return verifiedHostnames(await siteDomains({ fence, site, now: time() }));
+    } catch {
+      return Object.freeze([]);
+    }
   }
 
   function principalOrRefusal() {
@@ -371,13 +441,18 @@ export function createActivationShell({
     }
     const at = time();
     const fence = fenceForSite(principal, site);
-    const fresh = fence ? currentSnapshot(fence, site) : null;
-    const liveJobs = liveJobsFor(site.siteId);
+    const digest = fence ? digestOf(fence) : null;
+    const fresh = currentSnapshot(fence, site);
+    const launch = await launchFor(fence, site);
+    const hostnames = await hostnamesFor(fence, site);
+    const liveJobs = liveJobsFor(site.siteId, digest);
     const cards = serviceBoard({
       snapshot: fresh,
       liveServices: new Set(liveJobs.keys()),
-      openJobs: openJobsFor(site.siteId, at),
-      liveJobIds: Object.fromEntries(liveJobs)
+      openJobs: openJobsFor(site.siteId, at, digest),
+      liveJobIds: Object.fromEntries(liveJobs),
+      verifiedSite: launch,
+      knownHostnames: hostnames
     });
     return shellView('Your website services', servicesBody({
       site,
@@ -399,12 +474,13 @@ export function createActivationShell({
     if (!owned) return fail('That activation no longer exists.', 404);
     const context = jobContext.read(jobId);
     const card = cardFor(owned.checkpoint.service);
+    const launch = await launchFor(owned.fence, owned.site);
     return screenForJob({
-      jobId, checkpoint: owned.checkpoint, context, card, site: owned.site
+      jobId, checkpoint: owned.checkpoint, context, card, site: owned.site, launch
     });
   }
 
-  function screenForJob({ jobId, checkpoint, context, card, site = null }) {
+  function screenForJob({ jobId, checkpoint, context, card, site = null, launch = null }) {
     const record = session();
     const csrf = record ? csrfOf(record) : '';
     if (context?.preflight &&
@@ -413,7 +489,7 @@ export function createActivationShell({
         staleBody({ csrf, paths, jobId, cardLabel: card.label }));
     }
     if (checkpoint.phase === 'live') {
-      return liveScreen({ jobId, checkpoint, context, card, csrf, site });
+      return liveScreen({ jobId, checkpoint, context, card, csrf, site, launch });
     }
     if (checkpoint.phase === 'draft' && context?.preflight) {
       return consentScreenForReport({ jobId, card, report: context.preflight, csrf });
@@ -428,7 +504,8 @@ export function createActivationShell({
       return shellView('Review: rolling back ' + card.label, rollbackBody({
         card, deletions: context.deletions, retained: context.retained,
         dataKeys: context.dataKeys, checkpoint, csrf, paths, jobId,
-        now: time(), exported: context.exported === true
+        now: time(), exported: context.exported === true,
+        approvalId: context.approvalRequest?.approvalId ?? checkpoint.reviewApprovalId
       }));
     }
     if (!context) {
@@ -502,8 +579,7 @@ export function createActivationShell({
     }));
   }
 
-  function liveScreen({ jobId, checkpoint, context, card, csrf, site = null }) {
-    const at = time();
+  function liveScreen({ jobId, checkpoint, context, card, csrf, site = null, launch = null, justVerified = false }) {
     // A verified live record created before this browser session (for
     // example, the site's original launch) still has a reviewed open/manage
     // action: the fence is rebuilt from the same signed-in principal and the
@@ -519,15 +595,23 @@ export function createActivationShell({
       .filter(step => ['applied', 'reused'].includes(step.state))
       .map(step => step.resourceKey);
     const foundationLive = checkpoint.service === FOUNDATION_SERVICE ||
-      (fence ? liveServicesFor(fence.site.id).has(FOUNDATION_SERVICE) : false);
+      Boolean(launch) ||
+      (fence ? liveServicesFor(fence.site.id, digestOf(fence)).has(FOUNDATION_SERVICE) : false);
     const actions = fence
       ? verifiedActions({
         serviceId: checkpoint.service, fence,
         observedResourceKeys: appliedKeys, foundationLive
       })
       : { open: null, manage: [] };
+    // A fresh provider read-back may claim the moment it happened. A record
+    // read back from the store shows its persisted verification time only when
+    // that checkpoint has nothing pending (so `updatedAt` is the verify
+    // advance), and otherwise omits the time rather than inventing one.
+    const verifiedAt = justVerified ? time()
+      : checkpoint.nextAction === 'none' && Number.isSafeInteger(checkpoint.updatedAt)
+        ? checkpoint.updatedAt : null;
     return shellView(card.label + ' is live', liveBody({
-      card, checkpoint, actions, csrf, paths, now: at,
+      card, checkpoint, actions, csrf, paths, verifiedAt, justVerified,
       createdNames: context?.createdNames ?? []
     }));
   }
@@ -545,6 +629,12 @@ export function createActivationShell({
     const { site } = selectedSite(form.get('site'));
     if (!site) return fail('Choose one of your discovered sites.', 400);
     const serviceId = form.get('service');
+    // Resolve the service before anything else: availability, refusal copy and
+    // card lookups all assume a catalogue id, and a crafted or inherited name
+    // must be a controlled 400 rather than an internal failure.
+    if (!isSupportedService(serviceId)) {
+      return fail('That service is not supported here.', 400);
+    }
     if (EXTERNAL_SETUP_SERVICES.includes(serviceId)) {
       // The existing wizard owns this surface; the board links to it and a
       // duplicate Add post is refused honestly, never forked.
@@ -556,17 +646,23 @@ export function createActivationShell({
     }
     const fence = fenceForSite(principal, site);
     if (!fence) return fail('That site did not come back from your accounts in a usable form.', 400);
+    const digest = digestOf(fence);
     const fresh = currentSnapshot(fence, site);
     if (!fresh) {
       return refusalScreen(new OrchestrationError('availability_stale',
         honestMessageFor('availability_stale').message), { serviceId });
     }
 
-    const validated = validateOwnerInputs({ serviceId, submitted: Object.fromEntries(form) });
+    // Email forwarding reuses a hostname already verified on this site; it is
+    // never retyped. The destination inbox is the only genuinely new value.
+    const knownHostnames = await hostnamesFor(fence, site);
+    const validated = validateOwnerInputs({
+      serviceId, submitted: Object.fromEntries(form), knownHostnames
+    });
     if (validated.error) return fail(validated.error, 400);
 
     const at = time();
-    const open = openJobsFor(site.siteId, at).find(job => job.service === serviceId);
+    const open = openJobsFor(site.siteId, at, digest).find(job => job.service === serviceId);
     if (open) {
       return guard(() => {
         throw new OrchestrationError('activation_active',
@@ -575,7 +671,7 @@ export function createActivationShell({
           });
       }, { serviceId });
     }
-    if (liveServicesFor(site.siteId).has(serviceId)) {
+    if (liveServicesFor(site.siteId, digest).has(serviceId)) {
       return guard(() => {
         throw new OrchestrationError('activation_live',
           'This service is already live for the selected site.');
@@ -664,10 +760,21 @@ export function createActivationShell({
     }));
   }
 
+  // Server-derived resource values win over anything submitted. The owner
+  // decides only the closed input list (a destination inbox, a domain they
+  // own, a hostname selected from verified domains); a value the trusted
+  // server already derived can never be replaced by a crafted or retyped one.
   function mergeResources(derived, ownerParams) {
-    const merged = { ...(derived ?? {}) };
-    for (const [resourceKey, params] of Object.entries(ownerParams ?? {})) {
-      merged[resourceKey] = { ...(merged[resourceKey] ?? {}), ...params };
+    const merged = {};
+    const keys = new Set([
+      ...Object.keys(derived ?? {}), ...Object.keys(ownerParams ?? {})
+    ]);
+    for (const resourceKey of keys) {
+      const entry = { ...(ownerParams?.[resourceKey] ?? {}) };
+      for (const [key, value] of Object.entries(derived?.[resourceKey] ?? {})) {
+        entry[key] = value;
+      }
+      merged[resourceKey] = entry;
     }
     return merged;
   }
@@ -769,6 +876,25 @@ export function createActivationShell({
       return fail('That activation has no review to approve. Start it again from the board.', 400);
     }
     const card = cardFor(context.serviceId);
+    // The approval form names the exact review it was rendered from. A tab
+    // that still shows a review which has since been replaced must not be
+    // able to authorize the newer envelope it never displayed.
+    const currentReview = owned.checkpoint.reviewApprovalId;
+    const boundReview = typeof currentReview === 'string' &&
+      form.get('review') === currentReview &&
+      context.approvalRequest.approvalId === currentReview &&
+      context.approvalRequest.approvalDigest === owned.checkpoint.reviewApprovalDigest;
+    if (!boundReview) {
+      if (currentReview && context.bundle?.approvalId === currentReview) {
+        return shellView('Review: adding ' + card.label, reviewBody({
+          card, site: context.site, bundle: context.bundle,
+          checkpoint: owned.checkpoint, csrf: csrfOf(record), paths, now: time(),
+          jobId, superseded: true
+        }));
+      }
+      return refusalScreen(new OrchestrationError('review_superseded',
+        honestMessageFor('review_superseded').message), { jobId, serviceId: context.serviceId });
+    }
     return guard(async () => {
       const outcome = await manager.authorizeJob({
         jobId,
@@ -859,7 +985,8 @@ export function createActivationShell({
         approval: context.approvalRequest
       });
       if (verified.status === 'applied' && verified.result.verified === true) {
-        return liveAfterVerify({ jobId, context, card, record,
+        const launch = await launchFor(context.manifest.fence, context.site ?? null);
+        return liveAfterVerify({ jobId, context, card, record, launch,
           checkpoint: verified.result.checkpoint, observations: verified.result.observations });
       }
       const after = validateCheckpoint(store.readJob(jobId));
@@ -873,7 +1000,7 @@ export function createActivationShell({
     }));
   }
 
-  function liveAfterVerify({ jobId, context, card, record, checkpoint, observations }) {
+  function liveAfterVerify({ jobId, context, card, record, checkpoint, observations, launch = null }) {
     const byKey = new Map((context.bundle?.planPreview.steps ?? [])
       .map(step => [step.resourceKey, step.providerName]));
     const createdNames = (observations ?? [])
@@ -885,7 +1012,7 @@ export function createActivationShell({
     jobContext.save(jobId, { observations, createdNames });
     return liveScreen({
       jobId, checkpoint, context: jobContext.read(jobId), card, csrf: csrfOf(record),
-      site: context.site ?? null
+      site: context.site ?? null, launch, justVerified: true
     });
   }
 
@@ -913,7 +1040,8 @@ export function createActivationShell({
         approval: context.approvalRequest
       });
       if (verified.status === 'applied' && verified.result.verified === true) {
-        return liveAfterVerify({ jobId, context, card, record,
+        const launch = await launchFor(owned.fence, owned.site);
+        return liveAfterVerify({ jobId, context, card, record, launch,
           checkpoint: verified.result.checkpoint, observations: verified.result.observations });
       }
       const after = validateCheckpoint(store.readJob(jobId));
@@ -1017,7 +1145,10 @@ export function createActivationShell({
       jobContext.save(jobId, {
         approvalRequest: review.result.approvalRequest,
         bundle: review.result.bundle,
-        consent
+        consent,
+        // The previous decision's execution is void the moment its review is
+        // replaced; the owner must approve the current review before a run.
+        execution: null
       });
       return shellView('Review: adding ' + card.label, reviewBody({
         card, site: context.site, bundle: review.result.bundle,
@@ -1096,7 +1227,8 @@ export function createActivationShell({
         retained: prepared.rollbackPlan.retained,
         dataKeys: prepared.dataKeys,
         checkpoint: prepared.checkpoint,
-        csrf: csrfOf(record), paths, jobId: rollbackJobId, now: time()
+        csrf: csrfOf(record), paths, jobId: rollbackJobId, now: time(),
+        approvalId: prepared.approvalRequest.approvalId
       }));
     }, { jobId, serviceId: context.serviceId });
   }
@@ -1135,7 +1267,8 @@ export function createActivationShell({
         retained: context.retained,
         dataKeys: context.dataKeys,
         checkpoint,
-        csrf: csrfOf(record), paths, jobId, now: time(), exported: true
+        csrf: csrfOf(record), paths, jobId, now: time(), exported: true,
+        approvalId: context.approvalRequest?.approvalId ?? checkpoint.reviewApprovalId
       }));
     }, { jobId, serviceId: context.serviceId });
   }
@@ -1155,6 +1288,15 @@ export function createActivationShell({
     const context = jobContext.read(jobId);
     if (context?.kind !== 'rollback') return missingContext(owned);
     const card = cardFor(context.serviceId);
+    // Same exact-review binding as the Add approval: a stale rollback tab may
+    // only approve the review it rendered, never a replacement.
+    const currentReview = owned.checkpoint.reviewApprovalId;
+    if (typeof currentReview !== 'string' || form.get('review') !== currentReview ||
+        context.approvalRequest?.approvalId !== currentReview ||
+        context.approvalRequest?.approvalDigest !== owned.checkpoint.reviewApprovalDigest) {
+      return refusalScreen(new OrchestrationError('review_superseded',
+        honestMessageFor('review_superseded').message), { jobId, serviceId: context.serviceId });
+    }
     // The in-process flag is only a fast path; the export ledger is the
     // durable record, so a server restart cannot turn a completed export
     // back into a refusal (or skip the gate when no export exists).

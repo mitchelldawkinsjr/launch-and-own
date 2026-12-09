@@ -22,6 +22,7 @@ import {
   defaultProviderSession,
   formsConsentMissingSession,
   seedLiveFoundation,
+  seedLiveService,
   snapshotFor
 } from '../tests/ws6-browser/scenario.mjs';
 import { createMockAdapter } from '../tests/ws4-orchestration/scenario.mjs';
@@ -32,7 +33,9 @@ import {
   fenceForSite,
   missingConsentFor,
   serviceBoard,
-  verifiedActions
+  verifiedActions,
+  verifiedHostnames,
+  verifiedLaunchEvidence
 } from './activation-shell/index.mjs';
 import { auditScreen } from './activation-shell/audit.mjs';
 import { NOW } from '../tests/fixtures/ws2-provisioning/scenario.mjs';
@@ -54,6 +57,8 @@ const jobIdIn = (screen, pattern = /name="job" value="([^"]+)"/) => {
 const addForm = (h, serviceId, extra = {}) => h.form({
   site: SITE_ID, service: serviceId, ...extra
 });
+// The approve form binds the exact review it was rendered from.
+const approveForm = (h, jobId) => h.form({ job: jobId, review: h.reviewId(jobId) });
 const formsAck = { 'ack_forms-cost-privacy-acknowledgement': 'yes' };
 const analyticsAck = { 'ack_analytics-privacy-acknowledgement': 'yes' };
 
@@ -213,7 +218,7 @@ test('WS6 Add → review → approve → run → verified live, with no missing 
   assert.equal(manifest.service, 'analytics');
   assert.equal(manifest.fence.site.id, SITE_ID);
 
-  const approved = await h.shell.approve({ form: h.form({ job: jobId }) });
+  const approved = await h.shell.approve({ form: approveForm(h, jobId) });
   assert.equal(approved.status, 200);
   assert.match(approved.title, /Visitor insights activation/);
 
@@ -259,7 +264,7 @@ test('WS6 missing provider consent → allow at provider → re-check → exact 
   assert.notEqual(reviewId, blockedId, 'the re-check starts one fresh activation');
   assert.equal(h.store.readJob(blockedId).phase, 'cancelled');
 
-  const approved = await h.shell.approve({ form: h.form({ job: reviewId }) });
+  const approved = await h.shell.approve({ form: approveForm(h, reviewId) });
   assert.equal(approved.status, 200);
   const applied = await h.shell.apply({ form: h.form({ job: reviewId }) });
   assert.equal(applied.status, 200);
@@ -340,13 +345,13 @@ test('WS6 repeated and concurrent Add clicks keep one honest activation', async 
   assert.match(second.body, /Continue the open activation/);
   assert.equal(h.store.snapshot().jobs.filter(job => job.service === 'analytics').length, 1);
 
-  const approved = await h.shell.approve({ form: h.form({ job: firstId }) });
+  const approved = await h.shell.approve({ form: approveForm(h, firstId) });
   assert.equal(approved.status, 200);
   // A double-submitted approval is answered from the checkpoint (WS5's
   // serialized gateway returns the same applied outcome), never a second
   // execution.
   const firstExecution = h.store.readJob(firstId).executionId;
-  const again = await h.shell.approve({ form: h.form({ job: firstId }) });
+  const again = await h.shell.approve({ form: approveForm(h, firstId) });
   assert.equal(again.status, 200);
   const checkpoint = h.store.readJob(firstId);
   assert.equal(checkpoint.executionId, firstExecution);
@@ -435,7 +440,7 @@ test('WS6 a re-keyed sign-in recovers through re-review, then completes', async 
   await h.shell.board();
   const add = await h.shell.add({ form: addForm(h, 'analytics', analyticsAck) });
   const jobId = jobIdIn(add);
-  await h.shell.approve({ form: h.form({ job: jobId }) });
+  await h.shell.approve({ form: approveForm(h, jobId) });
 
   h.rekeySession();
   const refused = await h.shell.apply({ form: h.form({ job: jobId }) });
@@ -451,7 +456,7 @@ test('WS6 a re-keyed sign-in recovers through re-review, then completes', async 
   assert.equal(review.status, 200);
   assert.match(review.title, /Review: adding Visitor insights/);
 
-  const approved = await h.shell.approve({ form: h.form({ job: jobId }) });
+  const approved = await h.shell.approve({ form: approveForm(h, jobId) });
   assert.equal(approved.status, 200);
   const applied = await h.shell.apply({ form: h.form({ job: jobId }) });
   assert.equal(applied.status, 200);
@@ -468,7 +473,7 @@ test('WS6 a failed run is rolled back only after the data gate, and is retryable
   await h.shell.board();
   const add = await h.shell.add({ form: addForm(h, 'forms', formsAck) });
   const jobId = jobIdIn(add);
-  await h.shell.approve({ form: h.form({ job: jobId }) });
+  await h.shell.approve({ form: approveForm(h, jobId) });
 
   const applied = await h.shell.apply({ form: h.form({ job: jobId }) });
   assert.equal(applied.status, 200);
@@ -490,8 +495,14 @@ test('WS6 a failed run is rolled back only after the data gate, and is retryable
   assert.match(review.body, /would destroy customer data/);
   const rollbackId = jobIdIn(review);
 
+  // A submission that does not name this rollback's exact review is refused
+  // before the data gate or any provider write.
+  const superseded = await h.shell.rollbackApprove({ form: h.form({ job: rollbackId }) });
+  assert.equal(superseded.status, 400);
+  assert.match(labels(superseded.body), /replaced by a newer one/);
+
   // Neither an export nor an acknowledgement: refused.
-  const blocked = await h.shell.rollbackApprove({ form: h.form({ job: rollbackId }) });
+  const blocked = await h.shell.rollbackApprove({ form: approveForm(h, rollbackId) });
   assert.equal(blocked.status, 400);
   assert.match(labels(blocked.body), /Export it first/);
 
@@ -499,7 +510,7 @@ test('WS6 a failed run is rolled back only after the data gate, and is retryable
   assert.equal(exported.status, 200);
   assert.match(exported.body, /export was recorded/);
 
-  const complete = await h.shell.rollbackApprove({ form: h.form({ job: rollbackId }) });
+  const complete = await h.shell.rollbackApprove({ form: approveForm(h, rollbackId) });
   assert.equal(complete.status, 200);
   assert.match(complete.title, /Rollback complete/);
   assert.match(complete.body, /stayed yours/);
@@ -522,13 +533,13 @@ test('WS6 rollback accepts the explicit data-deletion acknowledgement', async ()
   await h.shell.board();
   const add = await h.shell.add({ form: addForm(h, 'forms', formsAck) });
   const jobId = jobIdIn(add);
-  await h.shell.approve({ form: h.form({ job: jobId }) });
+  await h.shell.approve({ form: approveForm(h, jobId) });
   await h.shell.apply({ form: h.form({ job: jobId }) });
   const review = await h.shell.rollback({ form: h.form({ job: jobId }) });
   const rollbackId = jobIdIn(review);
 
   const acknowledged = await h.shell.rollbackApprove({
-    form: h.form({ job: rollbackId, ack_delete_data: 'yes' })
+    form: h.form({ job: rollbackId, review: h.reviewId(rollbackId), ack_delete_data: 'yes' })
   });
   assert.equal(acknowledged.status, 200);
   assert.match(acknowledged.title, /Rollback complete/);
@@ -548,7 +559,7 @@ test('WS6 an interrupted provider response reconciles, resumes and verifies', as
   await h.shell.board();
   const add = await h.shell.add({ form: addForm(h, 'redirects') });
   const jobId = jobIdIn(add);
-  await h.shell.approve({ form: h.form({ job: jobId }) });
+  await h.shell.approve({ form: approveForm(h, jobId) });
 
   const interrupted = await h.shell.apply({ form: h.form({ job: jobId }) });
   assert.equal(interrupted.status, 200);
@@ -707,7 +718,7 @@ test('WS6 losing the reviewed context after a failed run never offers a rollback
   await h.shell.board();
   const add = await h.shell.add({ form: addForm(h, 'forms', formsAck) });
   const jobId = jobIdIn(add);
-  await h.shell.approve({ form: h.form({ job: jobId }) });
+  await h.shell.approve({ form: approveForm(h, jobId) });
   await h.shell.apply({ form: h.form({ job: jobId }) });
   assert.equal(h.store.readJob(jobId).phase, 'failed');
 
@@ -741,13 +752,301 @@ test('WS6 an owner-decided input survives review, approval and verification', as
   assert.match(review.body, /www\.willow-studio\.com/);
   const jobId = jobIdIn(review);
 
-  await h.shell.approve({ form: h.form({ job: jobId }) });
+  await h.shell.approve({ form: approveForm(h, jobId) });
   const applied = await h.shell.apply({ form: h.form({ job: jobId }) });
   assert.equal(applied.status, 200);
   assert.match(applied.title, /Custom domain attachment is live/);
   assert.match(labels(applied.body), /Your custom website address — www\.willow-studio\.com/);
   assert.match(applied.body, /Manage hosting in Cloudflare/);
   assert.equal(h.store.readJob(jobId).phase, 'live');
+  assertAudited(h);
+});
+
+// ------------------------------------- existing launch evidence (no WS4 job)
+
+function launchEvidenceFor({ commitSha = 'ab'.repeat(20), extra = {} } = {}) {
+  return {
+    status: 'live',
+    siteId: SITE_ID,
+    githubUserId: BASE_SESSION.github_user_id,
+    githubLogin: BASE_SESSION.github_login,
+    cloudflareAccountId: BASE_SESSION.cloudflare_account_id,
+    repositoryId: SITE.repositoryId,
+    pagesProjectId: SITE.pagesProjectId,
+    expected_commit_sha: commitSha,
+    productionCommitSha: commitSha,
+    approved_at: NOW,
+    ...extra
+  };
+}
+
+test('WS6 an existing verified launch enables dependent services and its site action', async () => {
+  const h = createShellHarness({ launchEvidence: () => launchEvidenceFor() });
+  const board = await h.shell.board();
+  assert.equal(board.status, 200);
+
+  const launchCard = /<article class="was-card" id="zip_launch">[\s\S]*?<\/article>/.exec(board.body)?.[0];
+  assert.match(launchCard, /Included in your accounts · verified/);
+  assert.match(launchCard, /Open your website/);
+  assert.match(launchCard, /href="https:\/\/esp-willow-studio-site\.pages\.dev"/);
+  assert.doesNotMatch(launchCard, /Launch your website first/);
+
+  const formsCard = /<article class="was-card" id="forms">[\s\S]*?<\/article>/.exec(board.body)?.[0];
+  assert.match(formsCard, /Available to add/);
+  assert.match(formsCard, /<form action="\/services\/add"/);
+
+  // The inferred launch does not claim a WS4 live job; opening the board card
+  // goes straight to the verified site.
+  assertAudited(h);
+});
+
+test('WS6 launch evidence from another owner, account, site or commit is ignored', async () => {
+  const scopes = [
+    { cloudflareAccountId: 'b'.repeat(32) },
+    { githubUserId: 9999 },
+    { githubLogin: 'someone-else' },
+    { siteId: 'managed_9999_other' },
+    { expected_commit_sha: 'not-a-sha' },
+    { expected_commit_sha: 'ab'.repeat(20), productionCommitSha: 'cd'.repeat(20) }
+  ];
+  for (const extra of scopes) {
+    const h = createShellHarness({ launchEvidence: () => launchEvidenceFor({ extra }) });
+    const board = await h.shell.board();
+    const launchCard = /<article class="was-card" id="zip_launch">[\s\S]*?<\/article>/.exec(board.body)?.[0];
+    assert.match(launchCard, /Created during website launch/, JSON.stringify(extra));
+    assert.doesNotMatch(launchCard, /Open your website/, JSON.stringify(extra));
+    const formsCard = /<article class="was-card" id="forms">[\s\S]*?<\/article>/.exec(board.body)?.[0];
+    assert.match(formsCard, /Needs your live website first/, JSON.stringify(extra));
+    assertAudited(h);
+  }
+
+  const fence = fenceForSite(PRINCIPAL, SITE);
+  assert.equal(verifiedLaunchEvidence({
+    evidence: { ...launchEvidenceFor(), verifiedAt: NOW + 10_000 }, fence, site: SITE, now: NOW
+  }), null, 'future-dated evidence is not a verified launch');
+  assert.ok(verifiedLaunchEvidence({
+    evidence: launchEvidenceFor(), fence, site: SITE, now: NOW + 1
+  }));
+});
+
+test('WS6 a checkpoint from the same site under another fence is not shown or actionable', async () => {
+  const h = createShellHarness();
+  await seedLiveFoundation(h);
+  const own = h.store.readJob('was-seed-zip');
+  assert.equal(own.phase, 'live');
+
+  // Same site id, same service, different owner/account fence digest.
+  h.store.saveJob({ ...own, fenceDigest: 'f'.repeat(64) });
+
+  const board = await h.shell.board();
+  const launchCard = /<article class="was-card" id="zip_launch">[\s\S]*?<\/article>/.exec(board.body)?.[0];
+  assert.match(launchCard, /Created during website launch/);
+  const formsCard = /<article class="was-card" id="forms">[\s\S]*?<\/article>/.exec(board.body)?.[0];
+  assert.match(formsCard, /Needs your live website first/);
+
+  const screen = await h.shell.job({ job: 'was-seed-zip' });
+  assert.equal(screen.status, 404);
+  const approve = await h.shell.approve({
+    form: h.form({ job: 'was-seed-zip', review: 'a'.repeat(32) })
+  });
+  assert.equal(approve.status, 404);
+  assertAudited(h);
+});
+
+test('WS6 availability older than the preflight maximum age is a recheck, not Ready', async () => {
+  const h = createShellHarness({
+    capabilities: ({ snapshot }) => ({ ...snapshot, observedAt: NOW - 901 })
+  });
+  await seedLiveFoundation(h);
+  const board = await h.shell.board();
+  const card = /<article class="was-card" id="forms">[\s\S]*?<\/article>/.exec(board.body)?.[0];
+  assert.match(card, /Could not check availability just now/);
+  assert.match(card, /Check again/);
+  assert.doesNotMatch(card, /Available to add/);
+  assert.doesNotMatch(card, /Needs your provider permission/);
+
+  const add = await h.shell.add({ form: addForm(h, 'analytics', analyticsAck) });
+  assert.equal(add.status, 400);
+  assert.match(labels(add.body), /permissions could not be re-read/i);
+  assertAudited(h);
+});
+
+test('WS6 unknown or inherited service ids are a controlled refusal with stale evidence too', async () => {
+  const h = createShellHarness();
+  await seedLiveFoundation(h);
+  for (const serviceId of ['constructor', 'toString', 'hasOwnProperty', 'crypto_miner']) {
+    const refused = await h.shell.add({ form: addForm(h, serviceId) });
+    assert.equal(refused.status, 400, serviceId);
+    assert.match(labels(refused.body), /not supported here/, serviceId);
+  }
+
+  // The stale branch renders a refusal that looks the service up; an unknown
+  // id must still be a 400, not a crash while rendering.
+  const stale = createShellHarness({
+    capabilities: ({ snapshot }) => ({ ...snapshot, observedAt: NOW - 901 })
+  });
+  await seedLiveFoundation(stale);
+  for (const serviceId of ['constructor', 'crypto_miner']) {
+    const refused = await stale.shell.add({ form: addForm(stale, serviceId) });
+    assert.equal(refused.status, 400, serviceId);
+    assert.match(labels(refused.body), /not supported here/, serviceId);
+  }
+  assertAudited(h);
+  assertAudited(stale);
+});
+
+test('WS6 a historical live record shows its persisted verification time, not the render clock', async () => {
+  const h = createShellHarness();
+  await seedLiveFoundation(h);
+  const persisted = h.store.readJob('was-seed-zip').updatedAt;
+  h.advance(180);
+
+  const screen = await h.shell.job({ job: 'was-seed-zip' });
+  assert.equal(screen.status, 200);
+  assert.match(labels(screen.body), /Recorded as verified live from your provider/);
+  const iso = value => new Date(value * 1000).toISOString().slice(0, 16).replace('T', ' ');
+  assert.match(screen.body, new RegExp(iso(persisted)));
+  assert.doesNotMatch(screen.body, new RegExp(iso(persisted + 180)),
+    'rendering later must not claim a fresh provider verification');
+  assertAudited(h);
+});
+
+test('WS6 an approval from a superseded review cannot authorize the newer one', async () => {
+  const h = createShellHarness();
+  await seedLiveFoundation(h);
+  await h.shell.board();
+  const add = await h.shell.add({ form: addForm(h, 'analytics', analyticsAck) });
+  const jobId = jobIdIn(add);
+  const staleReview = h.reviewId(jobId);
+
+  const rereeview = await h.shell.reauthorize({ form: h.form({ job: jobId }) });
+  assert.equal(rereeview.status, 200);
+  assert.match(rereeview.title, /Review: adding Visitor insights/);
+  const currentReview = h.reviewId(jobId);
+  assert.notEqual(currentReview, staleReview, 'the re-review replaced the approval');
+
+  const stale = await h.shell.approve({
+    form: h.form({ job: jobId, review: staleReview })
+  });
+  assert.equal(stale.status, 200);
+  assert.match(labels(stale.body), /replaced after you opened it/);
+  assert.equal(h.store.readJob(jobId).executionId, null,
+    'the superseded review authorized nothing');
+
+  const earlyApply = await h.shell.apply({ form: h.form({ job: jobId }) });
+  assert.equal(earlyApply.status, 400,
+    'the replaced decision cannot be run before the current review is approved');
+  assert.equal(h.store.readJob(jobId).executionId, null);
+
+  const missing = await h.shell.approve({ form: h.form({ job: jobId }) });
+  assert.equal(missing.status, 200);
+  assert.equal(h.store.readJob(jobId).executionId, null);
+
+  const current = await h.shell.approve({
+    form: h.form({ job: jobId, review: currentReview })
+  });
+  assert.equal(current.status, 200);
+  assert.equal(current.title, 'Visitor insights activation');
+  assert.ok(h.store.readJob(jobId).executionId);
+  assertAudited(h);
+});
+
+// ------------------------------------------- reuse of verified site domains
+
+test('WS6 email forwarding reuses the one verified address and asks only for the inbox', async () => {
+  const h = createShellHarness({ siteDomains: () => ['www.willow-studio.com'] });
+  await seedLiveFoundation(h);
+  await seedLiveService(h, 'domain', {
+    jobId: 'was-seed-domain',
+    params: { pages_domain: { hostname: 'www.willow-studio.com' } }
+  });
+  const board = await h.shell.board();
+  const card = /<article class="was-card" id="email_routing">[\s\S]*?<\/article>/.exec(board.body)?.[0];
+  assert.match(card, /Using the address already verified on this site/);
+  assert.match(card, /www\.willow-studio\.com/);
+  assert.doesNotMatch(card, /The website address receiving email/,
+    'the verified hostname is not asked for again');
+  assert.match(card, /Your existing inbox/);
+
+  const review = await h.shell.add({ form: addForm(h, 'email_routing', {
+    destination: 'owner@example.com',
+    'ack_cloudflare-email-routing-enablement': 'yes'
+  }) });
+  assert.equal(review.status, 200);
+  assert.match(review.title, /Review: adding Email forwarding/);
+  const jobId = jobIdIn(review);
+  const context = h.shell.jobContext.read(jobId);
+  const rule = context.manifest.resources.find(resource => resource.key === 'email_rule');
+  assert.equal(rule.params.hostname, 'www.willow-studio.com');
+  assert.equal(rule.params.destination, 'owner@example.com');
+
+  await h.shell.approve({ form: approveForm(h, jobId) });
+  const applied = await h.shell.apply({ form: h.form({ job: jobId }) });
+  assert.equal(applied.status, 200);
+  assert.match(applied.title, /Email forwarding is live/);
+  assert.match(applied.body, /Manage email routing in Cloudflare/);
+  assertAudited(h);
+});
+
+test('WS6 several verified addresses become a selection; an unverified one is refused', async () => {
+  const h = createShellHarness({
+    siteDomains: () => ['www.willow-studio.com', 'shop.willow-studio.com']
+  });
+  await seedLiveFoundation(h);
+  await seedLiveService(h, 'domain', {
+    jobId: 'was-seed-domain',
+    params: { pages_domain: { hostname: 'www.willow-studio.com' } }
+  });
+  const board = await h.shell.board();
+  const card = /<article class="was-card" id="email_routing">[\s\S]*?<\/article>/.exec(board.body)?.[0];
+  assert.match(card, /<select[^>]+name="hostname"/);
+  assert.match(card, /www\.willow-studio\.com/);
+  assert.match(card, /shop\.willow-studio\.com/);
+
+  const crafted = await h.shell.add({ form: addForm(h, 'email_routing', {
+    hostname: 'attacker.example.com',
+    destination: 'owner@example.com',
+    'ack_cloudflare-email-routing-enablement': 'yes'
+  }) });
+  assert.equal(crafted.status, 400);
+  assert.match(labels(crafted.body), /not verified on this site/);
+
+  const review = await h.shell.add({ form: addForm(h, 'email_routing', {
+    hostname: 'shop.willow-studio.com',
+    destination: 'owner@example.com',
+    'ack_cloudflare-email-routing-enablement': 'yes'
+  }) });
+  assert.equal(review.status, 200);
+  const jobId = jobIdIn(review);
+  const rule = h.shell.jobContext.read(jobId).manifest.resources
+    .find(resource => resource.key === 'email_rule');
+  assert.equal(rule.params.hostname, 'shop.willow-studio.com');
+  assert.equal(verifiedHostnames([
+    'www.willow-studio.com', 'WWW.Willow-Studio.com', 'not a host',
+    { hostname: 'shop.willow-studio.com', verified: false }, 42
+  ]).join(','), 'www.willow-studio.com');
+  assertAudited(h);
+});
+
+test('WS6 email forwarding without a verified address points at the domain, never at a typed host', async () => {
+  const h = createShellHarness({ siteDomains: () => [] });
+  await seedLiveFoundation(h);
+  await seedLiveService(h, 'domain', {
+    jobId: 'was-seed-domain',
+    params: { pages_domain: { hostname: 'www.willow-studio.com' } }
+  });
+  const board = await h.shell.board();
+  const card = /<article class="was-card" id="email_routing">[\s\S]*?<\/article>/.exec(board.body)?.[0];
+  assert.match(card, /Add a custom domain to this site first/);
+  assert.doesNotMatch(card, /<form action="\/services\/add"/);
+  assert.doesNotMatch(card, /name="hostname"/);
+
+  const refused = await h.shell.add({ form: addForm(h, 'email_routing', {
+    destination: 'owner@example.com',
+    'ack_cloudflare-email-routing-enablement': 'yes'
+  }) });
+  assert.equal(refused.status, 400);
+  assert.match(labels(refused.body), /Add a custom domain to this site first/);
   assertAudited(h);
 });
 

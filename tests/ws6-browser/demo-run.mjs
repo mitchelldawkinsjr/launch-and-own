@@ -53,7 +53,7 @@ async function main() {
   show('re-check (owner allowed it)', review);
   const jobId = h.jobIdOf(review);
 
-  const approved = await h.shell.approve({ form: h.form({ job: jobId }) });
+  const approved = await h.shell.approve({ form: h.form({ job: jobId, review: h.reviewId(jobId) }) });
   show('approve (exact review)', approved);
   const live = await h.shell.apply({ form: h.form({ job: jobId }) });
   show('apply + verify', live);
@@ -78,7 +78,7 @@ async function main() {
     })
   });
   const failedJob = failing.jobIdOf(add);
-  await failing.shell.approve({ form: failing.form({ job: failedJob }) });
+  await failing.shell.approve({ form: failing.form({ job: failedJob, review: failing.reviewId(failedJob) }) });
   const failed = await failing.shell.apply({ form: failing.form({ job: failedJob }) });
   show('apply (provider refused a step)', failed);
   console.log('    checkpoint: ' + failing.store.readJob(failedJob).phase +
@@ -87,11 +87,11 @@ async function main() {
   const rollback = await failing.shell.rollback({ form: failing.form({ job: failedJob }) });
   show('rollback review', rollback);
   const rollbackId = failing.jobIdOf(rollback);
-  const blocked = await failing.shell.rollbackApprove({ form: failing.form({ job: rollbackId }) });
+  const blocked = await failing.shell.rollbackApprove({ form: failing.form({ job: rollbackId, review: failing.reviewId(rollbackId) }) });
   show('rollback blocked (data gate)', blocked);
   const exported = await failing.shell.exportData({ form: failing.form({ job: rollbackId }) });
   show('export recorded', exported);
-  const done = await failing.shell.rollbackApprove({ form: failing.form({ job: rollbackId }) });
+  const done = await failing.shell.rollbackApprove({ form: failing.form({ job: rollbackId, review: failing.reviewId(rollbackId) }) });
   show('rollback complete', done);
   console.log('    source checkpoint: ' + failing.store.readJob(failedJob).phase +
     ' / ' + failing.store.readJob(failedJob).lastCode);

@@ -36,6 +36,7 @@ export const SHELL_CSS = `
 .was-addbox{border:1px solid var(--line);border-radius:var(--r);background:#FFFEFA}
 .was-addbox summary{cursor:pointer;font-weight:700;color:var(--blue);padding:10px 12px;min-height:44px;display:flex;align-items:center}
 .was-addbox form{padding:4px 12px 12px 12px}
+.was-addbox select{min-height:44px;width:100%}
 .was-ack{display:grid;gap:6px;margin:10px 0}
 .was-ack label{display:flex;align-items:flex-start;gap:8px;font-weight:500;font-size:.88rem;line-height:1.45;margin:0}
 .was-ack input[type=checkbox]{width:auto;margin:4px 0 0}
@@ -198,6 +199,10 @@ export const HONEST_MESSAGES = Object.freeze({
     message: 'The approval shown differs from the one this activation reviewed. Review the plan again.',
     action: 'reauthorize'
   },
+  review_superseded: {
+    message: 'This review was replaced by a newer one before you approved it. Nothing was started; open the current review to decide.',
+    action: 'job'
+  },
   approval_consumed: {
     message: 'This decision was already used. Its current progress is shown below.',
     action: 'job'
@@ -336,9 +341,15 @@ export function servicesBody({ site, cards, csrf, paths, principalLabel, snapsho
       missingConsentList(card.missingConsent);
     let actions = '';
     if (card.state === 'live') {
-      const liveHref = card.liveJobId ? escape(paths.job(card.liveJobId)) : escape(paths.board);
-      actions = '<div class="was-actions"><a class="btn" href="' + liveHref +
-        '">Open &amp; manage</a></div>';
+      // A verified launch recorded by the existing onboarding flow has no WS4
+      // job to open, but it does have a verified site action.
+      if (card.liveJobId) {
+        actions = '<div class="was-actions"><a class="btn" href="' +
+          escape(paths.job(card.liveJobId)) + '">Open &amp; manage</a></div>';
+      } else if (card.siteHref) {
+        actions = '<div class="was-actions"><a class="btn" href="' + escape(card.siteHref) +
+          '">Open your website</a></div>';
+      }
     } else if (card.state === 'in_flight') {
       actions = '<div class="was-actions"><a class="btn" href="' + escape(paths.job(card.inFlight.jobId)) +
         '">' + (stopped ? 'Decide what happens next' : 'Continue activation') + '</a></div>';
@@ -361,17 +372,41 @@ export function servicesBody({ site, cards, csrf, paths, principalLabel, snapsho
         '">Check again</a></div>';
     } else if (card.state === 'needs_site') {
       actions = '';
+    } else if (card.hostnameSelection && card.hostnameSelection.options.length === 0) {
+      // Email forwarding needs a hostname already verified on this site. With
+      // none there is nothing to choose and nothing safe to type, so the card
+      // points at the custom-domain card instead of opening an Add form.
+      actions = '<p class="was-role">Add a custom domain to this site first. ' +
+        'Email forwarding then reuses that verified address.</p>' +
+        '<div class="was-actions"><a class="btn btn-secondary" href="#domain">Set up your domain</a></div>';
     } else {
       const inputs = (card.inputs ?? []).map(input =>
         '<label for="was-' + escape(card.id + '-' + input.key) + '">' + escape(input.label) +
         '<br><input id="was-' + escape(card.id + '-' + input.key) + '" name="' + escape(input.key) +
         '" required autocomplete="off" inputmode="' + (input.kind === 'email' ? 'email' : 'url') +
         '"></label><p class="was-role">' + escape(input.description) + '</p>').join('');
+      const selection = card.hostnameSelection;
+      let selectionFields = '';
+      if (selection) {
+        const options = selection.options;
+        if (options.length === 1) {
+          selectionFields = '<p class="was-role">Using the address already verified on this site: ' +
+            '<code>' + escape(options[0]) + '</code></p>' +
+            '<input type="hidden" name="' + escape(selection.key) + '" value="' + escape(options[0]) + '">';
+        } else {
+          const id = 'was-' + escape(card.id + '-' + selection.key);
+          selectionFields = '<label for="' + id + '">' + escape(selection.label) +
+            '<br><select id="' + id + '" name="' + escape(selection.key) + '" required>' +
+            options.map(option => '<option value="' + escape(option) + '">' + escape(option) +
+              '</option>').join('') + '</select></label>' +
+            '<p class="was-role">' + escape(selection.description) + '</p>';
+        }
+      }
       actions = '<details class="was-addbox"><summary>' + escape(card.action.label) + '</summary>' +
         '<form action="' + escape(paths.add) + '" method="POST">' + csrfField(csrf) +
         '<input type="hidden" name="site" value="' + escape(site.siteId) + '">' +
         '<input type="hidden" name="service" value="' + escape(card.id) + '">' +
-        inputs + manualAckFields(card.manualSteps) +
+        selectionFields + inputs + manualAckFields(card.manualSteps) +
         '<button type="submit">Add ' + escape(card.label) + '</button></form></details>';
     }
     return '<article class="was-card" id="' + escape(card.id) + '"><h3>' + escape(card.label) + '</h3>' +
@@ -506,8 +541,14 @@ export function consentBody({ card, missing, grantHrefs, csrf, paths, jobId }) {
  * The review screen: the exact WS4 review bundle — the plan preview, the
  * verbatim WS3 scope/cost/privacy consent copy, the manual steps and the
  * expiry — with the approve decision as a single button.
+ *
+ * The approve form carries the review's own approval id, so a submission from
+ * an older tab can never authorize a review that replaced it.
  */
-export function reviewBody({ card, site, bundle, checkpoint, csrf, paths, now, jobId, decision = 'add' }) {
+export function reviewBody({
+  card, site, bundle, checkpoint, csrf, paths, now, jobId,
+  decision = 'add', superseded = false
+}) {
   const steps = bundle.planPreview.steps.map(step =>
     '<li><span class="was-step-label">' + escape(RESOURCE_LABELS[step.resourceKey] ?? step.resourceKey) +
     '</span><br><span class="was-step-note">' + escape(step.providerName) + ' ' +
@@ -525,6 +566,10 @@ export function reviewBody({ card, site, bundle, checkpoint, csrf, paths, now, j
     ? 'Review: rolling back ' + card.label
     : 'Review: adding ' + card.label + ' to ' + (site.slug ?? site.siteId);
   return '<h2 class="was-head">' + escape(heading) + '</h2>' +
+    (superseded
+      ? '<p role="alert">This review was replaced after you opened it. Nothing was started; ' +
+        'the current review is below, and only this one can be approved.</p>'
+      : '') +
     '<p role="status">One approved decision creates exactly this plan — nothing more.</p>' +
     '<ol class="was-plan">' + steps + '</ol>' +
     consentBlock(scope.heading, scope.body) +
@@ -534,7 +579,9 @@ export function reviewBody({ card, site, bundle, checkpoint, csrf, paths, now, j
     '<p class="was-sub">Your approval window for this review lasts ' +
     escape(minutesLeft(checkpoint.reviewExpiresAt, now)) + '.</p>' +
     '<div class="was-actions-line">' +
-    postForm(paths.approve, approveLabel, csrfField(csrf) + jobIdField(jobId)) +
+    postForm(paths.approve, approveLabel,
+      csrfField(csrf) + jobIdField(jobId) +
+      '<input type="hidden" name="review" value="' + escape(bundle.approvalId) + '">') +
     postForm(paths.cancel, 'Not now', csrfField(csrf) + jobIdField(jobId)) +
     '</div>';
 }
@@ -607,7 +654,7 @@ export function progressBody({ card, checkpoint, csrf, paths, now, rollbackOffer
  * to `live` after its read-back matched; the open/manage actions come from
  * the verified-actions derivation.
  */
-export function liveBody({ card, checkpoint, actions, csrf, paths, now, createdNames }) {
+export function liveBody({ card, checkpoint, actions, csrf, paths, verifiedAt = null, justVerified = false, createdNames }) {
   const created = createdNames?.length
     ? '<section class="was-consent"><h3>What this created in your accounts</h3><ul class="was-live-list">' +
       createdNames.map(entry => '<li>' + escape(entry.label) +
@@ -618,9 +665,19 @@ export function liveBody({ card, checkpoint, actions, csrf, paths, now, createdN
     : '';
   const manage = actions.manage.map(entry =>
     '<p><a class="btn btn-secondary" href="' + escape(entry.href) + '">' + escape(entry.label) + '</a></p>').join('');
+  // The timestamp is the persisted verification time, never the time this page
+  // happened to render. A historical record whose verification time was not
+  // stored says so instead of implying a fresh provider read.
+  const stamp = Number.isSafeInteger(verifiedAt)
+    ? new Date(verifiedAt * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
+    : null;
+  const status = justVerified && stamp
+    ? 'Verified live from your provider\'s own records at ' + stamp + '.'
+    : stamp
+      ? 'Recorded as verified live from your provider\'s own records at ' + stamp + '.'
+      : 'Recorded as verified live from your provider\'s own records.';
   return '<h2 class="was-head">' + escape(card.label) + ' is live</h2>' +
-    '<p role="status">Verified live from your provider\'s own records at ' +
-    escape(new Date(now * 1000).toISOString().slice(0, 16).replace('T', ' ')) + ' UTC.</p>' +
+    '<p role="status">' + escape(status) + '</p>' +
     '<section class="was-card" style="display:grid;gap:8px">' + open + manage + '</section>' + created +
     '<p class="was-sub">Everything above belongs to your own accounts. This product holds no credential for it.</p>' +
     '<p class="was-actions-line"><a class="btn btn-secondary" href="' + escape(paths.board) +
@@ -663,7 +720,10 @@ export function refusalBody({ title, message, code, csrf, paths, jobId = null, c
  * The rollback review, reusing the review screen's shape with the rollback
  * plan's deletions, retained resources and data-export obligation.
  */
-export function rollbackBody({ card, deletions, retained, dataKeys, checkpoint, csrf, paths, jobId, now, exported = false }) {
+export function rollbackBody({
+  card, deletions, retained, dataKeys, checkpoint, csrf, paths, jobId, now,
+  exported = false, approvalId = null
+}) {
   const exportedNote = exported
     ? '<p role="status">Your data export was recorded. The rollback can proceed.</p>' : '';
   const del = deletions.length
@@ -689,6 +749,7 @@ export function rollbackBody({ card, deletions, retained, dataKeys, checkpoint, 
     '<p class="was-sub">The rollback removes only what this failed run created and nothing you changed yourself.</p>' +
     '<form id="was-rollback-approve" action="' + escape(paths.rollbackApprove) + '" method="POST">' +
     csrfField(csrf) + jobIdField(jobId) +
+    (approvalId ? '<input type="hidden" name="review" value="' + escape(approvalId) + '">' : '') +
     (dataKeys.length
       ? '<input type="hidden" name="delete_ack" value="">' +
         '<p class="was-sub">Tick the acknowledgement above, or export first — the rollback refuses to run otherwise.</p>'

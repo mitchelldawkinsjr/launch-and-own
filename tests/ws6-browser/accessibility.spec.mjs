@@ -19,7 +19,8 @@ import {
   DISCOVERED_SITES,
   createShellHarness,
   formsConsentMissingSession,
-  seedLiveFoundation
+  seedLiveFoundation,
+  seedLiveService
 } from './scenario.mjs';
 
 const MOBILE = { width: 390, height: 844 };
@@ -58,7 +59,9 @@ async function journey() {
   screens.push(review);
   const jobId = harness.jobIdOf(review);
 
-  const approved = await harness.shell.approve({ form: harness.form({ job: jobId }) });
+  const approved = await harness.shell.approve({
+    form: harness.form({ job: jobId, review: harness.reviewId(jobId) })
+  });
   screens.push(approved);
   const live = await harness.shell.apply({ form: harness.form({ job: jobId }) });
   screens.push(live);
@@ -241,5 +244,31 @@ test.describe('WS6 activation shell', () => {
     await render(page, screens[3]);
     await expect(page.getByRole('alert')).toContainText('no longer held by this server session');
     await expect(page.getByRole('button', { name: 'Close this activation' })).toBeVisible();
+  });
+
+  test('the email card selects a verified address instead of asking for it', async ({ page }) => {
+    const harness = createShellHarness({
+      siteDomains: () => ['www.willow-studio.com', 'shop.willow-studio.com']
+    });
+    await seedLiveFoundation(harness);
+    await seedLiveService(harness, 'domain', {
+      jobId: 'was-seed-domain',
+      params: { pages_domain: { hostname: 'www.willow-studio.com' } }
+    });
+    await page.setViewportSize(MOBILE);
+    await render(page, await harness.shell.board());
+
+    const card = page.locator('#email_routing');
+    await card.locator('summary').click();
+    const select = card.getByLabel('The website address receiving email');
+    await expect(select).toBeVisible();
+    expect(await select.locator('option').allTextContents())
+      .toEqual(['shop.willow-studio.com', 'www.willow-studio.com']);
+    const typed = await card.locator('input:not([type=hidden]):not([type=checkbox])').evaluateAll(nodes =>
+      nodes.map(node => node.name));
+    expect(typed).toEqual(['destination'], 'only the new inbox is typed');
+    expect(Math.round(await select.evaluate(node => node.getBoundingClientRect().height)))
+      .toBeGreaterThanOrEqual(44);
+    await expectNoAxe(page, 'email card');
   });
 });
