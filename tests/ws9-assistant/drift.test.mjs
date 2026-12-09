@@ -81,6 +81,18 @@ test('a renamed provider object is blocking drift', async () => {
   assert.match(drifted.detail, /differs from contract name/);
 });
 
+test('a local provider that differs from the catalogue is blocking', async () => {
+  const provider = await localPlan();
+  entry(provider, 'assistant-repo').provider = 'cloudflare';
+  const result = report(provider);
+  assert.equal(result.ok, false);
+  assert.ok(result.blocking.includes('provider_drift:repository'));
+
+  const manual = await localPlan();
+  entry(manual, 'access-app').provider = 'github';
+  assert.ok(report(manual).blocking.includes('provider_drift:access_application'));
+});
+
 test('a rollback that would delete a catalog-retained repository is blocking', async () => {
   const local = await localPlan();
   entry(local, 'assistant-repo').rollback = 'delete_if_created_this_run';

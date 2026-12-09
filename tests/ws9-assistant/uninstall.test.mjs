@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 
 import { digestOf, verifyReceiptChain } from '../../src/ws2-provisioning/index.mjs';
 import {
+  reconcileAssistantAttempt,
   runAssistantProvisioning,
   runAssistantUninstall
 } from '../../assistant/provisioning/run.mjs';
@@ -21,7 +22,7 @@ import {
   buildAssistantReview
 } from '../../assistant/provisioning/contract.mjs';
 import {
-  APPROVAL_IDS, NOW, createAdapters, makeAssistantManifest, preflightFor, reviewFor
+  APPROVAL_IDS, NOW, UPSTREAM_SHA, createAdapters, makeAssistantManifest, preflightFor, reviewFor
 } from './scenario.mjs';
 
 async function rejectsCode(promise, code) {
@@ -31,17 +32,18 @@ async function rejectsCode(promise, code) {
   });
 }
 
-async function provisioned() {
+async function provisioned({ adapters = createAdapters() } = {}) {
   const manifest = makeAssistantManifest();
   const review = reviewFor(manifest);
-  const adapters = createAdapters();
   const run = await runAssistantProvisioning({
     manifest, approval: review.approval, preflight: review.preflight, adapters, now: NOW + 2
   });
   return { manifest, review, adapters, run };
 }
 
-function uninstallFor(base, baseReview, { deleteData = true, approvalId = APPROVAL_IDS.uninstall } = {}) {
+function uninstallFor(base, baseReview, {
+  deleteData = true, approvalId = APPROVAL_IDS.uninstall, now = NOW + 10, lifetimeSeconds = 600
+} = {}) {
   const manifest = buildAssistantManifest({
     fence: base.fence,
     kind: 'uninstall',
@@ -54,7 +56,7 @@ function uninstallFor(base, baseReview, { deleteData = true, approvalId = APPROV
       revision: 'rev-1'
     }
   });
-  const preflight = preflightFor(manifest, { now: NOW + 10 });
+  const preflight = preflightFor(manifest, { now });
   return {
     manifest,
     preflight,
@@ -62,8 +64,10 @@ function uninstallFor(base, baseReview, { deleteData = true, approvalId = APPROV
       manifest,
       preflight,
       approvalId,
-      now: NOW + 10,
-      baseManifest: base
+      now,
+      lifetimeSeconds,
+      baseManifest: base,
+      upstreamSha: UPSTREAM_SHA
     }).approval
   };
 }
@@ -122,7 +126,7 @@ test('an uninstall deletes only the approved resources, in reverse order, and ke
   assert.equal(chain.resources.repository.state, 'retained', 'the repository is retained, not deleted');
 });
 
-test('a second uninstall is refused instead of deleting twice', async () => {
+test('a repeated uninstall resumes from its receipts instead of deleting twice', async () => {
   const { manifest, review, adapters, run } = await provisioned();
   const uninstall = uninstallFor(manifest, review);
   const first = await runAssistantUninstall({
@@ -133,15 +137,19 @@ test('a second uninstall is refused instead of deleting twice', async () => {
     adapters,
     now: NOW + 12
   });
-  await rejectsCode(runAssistantUninstall({
+  assert.equal(first.lifecycle, 'uninstalled');
+  const repeated = await runAssistantUninstall({
     baseManifest: manifest,
     baseApproval: review.approval,
-    receipts: [...run.receipts, ...first.deletions],
+    receipts: first.receipts,
     uninstall,
     adapters,
     now: NOW + 20
-  }), 'state_not_complete');
-  assert.equal(adapters.mocks.cloudflare.deletedCount(), 2);
+  });
+  assert.equal(repeated.lifecycle, 'uninstalled');
+  assert.equal(repeated.deletions.length, 2, 'the recorded deletions are reused');
+  assert.deepEqual(repeated.nextActions, []);
+  assert.equal(adapters.mocks.cloudflare.deletedCount(), 2, 'no second provider deletion');
 });
 
 test('an incomplete or ambiguous provision cannot be uninstalled', async () => {
@@ -169,4 +177,89 @@ test('an incomplete or ambiguous provision cannot be uninstalled', async () => {
     adapters,
     now: NOW + 12
   }), 'state_not_complete');
+});
+
+test('an ambiguous deletion is reconciled against its approved target and resumed', async () => {
+  const adapters = createAdapters({
+    outcomes: { 'cloudflare.workers.script.delete': ['unknown_applied'] }
+  });
+  const { manifest, review, run } = await provisioned({ adapters });
+  const uninstall = uninstallFor(manifest, review);
+  const first = await runAssistantUninstall({
+    baseManifest: manifest,
+    baseApproval: review.approval,
+    receipts: run.receipts,
+    uninstall,
+    adapters,
+    now: NOW + 12
+  });
+  assert.equal(first.lifecycle, 'uninstalling');
+  assert.deepEqual(first.nextActions, [{ action: 'reconcile', resourceKey: 'worker' }]);
+  assert.equal(first.deletions.length, 1);
+  assert.equal(first.deletions[0].outcome, 'unknown');
+
+  const { resolved, receipts } = await reconcileAssistantAttempt({
+    manifest: uninstall.manifest,
+    approval: uninstall.approval,
+    baseManifest: manifest,
+    baseApproval: review.approval,
+    adapters,
+    receipts: first.receipts,
+    resourceKey: 'worker',
+    now: NOW + 14
+  });
+  assert.equal(resolved.outcome, 'deleted');
+  assert.equal(resolved.provider.resourceName, 'lo-assistant-willow-studio');
+
+  const resumed = await runAssistantUninstall({
+    baseManifest: manifest,
+    baseApproval: review.approval,
+    receipts,
+    uninstall,
+    adapters,
+    now: NOW + 16
+  });
+  assert.equal(resumed.lifecycle, 'uninstalled');
+  assert.deepEqual(resumed.deletions.map(receipt => receipt.outcome).sort(),
+    ['deleted', 'deleted']);
+  assert.equal(adapters.mocks.cloudflare.deletedCount(), 1, 'the worker deletion was not repeated');
+});
+
+test('an uninstall stops before a write whose approval expired and resumes after re-approval', async () => {
+  const { manifest, review, adapters, run } = await provisioned();
+  const uninstall = uninstallFor(manifest, review, { lifetimeSeconds: 5, now: NOW + 2 });
+  let advanced = false;
+  // The base receipts were written at NOW+2, so the uninstall starts at NOW+3.
+  const clock = () => (advanced ? NOW + 100 : NOW + 3);
+
+  const first = await runAssistantUninstall({
+    baseManifest: manifest,
+    baseApproval: review.approval,
+    receipts: run.receipts,
+    uninstall,
+    adapters,
+    now: clock,
+    onStep: () => { advanced = true; }
+  });
+  assert.equal(first.lifecycle, 'needs_reauthorization');
+  assert.deepEqual(first.nextActions, [{ action: 'reauthorize' }]);
+  assert.deepEqual(first.deletions.map(receipt => receipt.resourceKey), ['worker']);
+  assert.equal(adapters.mocks.cloudflare.deletedCount(), 1);
+
+  // A fresh approval over the same uninstall manifest re-authorizes the rest.
+  const fresh = uninstallFor(manifest, review, {
+    lifetimeSeconds: 600, now: NOW + 101, approvalId: '4d'.repeat(16)
+  });
+  const resumed = await runAssistantUninstall({
+    baseManifest: manifest,
+    baseApproval: review.approval,
+    receipts: first.receipts,
+    uninstall: fresh,
+    adapters,
+    now: NOW + 101
+  });
+  assert.equal(resumed.lifecycle, 'uninstalled');
+  assert.deepEqual(resumed.deletions.map(receipt => receipt.resourceKey).sort(),
+    ['database', 'worker']);
+  assert.equal(adapters.mocks.cloudflare.deletedCount(), 2, 'the recorded deletion was not repeated');
 });

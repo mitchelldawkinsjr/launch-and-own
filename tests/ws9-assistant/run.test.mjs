@@ -20,7 +20,7 @@ import {
   verifyAssistantProvisioning
 } from '../../assistant/provisioning/run.mjs';
 import {
-  APPROVAL_IDS, NOW, createAdapters, makeAssistantManifest, reviewFor
+  APPROVAL_IDS, NOW, createAdapters, makeAssistantManifest, provenanceFor, reviewFor
 } from './scenario.mjs';
 
 async function rejectsCode(promise, code) {
@@ -108,10 +108,19 @@ test('verification only reports live after both pauses and a real self-check', a
   });
   assert.equal(unhealthy.lifecycle, 'pending_deployment');
 
-  const live = verifyAssistantProvisioning({
+  const unverifiedSource = verifyAssistantProvisioning({
     ...base,
     manualStepsConfirmed: ['assistant-access-application', 'assistant-github-app'],
     selfCheck: { ok: true, access: 'ok', github: 'ok' }
+  });
+  assert.equal(unverifiedSource.lifecycle, 'pending_deployment');
+  assert.deepEqual(unverifiedSource.nextActions, [{ action: 'verify-source' }]);
+
+  const live = verifyAssistantProvisioning({
+    ...base,
+    manualStepsConfirmed: ['assistant-access-application', 'assistant-github-app'],
+    selfCheck: { ok: true, access: 'ok', github: 'ok' },
+    deployedSource: provenanceFor()
   });
   assert.equal(live.lifecycle, 'live');
   assert.equal(live.summary.ownerObservable, true);
@@ -263,4 +272,63 @@ test('with no provider adapter the run fails closed instead of pretending to wor
   await rejectsCode(runAssistantProvisioning({
     manifest, approval: review.approval, preflight: review.preflight, now: NOW + 2
   }), 'adapter_not_configured');
+});
+
+test('an approval that expires mid-run stops before the next write and keeps progress', async () => {
+  const manifest = makeAssistantManifest();
+  const review = reviewFor(manifest, { now: NOW, lifetimeSeconds: 5 });
+  const adapters = createAdapters();
+  let reads = 0;
+  // Authorization is valid for the entry check and the first write, then time
+  // moves past the approval's five-second lifetime.
+  const clock = () => (reads++ < 4 ? NOW + 1 : NOW + 100);
+
+  const run = await runAssistantProvisioning({
+    manifest, approval: review.approval, preflight: review.preflight, adapters, now: clock
+  });
+  assert.equal(run.lifecycle, 'needs_reauthorization');
+  assert.deepEqual(run.nextActions, [{ action: 'reauthorize' }]);
+  assert.equal(run.writes.length, 1, 'only the first authorized write ran');
+  assert.equal(run.receipts.length, 1);
+  assert.equal(adapters.mocks.github.calls.length, 0);
+  assert.equal(adapters.mocks.cloudflare.calls.filter(call => call.method === 'apply').length, 1);
+
+  // A fresh approval of the same manifest is needed, and the expired approval
+  // must be declared superseded or its receipts are refused as a foreign chain.
+  const fresh = reviewFor(manifest, { now: NOW + 100, approvalId: APPROVAL_IDS.provisionAlt });
+  await rejectsCode(runAssistantProvisioning({
+    manifest, approval: fresh.approval, preflight: fresh.preflight, adapters,
+    receipts: run.receipts, now: NOW + 100
+  }), 'assistant_receipt_chain_invalid');
+
+  const superseded = {
+    [fresh.approval.approvalDigest]: [review.approval.approvalDigest]
+  };
+  const resumed = await runAssistantProvisioning({
+    manifest, approval: fresh.approval, preflight: fresh.preflight, adapters,
+    receipts: run.receipts, supersededApprovals: superseded, now: NOW + 100
+  });
+  assert.equal(resumed.lifecycle, 'pending_deployment');
+  assert.deepEqual(resumed.writes.map(write => write.resourceKey), ['repository', 'worker'],
+    'the first authorized write is not repeated');
+  assert.equal(adapters.mocks.cloudflare.appliedCount.get('cloudflare.d1.database.create'), 1);
+});
+
+test('an invalid prior receipt chain is refused before any provider write', async () => {
+  const manifest = makeAssistantManifest();
+  const first = reviewFor(manifest, { approvalId: APPROVAL_IDS.provision });
+  const adaptersA = createAdapters();
+  const initial = await runAssistantProvisioning({
+    manifest, approval: first.approval, preflight: first.preflight, adapters: adaptersA, now: NOW + 2
+  });
+  assert.equal(initial.receipts.length, 3);
+
+  const second = reviewFor(manifest, { approvalId: APPROVAL_IDS.provisionAlt });
+  const adaptersB = createAdapters();
+  await rejectsCode(runAssistantProvisioning({
+    manifest, approval: second.approval, preflight: second.preflight,
+    adapters: adaptersB, receipts: initial.receipts, now: NOW + 3
+  }), 'assistant_receipt_chain_invalid');
+  assert.equal(adaptersB.mocks.github.calls.length, 0);
+  assert.equal(adaptersB.mocks.cloudflare.calls.length, 0);
 });

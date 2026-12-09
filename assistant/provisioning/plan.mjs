@@ -5,12 +5,14 @@
 //   node assistant/provisioning/plan.mjs \
 //     --owner willow-owner --owner-id 4242 --account-id <32hex> \
 //     --site-slug willow-studio --upstream-sha <40hex> \
-//     --worker-source-sha <64hex> --bindings-sha <64hex> \
-//     [--evidence evidence.json] [--state provisioning/state.<runId>.json] [--json]
+//     --bindings-sha <64hex> [--evidence evidence.json] \
+//     [--state provisioning/state.<runId>.json] [--json]
 //
 // The only provider evidence this command accepts is a file the owner produced
 // (scopes from `wrangler whoami` / the OAuth grant). Without it the plan is
-// printed and preflight is reported as not run — never as ready.
+// printed and preflight is reported as not run — never as ready. A blocked
+// preflight still prints the planned mutations and the blocker codes; only the
+// approval is withheld.
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -26,6 +28,7 @@ import {
   assistantPlan,
   assistantResourceParams,
   assistantScopePlan,
+  assistantSourceArtifact,
   buildAssistantManifest,
   buildAssistantPreflight,
   buildAssistantReview,
@@ -49,7 +52,7 @@ function usage(message) {
   if (message) console.error(message);
   console.error('Usage: node assistant/provisioning/plan.mjs --owner <login> --owner-id <id> ' +
     '--account-id <32hex> --site-slug <slug> --upstream-sha <40hex> ' +
-    '--worker-source-sha <64hex> --bindings-sha <64hex> [--evidence <json>] [--state <json>] [--json]');
+    '--bindings-sha <64hex> [--evidence <json>] [--state <json>] [--json]');
   process.exit(2);
 }
 
@@ -77,14 +80,20 @@ async function main() {
   const accountId = arg('account-id');
   const siteSlug = arg('site-slug');
   const upstreamSha = arg('upstream-sha');
-  const workerSourceSha = arg('worker-source-sha');
   const bindingsSha = arg('bindings-sha');
   if (!owner || !Number.isSafeInteger(ownerId) || !accountId || !siteSlug ||
-      !upstreamSha || !workerSourceSha || !bindingsSha) {
+      !upstreamSha || !bindingsSha) {
     usage('Missing required inputs.');
   }
 
   const now = Number(arg('now')) || Math.floor(Date.now() / 1000);
+  const source = assistantSourceArtifact({ upstreamSha });
+  // A caller that also passes the worker digest must agree with the pin.
+  if (arg('worker-source-sha') && arg('worker-source-sha') !== source.sourceSha256) {
+    console.error('invalid_assistant_input: --worker-source-sha does not match the upstream revision');
+    process.exit(2);
+  }
+
   const fence = assistantFence({
     ownerLogin: owner,
     ownerId,
@@ -98,7 +107,6 @@ async function main() {
     resources: assistantResourceParams({
       description: arg('description') ?? siteSlug + ' assistant',
       upstreamSha,
-      workerSourceSha256: workerSourceSha,
       bindingsDigest: bindingsSha,
       compatibilityDate: arg('compatibility-date') ?? '2026-01-01'
     }),
@@ -115,6 +123,7 @@ async function main() {
 
   let preflight = null;
   let review = null;
+  let approvalError = null;
   let evidenceSource = null;
   if (arg('evidence')) {
     const evidence = await readJson(resolve(arg('evidence')));
@@ -136,22 +145,34 @@ async function main() {
         cloudflare: snapshot.providers.cloudflare
       }
     });
-    review = buildAssistantReview({
-      manifest,
-      preflight,
-      approvalId: arg('approval-id') ?? randomBytes(16).toString('hex'),
-      now
-    });
+    try {
+      review = buildAssistantReview({
+        manifest,
+        preflight,
+        approvalId: arg('approval-id') ?? randomBytes(16).toString('hex'),
+        now,
+        upstreamSha
+      });
+    } catch (error) {
+      // A blocked preflight is a normal, reportable outcome: print the plan
+      // and the blockers, and withhold the approval.
+      if (error.code === 'preflight_not_ready' || error.code === 'manual_steps_not_acknowledged') {
+        approvalError = error.code;
+      } else {
+        throw error;
+      }
+    }
   }
 
-  const plan = review?.plan ?? assistantPlan({ manifest });
+  const plan = assistantPlan({ manifest });
   const state = arg('state') ? projectSetupState(await readJson(resolve(arg('state')))) : null;
 
   const report = {
     contract: CONTRACT,
     upstreamSha,
+    source: { upstreamSha: source.upstreamSha, sourceSha256: source.sourceSha256 },
     manifestDigest: digest,
-    lifecycle: review?.ownerSummary.lifecycle ?? assistantLifecyclePath('provision'),
+    lifecycle: assistantLifecyclePath('provision'),
     resources: plan.steps.map(step => ({
       resourceKey: step.resourceKey,
       provider: step.provider,
@@ -180,6 +201,7 @@ async function main() {
       issuedAt: review.approval.issuedAt,
       expiresAt: review.approval.expiresAt
     } : null,
+    approvalError,
     drift: {
       ok: drift.ok,
       blocking: drift.blocking,
@@ -194,7 +216,7 @@ async function main() {
     console.log('Assistant provisioning plan — shared WS2/WS3 contract');
     console.log('contract: manifest v' + CONTRACT.manifest + ', catalogue v' + CONTRACT.catalog +
       ', lifecycle v' + CONTRACT.lifecycle);
-    console.log('upstream: ' + upstreamSha);
+    console.log('upstream: ' + source.upstreamSha + '  (source ' + source.sourceSha256.slice(0, 12) + '…)');
     console.log('manifest: ' + digest);
     console.log('');
     console.log(table(report.resources, [
@@ -219,6 +241,8 @@ async function main() {
         console.log('approval:  ' + review.approval.approvalId + ' until ' +
           new Date(review.approval.expiresAt * 1000).toISOString());
         console.log('expires in ' + (review.approval.expiresAt - now) + 's; exact manifest digest above.');
+      } else {
+        console.log('approval:  withheld (' + approvalError + ') — resolve the blockers above.');
       }
       for (const step of preflight.manualSteps) {
         console.log('owner pause: ' + step.id + ' — ' + step.description);
@@ -232,7 +256,9 @@ async function main() {
     }
     if (state) {
       console.log('');
-      console.log('setup state: ' + state.state + (state.next ? ' (next: ' + state.next + ')' : ''));
+      console.log('setup state: ' + state.state +
+        (state.simulated ? ' (simulated — nothing deployed)' : '') +
+        (state.next ? ' (next: ' + state.next + ')' : ''));
     }
   }
 

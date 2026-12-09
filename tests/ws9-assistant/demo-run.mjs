@@ -20,6 +20,7 @@ import {
   assistantManifestDigest,
   assistantPlan,
   assistantScopePlan,
+  assistantSourceArtifact,
   buildAssistantManifest,
   buildAssistantPreflight,
   buildAssistantReview,
@@ -34,7 +35,7 @@ import {
 } from '../../assistant/provisioning/run.mjs';
 import {
   APPROVAL_IDS, NOW, UPSTREAM_SHA, createAdapters, makeAssistantManifest, makeEvidence,
-  reviewFor, setupState, withSteps
+  provenanceFor, reviewFor, setupState, withSteps
 } from './scenario.mjs';
 
 const record = { passed: 0, failed: 0 };
@@ -74,6 +75,11 @@ const review = reviewFor(manifest);
   check('the manifest digest is the shared WS2 digest',
     review.ownerSummary.manifestDigest === assistantManifestDigest(manifest),
     assistantManifestDigest(manifest).slice(0, 12) + '…');
+  check('the review pins the upstream revision the approval binds',
+    review.ownerSummary.source.upstreamSha === UPSTREAM_SHA &&
+    review.ownerSummary.source.sourceSha256 ===
+      assistantSourceArtifact({ upstreamSha: UPSTREAM_SHA }).sourceSha256,
+    review.ownerSummary.source.upstreamSha);
   const plan = assistantPlan({ manifest });
   check('the plan is dependency ordered and names the exact provider objects',
     JSON.stringify(plan.providerSteps) === JSON.stringify(['database', 'repository', 'worker']),
@@ -102,7 +108,8 @@ const review = reviewFor(manifest);
   let refused = null;
   try {
     buildAssistantReview({
-      manifest, preflight: blockedPreflight, approvalId: APPROVAL_IDS.provisionAlt, now: NOW + 1
+      manifest, preflight: blockedPreflight, approvalId: APPROVAL_IDS.provisionAlt,
+      now: NOW + 1, upstreamSha: UPSTREAM_SHA
     });
   } catch (error) {
     refused = error;
@@ -158,14 +165,43 @@ phase('only an owner-confirmed, self-checked assistant is live');
   });
   check('unconfirmed owner pauses keep it at pending_deployment',
     waiting.lifecycle === 'pending_deployment', waiting.missingManualSteps.join(', '));
-  const live = verifyAssistantProvisioning({
+  const unverified = verifyAssistantProvisioning({
     manifest, approval: review.approval, preflight: review.preflight,
     receipts: first.receipts, now: NOW + 5,
     manualStepsConfirmed: ['assistant-access-application', 'assistant-github-app'],
     selfCheck: { ok: true, access: 'ok', github: 'ok' }
   });
-  check('confirmed pauses plus a passing self-check report live',
+  check('a self-check without the deployed revision is not live',
+    unverified.lifecycle === 'pending_deployment',
+    unverified.nextActions.map(action => action.action).join(','));
+  const live = verifyAssistantProvisioning({
+    manifest, approval: review.approval, preflight: review.preflight,
+    receipts: first.receipts, now: NOW + 5,
+    manualStepsConfirmed: ['assistant-access-application', 'assistant-github-app'],
+    selfCheck: { ok: true, access: 'ok', github: 'ok' },
+    deployedSource: provenanceFor()
+  });
+  check('confirmed pauses plus a matching deployed revision report live',
     live.lifecycle === 'live' && live.summary.ownerObservable === true);
+}
+
+// ---------------------------------------------------- authorization re-check
+phase('authorization is re-checked immediately before every provider write');
+{
+  const expiring = reviewFor(manifest, { now: NOW, lifetimeSeconds: 5 });
+  const expiryAdapters = createAdapters();
+  let reads = 0;
+  const clock = () => (reads++ < 4 ? NOW + 1 : NOW + 100);
+  const stopped = await runAssistantProvisioning({
+    manifest, approval: expiring.approval, preflight: expiring.preflight,
+    adapters: expiryAdapters, now: clock
+  });
+  check('an approval expiring mid-run stops before the next write',
+    stopped.lifecycle === 'needs_reauthorization' && stopped.writes.length === 1,
+    stopped.nextActions.map(action => action.action).join(','));
+  check('the recorded progress is preserved for the next approval',
+    stopped.receipts.length === 1,
+    stopped.receipts.map(receipt => receipt.resourceKey).join(','));
 }
 
 // ------------------------------------------------------------ ambiguity
@@ -282,6 +318,15 @@ phase('the checked-in local plan cannot drift from the catalogue');
   check('a rollback that would delete the owner repository is refused',
     !bad.ok && bad.blocking.includes('rollback_destroys_retained:repository'),
     bad.blocking.join(', '));
+
+  const wrongProvider = structuredClone(local);
+  wrongProvider.resources = wrongProvider.resources.map(resource => resource.id === 'assistant-repo'
+    ? { ...resource, provider: 'cloudflare' }
+    : resource);
+  const providerDrift = compareProvisioningManifest({ local: wrongProvider, manifest });
+  check('a local provider that differs from the catalogue is refused',
+    !providerDrift.ok && providerDrift.blocking.includes('provider_drift:repository'),
+    providerDrift.blocking.join(', '));
 }
 
 // ------------------------------------------------------------ owner status

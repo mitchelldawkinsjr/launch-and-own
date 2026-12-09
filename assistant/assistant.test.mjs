@@ -63,6 +63,21 @@ async function setup({ keys, ghResponse, repoResponse } = {}) {
 test('T-ACC-6: healthz is static; everything else fails closed until Access is configured', async () => {
   const { env, req } = await setup();
   assert.equal((await req('/healthz')).status, 200);
+  // Provenance is public like healthz: the pinned revision and its digest.
+  const savedUpstream = env.UPSTREAM_SHA;
+  delete env.UPSTREAM_SHA;
+  const unknown = await req('/provenance');
+  assert.equal(unknown.status, 200);
+  assert.deepEqual(await unknown.json(), { upstreamSha: 'unknown', sourceSha256: null });
+  env.UPSTREAM_SHA = 'a'.repeat(40);
+  const pinned = await req('/provenance');
+  assert.equal(pinned.status, 200);
+  const body = await pinned.json();
+  assert.equal(body.upstreamSha, 'a'.repeat(40));
+  assert.match(body.sourceSha256, /^[a-f0-9]{64}$/);
+  assert.doesNotMatch(JSON.stringify(body), /PRIVATE KEY|kkkkkkkk/);
+  if (savedUpstream === undefined) delete env.UPSTREAM_SHA;
+  else env.UPSTREAM_SHA = savedUpstream;
   for (const missing of ['ACCESS_TEAM_DOMAIN', 'ACCESS_AUD', 'OWNER_SUB', 'ASSISTANT_ORIGIN', 'KEK']) {
     const saved = env[missing]; delete env[missing];
     const res = await req('/status');

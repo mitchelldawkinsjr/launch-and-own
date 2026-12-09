@@ -14,7 +14,7 @@ import {
   verifyAssistantApproval
 } from '../../assistant/provisioning/contract.mjs';
 import { buildPreflightReport } from '../../src/ws2-provisioning/index.mjs';
-import { NOW, makeAssistantManifest, makeEvidence, preflightFor, reviewFor } from './scenario.mjs';
+import { NOW, UPSTREAM_SHA, makeAssistantManifest, makeEvidence, preflightFor, reviewFor } from './scenario.mjs';
 
 test('a fresh review verifies and binds the exact manifest and preflight', () => {
   const manifest = makeAssistantManifest();
@@ -41,6 +41,7 @@ test('any changed input invalidates the approval', () => {
 
   const renamed = buildAssistantManifest({
     fence: manifest.fence,
+    upstreamSha: UPSTREAM_SHA,
     resources: {
       ...Object.fromEntries(manifest.resources.map(entry => [entry.key, entry.params])),
       repository: { private: true, description: 'Willow Studio assistant edited' }
@@ -53,6 +54,7 @@ test('any changed input invalidates the approval', () => {
 
   const differentFacts = buildAssistantManifest({
     fence: manifest.fence,
+    upstreamSha: UPSTREAM_SHA,
     resources: Object.fromEntries(manifest.resources.map(entry => [entry.key, entry.params])),
     facts: {
       providerPlan: 'free', dataClassification: 'private', retentionDays: 7,
@@ -108,7 +110,8 @@ test('preflight evidence from another fence cannot authorise this site', () => {
     manifest,
     preflight,
     approvalId: '1a'.repeat(16),
-    now: NOW + 1
+    now: NOW + 1,
+    upstreamSha: UPSTREAM_SHA
   });
   assert.equal(review.preflight.status, 'ready');
   assert.equal(review.preflight.manifestDigest, assistantManifestDigest(manifest));

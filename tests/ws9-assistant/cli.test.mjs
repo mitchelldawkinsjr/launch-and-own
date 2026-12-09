@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
-import { ACCOUNT_ID, NOW, OWNER, SITE, UPSTREAM_SHA, BINDINGS, WORKER_SOURCE } from './scenario.mjs';
+import { ACCOUNT_ID, NOW, OWNER, SITE, UPSTREAM_SHA, BINDINGS } from './scenario.mjs';
 
 const run = promisify(execFile);
 const CLI = fileURLToPath(new URL('../../assistant/provisioning/plan.mjs', import.meta.url));
@@ -37,7 +37,6 @@ function args(extra = []) {
     '--site-slug', SITE.slug,
     '--site-id', SITE.id,
     '--upstream-sha', UPSTREAM_SHA,
-    '--worker-source-sha', WORKER_SOURCE,
     '--bindings-sha', BINDINGS,
     '--description', 'Willow Studio assistant',
     '--now', String(NOW),
@@ -76,6 +75,8 @@ test('with owner evidence the plan shows a ready preflight and an approval diges
     assert.deepEqual(report.preflight.blockers, []);
     assert.deepEqual(report.scope.newScopes, ['ai.write', 'd1.write', 'workers-scripts.admin']);
     assert.match(report.approval.approvalDigest, /^[a-f0-9]{64}$/);
+    assert.equal(report.source.upstreamSha, UPSTREAM_SHA);
+    assert.match(report.source.sourceSha256, /^[a-f0-9]{64}$/);
     assert.equal(report.drift.ok, true);
     assert.deepEqual(report.lifecycle,
       ['draft', 'preflight_ready', 'awaiting_approval', 'approved', 'queued',
@@ -83,6 +84,36 @@ test('with owner evidence the plan shows a ready preflight and an approval diges
     const worker = report.resources.find(resource => resource.resourceKey === 'worker');
     assert.equal(worker.providerName, 'lo-assistant-willow-studio');
     assert.equal(worker.operation, 'cloudflare.workers.script.upload');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a blocked preflight still prints the plan and withholds the approval', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'ws9-blocked-'));
+  const evidencePath = join(dir, 'evidence.json');
+  await writeFile(evidencePath, JSON.stringify({
+    observedAt: NOW,
+    expiresAt: NOW + 600,
+    github: { connected: true, plan: 'free', scopes: ['repository_creation:write', 'contents:write'] },
+    cloudflare: {
+      connected: true, plan: 'free',
+      scopes: ['d1.write'],
+      accountId: ACCOUNT_ID
+    }
+  }), 'utf8');
+  try {
+    const { stdout } = await cli(args(['--evidence', evidencePath, '--json']));
+    const report = JSON.parse(stdout);
+    assert.equal(report.preflight.status, 'blocked');
+    assert.equal(report.approval, null);
+    assert.equal(report.approvalError, 'preflight_not_ready');
+    assert.ok(report.preflight.blockers.some(code => code.includes('ai.write')));
+    assert.ok(report.resources.some(resource => resource.resourceKey === 'worker'));
+
+    const text = await cli(args(['--evidence', evidencePath]));
+    assert.match(text.stdout, /approval:  withheld \(preflight_not_ready\)/);
+    assert.match(text.stdout, /lo-assistant-willow-studio/);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -111,6 +142,27 @@ test('the plan also projects an existing resumable setup state', async () => {
     assert.equal(report.state.next, 'access');
     assert.deepEqual(report.state.remaining,
       ['access', 'github-app', 'install', 'self-check']);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a simulated setup state is shown as simulated, never as live', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'ws9-sim-'));
+  const statePath = join(dir, 'state.json');
+  const steps = ['preflight', 'repo', 'd1', 'worker', 'access', 'github-app', 'install', 'self-check'];
+  await writeFile(statePath, JSON.stringify({
+    simulated: true,
+    steps: Object.fromEntries(steps.map(id => [id, { status: 'done', dryRun: true }]))
+  }), 'utf8');
+  try {
+    const { stdout } = await cli(args(['--state', statePath, '--json']));
+    const report = JSON.parse(stdout);
+    assert.equal(report.state.simulated, true);
+    assert.notEqual(report.state.state, 'live');
+    assert.equal(report.state.next, 'deploy');
+    const text = await cli(args(['--state', statePath]));
+    assert.match(text.stdout, /simulated — nothing deployed/);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

@@ -40,6 +40,7 @@ import {
   manifestDigest,
   operationFor,
   resourceIdentity,
+  sha256Hex,
   summarizeLifecycle,
   validateFence,
   validateManifest,
@@ -117,21 +118,36 @@ export function assistantFence({ ownerLogin, ownerId, accountId, siteSlug, siteI
   });
 }
 
+// The artifact the approval binds. The assistant publishes no repository
+// files, so its artifact is the pinned upstream source: the exact commit the
+// Worker is deployed from. `sourceSha256` is derived from that commit, which
+// means the owner review shows the revision and the approval digest changes
+// when the revision does. `/provenance` on the deployed Worker reports the
+// same commit, so read-back can be compared with what was approved.
+export function assistantSourceArtifact({ upstreamSha } = {}) {
+  requireString(upstreamSha ?? '', SHA40, 'upstreamSha');
+  return Object.freeze({
+    v: 1,
+    kind: 'assistant-source-artifact',
+    upstreamSha,
+    sourceSha256: sha256Hex('launch-and-own-assistant-source-v1:' + upstreamSha.toLowerCase())
+  });
+}
+
 // Typed params for the assistant's provider resources. Values only: the
 // catalogue fixes every provider, operation, name template and dependency.
 export function assistantResourceParams({
-  description, upstreamSha, workerSourceSha256, bindingsDigest, compatibilityDate,
-  secretBindings = ['KEK', 'GH_APP_ID', 'GH_APP_PRIVATE_KEY', 'GH_INSTALLATION_ID']
+  description, upstreamSha, bindingsDigest, compatibilityDate
 } = {}) {
   requireString(description ?? '', DESCRIPTION, 'description');
-  requireString(workerSourceSha256 ?? '', SHA256, 'workerSourceSha256');
   requireString(bindingsDigest ?? '', SHA256, 'bindingsDigest');
   requireString(compatibilityDate ?? '', DATE, 'compatibilityDate');
+  const source = assistantSourceArtifact({ upstreamSha });
   return Object.freeze({
     repository: Object.freeze({ private: true, description }),
     database: Object.freeze({}),
     worker: Object.freeze({
-      sourceSha256: workerSourceSha256,
+      sourceSha256: source.sourceSha256,
       bindingsDigest,
       compatibilityDate
     }),
@@ -161,21 +177,61 @@ export function assistantFacts({
 }
 
 export function buildAssistantManifest({
-  fence, resources, facts, kind = 'provision', base, upstreamSha
+  fence, resources, facts, kind = 'provision', base, upstreamSha, description,
+  bindingsDigest, compatibilityDate
 } = {}) {
-  if (upstreamSha !== undefined) requireString(upstreamSha, SHA40, 'upstreamSha');
+  const artifact = kind === 'uninstall' ? null : assistantSourceArtifact({ upstreamSha });
+  let selected = resources;
+  if (!selected) {
+    if (kind === 'uninstall') {
+      selected = {};
+    } else {
+      selected = assistantResourceParams({
+        description: description ?? (fence?.site?.slug ? fence.site.slug + ' assistant' : undefined),
+        upstreamSha,
+        bindingsDigest,
+        compatibilityDate
+      });
+    }
+  } else if (kind !== 'uninstall') {
+    // A caller-supplied resource set must still carry the pinned source. This
+    // is what stops the displayed upstream commit from being decoupled from
+    // the manifest (and therefore the approval) digest.
+    const worker = selected.worker;
+    if (!worker) fail('upstream_not_pinned', 'The assistant manifest must include its Worker resource');
+    if (worker.sourceSha256 !== artifact.sourceSha256) {
+      fail('upstream_not_pinned',
+        'Worker sourceSha256 does not match the approved upstream revision',
+        { upstreamSha: artifact.upstreamSha });
+    }
+  }
   const manifest = createServiceManifest({
     service: ASSISTANT_SERVICE_ID,
     kind,
     fence,
-    resources,
-    facts,
+    resources: selected,
+    facts: facts ?? assistantFacts(kind === 'uninstall' ? { deleteData: false } : {}),
     ...(base ? { base } : {})
   });
   if (manifest.service !== ASSISTANT_SERVICE_ID) {
     fail('assistant_service_drift', 'The catalogue no longer serves the assistant as ' + ASSISTANT_SERVICE_ID);
   }
   return manifest;
+}
+
+// Re-derive the pinned source from a manifest and a claimed revision. Used by
+// verification after the deployed Worker reports its `/provenance`.
+export function assistantSourcePin({ manifest, upstreamSha } = {}) {
+  const normalized = validateManifest(manifest);
+  const worker = normalized.resources.find(resource => resource.key === 'worker');
+  if (!worker) fail('upstream_not_pinned', 'This manifest has no Worker resource');
+  const artifact = assistantSourceArtifact({ upstreamSha });
+  if (worker.params.sourceSha256 !== artifact.sourceSha256) {
+    fail('upstream_not_pinned',
+      'The deployed revision does not match the approved source digest',
+      { upstreamSha: artifact.upstreamSha });
+  }
+  return artifact;
 }
 
 export function assistantManifestDigest(manifest) {
@@ -269,9 +325,13 @@ export function buildAssistantPreflight({
 // owner-facing projection (provider names, manual pauses, scopes, lifecycle).
 export function buildAssistantReview({
   manifest, preflight, approvalId, now, lifetimeSeconds = 600, baseManifest,
-  grantedScopes = CURRENT_BASE_SCOPES
+  grantedScopes = CURRENT_BASE_SCOPES, upstreamSha
 } = {}) {
   const normalized = validateManifest(manifest);
+  // The review must not display a revision the manifest does not bind.
+  const source = normalized.kind === 'uninstall'
+    ? null
+    : assistantSourcePin({ manifest: normalized, upstreamSha });
   if (!APPROVAL_ID.test(approvalId ?? '')) {
     fail('invalid_assistant_input', 'approvalId must be 32 lowercase hex characters');
   }
@@ -299,6 +359,7 @@ export function buildAssistantReview({
     decision: normalized.kind,
     service: normalized.service,
     manifestDigest: digestOf(normalized),
+    source,
     lifecycle: assistantLifecyclePath(normalized.kind),
     resources: plan.steps.map(step => Object.freeze({
       resourceKey: step.resourceKey,
@@ -449,11 +510,37 @@ export function assistantLifecyclePath(decision = 'provision') {
 export function projectSetupState(state) {
   const status = id => state?.steps?.[id]?.status ?? 'pending';
   const done = id => status(id) === 'done';
+  // A dry run marks its steps done. It never deployed or verified anything, so
+  // it can never project as live.
+  const simulated = state?.simulated === true ||
+    state?.steps?.['self-check']?.dryRun === true ||
+    Object.values(state?.steps ?? {}).some(step => step?.dryRun === true);
   let phase = 'draft';
   let next = 'preflight';
   if (state?.failure) {
     phase = 'failed';
     next = 'resume';
+  } else if (simulated) {
+    const remainingReal = ['preflight', 'repo', 'd1', 'worker', 'access', 'github-app', 'install', 'self-check'];
+    phase = done('access') || done('worker') ? 'pending_deployment' : 'provisioning';
+    if (!done('preflight')) {
+      phase = 'draft';
+      next = 'preflight';
+    } else if (!done('repo') || !done('d1') || !done('worker')) {
+      phase = 'provisioning';
+      next = !done('repo') ? 'repo' : !done('d1') ? 'd1' : 'worker';
+    } else {
+      phase = 'pending_deployment';
+      next = 'deploy';
+    }
+    return deepFreeze({
+      state: phase,
+      next,
+      simulated: true,
+      remaining: remainingReal,
+      summary: summarizeLifecycle(phase),
+      contract: CONTRACT
+    });
   } else if (done('self-check')) {
     phase = 'live';
     next = null;
@@ -481,6 +568,7 @@ export function projectSetupState(state) {
   return deepFreeze({
     state: phase,
     next,
+    simulated: false,
     remaining,
     summary: summarizeLifecycle(phase),
     contract: CONTRACT
@@ -573,6 +661,14 @@ export function compareProvisioningManifest({ local, manifest } = {}) {
         continue;
       }
       for (const { entry } of candidates) {
+        if (entry.provider !== undefined && entry.provider !== descriptor.provider) {
+          add({
+            localId: entry.id, resourceKey: descriptor.key, status: 'drift',
+            detail: 'local provider ' + String(entry.provider) +
+              ' differs from catalogue provider ' + descriptor.provider
+          }, 'provider_drift:' + descriptor.key);
+          continue;
+        }
         add({
           localId: entry.id,
           resourceKey: descriptor.key,
@@ -590,6 +686,13 @@ export function compareProvisioningManifest({ local, manifest } = {}) {
       continue;
     }
     for (const { entry } of candidates) {
+      if (entry.provider !== undefined && entry.provider !== descriptor.provider) {
+        add({
+          localId: entry.id, resourceKey: descriptor.key, status: 'drift',
+          detail: 'local provider ' + String(entry.provider) +
+            ' differs from catalogue provider ' + descriptor.provider
+        }, 'provider_drift:' + descriptor.key);
+      }
       if (typeof entry.nameTemplate !== 'string') {
         add({ localId: entry.id, resourceKey: descriptor.key, status: 'drift',
           detail: 'provider resource has no name template' }, 'name_template_missing');

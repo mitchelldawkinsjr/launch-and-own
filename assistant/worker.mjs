@@ -11,6 +11,18 @@ const HEADERS = {
   'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer',
   'content-security-policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 };
+// Deployment provenance is public and non-secret: the pinned upstream commit
+// and the source digest derived from it. `assistant/provisioning/contract.mjs`
+// derives the same digest, so verification compares read-back with approval.
+const SOURCE_SALT = 'launch-and-own-assistant-source-v1:';
+const hex = bytes => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
+async function provenance(env) {
+  const upstreamSha = /^[a-f0-9]{40}$/i.test(env.UPSTREAM_SHA || '') ? env.UPSTREAM_SHA.toLowerCase() : null;
+  if (!upstreamSha) return { upstreamSha: 'unknown', sourceSha256: null };
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(SOURCE_SALT + upstreamSha));
+  return { upstreamSha, sourceSha256: hex(digest) };
+}
+
 const send = (status, body, type = 'text/plain; charset=utf-8') =>
   new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { ...HEADERS, 'content-type': type } });
 const asJson = (status, body) => send(status, body, 'application/json');
@@ -72,6 +84,7 @@ function sameOrigin(value, expected) {
 export async function handle(request, env, { fetchFn = fetch, now = () => Date.now(), cache } = {}) {
   const url = new URL(request.url);
   if (url.pathname === '/healthz' && request.method === 'GET') return send(200, 'ok');
+  if (url.pathname === '/provenance' && request.method === 'GET') return asJson(200, await provenance(env));
   if (!accessConfigured(env)) return send(503, 'Access not configured');
 
   cache ??= (keyCache ??= accessKeyCache({ fetchFn }));

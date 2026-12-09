@@ -14,6 +14,7 @@ import {
   assistantFacts,
   assistantFence,
   assistantResourceParams,
+  assistantSourceArtifact,
   buildAssistantManifest,
   buildAssistantPreflight,
   buildAssistantReview
@@ -55,7 +56,6 @@ export function makeAssistantManifest({ facts = {}, kind, base } = {}) {
     resources: assistantResourceParams({
       description: 'Willow Studio assistant',
       upstreamSha: UPSTREAM_SHA,
-      workerSourceSha256: WORKER_SOURCE,
       bindingsDigest: BINDINGS,
       compatibilityDate: '2026-01-01'
     }),
@@ -104,7 +104,7 @@ export function preflightFor(manifest, { evidence = makeEvidence(), now = NOW + 
 
 export function reviewFor(manifest, {
   evidence = makeEvidence(), now = NOW + 1, approvalId = APPROVAL_IDS.provision,
-  lifetimeSeconds = 600, baseManifest
+  lifetimeSeconds = 600, baseManifest, upstreamSha = UPSTREAM_SHA
 } = {}) {
   const preflight = preflightFor(manifest, { evidence, now });
   return buildAssistantReview({
@@ -113,8 +113,14 @@ export function reviewFor(manifest, {
     approvalId,
     now,
     lifetimeSeconds,
-    baseManifest
+    baseManifest,
+    upstreamSha
   });
+}
+
+// The `/provenance` body a deployed Worker returns for this revision.
+export function provenanceFor(upstreamSha = UPSTREAM_SHA) {
+  return { upstreamSha, sourceSha256: assistantSourceArtifact({ upstreamSha }).sourceSha256 };
 }
 
 export function createAdapters({ outcomes = {}, github, cloudflare } = {}) {

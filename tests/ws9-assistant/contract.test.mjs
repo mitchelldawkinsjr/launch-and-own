@@ -19,6 +19,8 @@ import {
   assistantManifestDigest,
   assistantPlan,
   assistantScopePlan,
+  assistantSourceArtifact,
+  assistantSourcePin,
   assertAssistantScopeRequest,
   buildAssistantManifest,
   buildAssistantPreflight,
@@ -40,22 +42,42 @@ function rejectsCode(fn, code) {
   });
 }
 
-test('the assistant manifest is the shared catalogue manifest, byte for byte', () => {
+test('the assistant manifest is the shared catalogue manifest', () => {
   const built = makeAssistantManifest();
   assert.equal(built.service, 'assistant');
   assert.equal(built.kind, 'provision');
   assert.equal(assistantManifestDigest(built), manifestDigest(built));
-  // The shared fixture builds the same manifest from the same catalogue.
+  // Same resource set and facts the shared fixture builds from the catalogue.
   const shared = makeManifest('assistant');
-  assert.equal(assistantManifestDigest(built), manifestDigest(shared));
-  assert.equal(digestOf(built), digestOf(shared));
-  // The same manifest the shared fixture's createServiceManifest call builds.
-  const service = getService('assistant');
   assert.deepEqual(built.resources.map(entry => entry.key).sort(),
-    service.resources.map(resource => resource.key).sort());
+    shared.resources.map(entry => entry.key).sort());
+  assert.deepEqual(built.facts, shared.facts);
+  assert.deepEqual(built.artifact, shared.artifact);
   assert.equal(built.facts.durableCentralCredentials, false);
   assert.equal(built.facts.dataClassification, 'private');
   assert.equal(built.artifact.kind, 'none', 'the assistant publishes no files');
+});
+
+test('the upstream revision is bound to the manifest and the approval', () => {
+  const pinned = makeAssistantManifest();
+  const other = buildAssistantManifest({
+    fence: fence(),
+    upstreamSha: 'b'.repeat(40),
+    resources: undefined,
+    description: 'Willow Studio assistant',
+    bindingsDigest: '3'.repeat(64),
+    compatibilityDate: '2026-01-01',
+    facts: assistantFacts()
+  });
+  assert.notEqual(assistantManifestDigest(pinned), assistantManifestDigest(other));
+  const worker = pinned.resources.find(entry => entry.key === 'worker');
+  assert.equal(worker.params.sourceSha256,
+    assistantSourceArtifact({ upstreamSha: UPSTREAM_SHA }).sourceSha256);
+  // Re-deriving from a revision that is not the approved one is refused.
+  rejectsCode(() => assistantSourcePin({ manifest: pinned, upstreamSha: 'b'.repeat(40) }),
+    'upstream_not_pinned');
+  const bound = assistantSourcePin({ manifest: pinned, upstreamSha: UPSTREAM_SHA });
+  assert.equal(bound.upstreamSha, UPSTREAM_SHA);
 });
 
 test('provider names and dependencies come from the catalogue, not the caller', () => {
@@ -88,16 +110,15 @@ test('a caller cannot add a resource, rename a provider object or smuggle a URL'
   }), 'invalid_fence');
   rejectsCode(() => buildAssistantManifest({
     fence: fence(),
+    upstreamSha: UPSTREAM_SHA,
     resources: { attacher: {} },
-    facts: {}
-  }), 'unknown_resource');
-  rejectsCode(() => buildAssistantManifest({
-    fence: fence(),
-    resources: {
-      repository: { private: true, description: 'ok', url: 'https://evil.example' },
-      database: {}, worker: {}, github_app: {}, access_application: {}
-    },
     facts: assistantFacts()
+  }), 'upstream_not_pinned');
+  const params = Object.fromEntries(makeAssistantManifest().resources
+    .map(entry => [entry.key, entry.params]));
+  params.repository = { private: true, description: 'ok', url: 'https://evil.example' };
+  rejectsCode(() => buildAssistantManifest({
+    fence: fence(), upstreamSha: UPSTREAM_SHA, resources: params, facts: assistantFacts()
   }), 'invalid_operation_params');
 });
 
@@ -144,7 +165,7 @@ test('an unacknowledged owner pause blocks approval instead of being assumed', (
   assert.deepEqual(preflight.manualSteps.map(step => step.id).sort(),
     ['assistant-access-application', 'assistant-github-app']);
   assert.throws(() => buildAssistantReview({
-    manifest, preflight, approvalId: '1a'.repeat(16), now: NOW + 1
+    manifest, preflight, approvalId: '1a'.repeat(16), now: NOW + 1, upstreamSha: UPSTREAM_SHA
   }), error => error.code === 'manual_steps_not_acknowledged');
 });
 
@@ -199,6 +220,26 @@ test('the resumable CLI state projects onto shared lifecycle words', () => {
   assert.equal(failed.state, 'failed');
   assert.equal(failed.next, 'resume');
   assert.equal(projectSetupState(setupState()).contract.catalog, CONTRACT.catalog);
+});
+
+test('a simulated dry run is never projected as live', () => {
+  const steps = ['preflight', 'repo', 'd1', 'worker', 'access', 'github-app', 'install', 'self-check'];
+  const completed = withSteps(setupState(), steps);
+  assert.equal(projectSetupState(completed).state, 'live');
+
+  const simulated = projectSetupState({ ...completed, simulated: true });
+  assert.equal(simulated.simulated, true);
+  assert.notEqual(simulated.state, 'live');
+  assert.equal(simulated.next, 'deploy');
+
+  const drySteps = {
+    ...completed,
+    steps: Object.fromEntries(Object.entries(completed.steps)
+      .map(([id, value]) => [id, { ...value, dryRun: true }]))
+  };
+  const projected = projectSetupState(drySteps);
+  assert.equal(projected.simulated, true);
+  assert.notEqual(projected.state, 'live');
 });
 
 test('the checked-in local plan matches the shared catalogue', async () => {

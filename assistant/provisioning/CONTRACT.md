@@ -9,20 +9,38 @@ shared contracts published by M0 and proven by the other workstreams:
 | Provider names and idempotency | `src/ws2-provisioning/identity.mjs` | Nothing. Names come from the site slug in the tenant fence. |
 | Manifest and digests | `src/ws2-provisioning/manifest.mjs` | `assistantResourceParams`, `assistantFacts` (values only). |
 | Preflight | `src/ws2-provisioning/capabilities.mjs` | A fenced capability snapshot from owner-run evidence. |
-| Approval | `src/ws2-provisioning/approval.mjs` | The owner review projection (`ownerSummary`). |
+| Approval | `src/ws2-provisioning/approval.mjs` | The owner review projection (`ownerSummary`), the pinned source artifact, and re-verification immediately before every write. |
 | Adapter calls | `src/ws2-provisioning/adapter.mjs` | A conformance check per provider before any write. |
-| Receipts, resume, ambiguity | `src/ws2-provisioning/receipts.mjs` | The caller keeps the returned receipts; the entry point persists them. |
+| Receipts, resume, ambiguity | `src/ws2-provisioning/receipts.mjs` | The setup CLI persists every receipt on its state file and refuses an invalid or foreign chain before any write. |
 | Uninstall | `src/ws2-provisioning/updates.mjs` (`buildUninstallPlan`) | Nothing. Deletion order and data acknowledgement are contract rules. |
 | Lifecycle words | `src/ws2-provisioning/lifecycle.mjs` | A checked path (`draft … live`) and a projection of the CLI state file. |
 | Scopes, cost, credentials | `src/ws3-security/*` | The assistant purpose, incremental scopes, and the customer-owned credential classes. |
 
 ## What lives here
 
-- `contract.mjs` — manifests, scope request, preflight, review, plan, drift.
-- `run.mjs` — provision, resume, reconcile-one-ambiguous-attempt, verify, uninstall.
+- `contract.mjs` — manifests, the pinned source artifact, scope request,
+  preflight, review, plan and drift.
+- `run.mjs` — provision, resume, reconcile-one-ambiguous-attempt, verify and
+  uninstall. Authorization is re-read before every provider write; losing it
+  returns `needs_reauthorization` with the receipts recorded so far.
 - `plan.mjs` — the owner-facing dry run. Prints provider names, scopes, the
-  preflight result and the approval digest. It never reports `ready` without
-  owner evidence.
+  pinned revision, the preflight result and the approval digest. A blocked
+  preflight still prints the plan and the blocker codes, with no approval.
+- `../setup/provision.mjs` — the documented setup entry point. It builds the
+  same manifest, asks for the exact approval digest, runs the provider writes
+  through these adapters, persists receipts, and only reports live after
+  `/self-check` and the deployed `/provenance` revision match the approval.
+
+## The source artifact
+
+The assistant publishes no repository files, so its WS2 artifact is the pinned
+upstream commit. `assistantSourceArtifact` derives
+`sha256("launch-and-own-assistant-source-v1:" + upstreamSha)` and that digest is
+the Worker's `sourceSha256` param. Changing only the upstream SHA changes the
+manifest and approval digests, so the revision the review displays is the
+revision the owner approved. The deployed Worker reports the same revision and
+digest at `GET /provenance` (public, non-secret); verification compares them and
+will not report live without a match.
 - `manifest.json` — the human-readable plan, stamped with the contract versions.
   `compareProvisioningManifest` fails when it drifts from the catalogue.
 
@@ -49,9 +67,10 @@ Worker provisions nothing; the #165 epic owns its independent runtime.
 ```bash
 node --test "tests/ws9-assistant/*.test.mjs"
 node tests/ws9-assistant/demo-run.mjs
+node --test assistant/setup/provision.test.mjs
 node assistant/provisioning/plan.mjs --owner <login> --owner-id <id> \
   --account-id <32hex> --site-slug <slug> --upstream-sha <40hex> \
-  --worker-source-sha <64hex> --bindings-sha <64hex> [--evidence <json>]
+  --bindings-sha <64hex> [--evidence <json>] [--state <json>]
 ```
 
 `plan.mjs` exits `1` when the checked-in plan drifts from the catalogue and `2`
