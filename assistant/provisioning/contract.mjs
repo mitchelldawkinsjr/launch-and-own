@@ -123,8 +123,8 @@ export function assistantFence({ ownerLogin, ownerId, accountId, siteSlug, siteI
 // files, so its artifact is the pinned upstream source: the exact commit the
 // Worker is deployed from. `sourceSha256` is derived from that commit, which
 // means the owner review shows the revision and the approval digest changes
-// when the revision does. `/provenance` on the deployed Worker reports the
-// same commit, so read-back can be compared with what was approved.
+// when the revision does. Verification compares the pin with the revision
+// established by a provider read of the deployed artifact.
 export function assistantSourceArtifact({ upstreamSha } = {}) {
   requireString(upstreamSha ?? '', SHA40, 'upstreamSha');
   return Object.freeze({
@@ -256,7 +256,7 @@ export function buildAssistantUpdate({
     kind: 'update',
     upstreamSha,
     resources,
-    facts: facts ?? assistantFacts(),
+    facts: facts ?? current.facts,
     base: {
       manifestDigest: manifestDigest(current),
       artifactDigest: digestOf(current.artifact),

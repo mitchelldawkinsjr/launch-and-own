@@ -451,23 +451,31 @@ export async function invokeAdapter(adapter, {
     metadata.attemptId = attemptId;
   }
   if (targetProvider !== undefined) {
-    if (operation.effect !== 'delete' || !['remove', 'observe'].includes(method) ||
+    const deleting = operation.effect === 'delete' && ['remove', 'observe'].includes(method);
+    const updating = manifest.kind === 'update' && operation.effect !== 'delete' &&
+      ['apply', 'observe'].includes(method);
+    if ((!deleting && !updating) ||
         !exactKeys(targetProvider, PROVIDER_KEYS) || targetProvider.provider !== adapter.provider ||
         targetProvider.resourceName !== context.identity.providerName ||
         typeof targetProvider.resourceId !== 'string' || !PROVIDER_RESOURCE_ID.test(targetProvider.resourceId)) {
-      fail('invalid_adapter_context', 'The deletion target must match the approved provider identity');
+      fail('invalid_adapter_context', 'The provider target must match the approved resource identity');
     }
     metadata.targetResourceId = targetProvider.resourceId;
   }
   const result = Object.keys(metadata).length
     ? await fn(deepFreeze(context), deepFreeze(metadata))
     : await fn(deepFreeze(context));
-  return validateAdapterResult(result, {
+  const validated = validateAdapterResult(result, {
     method,
     effect: operation.effect,
     adapter,
     identity: context.identity
   });
+  if (targetProvider && manifest.kind === 'update' && validated.provider &&
+      validated.provider.resourceId !== targetProvider.resourceId) {
+    fail('provider_resource_mismatch', 'Update evidence names a different installed resource');
+  }
+  return validated;
 }
 
 export function createInertAdapter(provider) {

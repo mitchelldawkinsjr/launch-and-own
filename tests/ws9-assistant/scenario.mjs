@@ -8,7 +8,7 @@
 // No network, no credential, no secret material.
 
 import { createMockAdapter } from '../ws4-orchestration/scenario.mjs';
-import { createInertAdapter } from '../../src/ws2-provisioning/index.mjs';
+import { createInertAdapter, digestOf } from '../../src/ws2-provisioning/index.mjs';
 import {
   assistantCapabilitySnapshot,
   assistantFacts,
@@ -148,13 +148,42 @@ export function makeAssistantUpdate(base, baseApproval, {
 export function createAdapters({ outcomes = {}, github, cloudflare } = {}) {
   const gh = github ?? createMockAdapter('github', { outcomes });
   const cf = cloudflare ?? createMockAdapter('cloudflare', { outcomes });
-  // The cloudflare mock reads the repository record the github mock created,
-  // exactly like the WS4 harness wires them.
   cf.connectGithub(gh);
+  const upload = 'cloudflare.workers.script.upload';
+  const implementation = cf.adapter.implementations[upload];
   return {
     github: gh.adapter,
-    cloudflare: cf.adapter,
+    cloudflare: {
+      ...cf.adapter,
+      implementations: {
+        ...cf.adapter.implementations,
+        [upload]: {
+          ...implementation,
+          async observe(context, options) {
+            const result = await implementation.observe(context, options);
+            if (!options?.targetResourceId || !result.found) return result;
+            const revision = [UPSTREAM_SHA, UPSTREAM_SHA_2].find(upstreamSha => {
+              const { sourceSha256 } = assistantSourceArtifact({ upstreamSha });
+              return result.output.digest === digestOf({ ...context.params, sourceSha256 });
+            });
+            return { ...result, output: { ...result.output, revision: revision ?? null } };
+          }
+        }
+      }
+    },
+    assertCurrentUpdateAuthorization: async () => true,
     mocks: { github: gh, cloudflare: cf }
+  };
+}
+
+export function updateDeployment(run, upstreamSha) {
+  const worker = run.receipts.findLast(receipt => receipt.resourceKey === 'worker');
+  return {
+    ...provenanceFor(upstreamSha),
+    accountId: ACCOUNT_ID,
+    workerId: worker.provider.resourceId,
+    deploymentId: 'mock-deployment',
+    artifactDigest: worker.output.digest
   };
 }
 

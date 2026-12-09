@@ -43,11 +43,14 @@ as WS2 §12 defines it. `buildAssistantUpdate` changes only the Worker's
 other resource and every deterministic identity is carried over from the base,
 so `buildUpdatePlan` reports a one-resource change set and the review shows
 that exact mutation plus the unchanged resources it builds on. The runner
-re-verifies authorization before the write, records update-phase receipts
-under the update approval, and reports `pending_deployment` — never `live` —
-until `verifyAssistantUpdate` observes a deployed revision matching the new
-pin. A provider that answers `reused` for the existing identity proves nothing
-about the deployed revision; only the read-back does.
+verifies the complete base receipt chain and passes the existing resource ID
+to the update adapter. Immediately before each write it requires a positive
+response from the owner's `assertCurrentUpdateAuthorization` hook for that
+manifest, approval, operation and target. Update receipts retain the approval
+that issued them. `verifyAssistantUpdate` requires a provider read of the
+current deployment with the approved source pin, account, installed Worker ID,
+deployment ID and artifact digest from the update receipt before reporting
+`live`. The Worker’s self-reported revision alone is insufficient.
 
 Because the current manifest after an update is an update manifest, an
 uninstall on top of it must prove the whole phase chain: `runAssistantUninstall`

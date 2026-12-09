@@ -30,7 +30,7 @@ import {
 } from '../../assistant/provisioning/contract.mjs';
 import {
   APPROVAL_IDS, NOW, UPSTREAM_SHA, UPSTREAM_SHA_2, createAdapters,
-  makeAssistantManifest, makeAssistantUpdate, preflightFor, provenanceFor, reviewFor
+  makeAssistantManifest, makeAssistantUpdate, preflightFor, provenanceFor, reviewFor, updateDeployment
 } from './scenario.mjs';
 
 const MANUAL_STEPS = ['assistant-access-application', 'assistant-github-app'];
@@ -148,8 +148,8 @@ test('an update writes only the changed resource and is not live until verified'
   assert.equal(result.lifecycle, 'pending_deployment');
   assert.deepEqual(result.nextActions, [{ action: 'verify-source' }]);
   assert.deepEqual(result.writes.map(write => write.resourceKey), ['worker']);
-  assert.deepEqual(result.writes.map(write => write.outcome), ['reused'],
-    'the deterministic identity already exists, so the provider reports reuse, never a second resource');
+  assert.deepEqual(result.writes.map(write => write.outcome), ['applied']);
+  assert.deepEqual(result.receipts.at(-1).provider, run.receipts.at(-1).provider);
   assert.equal(adapters.mocks.github.calls.length, githubCalls, 'no GitHub write is repeated');
   assert.equal(adapters.mocks.cloudflare.calls.length, cloudflareCalls + 1);
 
@@ -183,8 +183,7 @@ test('only a deployed revision that matches the new pin reports live again', asy
     baseManifest: manifest, baseApproval: review.approval, receipts: result.receipts
   };
 
-  // The provider answered `reused` for the existing identity; that alone proves
-  // nothing about the deployed revision. The old revision is not live.
+  // The upload receipt alone cannot prove what is serving traffic.
   const stale = verifyAssistantUpdate({
     ...shared, now: NOW + 10, manualStepsConfirmed: MANUAL_STEPS,
     selfCheck: { ok: true }, deployedSource: provenanceFor(UPSTREAM_SHA)
@@ -198,9 +197,23 @@ test('only a deployed revision that matches the new pin reports live again', asy
   assert.equal(unconfirmed.lifecycle, 'pending_deployment');
   assert.deepEqual(unconfirmed.missingManualSteps, MANUAL_STEPS);
 
+  const evidence = updateDeployment(result, UPSTREAM_SHA_2);
+  for (const observed of [
+    { ...evidence, accountId: '0'.repeat(32) },
+    { ...evidence, workerId: 'different-worker' },
+    { ...evidence, artifactDigest: run.receipts.at(-1).output.digest }
+  ]) {
+    const mismatch = verifyAssistantUpdate({
+      ...shared, now: NOW + 10, manualStepsConfirmed: MANUAL_STEPS,
+      selfCheck: { ok: true }, deployedSource: observed
+    });
+    assert.equal(mismatch.lifecycle, 'pending_deployment');
+    assert.equal(mismatch.sourceError, 'deployment_evidence_mismatch');
+  }
+
   const live = verifyAssistantUpdate({
     ...shared, now: NOW + 10, manualStepsConfirmed: MANUAL_STEPS,
-    selfCheck: { ok: true }, deployedSource: provenanceFor(UPSTREAM_SHA_2)
+    selfCheck: { ok: true }, deployedSource: evidence
   });
   assert.equal(live.lifecycle, 'live');
   assert.equal(live.sourceVerified, true);
@@ -342,16 +355,68 @@ test('a receipt outside the update scope invalidates the chain before any write'
 });
 
 test('an update cannot run on an unproven base', async () => {
-  const base = makeAssistantManifest();
-  const baseReview = reviewFor(base);
+  const { manifest: base, review: baseReview, adapters, run } = await provisioned();
   const { manifest: update, review: updateReview } = makeAssistantUpdate(base, baseReview.approval);
-  // Without the base receipts, the unchanged resources have no verified base
-  // state to carry forward, so the chain is refused before any write.
+  const cloudflareCalls = adapters.mocks.cloudflare.calls.length;
   await rejectsCode(runAssistantUpdate({
     baseManifest: base, baseApproval: baseReview.approval,
     manifest: update, approval: updateReview.approval, preflight: updateReview.preflight,
-    adapters: createAdapters(), receipts: [], now: NOW + 9
+    adapters, receipts: run.receipts.filter(receipt => receipt.resourceKey !== 'worker'), now: NOW + 9
   }), 'assistant_receipt_chain_invalid');
+  assert.equal(adapters.mocks.cloudflare.calls.length, cloudflareCalls);
+});
+
+test('current update authority is checked after recording the attempt and before dispatch', async () => {
+  const { manifest, review, adapters, run } = await provisioned();
+  const update = makeAssistantUpdate(manifest, review.approval, { now: NOW + 3, lifetimeSeconds: 5 });
+  const cloudflareCalls = adapters.mocks.cloudflare.calls.length;
+  let now = NOW + 4;
+  let recorded = false;
+  const target = run.receipts.at(-1).provider;
+  await rejectsCode(runAssistantUpdate({
+    baseManifest: manifest, baseApproval: review.approval,
+    manifest: update.manifest, approval: update.approval, preflight: update.preflight,
+    adapters: {
+      ...adapters,
+      assertCurrentUpdateAuthorization: async input => {
+        assert.equal(recorded, true);
+        assert.deepEqual(input.targetProvider, target);
+        await Promise.resolve();
+        now = NOW + 9;
+        return true;
+      }
+    },
+    receipts: run.receipts, now: () => now,
+    onAttempt: async ({ receipt }) => {
+      assert.deepEqual(receipt.provider, target);
+      recorded = true;
+    }
+  }), 'approval_expired');
+  assert.equal(adapters.mocks.cloudflare.calls.length, cloudflareCalls);
+});
+
+test('a second update keeps both phases distinct with a stable provider ID', async () => {
+  const { manifest, review, adapters, run } = await provisioned();
+  const first = makeAssistantUpdate(manifest, review.approval);
+  const firstRun = await runAssistantUpdate({
+    baseManifest: manifest, baseApproval: review.approval,
+    manifest: first.manifest, approval: first.approval, preflight: first.preflight,
+    adapters, receipts: run.receipts, now: NOW + 9
+  });
+  const second = makeAssistantUpdate(first.manifest, first.approval, {
+    upstreamSha: UPSTREAM_SHA, approvalId: APPROVAL_IDS.provisionAlt, now: NOW + 10
+  });
+  const secondRun = await runAssistantUpdate({
+    baseManifest: first.manifest, baseApproval: first.approval,
+    manifest: second.manifest, approval: second.approval, preflight: second.preflight,
+    history: [{ manifest, approval: review.approval, receipts: run.receipts }],
+    adapters, receipts: firstRun.receipts, now: NOW + 10
+  });
+  const workers = secondRun.receipts.filter(receipt => receipt.resourceKey === 'worker');
+  assert.equal(secondRun.lifecycle, 'pending_deployment');
+  assert.equal(workers.length, 3);
+  assert.equal(new Set(workers.map(receipt => receipt.receiptId)).size, 3);
+  assert.equal(new Set(workers.map(receipt => receipt.provider.resourceId)).size, 1);
 });
 
 test('an update accepts a base that was re-approved mid-run', async () => {

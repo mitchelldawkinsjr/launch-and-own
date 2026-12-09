@@ -167,7 +167,7 @@ export function buildUpdatePlan({ currentManifest, nextManifest, currentApproval
 
 export function buildUninstallPlan({
   manifest, baseManifest, baseApproval, receipts, approval, preflight, consumedApprovalIds = [],
-  serviceState, history, now = Math.floor(Date.now() / 1000)
+  serviceState, history, supersededApprovals, now = Math.floor(Date.now() / 1000)
 } = {}) {
   const normalized = validateManifest(manifest);
   if (normalized.kind !== 'uninstall') fail('invalid_uninstall', 'Manifest kind must be uninstall');
@@ -216,7 +216,7 @@ export function buildUninstallPlan({
   // duplicate terminal attempts can be "complete" in shape while carrying
   // validation errors, so both flags are required.
   const baseChain = verifyReceiptChain({
-    manifest: base, approval: baseApproval, receipts: receipts ?? [], history, now
+    manifest: base, approval: baseApproval, receipts: receipts ?? [], history, supersededApprovals, now
   });
   if (!baseChain.ok || !baseChain.complete) {
     fail('state_not_complete', 'The service is not fully applied; reconcile before uninstall', {

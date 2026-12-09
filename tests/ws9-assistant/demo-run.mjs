@@ -39,7 +39,7 @@ import {
 } from '../../assistant/provisioning/run.mjs';
 import {
   APPROVAL_IDS, NOW, UPSTREAM_SHA, UPSTREAM_SHA_2, createAdapters, makeAssistantManifest,
-  makeAssistantUpdate, makeEvidence, provenanceFor, reviewFor, setupState, withSteps
+  makeAssistantUpdate, makeEvidence, provenanceFor, reviewFor, setupState, updateDeployment, withSteps
 } from './scenario.mjs';
 
 const record = { passed: 0, failed: 0 };
@@ -210,8 +210,8 @@ const updated = await (async () => {
     result.resources.repository.carriedForward === true &&
     result.resources.database.carriedForward === true,
     result.writes.map(write => write.resourceKey + '=' + write.outcome).join(', '));
-  check('the existing deterministic identity is reused, never duplicated',
-    result.writes[0].outcome === 'reused' &&
+  check('the update applies to the existing deterministic identity',
+    result.writes[0].outcome === 'applied' &&
     adapters.mocks.github.calls.length === githubCalls &&
     adapters.mocks.cloudflare.deletedCount() === 0,
     result.writes[0].providerName);
@@ -229,13 +229,13 @@ const updated = await (async () => {
     manualStepsConfirmed: ['assistant-access-application', 'assistant-github-app'],
     selfCheck: { ok: true }, deployedSource: provenanceFor(UPSTREAM_SHA)
   });
-  check('a reused write alone never reports live; the old revision is refused',
+  check('the upload alone cannot verify the deployment; the old revision is refused',
     stale.lifecycle === 'pending_deployment' && stale.sourceError === 'upstream_not_pinned',
     stale.nextActions.map(action => action.action).join(','));
   const redeployed = verifyAssistantUpdate({
     ...shared, now: NOW + 10,
     manualStepsConfirmed: ['assistant-access-application', 'assistant-github-app'],
-    selfCheck: { ok: true }, deployedSource: provenanceFor(UPSTREAM_SHA_2)
+    selfCheck: { ok: true }, deployedSource: updateDeployment(result, UPSTREAM_SHA_2)
   });
   check('a deployed revision matching the new pin is live again',
     redeployed.lifecycle === 'live' && redeployed.sourceVerified === true,
