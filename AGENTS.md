@@ -35,6 +35,16 @@ M1 composes the M0 contracts into one orchestration path, a lifecycle layer and 
 
 The wiring entry points are `onboarding/ws4-orchestration/index.mjs`, `onboarding/ws5-lifecycle/index.mjs` and `onboarding/activation-shell/index.mjs`. `npm test` runs the WS4/WS5 suites and the WS6 Node suite; the [browser workflow](.github/workflows/onboarding-browser.yml) runs the WS6 Playwright accessibility spec on pull requests and main. M1 is offline-only: `onboarding/worker.mjs` does not import these modules, and M1 adds no route, app-config key or migration, so live availability is unchanged. Do not bind a route or change availability without a separate release approval, and do not fork a second provisioning path. A green mocked suite is not live service acceptance.
 
+## M2 migrated-service adapters (#237)
+
+M2 moves the services that already exist onto the same shared path without rebuilding them. Read the stream README or contract before changing an adapter, activation, publication or revocation path:
+
+- [WS7 forms adapter](onboarding/ws7-forms/README.md) — reuses the customer-owned Worker, D1, Turnstile, #89 cost/privacy consent, connect-form pull request and owner inbox. Supports the standard contact form; the advanced intake builder is out of scope.
+- [WS8 existing toolkit adapters](onboarding/ws8-existing/README.md) — custom domain, email routing, visitor insights, SEO/redirects and preview access incrementally, each keeping its own security, DNS and publication checks. No unsafe DNS/MX change and no mailbox-hosting or delivery claim without evidence.
+- [WS9 assistant integration](assistant/provisioning/CONTRACT.md) — the customer-run assistant consumes the shared manifest, update and lifecycle contracts; #165 owns assistant-specific Access/GitHub App automation, the editor and its independent runtime.
+
+The entry points are `onboarding/ws7-forms/index.mjs`, `onboarding/ws8-existing/index.mjs` and `assistant/provisioning/` (`contract.mjs`, `run.mjs`). `npm test` runs `tests/ws7-forms/*.test.mjs`, `tests/ws8-existing/*.test.mjs` and `tests/ws9-assistant/*.test.mjs`; `tests/m2-wiring-check.mjs` guards that wiring. M2 adds no new onboarding route, Wrangler key or D1 migration: the WS7 review/digest module is imported by the existing option-execution store, while the forms adapter itself is not bound to a live execution path, and WS9's assistant Worker `/provenance` route is part of the customer-owned deployment. Migrate one service at a time; do not block other services on the assistant, do not bind a route or change availability without a separate release approval, and do not fork a second publishing or provisioning path. Each adapter needs exact mutation review, repeat/resume/revoke coverage and consented live evidence before promotion; a green mocked suite is not live service acceptance.
+
 ## Customer-owned assistant (#165)
 
 These rules apply the ones above to the planned customer-owned assistant. Its design is in [PR #170](https://github.com/mitchelldawkinsjr/launch-and-own/pull/170) (`docs/design/personal-assistant/`). It's design-only until M1.5 acceptance.

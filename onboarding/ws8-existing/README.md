@@ -71,7 +71,7 @@ node --test tests/ws8-existing/*.test.mjs
 node tests/ws8-existing/demo-run.mjs
 ```
 
-`onboarding/ws8-existing.test.mjs` includes these tests in the standard `npm test` run. The
+`npm test` runs `tests/ws8-existing/*.test.mjs` directly (the same glob this README lists). The
 demonstration prints the exact mutation lists, activation through the shipped consumer, repeats,
 verified resume, reconciliation, exact stored-removal revocation, the real GitHub publication path
 under a stored single-use decision with a trusted PR/commit readback, the deployment-bound directive
