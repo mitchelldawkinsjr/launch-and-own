@@ -91,12 +91,11 @@ test('dry-run walks every step, writes resume state without secrets, and rollbac
     assert.deepEqual(report, [
       'deleted worker lo-assistant-willow',
       'deleted d1 lo-assistant-willow',
-      'deleted repo tester/willow-assistant'
+      'retained repo tester/willow-assistant (remove it yourself if you do not want it)'
     ]);
     assert.deepEqual(calls, [
       ['deleteWorker', 'lo-assistant-willow'],
-      ['deleteD1', 'lo-assistant-willow'],
-      ['deleteRepo', 'tester/willow-assistant']
+      ['deleteD1', 'lo-assistant-willow']
     ]);
 
     // Resume a waiting access step without redoing earlier work.

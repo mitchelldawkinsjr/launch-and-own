@@ -348,8 +348,9 @@ export async function rollback(state, adapters) {
       await adapters.deleteD1(item.name);
       report.push('deleted d1 ' + item.name);
     } else if (item.id === 'assistant-repo') {
-      await adapters.deleteRepo(item.name);
-      report.push('deleted repo ' + item.name);
+      // The shared WS2/WS5 rollback contract retains owner repositories even
+      // when this run created them, so a failed run never destroys git history.
+      report.push('retained repo ' + item.name + ' (remove it yourself if you do not want it)');
     }
   }
   return report;

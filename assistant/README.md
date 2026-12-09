@@ -39,7 +39,20 @@ The script:
 6. **Pauses** for you to install that App on **only** the website repo, then stores installation + repo ids.
 7. Calls `/self-check` and writes local `provisioning/state.<runId>.json` (resource IDs and step status; never secrets).
 
-Dry-run (`--dry-run`) touches no providers. Rollback deletes only resources this run marked as created. Access and the GitHub App stay manual checklist items — see [`UNINSTALL.md`](UNINSTALL.md). Live provider use needs owner-authorized disposable accounts first.
+Dry-run (`--dry-run`) touches no providers. Rollback deletes only resources this run marked as created, except the repository, which the shared rollback contract retains so owner git history is never destroyed — the script prints what it kept. Access and the GitHub App stay manual checklist items — see [`UNINSTALL.md`](UNINSTALL.md). Live provider use needs owner-authorized disposable accounts first.
+
+### Shared provisioning contract
+
+The CLI's plan is a view of the shared WS2/WS3 contracts, not a second catalogue. `provisioning/manifest.json` is stamped with the contract versions and [the plan command](provisioning/CONTRACT.md) refuses a local plan that drifts from the catalogue:
+
+```bash
+node assistant/provisioning/plan.mjs \
+  --owner <github-login> --owner-id <numeric-id> --account-id <32-hex> \
+  --site-slug <slug> --upstream-sha <40-hex> \
+  --worker-source-sha <64-hex> --bindings-sha <64-hex> [--evidence <json>] [--state <state.json>]
+```
+
+It prints the deterministic provider names, the incremental `purpose=assistant` scopes, the preflight result and the exact approval digest. Without an owner evidence file it reports preflight as *not run* and approves nothing. Uninstall uses the shared plan: Worker and database delete in reverse order, the repository is retained, and deleting the private database requires an explicit data acknowledgement.
 
 `npx wrangler login` is still required beforehand. Launch & Own never receives your tokens.
 

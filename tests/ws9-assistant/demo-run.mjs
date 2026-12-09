@@ -1,0 +1,300 @@
+// WS9 assistant integration — runnable end-to-end demonstration.
+//
+// Run: node tests/ws9-assistant/demo-run.mjs
+//
+// Drives the assistant through the shared WS2 manifest, WS3 scope/cost and WS2
+// lifecycle contracts against the truthful WS4 mock providers (no network, no
+// credentials): an exact mutation review, the owner pauses, a provision, a
+// repeated click, an ambiguous write reconciled, live verification, an
+// uninstall that refuses to destroy private data before acknowledgement, and a
+// drift check that refuses a local plan the catalogue no longer supports.
+// Every step asserts its honest outcome; the process exits non-zero on the
+// first dishonest one.
+
+import { readFile } from 'node:fs/promises';
+
+import { digestOf, verifyReceiptChain } from '../../src/ws2-provisioning/index.mjs';
+import {
+  CONTRACT,
+  assistantFacts,
+  assistantManifestDigest,
+  assistantPlan,
+  assistantScopePlan,
+  buildAssistantManifest,
+  buildAssistantPreflight,
+  buildAssistantReview,
+  compareProvisioningManifest,
+  projectSetupState
+} from '../../assistant/provisioning/contract.mjs';
+import {
+  reconcileAssistantAttempt,
+  runAssistantProvisioning,
+  runAssistantUninstall,
+  verifyAssistantProvisioning
+} from '../../assistant/provisioning/run.mjs';
+import {
+  APPROVAL_IDS, NOW, UPSTREAM_SHA, createAdapters, makeAssistantManifest, makeEvidence,
+  reviewFor, setupState, withSteps
+} from './scenario.mjs';
+
+const record = { passed: 0, failed: 0 };
+
+function check(label, condition, detail = '') {
+  if (condition) {
+    record.passed += 1;
+    console.log('  PASS  ' + label + (detail ? '  [' + detail + ']' : ''));
+  } else {
+    record.failed += 1;
+    console.log('  FAIL  ' + label + (detail ? '  [' + detail + ']' : ''));
+    throw new Error('demonstration check failed: ' + label);
+  }
+}
+
+function phase(label) {
+  console.log('\n== ' + label);
+}
+
+async function refuse(promise, code, label) {
+  try {
+    await promise;
+    check(label, false, 'expected refusal ' + code);
+  } catch (error) {
+    check(label, error.code === code, 'refused with ' + error.code);
+  }
+}
+
+// -------------------------------------------------------------- exact review
+phase('the review is the shared manifest, not a second catalogue');
+const manifest = makeAssistantManifest();
+const review = reviewFor(manifest);
+{
+  check('the contract versions are stamped and current',
+    CONTRACT.manifest === 1 && CONTRACT.catalog === 1 && CONTRACT.lifecycle === 1,
+    'manifest v' + CONTRACT.manifest + ', catalogue v' + CONTRACT.catalog);
+  check('the manifest digest is the shared WS2 digest',
+    review.ownerSummary.manifestDigest === assistantManifestDigest(manifest),
+    assistantManifestDigest(manifest).slice(0, 12) + '…');
+  const plan = assistantPlan({ manifest });
+  check('the plan is dependency ordered and names the exact provider objects',
+    JSON.stringify(plan.providerSteps) === JSON.stringify(['database', 'repository', 'worker']),
+    plan.providerSteps.join(' -> '));
+  check('Access and the GitHub App stay owner actions',
+    review.ownerSummary.manualSteps.length === 2 &&
+    review.ownerSummary.manualSteps.every(step => step.id.startsWith('assistant-')),
+    review.ownerSummary.manualSteps.map(step => step.id).join(', '));
+
+  const scopes = assistantScopePlan();
+  check('only the assistant purpose scopes are requested',
+    JSON.stringify(scopes.plan.newScopes) === JSON.stringify(['ai.write', 'd1.write', 'workers-scripts.admin']),
+    scopes.plan.newScopes.join(', '));
+
+  const snapshot = makeEvidence({ cloudflare: { scopes: ['d1.write'] } });
+  const blockedPreflight = buildAssistantPreflight({
+    manifest,
+    now: NOW + 1,
+    evidence: {
+      observedAt: snapshot.observedAt,
+      expiresAt: snapshot.expiresAt,
+      github: snapshot.providers.github,
+      cloudflare: snapshot.providers.cloudflare
+    }
+  });
+  let refused = null;
+  try {
+    buildAssistantReview({
+      manifest, preflight: blockedPreflight, approvalId: APPROVAL_IDS.provisionAlt, now: NOW + 1
+    });
+  } catch (error) {
+    refused = error;
+  }
+  check('a withheld scope blocks approval instead of being assumed',
+    blockedPreflight.status === 'blocked' && refused?.code === 'preflight_not_ready',
+    blockedPreflight.blockingCodes.join(', '));
+}
+
+// ------------------------------------------------------------------ provision
+phase('a provision applies each resource once and waits for the owner');
+const adapters = createAdapters();
+const first = await runAssistantProvisioning({
+  manifest, approval: review.approval, preflight: review.preflight, adapters, now: NOW + 2
+});
+{
+  check('three provider writes, in dependency order',
+    JSON.stringify(first.writes.map(write => write.resourceKey)) ===
+      JSON.stringify(['database', 'repository', 'worker']),
+    first.writes.map(write => write.resourceKey + '=' + write.outcome).join(', '));
+  check('the assistant is not live while the two owner pauses are outstanding',
+    first.lifecycle === 'pending_deployment',
+    first.nextActions.map(action => action.action).join(', '));
+  const chain = verifyReceiptChain({
+    manifest, approval: review.approval, receipts: first.receipts, now: NOW + 3
+  });
+  check('every receipt validates and the chain is complete', chain.ok && chain.complete,
+    chain.receiptCount + ' receipts');
+}
+
+// ------------------------------------------------------------- repeated click
+phase('a repeated click resumes from receipts and writes nothing again');
+{
+  const githubCalls = adapters.mocks.github.calls.length;
+  const cloudflareCalls = adapters.mocks.cloudflare.calls.length;
+  const repeat = await runAssistantProvisioning({
+    manifest, approval: review.approval, preflight: review.preflight, adapters,
+    receipts: first.receipts, now: NOW + 4
+  });
+  check('no provider write is repeated',
+    repeat.writes.length === 0 &&
+    adapters.mocks.github.calls.length === githubCalls &&
+    adapters.mocks.cloudflare.calls.length === cloudflareCalls,
+    repeat.receipts.length + ' receipts reused');
+}
+
+// --------------------------------------------------------------- verify live
+phase('only an owner-confirmed, self-checked assistant is live');
+{
+  const waiting = verifyAssistantProvisioning({
+    manifest, approval: review.approval, preflight: review.preflight,
+    receipts: first.receipts, now: NOW + 5
+  });
+  check('unconfirmed owner pauses keep it at pending_deployment',
+    waiting.lifecycle === 'pending_deployment', waiting.missingManualSteps.join(', '));
+  const live = verifyAssistantProvisioning({
+    manifest, approval: review.approval, preflight: review.preflight,
+    receipts: first.receipts, now: NOW + 5,
+    manualStepsConfirmed: ['assistant-access-application', 'assistant-github-app'],
+    selfCheck: { ok: true, access: 'ok', github: 'ok' }
+  });
+  check('confirmed pauses plus a passing self-check report live',
+    live.lifecycle === 'live' && live.summary.ownerObservable === true);
+}
+
+// ------------------------------------------------------------ ambiguity
+phase('an ambiguous database write blocks the Worker until it is reconciled');
+{
+  const ambiguousAdapters = createAdapters({
+    outcomes: { 'cloudflare.d1.database.create': ['unknown_applied'] }
+  });
+  const ambiguousReview = reviewFor(manifest, { approvalId: APPROVAL_IDS.provisionAlt });
+  const ambiguous = await runAssistantProvisioning({
+    manifest, approval: ambiguousReview.approval, preflight: ambiguousReview.preflight,
+    adapters: ambiguousAdapters, now: NOW + 6
+  });
+  check('an unobserved response moves the run to reconciling',
+    ambiguous.lifecycle === 'reconciling', ambiguous.chain.requiresReconciliation.join(', '));
+  check('nothing after the ambiguous write is attempted',
+    ambiguous.writes.map(write => write.resourceKey).join(',') === 'database',
+    ambiguous.writes.map(write => write.resourceKey).join(','));
+
+  const { resolved, receipts } = await reconcileAssistantAttempt({
+    manifest, approval: ambiguousReview.approval, adapters: ambiguousAdapters,
+    receipts: ambiguous.receipts, resourceKey: 'database', now: NOW + 7
+  });
+  check('observation resolves the attempt to the write that actually landed',
+    resolved.outcome === 'applied');
+  const resumed = await runAssistantProvisioning({
+    manifest, approval: ambiguousReview.approval, preflight: ambiguousReview.preflight,
+    adapters: ambiguousAdapters, receipts, now: NOW + 8
+  });
+  check('the resume applies only the remaining resources',
+    resumed.lifecycle === 'pending_deployment' &&
+    resumed.writes.map(write => write.resourceKey).join(',') === 'repository,worker',
+    resumed.writes.map(write => write.resourceKey).join(','));
+}
+
+// -------------------------------------------------------------------- revoke
+phase('uninstall deletes only what was approved and keeps the repository');
+{
+  const base = manifest;
+  const baseReview = review;
+  const buildUninstall = deleteData => buildAssistantManifest({
+    fence: base.fence,
+    kind: 'uninstall',
+    resources: {},
+    facts: assistantFacts({ deleteData }),
+    base: {
+      manifestDigest: assistantManifestDigest(base),
+      artifactDigest: digestOf(base.artifact),
+      approvalDigest: baseReview.approval.approvalDigest,
+      revision: 'rev-1'
+    }
+  });
+  const uninstall = deleteData => {
+    const target = buildUninstall(deleteData);
+    const preflight = reviewFor(target, {
+      approvalId: APPROVAL_IDS.uninstall, now: NOW + 10, baseManifest: base
+    }).preflight;
+    return {
+      manifest: target,
+      preflight,
+      approval: buildAssistantReview({
+        manifest: target,
+        preflight,
+        approvalId: deleteData ? APPROVAL_IDS.uninstall : APPROVAL_IDS.provisionAlt,
+        now: NOW + 10,
+        baseManifest: base
+      }).approval
+    };
+  };
+
+  await refuse(runAssistantUninstall({
+    baseManifest: base, baseApproval: baseReview.approval, receipts: first.receipts,
+    uninstall: uninstall(false), adapters, now: NOW + 11
+  }), 'data_deletion_acknowledgement_required', 'private data needs an explicit acknowledgement');
+
+  const approvedUninstall = uninstall(true);
+  const result = await runAssistantUninstall({
+    baseManifest: base, baseApproval: baseReview.approval, receipts: first.receipts,
+    uninstall: approvedUninstall, adapters, now: NOW + 12
+  });
+  check('deletions run in reverse dependency order',
+    result.plan.deletions.map(item => item.resourceKey).join(',') === 'worker,database',
+    result.plan.deletions.map(item => item.resourceKey).join(','));
+  check('the repository is retained and the owner steps are listed',
+    result.retained.map(item => item.resourceKey).join(',') === 'repository' &&
+    result.manualSteps.map(item => item.resourceKey).sort().join(',') === 'access_application,github_app');
+  check('the service reaches uninstalled', result.lifecycle === 'uninstalled');
+  const chain = verifyReceiptChain({
+    manifest: approvedUninstall.manifest,
+    approval: approvedUninstall.approval,
+    baseManifest: base,
+    baseApproval: baseReview.approval,
+    receipts: [...first.receipts, ...result.deletions],
+    now: NOW + 20
+  });
+  check('the two-phase receipt chain validates', chain.ok && chain.complete,
+    chain.codes.map(code => code.code).join(',') || 'no codes');
+}
+
+// --------------------------------------------------------------------- drift
+phase('the checked-in local plan cannot drift from the catalogue');
+{
+  const local = JSON.parse(await readFile(
+    new URL('../../assistant/provisioning/manifest.json', import.meta.url), 'utf8'));
+  const clean = compareProvisioningManifest({ local, manifest });
+  check('the committed plan matches every catalogue resource', clean.ok,
+    clean.entries.filter(entry => entry.status === 'deferred').length + ' deferred, 0 blocking');
+
+  const drifted = structuredClone(local);
+  drifted.resources = drifted.resources.map(resource => resource.id === 'assistant-repo'
+    ? { ...resource, rollback: 'delete_if_created_this_run' }
+    : resource);
+  const bad = compareProvisioningManifest({ local: drifted, manifest });
+  check('a rollback that would delete the owner repository is refused',
+    !bad.ok && bad.blocking.includes('rollback_destroys_retained:repository'),
+    bad.blocking.join(', '));
+}
+
+// ------------------------------------------------------------ owner status
+phase('the local setup state projects onto shared lifecycle words');
+{
+  check('a completed stack is live', projectSetupState(withSteps(setupState(),
+    ['preflight', 'repo', 'd1', 'worker', 'access', 'github-app', 'install', 'self-check'])).state === 'live');
+  check('a paused Access step is pending_deployment',
+    projectSetupState(withSteps(setupState(), ['preflight', 'repo', 'd1', 'worker'])).state === 'pending_deployment');
+  check('upstream provenance is shown, not invented',
+    UPSTREAM_SHA.length === 40 && /^[a-f0-9]{40}$/.test(UPSTREAM_SHA));
+}
+
+console.log('\nWS9 assistant integration: ' + record.passed + ' checks passed, ' +
+  record.failed + ' failed.');
+console.log('No network, no credential, no secret material. Mock providers only.');
