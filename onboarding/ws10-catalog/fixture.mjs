@@ -45,7 +45,7 @@ export function fixtureManifestFor({ site, fence, hostname = null, kind = 'provi
     refuse('fixture_manifest_kind', 'The fixture builder only builds provision manifests');
   }
   const chosen = hostname ?? (site?.hostnames?.length === 1 ? site.hostnames[0] : null);
-  if (typeof chosen !== 'string' || chosen.length === 0) {
+  if (typeof chosen !== 'string' || !site?.hostnames?.includes(chosen)) {
     refuse('fixture_hostname_required',
       'The fixture needs one verified hostname; it never guesses the project address');
   }
@@ -76,13 +76,15 @@ export function createFixtureRegistry() {
  */
 export function createFixtureAdapter({
   registry = createFixtureRegistry(), manager, consentFor, fence, hostname = null,
-  ownerDecisions, now = () => Math.floor(Date.now() / 1000)
+  ownerDecisions, readSite, authenticateOwner, now = () => Math.floor(Date.now() / 1000)
 } = {}) {
   return createExtensionAdapter({
     registry,
     entry: registry.get(FIXTURE_EXTENSION.id),
     manager,
     consentFor,
+    readSite,
+    authenticateOwner,
     now,
     ...(ownerDecisions === undefined ? {} : { ownerDecisions }),
     manifestFor: input => fixtureManifestFor({ ...input, fence, hostname })

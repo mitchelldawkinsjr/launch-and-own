@@ -135,37 +135,32 @@ function booleanFact(...values) {
   return null;
 }
 
-// The selected source SHA is only "verified" when the record's own discovery
-// state says its publication was checked and the production revision still
-// matches the selected one. A repository SHA alone proves a file exists in
-// Git, not that the site serves it.
-function commitVerifiedFor({ raw, pins, sourceKind }) {
-  const explicit = [
-    isPlainObject(raw.facts) ? raw.facts.commitVerified : undefined,
-    isPlainObject(raw.verification) ? raw.verification.commitVerified : undefined,
-    raw.commitVerified
-  ].find(value => value === true || value === false);
+function revisionEvidence(raw) {
+  const source = [raw.baseCommitSha, raw.expectedCommitSha, raw.commitSha, raw.lastCommitSha]
+    .filter(value => value != null).map(value => sha(value, 'source commit'));
+  const production = [
+    raw.productionCommitSha, raw.deployment?.productionCommitSha,
+    raw.deployment?.lastVerified?.commitSha, raw.publicationCheck?.productionCommitSha,
+    raw.publicationCheck?.commitSha, raw.publicationCheck?.lastVerified?.commitSha,
+    raw.verification?.commitSha
+  ].filter(value => value != null).map(value => sha(value, 'production commit'));
+  return {
+    pins: Object.freeze({ baseCommitSha: source[0] ?? null, productionCommitSha: production[0] ?? null }),
+    contradictory: new Set([...source, ...production]).size > 1
+  };
+}
+
+function commitVerifiedFor({ raw, pins, contradictory, verifiedLaunch }) {
   if (pins.baseCommitSha === null) return null;
-  // A production revision that differs from the selected source revision is
-  // never evidence for the selected SHA, however the record labels itself.
-  if (pins.productionCommitSha !== null &&
-      pins.productionCommitSha !== pins.baseCommitSha) return false;
-  // The managed inventory records `publicationVerified: false` until the
-  // public homepage has actually been checked. A descriptor cannot override
-  // that contradiction with an explicit `true`.
-  if (raw.publicationVerified === false) return false;
-  if (explicit !== undefined) return explicit;
-  if (sourceKind === 'zip') {
-    return raw.status === 'live' ||
-      raw.deployment?.state === 'verified_deployment' ||
-      raw.deployment?.state === 'verified';
-  }
-  if (sourceKind === 'managed-existing' || sourceKind === 'imported') {
-    return raw.publicationVerified === true ||
-      raw.deployment?.state === 'verified_deployment' ||
-      raw.publicationCheck?.state === 'verified_homepage';
-  }
-  return false;
+  if (contradictory || raw.publicationVerified === false) return false;
+  const explicit = [raw.facts?.commitVerified, raw.verification?.commitVerified, raw.commitVerified];
+  if (explicit.includes(false)) return false;
+  // Persisted ZIP launch rows reach live only after the expected commit is verified.
+  if (verifiedLaunch) return true;
+  if (pins.productionCommitSha === null) return false;
+  return explicit.includes(true) || raw.publicationVerified === true ||
+    ['verified_deployment', 'verified'].includes(raw.deployment?.state) ||
+    raw.publicationCheck?.state === 'verified_homepage';
 }
 
 function inferSourceKind(raw) {
@@ -217,12 +212,15 @@ export function detectSiteProfile(raw) {
       (typeof productionBranch !== 'string' || !BRANCH.test(productionBranch))) {
     refuse('invalid_site_profile', 'The production branch is invalid');
   }
-  const pins = Object.freeze({
-    baseCommitSha: sha(raw.baseCommitSha ?? raw.expectedCommitSha ?? raw.commitSha ??
-      raw.lastCommitSha, 'base commit'),
-    productionCommitSha: sha(raw.productionCommitSha, 'production commit')
-  });
+  const revision = revisionEvidence(raw);
   const sourceKind = inferSourceKind(raw);
+  const verifiedLaunch = sourceKind === 'zip' && raw.status === 'live' &&
+    typeof raw.jobId === 'string' && raw.jobId.length > 0;
+  const pins = {
+    ...revision.pins,
+    productionCommitSha: revision.pins.productionCommitSha ??
+      (verifiedLaunch ? revision.pins.baseCommitSha : null)
+  };
   const hostnames = readHostnames(raw);
   const files = Array.isArray(raw.files)
     ? Object.freeze([...new Set(raw.files.map(normalizePath))].sort())
@@ -234,14 +232,13 @@ export function detectSiteProfile(raw) {
   // A detected dynamic handler is real evidence about the site's build, so it
   // wins over the "Pages project exists" inference even when the record also
   // carries a commit pin.
-  const staticOnly = booleanFact(explicitFacts.staticOnly,
-    fileFacts === null ? null : fileFacts.staticOnly);
+  const staticOnly = fileFacts?.staticOnly === false ? false
+    : booleanFact(explicitFacts.staticOnly, fileFacts?.staticOnly);
   const pagesProveStatic = pagesProject !== null &&
     (pins.baseCommitSha !== null || pins.productionCommitSha !== null) &&
     staticOnly !== false;
-  const staticHosting = booleanFact(
+  const staticHosting = staticOnly === false ? false : booleanFact(
     explicitFacts.staticHosting, raw.staticHosting, explicitCapabilities.static_hosting,
-    staticOnly === false ? false : null,
     pagesProveStatic ? true : null
   );
   const publicIndexHtml = booleanFact(
@@ -251,7 +248,9 @@ export function detectSiteProfile(raw) {
       ? true
       : null
   );
-  const commitVerified = commitVerifiedFor({ raw, pins, sourceKind });
+  const commitVerified = commitVerifiedFor({
+    raw, pins, contradictory: revision.contradictory, verifiedLaunch
+  });
 
   const payload = {
     v: SITE_PROFILE_VERSION,
@@ -276,8 +275,8 @@ export function detectSiteProfile(raw) {
 
 /**
  * Re-validate a profile before a compatibility or display decision. A caller
- * cannot hand the registry an object with forged compatibility facts: the
- * digest is recomputed from the normalised payload.
+ * cannot change a field without changing the digest. The SDK compares the
+ * profile with the server discovery record before starting a job.
  */
 export function assertSiteProfile(profile) {
   if (!isPlainObject(profile) ||
@@ -304,7 +303,8 @@ export function assertSiteProfile(profile) {
     ...(profile.files === null ? {} : { files: profile.files }),
     facts: profile.facts
   });
-  if (rebuilt.digest !== profile.digest) {
+  const { digest, ...payload } = profile;
+  if (rebuilt.digest !== digest || digestOf(payload) !== digest) {
     refuse('site_profile_tampered',
       'The site profile facts do not match its recorded digest');
   }

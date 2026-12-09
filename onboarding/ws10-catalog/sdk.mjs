@@ -25,6 +25,8 @@ import {
   createServiceManifest,
   deepFreeze,
   digestOf,
+  getService,
+  isDigest,
   manifestDigest,
   sameFence,
   validateCapabilitySnapshot,
@@ -40,10 +42,9 @@ export const OWNER_DECISION_VERSION = 1;
 export const OWNER_DECISION_KIND = 'launch-and-own-owner-decision';
 
 const PHASE_METHODS = Object.freeze([
-  'beginActivation', 'reviewJob', 'authorizeJob', 'runJob', 'verifyJob'
+  'beginActivation', 'reviewJob', 'authorizeJob', 'runJob', 'verifyJob', 'stateOf'
 ]);
 
-const DECIDED_BY = /^[A-Za-z0-9][A-Za-z0-9 .:@_-]{0,79}$/;
 const REPOSITORY = /^esp-([a-z0-9]+(?:-[a-z0-9]+)*)$/;
 
 const isPlainObject = value => {
@@ -152,11 +153,13 @@ function normalizeBaseManifest(baseManifest, assertScope) {
  * @param {(input: {site: object, kind: string}) => object} options.manifestFor
  *   reviewed manifest builder for the bound WS2 service
  * @param {(input: {base: object, baseApproval: object, dispositions?: object}) => object} [options.uninstallManifestFor]
+ * @param {Function} options.readSite reads the owner-scoped site profile from server discovery
+ * @param {Function} options.authenticateOwner resolves an authenticated server session
  * @param {object} [options.ownerDecisions] trusted record/get log for owner decisions
  * @param {() => number} [options.now]
  */
 export function createExtensionAdapter({
-  registry, entry, manager, consentFor, manifestFor, uninstallManifestFor,
+  registry, entry, manager, consentFor, manifestFor, uninstallManifestFor, readSite, authenticateOwner,
   ownerDecisions = createOwnerDecisionLog(),
   now = () => Math.floor(Date.now() / 1000)
 } = {}) {
@@ -164,6 +167,7 @@ export function createExtensionAdapter({
   const activeEntry = requireEntry(activeRegistry, entry);
   const activeManager = requireManager(manager);
   const decisionLog = requireDecisionLog(ownerDecisions);
+  const jobs = new Map();
   if (typeof consentFor !== 'function') {
     refuse('consent_builder_required', 'The SDK needs the server-side consent builder');
   }
@@ -229,6 +233,73 @@ export function createExtensionAdapter({
           'The selected site repository does not match the manifest site slug');
       }
     }
+  }
+
+  async function trustedSite(site) {
+    assertSiteProfile(site);
+    if (typeof readSite !== 'function') {
+      refuse('site_reader_required', 'The server must load the selected site');
+    }
+    const verified = await readSite(site.siteId);
+    if (!verified || assertSiteProfile(verified).digest !== site.digest) {
+      refuse('site_evidence_changed', 'The selected site differs from the current server record');
+    }
+    return verified;
+  }
+
+  function assertTargets(site, manifest, { checkEdits = true } = {}) {
+    const service = getService(manifest.service);
+    for (const resource of manifest.resources) {
+      const { params } = resource;
+      const operation = service.resources.find(item => item.key === resource.key).operations.apply;
+      const hostnames = params.domains ?? (params.hostname ? [params.hostname] : []);
+      if (hostnames.some(hostname => !site.hostnames.includes(hostname))) {
+        refuse('site_target_mismatch', 'The manifest names a hostname outside the selected site');
+      }
+      if (checkEdits && operation === 'github.files.commit' &&
+          (!site.repository || !site.facts.commitVerified ||
+           params.branch !== site.productionBranch || params.expectedHeadOid !== site.pins.baseCommitSha)) {
+        refuse('site_target_mismatch', 'The manifest must edit the selected verified repository revision');
+      }
+      if (checkEdits && operation === 'cloudflare.pages.project.create' &&
+          params.productionBranch !== site.productionBranch) {
+        refuse('site_target_mismatch', 'The Pages branch differs from the selected site');
+      }
+    }
+  }
+
+  function assertUninstallBase(manifest, base, approval) {
+    if (manifest.kind !== 'uninstall') return;
+    if (!base || !approval || !sameFence(base.fence, manifest.fence) ||
+        manifest.base.manifestDigest !== manifestDigest(base) ||
+        manifest.base.artifactDigest !== (base.artifact.digest ?? digestOf(base.artifact)) ||
+        manifest.base.approvalDigest !== approval.approvalDigest ||
+        approval.decision !== base.kind ||
+        approval.manifestDigest !== manifest.base.manifestDigest ||
+        !approval.fence || !sameFence(base.fence, approval.fence)) {
+      refuse('uninstall_base_mismatch', 'The uninstall must use the reviewed base manifest and approval for this site');
+    }
+    const { approvalDigest, ...payload } = approval;
+    if (digestOf(payload) !== approvalDigest) {
+      refuse('uninstall_base_mismatch', 'The base approval envelope does not match its digest');
+    }
+  }
+
+  function rememberBegin(checkpoint, manifest, site) {
+    const existing = jobs.get(checkpoint.jobId);
+    const digest = manifestDigest(manifest);
+    if (checkpoint.manifestDigest !== digest || (existing && existing.digest !== digest)) {
+      refuse('job_manifest_mismatch', 'The lifecycle job belongs to another manifest');
+    }
+    if (!existing) jobs.set(checkpoint.jobId, { digest, site, review: null, decisionId: null });
+  }
+
+  function jobFor(jobId, manifest) {
+    const job = jobs.get(jobId);
+    if (job?.digest !== manifestDigest(manifest)) {
+      refuse('job_manifest_mismatch', 'Start the lifecycle job for the selected site before continuing');
+    }
+    return job;
   }
 
   // Capability evidence is provider evidence for one exact fence. It must be
@@ -313,38 +384,48 @@ export function createExtensionAdapter({
     return approval;
   }
 
-  // The owner decision is a separate, recorded artifact. It is bound to the
-  // review digest, the exact approval envelope and the manifest, so a decision
-  // for a different review can never authorize this job.
-  function recordOwnerDecision({ jobId, manifest, review, decision = 'approved', decidedBy } = {}) {
-    const normalized = assertManifestScope(manifest);
-    if (!isPlainObject(review) || !isPlainObject(review.bundle) ||
-        !isPlainObject(review.approvalRequest)) {
-      refuse('review_required', 'A review from review() is required before an owner decision');
+  async function ownerFor(authContext, manifest) {
+    const principal = typeof authenticateOwner === 'function'
+      ? await authenticateOwner(authContext)
+      : null;
+    if (!principal || principal.githubUserId !== manifest.fence.owner.id ||
+        principal.cloudflareAccountId !== manifest.fence.account.accountId) {
+      refuse('owner_authentication_required', 'An authenticated owner of the selected account must make this decision');
     }
-    if (!['approved', 'rejected'].includes(decision)) {
-      refuse('invalid_owner_decision', 'An owner decision is approved or rejected');
+    return principal.githubUserId;
+  }
+
+  async function currentReview(job, jobId) {
+    const review = job.review;
+    if (!review) refuse('review_required', 'The lifecycle manager must review this job first');
+    const checkpoint = await activeManager.stateOf(jobId);
+    const approval = review.approvalRequest;
+    if (job.review !== review || !checkpoint || checkpoint.executionId !== null ||
+        checkpoint.manifestDigest !== job.digest ||
+        checkpoint.reviewApprovalId !== approval.approvalId ||
+        checkpoint.reviewApprovalDigest !== approval.approvalDigest ||
+        checkpoint.reviewExpiresAt !== approval.expiresAt ||
+        digestOf(checkpoint.consentDigests) !== digestOf(review.checkpoint.consentDigests)) {
+      refuse('review_mismatch', 'The recorded lifecycle review has changed');
     }
-    if (typeof decidedBy !== 'string' || !DECIDED_BY.test(decidedBy)) {
-      refuse('invalid_owner_decision', 'The owner decision needs a valid decidedBy value');
-    }
-    if (!isPlainObject(review.checkpoint) || review.checkpoint.jobId !== jobId) {
-      refuse('review_mismatch', 'The review belongs to a different lifecycle job');
-    }
-    const approval = requireApproval(review.approvalRequest);
-    const bundle = review.bundle;
-    if (bundle.manifestDigest !== manifestDigest(normalized)) {
-      refuse('review_mismatch', 'The review covers a different manifest');
-    }
-    if (bundle.approvalId !== approval.approvalId ||
-        bundle.approvalDigest !== approval.approvalDigest ||
-        bundle.reviewDigest !== review.reviewDigest) {
-      refuse('review_mismatch', 'The review and approval envelope are not the same decision');
-    }
-    const at = now();
-    if (!Number.isSafeInteger(approval.expiresAt) || at >= approval.expiresAt) {
+    if (now() >= Math.min(approval.expiresAt, checkpoint.expiresAt)) {
       refuse('owner_decision_expired', 'The reviewed approval has expired');
     }
+    return review;
+  }
+
+  async function recordOwnerDecision({ jobId, manifest, reviewDigest, decision, authContext } = {}) {
+    if (!['approved', 'rejected'].includes(decision)) {
+      refuse('invalid_owner_decision', 'Choose approved or rejected explicitly');
+    }
+    const normalized = assertManifestScope(manifest);
+    const job = jobFor(jobId, normalized);
+    const decidedBy = await ownerFor(authContext, normalized);
+    const review = await currentReview(job, jobId);
+    if (!isDigest(reviewDigest) || review.reviewDigest !== reviewDigest) {
+      refuse('review_mismatch', 'The decision must name the digest of the current server review');
+    }
+    const approval = review.approvalRequest;
     const payload = {
       v: OWNER_DECISION_VERSION,
       kind: OWNER_DECISION_KIND,
@@ -352,52 +433,48 @@ export function createExtensionAdapter({
       entry: activeEntry.id,
       service: activeEntry.service,
       jobId,
-      manifestDigest: bundle.manifestDigest,
-      reviewDigest: bundle.reviewDigest,
+      manifestDigest: job.digest,
+      reviewDigest,
       approvalId: approval.approvalId,
       approvalDigest: approval.approvalDigest,
       expiresAt: approval.expiresAt,
       decidedBy,
-      decidedAt: at
+      decidedAt: now()
     };
     const record = deepFreeze({ ...payload, decisionId: digestOf(payload) });
-    return decisionLog.record(record);
+    await decisionLog.record(record);
+    if (job.review !== review) refuse('review_mismatch', 'The recorded lifecycle review has changed');
+    job.decisionId = record.decisionId;
+    return record;
   }
 
-  function requireOwnerDecision(decisionId, { jobId, manifest, approval }) {
-    if (typeof decisionId !== 'string' || decisionId.length === 0) {
-      refuse('owner_decision_required',
-        'Record the owner decision for this review before authorizing');
+  async function requireOwnerDecision(decisionId, { jobId, manifest, approval, authContext }) {
+    if (!isDigest(decisionId)) {
+      refuse('owner_decision_required', 'Record the owner decision for this review before continuing');
     }
-    const decision = decisionLog.get(decisionId);
-    if (!decision) {
-      refuse('untrusted_owner_decision',
-        'No recorded owner decision covers this authorization');
+    const job = jobFor(jobId, manifest);
+    const owner = await ownerFor(authContext, manifest);
+    const decision = await decisionLog.get(decisionId);
+    if (!decision || job.decisionId !== decisionId) {
+      refuse('untrusted_owner_decision', 'No current owner decision covers this authorization');
+    }
+    const review = await currentReview(job, jobId);
+    const { decisionId: storedId, ...payload } = decision;
+    if (storedId !== decisionId || digestOf(payload) !== decisionId || job.decisionId !== decisionId || decision.decidedBy !== owner ||
+        decision.reviewDigest !== review.reviewDigest || decision.jobId !== jobId ||
+        decision.manifestDigest !== job.digest || decision.entry !== activeEntry.id ||
+        decision.approvalDigest !== review.approvalRequest.approvalDigest ||
+        digestOf(requireApproval(approval)) !== digestOf(review.approvalRequest)) {
+      refuse('owner_decision_mismatch', 'The owner decision does not cover this exact review and approval');
     }
     if (decision.decision !== 'approved') {
       refuse('owner_decision_rejected', 'The owner rejected this review');
     }
-    if (decision.entry !== activeEntry.id || decision.service !== activeEntry.service ||
-        decision.jobId !== jobId) {
-      refuse('owner_decision_mismatch', 'The owner decision belongs to another job or adapter');
-    }
-    if (decision.manifestDigest !== manifestDigest(manifest)) {
-      refuse('owner_decision_mismatch', 'The owner decision covers a different manifest');
-    }
-    const envelope = requireApproval(approval);
-    if (decision.approvalId !== envelope.approvalId ||
-        decision.approvalDigest !== envelope.approvalDigest) {
-      refuse('owner_decision_mismatch',
-        'The owner decision does not cover this approval envelope');
-    }
-    if (now() >= decision.expiresAt) {
-      refuse('owner_decision_expired', 'The recorded owner decision has expired');
-    }
-    return decision;
+    return { job, review };
   }
 
-  async function begin({ jobId, clickKey, site, snapshot, checks = {} } = {}) {
-    assertSiteProfile(site);
+  async function begin({ jobId, clickKey, site: selectedSite, snapshot, checks = {} } = {}) {
+    const site = await trustedSite(selectedSite);
     const manifest = assertManifestScope(manifestFor({ site, kind: 'provision' }));
     if (manifest.kind !== 'provision') {
       refuse('extension_manifest_invalid', 'begin() needs a provision manifest');
@@ -413,9 +490,11 @@ export function createExtensionAdapter({
         'The registry says this service cannot be added to the site yet',
         { state: assessment.state, reasons: assessment.reasons });
     }
+    assertTargets(site, manifest);
     const beginResult = requireBegin(await activeManager.beginActivation({
       jobId, manifest, snapshot: checkedSnapshot, clickKey
     }));
+    rememberBegin(beginResult.checkpoint, manifest, site);
     return deepFreeze({
       status: beginResult.status,
       site,
@@ -430,49 +509,74 @@ export function createExtensionAdapter({
 
   async function review({ jobId, manifest, preflight, approvalId, consent, expected, baseManifest, baseApproval } = {}) {
     const normalized = assertManifestScope(manifest);
+    const job = jobFor(jobId, normalized);
     const base = baseManifest === undefined ? null : normalizeBaseManifest(baseManifest, assertManifestScope);
-    const records = consent ?? await consentFor({ manifest: normalized, site: null });
+    assertUninstallBase(normalized, base, baseApproval);
+    const records = consent ?? await consentFor({ manifest: normalized, site: job.site });
     const response = await activeManager.reviewJob({
       jobId, manifest: normalized, preflight, approvalId, consent: records,
-      ...(base ? { baseManifest: base, ...(baseApproval ? { baseApproval } : {}) } : {}),
+      ...(base ? { baseManifest: base, baseApproval } : {}),
       ...(expected ? { expected } : {})
     });
     const result = responseOf(response);
-    return deepFreeze({ ...result, reviewDigest: result.bundle?.reviewDigest ?? null });
+    const reviewDigest = result.bundle?.reviewDigest;
+    const approval = requireApproval(result.approvalRequest);
+    if (!isDigest(reviewDigest) || result.bundle.manifestDigest !== job.digest ||
+        result.bundle.approvalDigest !== approval.approvalDigest ||
+        result.bundle.approvalId !== approval.approvalId ||
+        result.checkpoint?.jobId !== jobId) {
+      refuse('invalid_lifecycle_response', 'The lifecycle review does not cover this job');
+    }
+    const reviewed = deepFreeze({
+      ...result, reviewDigest, ...(response.exportObligation ? { exportObligation: response.exportObligation } : {})
+    });
+    job.review = reviewed;
+    job.decisionId = null;
+    return reviewed;
   }
 
   async function authorize({
-    jobId, manifest, preflight, approval, decisionId, consent, expected,
+    jobId, manifest, preflight, approval, decisionId, authContext, consent, expected,
     baseManifest, baseApproval
   } = {}) {
     const normalized = assertManifestScope(manifest);
     const base = baseManifest === undefined ? null : normalizeBaseManifest(baseManifest, assertManifestScope);
-    requireOwnerDecision(decisionId, { jobId, manifest: normalized, approval });
-    const records = consent ?? await consentFor({ manifest: normalized, site: null });
-
-    let exportRecord = null;
-    if (normalized.kind === 'uninstall' && typeof activeManager.exportObligationFor === 'function') {
-      const obligation = activeManager.exportObligationFor({
-        manifest: normalized, ...(base ? { baseManifest: base } : {})
-      });
-      if (obligation?.destructive === true) {
-        if (typeof activeManager.runExport !== 'function') {
-          refuse('data_export_required', 'This uninstall destroys customer data and needs an export');
-        }
-        exportRecord = (await activeManager.runExport({
-          manifest: normalized, ...(base ? { baseManifest: base } : {}),
-          resourceKeys: obligation.resourceKeys
-        })).record;
-      }
+    assertUninstallBase(normalized, base, baseApproval);
+    const { job, review } = await requireOwnerDecision(decisionId, {
+      jobId, manifest: normalized, approval, authContext
+    });
+    const records = consent ?? await consentFor({ manifest: normalized, site: job.site });
+    if (job.review !== review || job.decisionId !== decisionId) {
+      refuse('review_mismatch', 'The recorded decision has changed');
     }
-
     const response = await activeManager.authorizeJob({
       jobId, manifest: normalized, preflight, approval, consent: records,
-      ...(base ? { baseManifest: base, ...(baseApproval ? { baseApproval } : {}) } : {}),
+      ...(base ? { baseManifest: base, baseApproval } : {}),
       ...(expected ? { expected } : {})
     });
-    const result = responseOf(response);
-    return exportRecord === null ? result : deepFreeze({ ...result, exportRecord });
+    return responseOf(response);
+  }
+
+  async function exportUninstallData({
+    jobId, manifest, preflight, approval, decisionId, authContext, baseManifest, baseApproval
+  } = {}) {
+    const normalized = assertManifestScope(manifest);
+    if (normalized.kind !== 'uninstall') {
+      refuse('invalid_uninstall_manifest', 'Only an uninstall review can request this export');
+    }
+    const base = normalizeBaseManifest(baseManifest, assertManifestScope);
+    assertUninstallBase(normalized, base, baseApproval);
+    if (typeof activeManager.runReviewedExport !== 'function') {
+      refuse('data_export_unavailable', 'The shared lifecycle cannot export this service');
+    }
+    const { job, review } = await requireOwnerDecision(decisionId, {
+      jobId, manifest: normalized, approval, authContext
+    });
+    return activeManager.runReviewedExport({
+      jobId, manifest: normalized, preflight, approval, baseManifest: base, baseApproval,
+      reviewedCheckpoint: review.checkpoint,
+      isCurrent: () => job.review === review && job.decisionId === decisionId
+    });
   }
 
   async function apply({
@@ -481,6 +585,8 @@ export function createExtensionAdapter({
   } = {}) {
     const normalized = assertManifestScope(manifest);
     const base = baseManifest === undefined ? null : normalizeBaseManifest(baseManifest, assertManifestScope);
+    jobFor(jobId, normalized);
+    assertUninstallBase(normalized, base, baseApproval);
     const response = await activeManager.runJob({
       jobId, manifest: normalized, preflight, approval, execution,
       ...(base ? { baseManifest: base, ...(baseApproval ? { baseApproval } : {}) } : {}),
@@ -495,6 +601,8 @@ export function createExtensionAdapter({
   } = {}) {
     const normalized = assertManifestScope(manifest);
     const base = baseManifest === undefined ? null : normalizeBaseManifest(baseManifest, assertManifestScope);
+    jobFor(jobId, normalized);
+    assertUninstallBase(normalized, base, baseApproval);
     const response = await activeManager.verifyJob({
       jobId, manifest: normalized, preflight, approval, execution,
       ...(base ? { baseManifest: base, ...(baseApproval ? { baseApproval } : {}) } : {}),
@@ -522,7 +630,7 @@ export function createExtensionAdapter({
       },
       base: {
         manifestDigest: manifestDigest(normalized),
-        artifactDigest: digestOf(normalized.artifact),
+        artifactDigest: normalized.artifact.digest ?? digestOf(normalized.artifact),
         approvalDigest: baseApproval.approvalDigest,
         revision: 'rev-1'
       }
@@ -533,37 +641,34 @@ export function createExtensionAdapter({
   // separate owner decision, then authorize -> apply. This is deliberately not
   // a one-call helper, so no SDK method can delete a resource automatically.
   async function beginUninstall({
-    jobId, clickKey, site, baseManifest, baseApproval, snapshot, dispositions = {},
+    jobId, clickKey, site: selectedSite, baseManifest, baseApproval, snapshot, dispositions = {},
     checks = {}
   } = {}) {
     if (!isPlainObject(baseApproval) || typeof baseApproval.approvalDigest !== 'string') {
       refuse('base_approval_required', 'An uninstall needs the live run approval as its base');
     }
     const base = normalizeBaseManifest(baseManifest, assertManifestScope);
-    if (site !== null && site !== undefined) {
-      assertSiteProfile(site);
-      assertSiteBinding({ site, manifest: base });
-    }
-    const manifest = (uninstallManifestFor ?? defaultUninstallManifest)({
+    const site = await trustedSite(selectedSite);
+    assertSiteBinding({ site, manifest: base });
+    assertTargets(site, base, { checkEdits: false });
+    const manifest = assertManifestScope((uninstallManifestFor ?? defaultUninstallManifest)({
       base, baseApproval, dispositions
-    });
+    }));
     if (manifest.kind !== 'uninstall') {
       refuse('invalid_uninstall_manifest', 'beginUninstall() needs an uninstall manifest');
     }
-    assertManifestScope(manifest);
+    assertUninstallBase(manifest, base, baseApproval);
     const checkedSnapshot = assertSnapshotBinding({ snapshot, manifest });
-    let assessment = null;
-    if (site !== null && site !== undefined) {
-      const rest = assessmentChecks({ checks, site, snapshot: checkedSnapshot, manifest });
-      assessment = assess({ site, ...rest, capabilitySnapshot: checkedSnapshot });
-      if (assessment.state === 'incompatible') {
-        refuse('site_not_compatible', 'The site no longer matches this adapter',
-          { state: assessment.state, reasons: assessment.reasons });
-      }
+    const rest = assessmentChecks({ checks, site, snapshot: checkedSnapshot, manifest });
+    const assessment = assess({ site, ...rest, capabilitySnapshot: checkedSnapshot });
+    if (assessment.state === 'incompatible') {
+      refuse('site_not_compatible', 'The site no longer matches this adapter',
+        { state: assessment.state, reasons: assessment.reasons });
     }
     const begun = requireBegin(await activeManager.beginActivation({
       jobId, manifest, snapshot: checkedSnapshot, clickKey
     }));
+    rememberBegin(begun.checkpoint, manifest, site);
     const exportObligation = typeof activeManager.exportObligationFor === 'function'
       ? activeManager.exportObligationFor({ manifest, baseManifest: base })
       : null;
@@ -587,7 +692,6 @@ export function createExtensionAdapter({
     availability: activeEntry.availability,
     fixtureOnly: activeEntry.kind === 'extension' && activeEntry.availability === 'fixture_only',
     phases: ADAPTER_PHASES,
-    ownerDecisions: decisionLog,
     assess,
     begin,
     review,
@@ -596,6 +700,7 @@ export function createExtensionAdapter({
     apply,
     verify,
     beginUninstall,
+    exportUninstallData,
     assertManifestScope
   });
 }

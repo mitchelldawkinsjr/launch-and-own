@@ -240,15 +240,15 @@ const started = await f.adapter.begin({
     providerWrites(f.lifecycle).length === 0,
     'phase ' + reviewed.checkpoint.phase + ', review ' + reviewed.reviewDigest.slice(0, 12));
 
-  const decision = f.adapter.recordOwnerDecision({
-    jobId: 'ws10-demo-live', manifest: started.manifest, review: reviewed,
-    decidedBy: 'demo-owner'
+  const decision = await f.adapter.recordOwnerDecision({
+    jobId: 'ws10-demo-live', manifest: started.manifest, reviewDigest: reviewed.reviewDigest,
+    decision: 'approved', authContext: f.ownerSession
   });
   console.log('        decision    ' + decision.decision + ' by ' + decision.decidedBy +
     ' over review ' + decision.reviewDigest.slice(0, 12));
   const approved = await f.adapter.authorize({
     jobId: 'ws10-demo-live', manifest: started.manifest, preflight: started.report,
-    approval: reviewed.approvalRequest, decisionId: decision.decisionId,
+    approval: reviewed.approvalRequest, decisionId: decision.decisionId, authContext: f.ownerSession,
     consent, expected: f.expected()
   });
   const ran = await f.adapter.apply({
@@ -301,13 +301,13 @@ const started = await f.adapter.begin({
     providerWrites(f.lifecycle).length === 1 &&
     uninstallReview.checkpoint.phase === 'live' &&
     uninstallReview.checkpoint.nextAction === 'await_approval');
-  const uninstallDecision = f.adapter.recordOwnerDecision({
-    jobId: 'ws10-demo-uninstall', manifest: began.manifest, review: uninstallReview,
-    decidedBy: 'demo-owner'
+  const uninstallDecision = await f.adapter.recordOwnerDecision({
+    jobId: 'ws10-demo-uninstall', manifest: began.manifest, reviewDigest: uninstallReview.reviewDigest,
+    decision: 'approved', authContext: f.ownerSession
   });
   const uninstallApproved = await f.adapter.authorize({
     jobId: 'ws10-demo-uninstall', manifest: began.manifest, preflight: began.report,
-    approval: uninstallReview.approvalRequest, decisionId: uninstallDecision.decisionId,
+    approval: uninstallReview.approvalRequest, decisionId: uninstallDecision.decisionId, authContext: f.ownerSession,
     consent: uninstallConsent, baseManifest: began.baseManifest,
     baseApproval: reviewed.approvalRequest, expected: f.expected()
   });

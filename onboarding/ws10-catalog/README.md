@@ -28,7 +28,7 @@ route.
 | `sites.mjs` | Normalises a verified launch row, a managed-site inventory record or an imported-site summary into one digest-pinned site profile. Derives `staticHosting`, `staticOnly`, `publicIndexHtml` and `commitVerified` only from evidence; every unprovable fact stays `null` (`unknown`). A production SHA that differs from the selected source SHA, a managed record that reports `publicationVerified: false`, or a detected dynamic handler is never treated as static/verified evidence. A tampered profile fails `site_profile_tampered` before any decision. `detectSiteFiles()` reads a source-file listing for the entry page, an existing `public/_redirects` and dynamic handlers. |
 | `compatibility.mjs` | One closed state per service/site: `compatible`, `already_present`, `needs_dependency`, `needs_permission`, `needs_plan`, `needs_cost_review`, `needs_manual_step`, `needs_recheck`, `needs_site_detail`, `needs_verification`, `needs_launch`, `external_setup`, `fixture_only`, `incompatible`. Requires a verified, matching commit revision; treats dynamic handlers as incompatible with static-only services; and requires a file listing before allowing a service that must not replace an existing file. Reuses the WS2 dependency graph and requirement declarations and the WS3 grants/cost policy. `compatibleServices()` and `sitesForService()` answer both directions. |
 | `display.mjs` | The owner model: transitive dependencies, required/granted/missing scopes with the WS3 consent copy, the WS3 cost policy and published provider limits, outstanding manual steps, the shared lifecycle path and an explicit `not_available` truth. `formatServiceCard()` is deterministic plain text for the developer guide and CLI; there is no HTML, no price estimate and no billing action. |
-| `sdk.mjs` | Binds one extension descriptor to the injected WS5 manager. It proves the selected site, manifest fence and capability snapshot are the same tenant, refuses an incompatible site, refuses a manifest outside the descriptor's service/resources, proves the registry is aligned, and delegates every phase (`begin → review → decide → authorize → apply → verify`, plus staged uninstall). It holds no adapter, token or approval. `review()` stops at the owner decision; `authorize()` requires a decision recorded against the exact review digest, so no SDK call turns its own review into a write. There is deliberately no one-call `journey()` or `uninstall()`. |
+| `sdk.mjs` | Binds one extension descriptor to the injected WS5 manager. It proves the server-discovered site, manifest target and capability snapshot are in the same tenant, refuses an incompatible site, refuses a manifest outside the descriptor's service/resources, proves the registry is aligned, and delegates every phase (`begin → review → decide → authorize → apply → verify`, plus staged uninstall). It holds no adapter, token or approval. `review()` stops at the owner decision; `authorize()` requires a decision recorded against the exact review digest, so no SDK call turns its own review into a write. There is deliberately no one-call `journey()` or `uninstall()`. |
 | `fixture.mjs` | The fixture adapter used to prove the SDK. It binds to `analytics` / `analytics_site`, is registered `fixture_only`, and is never a release. |
 
 ## Registry rules
@@ -163,7 +163,9 @@ ignores unrelated database columns. It derives:
      manager,                                      // WS5 lifecycle manager
      consentFor,                                   // server-side WS3 consent builder
      manifestFor,
-     ownerDecisions,                               // trusted record/get decision log
+     readSite,                                     // trusted site discovery lookup
+     authenticateOwner,                           // validates the owner’s server session
+     ownerDecisions,                              // optional private record/get decision log
      now: () => Math.floor(Date.now() / 1000)
    });
    ```
@@ -171,13 +173,17 @@ ignores unrelated database columns. It derives:
 7. **Wire the phases, not a new pipeline.** The browser calls `begin()` to get
    the assessment, manifest, preflight and idempotent job; `review()` after the
    exact approval is built. `review()` stops there. After the owner decides,
-   the trusted server calls `recordOwnerDecision()` and passes that decision id
-   to `authorize()`, then `apply()` and `verify()`. An approval envelope alone is
-   never a decision. Uninstall is staged the same way: `beginUninstall()` →
-   `review()` → `recordOwnerDecision()` → `authorize()` → `apply()`. No adapter
-   method receives a provider client or a credential, and there is no one-call
-   journey or uninstall helper. The offline fixture harness may record its own
-   decision explicitly; the SDK does not.
+   pass the authenticated server session, the explicit `decision` and the
+   digest from the displayed `review()` to `recordOwnerDecision()`. Pass the
+   recorded decision ID and authenticated session to `authorize()`, then
+   use `apply()` and `verify()`. The adapter retains the current server review
+   and keeps decision-store writes private. A replacement review invalidates
+   the earlier decision. Uninstall starts with `beginUninstall()` and uses the
+   same separate owner decision. For a destructive uninstall, the owner may
+   explicitly call `exportUninstallData()` before authorizing or acknowledge
+   deletion in the reviewed manifest. The shared lifecycle checks the exact
+   reviewed job, tenant and verified base before it can export. Authorization
+   never invokes an export.
 
 8. **Verify and promote separately.** `npm test` proves the contract. Promotion
    still needs consented live evidence for the exact review and the release
@@ -217,7 +223,7 @@ ignores unrelated database columns. It derives:
 ## Verification
 
 ```sh
-node --test tests/ws10-catalog/*.test.mjs
+node --test onboarding/ws10-catalog.test.mjs
 node tests/ws10-catalog/demo-run.mjs
 ```
 

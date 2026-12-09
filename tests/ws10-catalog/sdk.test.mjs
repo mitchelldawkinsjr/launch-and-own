@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createFixtureRegistry,
+  fixtureManifestFor,
   createExtensionAdapter,
   defineExtension,
   createServiceRegistry,
@@ -10,7 +11,10 @@ import {
 import {
   APPROVAL_IDS,
   createLifecycleHarness,
-  makeManifest
+  defaultExportData,
+  makeManifest,
+  makeSnapshot,
+  makeUninstallManifest
 } from '../ws5-lifecycle/scenario.mjs';
 import {
   fixtureHarness,
@@ -19,6 +23,8 @@ import {
   provisionFixture,
   uninstallFixture
 } from './support.mjs';
+import { digestOf } from '../../src/ws2-provisioning/index.mjs';
+import { formsConsentInputs } from '../ws4-orchestration/scenario.mjs';
 
 const refusal = (fn, code) => assert.throws(fn, error => {
   assert.equal(error.code, code, 'expected ' + code + ', got ' + error.code);
@@ -89,8 +95,8 @@ test('an extension cannot dispatch a manifest outside its reviewed service and r
 });
 
 test('an incompatible site is refused before any provider call', async () => {
-  const f = fixtureHarness();
   const noPages = makeSite({ pagesProjectId: undefined, pagesProjectName: undefined });
+  const f = fixtureHarness({ site: noPages });
   const before = providerWrites(f.lifecycle).length;
   const error = await refusesAsync(f.adapter.begin({
     jobId: 'ws10-refused-site',
@@ -202,6 +208,7 @@ test('review stops before any write and authorization needs a recorded owner dec
   // an authorization, and an approval envelope alone is not a decision.
   assert.equal(f.adapter.journey, undefined);
   assert.equal(f.adapter.uninstall, undefined);
+  assert.equal(f.adapter.ownerDecisions, undefined);
   await refusesAsync(f.adapter.authorize({
     jobId: 'ws10-decision-required',
     manifest: started.manifest,
@@ -215,47 +222,46 @@ test('review stops before any write and authorization needs a recorded owner dec
     manifest: started.manifest,
     preflight: started.report,
     approval: reviewed.approvalRequest,
-    decisionId: '0'.repeat(64),
+    decisionId: '0'.repeat(64), authContext: f.ownerSession,
     consent,
     expected: f.expected()
   }), 'untrusted_owner_decision');
   assert.equal(providerWrites(f.lifecycle).length, 0);
 
-  assert.throws(() => f.adapter.recordOwnerDecision({
+  await refusesAsync(f.adapter.recordOwnerDecision({
     jobId: 'ws10-decision-required',
     manifest: started.manifest,
-    review: reviewed
-  }), error => error.code === 'invalid_owner_decision');
+    reviewDigest: reviewed.reviewDigest, authContext: f.ownerSession
+  }), 'invalid_owner_decision');
 
-  const rejected = f.adapter.recordOwnerDecision({
+  const rejected = await f.adapter.recordOwnerDecision({
     jobId: 'ws10-decision-required',
     manifest: started.manifest,
-    review: reviewed,
-    decision: 'rejected',
-    decidedBy: 'fixture-owner'
+    reviewDigest: reviewed.reviewDigest,
+    decision: 'rejected', authContext: f.ownerSession
   });
   await refusesAsync(f.adapter.authorize({
     jobId: 'ws10-decision-required',
     manifest: started.manifest,
     preflight: started.report,
     approval: reviewed.approvalRequest,
-    decisionId: rejected.decisionId,
+    decisionId: rejected.decisionId, authContext: f.ownerSession,
     consent,
     expected: f.expected()
   }), 'owner_decision_rejected');
 
-  const decision = f.adapter.recordOwnerDecision({
+  const decision = await f.adapter.recordOwnerDecision({
     jobId: 'ws10-decision-required',
     manifest: started.manifest,
-    review: reviewed,
-    decidedBy: 'fixture-owner'
+    reviewDigest: reviewed.reviewDigest,
+    decision: 'approved', authContext: f.ownerSession
   });
   const approved = await f.adapter.authorize({
     jobId: 'ws10-decision-required',
     manifest: started.manifest,
     preflight: started.report,
     approval: reviewed.approvalRequest,
-    decisionId: decision.decisionId,
+    decisionId: decision.decisionId, authContext: f.ownerSession,
     consent,
     expected: f.expected()
   });
@@ -274,7 +280,7 @@ test('review stops before any write and authorization needs a recorded owner dec
 test('the assessed site, manifest and snapshot must be the same tenant', async () => {
   const f = fixtureHarness();
   const wrongAccount = makeSite({ cloudflareAccountId: 'f'.repeat(32) });
-  await refusesAsync(f.adapter.begin({
+  await refusesAsync(fixtureHarness({ site: wrongAccount }).adapter.begin({
     jobId: 'ws10-wrong-account',
     clickKey: 'ws10-click-wrong-account',
     site: wrongAccount,
@@ -283,7 +289,7 @@ test('the assessed site, manifest and snapshot must be the same tenant', async (
   }), 'site_account_mismatch');
 
   const wrongSite = makeSite({ siteId: 'site_other' });
-  await refusesAsync(f.adapter.begin({
+  await refusesAsync(fixtureHarness({ site: wrongSite }).adapter.begin({
     jobId: 'ws10-wrong-site',
     clickKey: 'ws10-click-wrong-site',
     site: wrongSite,
@@ -292,7 +298,7 @@ test('the assessed site, manifest and snapshot must be the same tenant', async (
   }), 'site_manifest_mismatch');
 
   const wrongRepository = makeSite({ repositoryName: 'esp-other-site' });
-  await refusesAsync(f.adapter.begin({
+  await refusesAsync(fixtureHarness({ site: wrongRepository }).adapter.begin({
     jobId: 'ws10-wrong-repository',
     clickKey: 'ws10-click-wrong-repository',
     site: wrongRepository,
@@ -378,3 +384,146 @@ test('the extension registry itself is the only source of the fixture descriptor
   assert.equal(registry.get('fixture.visitor-insights').kind, 'extension');
   assert.equal(registry.list({ availability: 'fixture_only' }).length, 1);
 });
+
+
+test('a correctly hashed caller review and a stale owner decision cannot authorize a write', async () => {
+  const f = fixtureHarness();
+  const jobId = 'ws10-stale-owner-decision';
+  const began = await f.adapter.begin({
+    jobId, clickKey: 'ws10-click-stale-decision', site: f.site, snapshot: f.snapshot, checks: f.checks
+  });
+  const { manifest, report: preflight } = began;
+  const review = await f.adapter.review({ jobId, manifest, preflight, approvalId: APPROVAL_IDS.zip });
+  const { reviewDigest, ...bundle } = review.bundle;
+  const fakeDigest = digestOf({ ...bundle, expiresAt: bundle.expiresAt + 1 });
+  const decisionArgs = { jobId, manifest, decision: 'approved', authContext: f.ownerSession };
+  await refusesAsync(f.adapter.recordOwnerDecision({
+    ...decisionArgs, reviewDigest: fakeDigest
+  }), 'review_mismatch');
+  await refusesAsync(f.adapter.recordOwnerDecision({
+    ...decisionArgs, reviewDigest, authContext: { githubUserId: f.site.owner.githubUserId }
+  }), 'owner_authentication_required');
+  const accepted = await f.adapter.recordOwnerDecision({ ...decisionArgs, reviewDigest });
+  // Another caller can review the same lifecycle job without going through this adapter.
+  await f.lifecycle.manager.reviewJob({
+    jobId, manifest, preflight, consent: f.consentFor(manifest), approvalId: APPROVAL_IDS.alt
+  });
+  await refusesAsync(f.adapter.authorize({
+    jobId, manifest, preflight, approval: review.approvalRequest, decisionId: accepted.decisionId,
+    authContext: f.ownerSession, expected: f.expected()
+  }), 'review_mismatch');
+  assert.equal(providerWrites(f.lifecycle).length, 0);
+  assert.deepEqual(f.lifecycle.store.consumedApprovals(), []);
+});
+
+test('analytics begins only for a hostname present in trusted site evidence', async () => {
+  const f = fixtureHarness();
+  const foreignHostname = 'foreign.example';
+  const input = { jobId: 'ws10-foreign-host', clickKey: 'ws10-click-foreign-host',
+    site: f.site, snapshot: f.snapshot, checks: f.checks };
+  refusal(() => fixtureManifestFor({ site: f.site, fence: f.snapshot.fence, hostname: foreignHostname }),
+    'fixture_hostname_required');
+
+  // Even a builder that returns a valid WS2 manifest cannot select a
+  // hostname absent from the independently trusted site.
+  const adapter = createExtensionAdapter({
+    registry: f.registry, entry: f.registry.get(FIXTURE_EXTENSION.id), manager: f.lifecycle.manager,
+    readSite: () => f.site, consentFor: ({ manifest }) => f.consentFor(manifest),
+    manifestFor: () => makeManifest('analytics', { resources: { analytics_site: { hostname: foreignHostname } } }),
+    now: f.lifecycle.now
+  });
+  await refusesAsync(adapter.begin(input), 'site_target_mismatch');
+  await refusesAsync(adapter.begin({ ...input,
+    site: makeSite({ hostnames: [...f.site.hostnames, foreignHostname] })
+  }), 'site_evidence_changed');
+  assert.equal(f.lifecycle.store.readJob(input.jobId), null);
+  assert.equal(providerWrites(f.lifecycle).length, 0);
+});
+
+for (const deleteData of [false, true]) {
+  test(`a destructive forms uninstall uses the explicit ${deleteData ? 'acknowledgement' : 'reviewed export'} path`, async () => {
+    const exports = [];
+    const lifecycle = createLifecycleHarness({ exportData(input) {
+      exports.push(input);
+      return defaultExportData(input);
+    } });
+    const f = fixtureHarness({ harness: lifecycle });
+    const manager = lifecycle.manager;
+    const baseManifest = makeManifest('forms');
+    const snapshot = makeSnapshot();
+    const provisionJob = 'ws10-export-base';
+    const began = await manager.beginActivation({
+      jobId: provisionJob, manifest: baseManifest, snapshot, clickKey: 'ws10-export-base-click'
+    });
+    const baseConsent = lifecycle.consentFor(baseManifest, formsConsentInputs());
+    const original = await manager.reviewJob({
+      jobId: provisionJob, manifest: baseManifest, preflight: began.report,
+      consent: baseConsent, approvalId: APPROVAL_IDS.forms
+    });
+    const baseApproval = original.result.approvalRequest;
+    const authorized = await manager.authorizeJob({
+      jobId: provisionJob, manifest: baseManifest, preflight: began.report, consent: baseConsent,
+      approval: baseApproval, expected: f.expected()
+    });
+    const baseInput = { jobId: provisionJob, manifest: baseManifest, preflight: began.report, approval: baseApproval,
+      execution: authorized.result.execution, expected: f.expected() };
+    await manager.runJob(baseInput);
+    assert.equal((await manager.verifyJob(baseInput)).result.verified, true);
+
+    const extension = defineExtension({
+      kind: 'launch-and-own-service-extension', id: 'test.forms-uninstall', service: 'forms',
+      resourceKeys: baseManifest.resources.map(item => item.key), label: 'Forms uninstall test',
+      summary: 'Exercise the catalog uninstall path with a data-holding resource.',
+      availability: 'planned', notes: [], ownerActions: []
+    });
+    const registry = createServiceRegistry({ extensions: [extension] });
+    const adapter = createExtensionAdapter({
+      registry, entry: registry.get(extension.id), manager,
+      manifestFor: () => baseManifest, readSite: () => f.site,
+      authenticateOwner: f.authenticateOwner, now: lifecycle.now,
+      consentFor: ({ manifest }) => lifecycle.consentFor(manifest, formsConsentInputs()),
+      uninstallManifestFor: ({ base, baseApproval, dispositions }) => makeUninstallManifest(base, {
+        dispositions, facts: { deleteData }, approvalDigest: baseApproval.approvalDigest
+      })
+    });
+    const jobId = 'ws10-export-uninstall';
+    const uninstalled = await adapter.beginUninstall({
+      jobId, site: f.site, snapshot, clickKey: 'ws10-export-uninstall-click', baseManifest, baseApproval,
+      dispositions: { turnstile_widget: 'delete', database: 'delete', schema: 'cascade',
+        worker: 'delete', site_connection: 'retain' }
+    });
+    const { manifest, report: preflight } = uninstalled;
+    const common = { jobId, manifest, preflight, baseManifest, baseApproval };
+    const reviewed = await adapter.review({ ...common, approvalId: APPROVAL_IDS.uninstall });
+    assert.deepEqual(reviewed.exportObligation.resourceKeys, ['database']);
+    const decision = await adapter.recordOwnerDecision({
+      jobId, manifest, reviewDigest: reviewed.reviewDigest, authContext: f.ownerSession, decision: 'approved'
+    });
+    const input = { ...common, approval: reviewed.approvalRequest, decisionId: decision.decisionId,
+      authContext: f.ownerSession, expected: f.expected() };
+
+    const mismatched = makeManifest('forms', { fence: {
+      ...baseManifest.fence, account: { ...baseManifest.fence.account, accountId: 'f'.repeat(32) }
+    } });
+    await refusesAsync(adapter.exportUninstallData({ ...input, baseManifest: mismatched }),
+      'uninstall_base_mismatch');
+    await refusesAsync(adapter.exportUninstallData({ ...input, authContext: {} }),
+      'owner_authentication_required');
+    await refusesAsync(adapter.exportUninstallData({ ...input, preflight: { ...preflight, digest: 'f'.repeat(64) } }),
+      'capability_changed');
+    assert.equal(exports.length, 0);
+
+    if (!deleteData) {
+      await refusesAsync(adapter.authorize(input), 'export_or_acknowledgement_required');
+      assert.equal(exports.length, 0, 'authorization never invokes export');
+      const { record } = await adapter.exportUninstallData(input);
+      assert.deepEqual(record.resourceKeys, ['database']);
+      assert.equal(exports.length, 1);
+    }
+    const result = await adapter.authorize(input);
+    assert.equal(result.checkpoint.phase, 'uninstalling');
+    assert.equal(exports.length, deleteData ? 0 : 1);
+    const completed = await adapter.apply({ ...input, execution: result.execution });
+    assert.equal(completed.checkpoint.phase, 'uninstalled');
+  });
+}

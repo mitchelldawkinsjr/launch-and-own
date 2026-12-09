@@ -67,7 +67,9 @@ test('a production revision that differs from the selected source never verifies
 test('detected dynamic handlers make the site non-static even with a Pages pin', () => {
   const site = detectSiteProfile({
     ...LIVE_SITE_ROW,
-    files: ['public/index.html', 'functions/api.js']
+    files: ['public/index.html', 'functions/api.js'],
+    facts: { staticOnly: true, staticHosting: true },
+    capabilities: { static_hosting: true }
   });
   assert.equal(site.facts.staticOnly, false);
   assert.equal(site.facts.staticHosting, false);
@@ -136,7 +138,38 @@ test('a tampered profile fails its digest and cannot reach a compatibility decis
   const site = makeSite();
   const tampered = { ...site, facts: { ...site.facts, staticHosting: false } };
   refusal(() => assertSiteProfile(tampered), 'site_profile_tampered');
+  const dynamic = makeSite({ files: ['public/index.html', 'functions/api.js'] });
+  refusal(() => assertSiteProfile({ ...dynamic, facts: { ...dynamic.facts, staticOnly: true } }),
+    'site_profile_tampered');
   refusal(() => assertSiteProfile({ ...site, hostnames: [] }), 'site_profile_tampered');
   assert.equal(sameSite(site, makeSite()), true);
   assert.equal(sameSite(site, makeSite({ hostnames: ['other.example'] })), false);
+});
+
+
+test('every nested trusted revision must agree with the selected source SHA', () => {
+  const pin = LIVE_SITE_ROW.expectedCommitSha;
+  const different = 'd'.repeat(40);
+  const cases = [
+    { deployment: { state: 'verified_deployment', productionCommitSha: different } },
+    { deployment: { state: 'verified_deployment', productionCommitSha: pin,
+      lastVerified: { commitSha: different } } },
+    { publicationCheck: { state: 'verified_homepage', commitSha: different } },
+    { lastCommitSha: different }
+  ];
+  for (const detail of cases) {
+    const profile = makeSite({ productionCommitSha: pin, ...detail });
+    assert.equal(profile.facts.commitVerified, false);
+    assertSiteProfile(profile);
+  }
+  const matching = makeSite({
+    status: undefined,
+    sourceKind: 'zip',
+    deployment: { state: 'verified_deployment', productionCommitSha: pin,
+      lastVerified: { commitSha: pin } }
+  });
+  assert.equal(matching.facts.commitVerified, true);
+  const missing = makeSite({ status: undefined, sourceKind: 'zip',
+    deployment: { state: 'verified_deployment' } });
+  assert.equal(missing.facts.commitVerified, false);
 });

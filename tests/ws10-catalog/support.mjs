@@ -98,16 +98,24 @@ export function fixtureHarness({
   harness = createLifecycleHarness({})
 } = {}) {
   const lifecycle = harness;
+  const ownerSession = Object.freeze({});
+  const authenticateOwner = session => session === ownerSession
+    ? { githubUserId: FENCE.owner.id, cloudflareAccountId: FENCE.account.accountId }
+    : null;
   const adapter = createFixtureAdapter({
     registry,
     manager: lifecycle.manager,
     consentFor: ({ manifest }) => lifecycle.consentFor(manifest),
     fence: FENCE,
     hostname,
+    readSite: id => id === site.siteId ? site : null,
+    authenticateOwner,
     now: lifecycle.now
   });
   return {
     lifecycle,
+    ownerSession,
+    authenticateOwner,
     registry,
     adapter,
     site,
@@ -141,8 +149,7 @@ export async function provisionFixture(harness, {
   snapshot = harness.snapshot,
   checks = harness.checks,
   consent = null,
-  expected = harness.lifecycle.expected(),
-  decidedBy = 'fixture-owner'
+  expected = harness.lifecycle.expected()
 } = {}) {
   const { adapter, lifecycle } = harness;
   const started = await adapter.begin({ jobId, clickKey, site, snapshot, checks });
@@ -151,12 +158,13 @@ export async function provisionFixture(harness, {
     jobId, manifest: started.manifest, preflight: started.report,
     approvalId, consent: records, expected: expectedOf(expected)
   });
-  const decision = adapter.recordOwnerDecision({
-    jobId, manifest: started.manifest, review: reviewed, decidedBy
+  const decision = await adapter.recordOwnerDecision({
+    jobId, manifest: started.manifest, reviewDigest: reviewed.reviewDigest, decision: 'approved',
+    authContext: harness.ownerSession
   });
   const approved = await adapter.authorize({
     jobId, manifest: started.manifest, preflight: started.report,
-    approval: reviewed.approvalRequest, decisionId: decision.decisionId,
+    approval: reviewed.approvalRequest, decisionId: decision.decisionId, authContext: harness.ownerSession,
     consent: records, expected: expectedOf(expected)
   });
   const ran = await adapter.apply({
@@ -184,8 +192,7 @@ export async function uninstallFixture(harness, provisioned, {
   snapshot = harness.snapshot,
   checks = harness.checks,
   consent = null,
-  expected = harness.lifecycle.expected(),
-  decidedBy = 'fixture-owner'
+  expected = harness.lifecycle.expected()
 } = {}) {
   const { adapter, lifecycle } = harness;
   const baseApproval = provisioned.reviewed.approvalRequest;
@@ -199,12 +206,13 @@ export async function uninstallFixture(harness, provisioned, {
     consent: records, baseManifest: begun.baseManifest, baseApproval,
     expected: expectedOf(expected)
   });
-  const decision = adapter.recordOwnerDecision({
-    jobId, manifest: begun.manifest, review: reviewed, decidedBy
+  const decision = await adapter.recordOwnerDecision({
+    jobId, manifest: begun.manifest, reviewDigest: reviewed.reviewDigest, decision: 'approved',
+    authContext: harness.ownerSession
   });
   const approved = await adapter.authorize({
     jobId, manifest: begun.manifest, preflight: begun.report,
-    approval: reviewed.approvalRequest, decisionId: decision.decisionId,
+    approval: reviewed.approvalRequest, decisionId: decision.decisionId, authContext: harness.ownerSession,
     consent: records, baseManifest: begun.baseManifest, baseApproval,
     expected: expectedOf(expected)
   });
