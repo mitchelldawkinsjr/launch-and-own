@@ -188,5 +188,6 @@ dishonest outcome.
 - The inventory never holds a credential, a provider token, a raw provider
   payload or a measured usage figure. Links come from the WS6 verified table (or
   the owner's own account dashboard when no per-service path is known).
-- `npm test` and the hosted binding are the wiring stream's responsibility: this
-  directory adds no route, no Wrangler key and no migration.
+- `npm test` runs this suite from `tests/ws12-operational/*.test.mjs`. Binding the
+  surface to a hosted route stays a separate release decision: this directory
+  adds no route, no Wrangler key and no migration.
