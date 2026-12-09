@@ -104,9 +104,13 @@ export function createDomainAdapter({ provider, store, authorizations, boundary 
         observe: async receipt => Boolean(await boundary.observePagesDomain({
           projectName: review.site.pagesProjectName, hostname: receipt.hostname
         })),
-        remove: async receipt => boundary.deletePagesDomain({
-          projectName: review.site.pagesProjectName, hostname: receipt.hostname
-        }),
+        remove: async (receipt, { assertCurrent } = {}) => {
+          if (typeof assertCurrent !== 'function') refuse('removal_fence_required');
+          await assertCurrent();
+          return boundary.deletePagesDomain({
+            projectName: review.site.pagesProjectName, hostname: receipt.hostname
+          });
+        },
         buildResult: async ({ receipt, deleted, alreadyAbsent, alreadyRevoked }) => ({
           kind: 'domain-revocation',
           service: 'domain',

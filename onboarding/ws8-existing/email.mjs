@@ -1,9 +1,13 @@
 // Email-forwarding adapter.
 //
 // Reuses `buildEmailRoutingApprovalReview` and the shipped stored-approval
-// consumer. It creates only the fixed contact@hostname forwarding rule to a
-// verified external mailbox. It never writes MX, never enables Email Routing,
-// never creates a sending mailbox and never claims message delivery.
+// consumer. The provider zone is resolved before the review and its id is
+// bound into the review digest and stored approval, so a replacement zone for
+// the same hostname is refused at apply. It creates only the fixed
+// contact@hostname forwarding rule to a verified external mailbox. It never
+// writes MX, never enables Email Routing, never creates a sending mailbox and
+// never claims message delivery. Deletion is fenced immediately before the
+// DELETE, after the final rule identity read.
 import {
   applyExisting, reconcileExisting, revokeExisting
 } from './activation.mjs';
@@ -54,11 +58,15 @@ function accept(result, { review, provider } = {}) {
   if (result.status !== 'routing_rule_recorded') refuse('email_activation_unconfirmed');
   if (typeof result.zoneId !== 'string' || !/^[a-f0-9]{32}$/i.test(result.zoneId))
     refuse('owned_zone_required');
+  // The provider zone is resolved before the review and bound into it. A
+  // replacement zone found for the same hostname at apply time is refused,
+  // never silently recorded as the reviewed zone.
+  if (lower(result.zoneId) !== review.zone.id) refuse('email_zone_changed');
   return Object.freeze({
     hostname: review.hostname,
     alias,
     mailbox: review.consent.mailbox,
-    zoneId: result.zoneId.toLowerCase(),
+    zoneId: review.zone.id,
     ruleId: null
   });
 }
@@ -90,7 +98,8 @@ export function createEmailAdapter({ provider, store, authorizations, boundary }
       return applyExisting({
         review, authorizationId, resumesAuthorizationId, store, authorizations, provider,
         expectPayload: payload => payload.hostname === review.hostname &&
-          lower(payload.mailbox) === lower(review.consent.mailbox),
+          lower(payload.mailbox) === lower(review.consent.mailbox) &&
+          payload.zoneId === review.zone.id,
         async accept(result, context) {
           return withRuleId(accept(result, context));
         },
@@ -125,6 +134,7 @@ export function createEmailAdapter({ provider, store, authorizations, boundary }
           return observed;
         },
         async accept(observed) {
+          if (lower(observed.zoneId) !== review.zone.id) refuse('email_zone_changed');
           return Object.freeze({
             hostname: review.hostname,
             alias: observed.alias,
@@ -151,7 +161,10 @@ export function createEmailAdapter({ provider, store, authorizations, boundary }
           alias: receipt.alias,
           destination: receipt.mailbox
         })),
-        remove: async receipt => {
+        remove: async (receipt, { assertCurrent } = {}) => {
+          // Final identity read, then the fence immediately before the DELETE:
+          // the authorization is re-checked after the GET, so a removal
+          // authorization that changes during the read stops the deletion.
           const observed = await boundary.observeEmailRule({
             zoneId: receipt.zoneId,
             ruleId: receipt.ruleId ?? undefined,
@@ -159,6 +172,8 @@ export function createEmailAdapter({ provider, store, authorizations, boundary }
             destination: receipt.mailbox
           });
           if (!observed) return { deleted: false };
+          if (typeof assertCurrent !== 'function') refuse('removal_fence_required');
+          await assertCurrent();
           return boundary.deleteEmailRule({ zoneId: receipt.zoneId, ruleId: observed.ruleId });
         },
         buildResult: async ({ receipt, deleted, alreadyAbsent, alreadyRevoked }) => ({

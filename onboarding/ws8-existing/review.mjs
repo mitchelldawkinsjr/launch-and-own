@@ -40,6 +40,7 @@ function reviewBody(review) {
     owner: review.owner,
     site: review.site,
     hostname: review.hostname ?? null,
+    zone: review.zone ?? null,
     steps: review.steps,
     approval: review.approval,
     consent: review.consent,
@@ -170,10 +171,31 @@ export function buildDomainAdapterReview({ owner, site, hostname, domainConsent 
 // Email routing
 // ---------------------------------------------------------------------------
 
-export function buildEmailAdapterReview({ owner, site, hostname, mailbox, domainConsent } = {}) {
+const ZONE_ID = /^[a-f0-9]{32}$/i;
+
+/**
+ * Resolve the provider zone before the review. The wiring reads it with the
+ * shipped `readOwnedZone` and passes it in; the reviewed zone id is then bound
+ * into the review digest (via `zone`, the step path and the payload), so the
+ * stored approval names the exact zone and a replacement zone found for the
+ * same hostname at apply time is refused (`email_zone_changed`).
+ */
+function bindZone(zone, hostname) {
+  if (!zone || typeof zone !== 'object' ||
+      typeof zone.id !== 'string' || !ZONE_ID.test(zone.id) ||
+      typeof zone.name !== 'string' || !zone.name) refuse('owned_zone_required');
+  const name = zone.name.toLowerCase();
+  if (hostname !== name && !hostname.endsWith('.' + name)) refuse('owned_zone_required');
+  return Object.freeze({ id: zone.id.toLowerCase(), name });
+}
+
+export function buildEmailAdapterReview({
+  owner, site, hostname, mailbox, zone, domainConsent
+} = {}) {
   const review = baseReview({ service: 'email_routing', owner, site });
   const host = bindHostname(hostname);
   if (domainConsent !== true) refuse('domain_owner_consent_required');
+  const reviewedZone = bindZone(zone, host);
   let planner;
   try {
     planner = buildEmailRoutingApprovalReview({
@@ -188,9 +210,10 @@ export function buildEmailAdapterReview({ owner, site, hostname, mailbox, domain
   const destination = planner.plan.mailbox;
 
   review.hostname = host;
+  review.zone = reviewedZone;
   review.steps = emailSteps({
     accountId: review.owner.cloudflareAccountId,
-    zoneId: null,
+    zoneId: reviewedZone.id,
     hostname: host,
     mailbox: destination
   });
@@ -214,7 +237,9 @@ export function buildEmailAdapterReview({ owner, site, hostname, mailbox, domain
   review.authorizationRequest = authorizedRequest(review, {
     kind: 'email',
     digest: review.approval.digest,
-    payload: { hostname: host, mailbox: destination, alias: planner.plan.alias }
+    payload: {
+      hostname: host, mailbox: destination, alias: planner.plan.alias, zoneId: reviewedZone.id
+    }
   });
   return finish(review);
 }

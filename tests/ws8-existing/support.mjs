@@ -5,7 +5,7 @@
 // so the adapters exercise the real `consumeStoredToolkitApproval` and
 // `publishSiteFiles` code paths instead of a parallel harness.
 import { buildDomainApprovalReview } from '../../pipeline/domain-approval-review.mjs';
-import { gitBlobSha, base64Decode } from '../../imported/bytes.mjs';
+import { base64Decode, base64Encode, gitBlobSha } from '../../imported/bytes.mjs';
 import { createExistingRemovalProvider } from '../../onboarding/ws8-existing/provider.mjs';
 import { buildPublicationDecision } from '../../onboarding/ws8-existing/decisions.mjs';
 import { verifyExistingRemovalAuthorization } from '../../onboarding/ws8-existing/removal.mjs';
@@ -284,7 +284,10 @@ export function createApprovalHarness({ review } = {}) {
       },
       async assertCurrentRemoval({ authorizationId, review: currentReview, receipt }) {
         const entry = removals.get(authorizationId);
-        if (!entry || !currentAuthorization) return false;
+        // The claim must still be held by this attempt: only the winner of
+        // the atomic consume reaches the destructive call, and the fence must
+        // keep confirming it.
+        if (!entry || !entry.claimed || !currentAuthorization) return false;
         const verified = verifyExistingRemovalAuthorization({
           authorization: entry.envelope, review: currentReview, receipt
         });
@@ -365,19 +368,30 @@ export function createPublicationHarness({ review } = {}) {
 
 /** Trusted Pages deployment record for the exact reviewed publication. */
 export function createDeploymentRecord({
-  review, publication, origin, files = null, commitSha
+  review, publication, origin, origins = null, files = null, commitSha
 } = {}) {
   return {
-    readBy: 'cloudflare-pages-deployment-read',
     verifiedAt: now(),
     status: 'success',
     pagesProjectId: review.site.pagesProjectId,
     pagesProjectName: review.site.pagesProjectName,
     deploymentId: 'deployment-1',
     origin,
+    // The authenticated origins this deployment serves: the project's
+    // pages.dev origin plus attached custom domains.
+    origins: origins ?? [origin, 'https://' + review.site.pagesProjectName + '.pages.dev'],
     commitSha: commitSha ?? publication.headSha,
-    ...(files ? { filesReadBy: 'github-deployed-source-read', files } : {})
+    ...(files ? { sourceFiles: files } : {})
   };
+}
+
+/**
+ * Adapter-injected authenticated Pages deployment reader over one record. The
+ * adapter calls it with the trusted receipt; the caller of `verifyPublication`
+ * can never substitute a per-call deployment object.
+ */
+export function createDeploymentReader(record) {
+  return async () => record;
 }
 
 /** Map the authorized Pages origin onto a loopback server for the test only. */
@@ -469,9 +483,12 @@ export function createCloudflareHarness({ domainPresent = true, rulePresent = tr
 /**
  * Fake GitHub API sufficient for the shipped `publishSiteFiles` path. The
  * publisher adds `headSha` from `state.head` so the demonstration can correlate
- * served bytes with the exact commit.
+ * served bytes with the exact commit. Created blobs are stored by sha so the
+ * adapter's trusted readback can fetch `/git/blobs/{sha}` and verify the exact
+ * reviewed bytes at the head.
  */
 export function createGitHubHarness({ files = [{ path: 'public/index.html', content: '<h1>Willow</h1>' }] } = {}) {
+  const blobs = new Map();
   const state = {
     base: BASE,
     treeSha: '2'.repeat(40),
@@ -507,7 +524,14 @@ export function createGitHubHarness({ files = [{ path: 'public/index.html', cont
       });
     if (path === root + '/git/blobs' && method === 'POST') {
       const value = base64Decode(body.content);
-      return json({ sha: await gitBlobSha(value) }, 201);
+      const sha = await gitBlobSha(value);
+      blobs.set(sha, value);
+      return json({ sha }, 201);
+    }
+    if (path.startsWith(root + '/git/blobs/') && method === 'GET') {
+      const sha = path.slice(root.length + '/git/blobs/'.length);
+      if (!blobs.has(sha)) return json({ message: 'Not Found' }, 404);
+      return json({ sha, content: base64Encode(blobs.get(sha)), encoding: 'base64' });
     }
     if (path === root + '/git/trees' && method === 'POST') {
       state.changed = body.tree.map(file => ({ path: file.path, sha: file.sha }));
@@ -570,13 +594,13 @@ export function createGitHubHarness({ files = [{ path: 'public/index.html', cont
     throw new Error('unmocked GitHub request: ' + method + ' ' + path);
   };
   // The shipped publisher does not return the head commit; the adapter reads
-  // the exact PR/commit back from GitHub instead of trusting this value.
+  // the exact PR/commit/blobs back from GitHub instead of trusting this value.
   const publisher = async (input, options) => {
     const { publishSiteFiles } = await import('../../pipeline/publish-site-files.mjs');
-    const out = await publishSiteFiles(input, { ...options, fetchFn });
+    const out = await publishSiteFiles(input, { ...options, fetchFn: options?.fetchFn ?? fetchFn });
     return { ...out, headSha: state.merged ? '7'.repeat(40) : state.head };
   };
-  return { state, fetchFn, publisher, files };
+  return { state, fetchFn, publisher, files, blobs };
 }
 
 /** A real loopback HTTP server that serves reviewed files and redirects. */

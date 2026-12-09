@@ -86,6 +86,18 @@ test('record cannot jump a service to live or verified', () => {
   assert.equal(registry.status('domain').state, 'in_progress');
 });
 
+/** Trusted readers over one review; each input tweaks what the stores return. */
+function readers(review, { observation = {}, consent = {}, activation = activationFor(review) } = {}) {
+  return {
+    readActivation: async () => activation,
+    readConsent: async () => ({ ...evidence(review).consented, ...consent }),
+    readObservation: async () => {
+      const { liveProvider, observedAt, claims, correlation } = evidence(review);
+      return { liveProvider, observedAt, claims, correlation, ...observation };
+    }
+  };
+}
+
 test('promotion needs the trusted applied activation and owner-consented live evidence', async () => {
   const registry = createMigrationRegistry();
   const review = domainReview();
@@ -95,41 +107,40 @@ test('promotion needs the trusted applied activation and owner-consented live ev
   registry.begin({ service: 'domain' });
   registry.record({ service: 'domain', state: 'applied' });
 
-  // No trusted activation reader: a caller-supplied object is not authority.
+  // No trusted readers: a caller-supplied object is not authority.
   await assert.rejects(registry.promote({ service: 'domain', review, evidence: evidence(review) }),
-    error => error.code === 'activation_store_required');
+    error => error.code === 'promotion_store_required');
 
   const forged = createMigrationRegistry({
-    states: { domain: 'applied' },
-    readActivation: async () => null
+    states: { domain: 'applied' }, ...readers(review, { activation: null })
   });
   await assert.rejects(forged.promote({ service: 'domain', review, evidence: evidence(review) }),
     error => error.code === 'applied_activation_required');
 
   const local = createMigrationRegistry({
-    states: { domain: 'applied' },
-    readActivation: async () => activationFor(review)
+    states: { domain: 'applied' }, ...readers(review, { observation: { liveProvider: false } })
   });
-  const localProof = await local.promote({
-    service: 'domain', review,
-    evidence: evidence(review, { liveProvider: false, source: 'local-contract-proof' })
-  });
+  const localProof = await local.promote({ service: 'domain', review });
   assert.equal(localProof.promoted, false);
   assert.equal(localProof.reason, 'source_not_live');
   assert.equal(local.status('domain').state, 'applied');
 
-  const mismatched = await local.promote({
-    service: 'domain', review,
-    evidence: evidence(review, { receiptDigest: 'a'.repeat(64) })
+  const unconsented = createMigrationRegistry({
+    states: { domain: 'applied' }, ...readers(review, { consent: { ownerAccepted: false } })
   });
-  assert.equal(mismatched.promoted, false);
-  assert.equal(mismatched.reason, 'evidence_receipt_mismatch');
+  assert.equal((await unconsented.promote({ service: 'domain', review })).promoted, false);
 
-  const promoted = await local.promote({ service: 'domain', review, evidence: evidence(review) });
-  assert.equal(promoted.promoted, true);
+  const trusted = createMigrationRegistry({ states: { domain: 'applied' }, ...readers(review) });
+  const promoted = await trusted.promote({
+    service: 'domain', review,
+    evidence: evidence(review, { receiptDigest: 'a'.repeat(64), liveProvider: false })
+  });
+  assert.equal(promoted.promoted, true, 'a caller-supplied envelope is ignored');
   assert.equal(promoted.state, 'live');
   assert.deepEqual(promoted.claims, ['hostname_active']);
-  assert.equal(local.status('domain').state, 'live');
+  assert.equal(trusted.status('domain').state, 'live');
+  assert.equal(trusted.status('email_routing').state, 'not_started',
+    'the other services are unaffected');
   assert.equal(local.status('email_routing').state, 'not_started',
     'the other services are unaffected');
 });
@@ -149,8 +160,7 @@ test('a migration can be recorded failed without blocking another service', () =
 
 test('an already live service does not promote twice', async () => {
   const registry = createMigrationRegistry({
-    states: { domain: 'live' },
-    readActivation: async () => null
+    states: { domain: 'live' }
   });
   const review = domainReview();
   const again = await registry.promote({ service: 'domain', review, evidence: evidence(review) });
@@ -203,25 +213,27 @@ test('a publication promotes from the applied receipt, never a caller-supplied h
     }
   };
 
-  const registry = createMigrationRegistry({
+  const trusted = (observed = live) => ({
     states: { redirects: 'applied' },
-    readActivation: async () => activation
+    readActivation: async () => activation,
+    readConsent: async () => live.consented,
+    readObservation: async () => ({
+      liveProvider: observed.liveProvider, observedAt: observed.observedAt,
+      claims: observed.claims, correlation: observed.correlation
+    })
   });
-  const promoted = await registry.promote({ service: 'redirects', review, evidence: live });
+  const registry = createMigrationRegistry(trusted());
+  const promoted = await registry.promote({ service: 'redirects', review });
   assert.equal(promoted.promoted, true, JSON.stringify(promoted.verdict?.problems));
   assert.equal(registry.status('redirects').state, 'live');
   assert.equal(registry.status('domain').state, 'not_started',
     'the other services are unaffected');
 
-  const forged = createMigrationRegistry({
-    states: { redirects: 'applied' },
-    readActivation: async () => activation
-  });
-  const refused = await forged.promote({
-    service: 'redirects', review, evidence: live,
-    publication: Object.freeze({ ...receipt, headSha: '6'.repeat(40) })
-  });
+  // An observation that names a different head than the applied receipt is refused.
+  const forged = createMigrationRegistry(trusted({
+    ...live, correlation: { ...live.correlation, publishedHeadSha: '6'.repeat(40) }
+  }));
+  const refused = await forged.promote({ service: 'redirects', review, evidence: live });
   assert.equal(refused.promoted, false);
-  assert.equal(refused.reason, 'publication_receipt_mismatch');
   assert.equal(forged.status('redirects').state, 'applied');
 });

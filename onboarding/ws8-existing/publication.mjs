@@ -8,13 +8,25 @@
 // What this module adds:
 // - one stored, single-use owner decision bound to the exact review, proposal,
 //   repository, base commit and file digests before any publish/merge/revert;
-// - a live tenant/site authorization fence before and after the write;
-// - a trusted GitHub readback of the exact pull request and head commit, so a
-//   publisher response is never trusted for the head sha or merged flag;
-// - an HTTP/deployment check bound to the authorized Pages origin and the exact
-//   deployed revision (never an arbitrary origin);
-// - truthful recovery of an interrupted attempt from verified provider progress.
-import { sha256Text } from '../../imported/bytes.mjs';
+// - a live tenant/site authorization fence re-checked immediately before every
+//   provider mutation — publish, merge and revert — and again after the write;
+// - a trusted GitHub readback of the exact pull request, head commit and blob
+//   bytes: a head changed after the publisher opened the pull request is
+//   refused (`published_content_changed`), never stored as the applied head;
+// - a deployment check that reads the applied receipt from the trusted tenant
+//   store and the Pages deployment from the adapter's configured authenticated
+//   reader: the observed origin must be one the project actually serves, and
+//   the deployed revision must equal the receipt's head (or merge commit);
+// - an HTTP check on that origin: served bytes for SEO files, the reviewed 301
+//   for redirects, plus a `/_redirects` request — a host that serves the
+//   directive must serve the exact reviewed bytes, and when the platform
+//   consumes the file instead (Cloudflare Pages documents that `_redirects`
+//   "will not itself be served as a static asset"), the digest is verified
+//   through the deployment's trusted source read;
+// - truthful recovery of an interrupted attempt from verified provider
+//   progress, bound to the stored review and decision kind, with the resumed
+//   write re-claiming its decision before it runs.
+import { base64Decode, gitBlobSha, sha256Bytes, sha256Text } from '../../imported/bytes.mjs';
 import { buildSiteFilesProposal } from '../../pipeline/site-files-proposal.mjs';
 import { assertExistingReviewUnchanged } from './review.mjs';
 import { verifyPublicationDecision } from './decisions.mjs';
@@ -30,20 +42,19 @@ const fenceOf = review => ({ service: review.service, jobId: review.site.jobId }
 
 const PAGES_ORIGIN = projectName => 'https://' + projectName + '.pages.dev';
 const BRANCH_PREFIX = 'launch-and-own/site-files-';
+const DIRECTIVE_PATH = 'public/_redirects';
 
 function fileUrl(origin, path) {
   return origin.replace(/\/$/, '') + '/' + path.replace(/^public\//, '');
 }
 
-function authorizedOrigins(review) {
-  const origins = new Set([PAGES_ORIGIN(review.site.pagesProjectName)]);
-  if (review.hostname) origins.add('https://' + review.hostname);
-  if (review.publication?.origin) origins.add(review.publication.origin);
-  return origins;
-}
-
 function branchFor(review) {
   return BRANCH_PREFIX + review.publication.proposalDigest.slice(0, 20);
+}
+
+function repoRoot(review) {
+  return '/repos/' + encodeURIComponent(review.publication.owner) + '/' +
+    encodeURIComponent(review.publication.repository);
 }
 
 function answer(review, receipt, alreadyComplete) {
@@ -135,15 +146,53 @@ function githubClient({ githubToken, fetchFn } = {}) {
 }
 
 /**
- * Read the exact pull request and head commit from GitHub and verify the
- * reviewed additions. This is the only source for the stored head sha and
- * merged flag; the publisher's own return value is not authority.
+ * Read one commit from GitHub and prove it is exactly the reviewed addition:
+ * a single parent (the approved base commit), only `added` files at exactly the
+ * reviewed paths, and — decisive for the stored head — the exact reviewed
+ * bytes. Every blob at the head is read back: its Git blob identity is
+ * recomputed from the served content and its SHA-256 must equal the reviewed
+ * file digest. A head changed after the publisher opened the pull request is
+ * refused here (`published_content_changed` / `unrelated_change`) instead of
+ * being recorded as the applied head.
+ */
+async function readReviewedHeadCommit({ read, root, review, headSha }) {
+  if (typeof headSha !== 'string' || !SHA40.test(headSha)) refuse('unrelated_change');
+  const commit = await read(root + '/commits/' + lower(headSha));
+  const expected = review.publication.files.map(file => file.path);
+  const files = Array.isArray(commit?.files) ? commit.files : [];
+  const added = new Map(files
+    .filter(file => file?.status === 'added')
+    .map(file => [file.filename, file.sha]));
+  if (lower(commit?.sha) !== lower(headSha) ||
+      !Array.isArray(commit?.parents) || commit.parents.length !== 1 ||
+      lower(commit.parents[0]?.sha) !== review.site.baseCommitSha ||
+      files.length !== expected.length || added.size !== expected.length ||
+      !expected.every(path => added.has(path)))
+    refuse('unrelated_change');
+  for (const file of review.publication.files) {
+    const blobSha = lower(added.get(file.path) || '');
+    if (!SHA40.test(blobSha)) refuse('unrelated_change');
+    const blob = await read(root + '/git/blobs/' + blobSha, { allow404: true });
+    if (!blob || blob.encoding !== 'base64' || typeof blob.content !== 'string')
+      refuse('published_content_changed');
+    const bytes = base64Decode(blob.content);
+    if (lower(await gitBlobSha(bytes)) !== blobSha)
+      refuse('published_content_changed');
+    if (lower(await sha256Bytes(bytes)) !== lower(file.sha256))
+      refuse('published_content_changed');
+  }
+  return lower(headSha);
+}
+
+/**
+ * Read the exact pull request and its head commit from GitHub and verify the
+ * reviewed additions byte-for-byte. This is the only source for the stored
+ * head sha and merged flag; the publisher's own return value is not authority.
  */
 async function readPublishedPullRequest({ review, number, githubToken, fetchFn } = {}) {
   if (!Number.isSafeInteger(number) || number < 1) refuse('publication_unconfirmed');
   const read = githubClient({ githubToken, fetchFn });
-  const root = '/repos/' + encodeURIComponent(review.publication.owner) + '/' +
-    encodeURIComponent(review.publication.repository);
+  const root = repoRoot(review);
 
   const repo = await read(root);
   if (repo?.id !== review.publication.repositoryId || repo?.private !== true ||
@@ -162,16 +211,7 @@ async function readPublishedPullRequest({ review, number, githubToken, fetchFn }
       !SHA40.test(headSha))
     refuse('publication_unconfirmed');
 
-  const commit = await read(root + '/commits/' + headSha);
-  const expected = review.publication.files.map(file => file.path);
-  const files = Array.isArray(commit?.files) ? commit.files : [];
-  const added = new Set(files.filter(file => file?.status === 'added').map(file => file.filename));
-  if (lower(commit?.sha) !== headSha ||
-      !Array.isArray(commit?.parents) || commit.parents.length !== 1 ||
-      lower(commit.parents[0]?.sha) !== review.site.baseCommitSha ||
-      files.length !== expected.length || added.size !== expected.length ||
-      !expected.every(path => added.has(path)))
-    refuse('unrelated_change');
+  const verifiedHead = await readReviewedHeadCommit({ read, root, review, headSha });
 
   const merged = pull.merged === true || pull.merged_at != null;
   const mergeCommitSha = merged && SHA40.test(pull?.merge_commit_sha || '')
@@ -182,24 +222,25 @@ async function readPublishedPullRequest({ review, number, githubToken, fetchFn }
   return Object.freeze({
     number,
     url: pull.html_url,
-    headSha,
+    headSha: verifiedHead,
     mergeCommitSha,
     baseCommitSha: review.site.baseCommitSha,
-    files: Object.freeze([...expected]),
+    files: Object.freeze([...review.publication.files.map(file => file.path)]),
     merged
   });
 }
 
 /**
- * Verified provider progress for an interrupted attempt. Read-only: it looks
- * for the deterministic branch and a pull request whose head is that commit.
- * `absent` means no branch and no pull request exist, so re-running cannot open
- * a duplicate; `partial` means a branch exists without a pull request.
+ * Verified provider progress for an interrupted attempt, read by this adapter
+ * through GitHub — never accepted from the caller of `reconcile`. Read-only:
+ * it looks for the deterministic branch and a pull request whose head is that
+ * commit. `absent` means no branch and no pull request exist, so a resume
+ * cannot open a duplicate; `partial` means a branch exists without a pull
+ * request.
  */
 async function readPublicationProgress({ review, githubToken, fetchFn } = {}) {
   const read = githubClient({ githubToken, fetchFn });
-  const root = '/repos/' + encodeURIComponent(review.publication.owner) + '/' +
-    encodeURIComponent(review.publication.repository);
+  const root = repoRoot(review);
   const branch = branchFor(review);
   const base = {
     readBy: 'github-publication-read',
@@ -208,8 +249,7 @@ async function readPublicationProgress({ review, githubToken, fetchFn } = {}) {
     baseCommitSha: review.site.baseCommitSha
   };
 
-  let ref = null;
-  ref = await read(root + '/git/ref/heads/' + encodeURIComponent(branch), { allow404: true });
+  const ref = await read(root + '/git/ref/heads/' + encodeURIComponent(branch), { allow404: true });
   const branchSha = lower(ref?.object?.sha);
 
   const pulls = await read(root + '/pulls?state=all&per_page=100');
@@ -238,51 +278,52 @@ function assertProgress(progress, review) {
   return progress;
 }
 
-function deploymentOriginAllowed(review, origin) {
-  return authorizedOrigins(review).has(origin);
-}
-
 /**
- * Verify the exact deployed revision and, for redirects, the deployed directive
- * file digest, then observe the reviewed outcome on the authorized Pages
- * origin. A loopback or arbitrary origin is refused unless a trusted deployment
- * record names it for this exact project and commit.
+ * The deployment record must come from the adapter's configured authenticated
+ * reader, name this exact Pages project, prove the observed origin is one the
+ * project serves (its pages.dev origin plus attached custom domains — so a
+ * reviewed SEO origin that was never attached to the project is refused), and
+ * carry the exact deployed revision: the receipt's merge commit when merged,
+ * its head otherwise.
  */
-function assertDeployment(review, publication, deployment) {
-  if (!deployment || deployment.readBy !== 'cloudflare-pages-deployment-read' ||
+function assertDeployment(review, receipt, deployment) {
+  if (!deployment || typeof deployment !== 'object' ||
       !positive(deployment.verifiedAt) || deployment.status !== 'success' ||
       deployment.pagesProjectId !== review.site.pagesProjectId ||
       deployment.pagesProjectName !== review.site.pagesProjectName ||
       typeof deployment.deploymentId !== 'string' || !deployment.deploymentId ||
-      typeof deployment.origin !== 'string' || !/^https:\/\//.test(deployment.origin) ||
-      !deploymentOriginAllowed(review, deployment.origin) ||
       !SHA40.test(deployment.commitSha || ''))
     refuse('deployment_readback_required');
-  if (typeof publication?.headSha !== 'string' || !SHA40.test(publication.headSha))
-    refuse('published_head_required');
-  const deployedRevision = publication.merged === true
-    ? publication.mergeCommitSha
-    : publication.headSha;
+  const deployedRevision = receipt.merged === true ? receipt.mergeCommitSha : receipt.headSha;
   if (typeof deployedRevision !== 'string' || !SHA40.test(deployedRevision))
     refuse('published_head_required');
   if (lower(deployment.commitSha) !== lower(deployedRevision))
     refuse('deployment_commit_mismatch');
+  const origins = Array.isArray(deployment.origins) ? deployment.origins : [];
+  if (origins.length === 0 ||
+      origins.some(origin => typeof origin !== 'string' || !/^https:\/\//.test(origin)) ||
+      !origins.includes(PAGES_ORIGIN(review.site.pagesProjectName)))
+    refuse('deployment_readback_required');
+  if (!origins.includes(deployment.origin)) refuse('deployment_origin_mismatch');
+  if (review.publication.kind === 'seo' && !origins.includes(review.publication.origin))
+    refuse('deployment_origin_mismatch');
   return deployment;
 }
 
+/** The deployed source must carry the exact reviewed directive digest. */
 function assertDeployedDirective(review, deployment) {
-  if (deployment.filesReadBy !== 'github-deployed-source-read' ||
-      !Array.isArray(deployment.files))
-    refuse('deployed_directive_readback_required');
+  if (!Array.isArray(deployment?.sourceFiles)) refuse('deployed_directive_readback_required');
   for (const file of review.publication.files) {
-    const observed = deployment.files.find(candidate => candidate?.path === file.path);
+    const observed = deployment.sourceFiles.find(candidate => candidate?.path === file.path);
     if (!observed || lower(observed.sha256) !== lower(file.sha256))
       refuse('deployed_directive_changed', { path: file.path });
   }
   return true;
 }
 
-export function createPublicationAdapter({ store, publisher, remover = null, authorizations } = {}) {
+export function createPublicationAdapter({
+  store, publisher, remover = null, authorizations, deploymentReader = null
+} = {}) {
   requireStore(store);
   if (typeof publisher !== 'function') refuse('publisher_not_configured');
 
@@ -308,8 +349,26 @@ export function createPublicationAdapter({ store, publisher, remover = null, aut
   }
 
   async function publishUnderDecision({
-    review, authority, site, decisionId, decisionKind, githubToken, fetchFn
+    review, authority, decisionId, decisionKind, githubToken, fetchFn
   }) {
+    // The decision claim and the lifecycle record are awaited store
+    // operations. A revocation that lands anywhere in that window must stop
+    // the write, so the live tenant/site authorization is re-checked
+    // immediately before the provider mutation — publish or merge.
+    let current;
+    try {
+      current = await liveFence(authority, review);
+    } catch (error) {
+      await store.record({ ...fenceOf(review),
+        status: 'refused',
+        code: error?.code || 'authorization_changed',
+        decisionId,
+        decisionKind,
+        finishedAt: nowSeconds()
+      });
+      throw error;
+    }
+
     let out;
     try {
       out = await publisher({
@@ -375,7 +434,7 @@ export function createPublicationAdapter({ store, publisher, remover = null, aut
     }
 
     try {
-      await assertCurrent(authority, review, site);
+      await assertCurrent(authority, review, current);
     } catch (error) {
       await store.record({ ...fenceOf(review),
         status: 'failed', code: error?.code || 'authorization_changed',
@@ -406,34 +465,181 @@ export function createPublicationAdapter({ store, publisher, remover = null, aut
   }
 
   /**
-   * Check the exact deployed revision and the reviewed outcome on the
-   * authorized Pages origin. Redirects are configuration: `_redirects` is not
-   * served as a static asset, so its digest is verified in the deployed source
-   * and only the reviewed 301 is observed over HTTP.
+   * Recover one interrupted or failed attempt from verified provider progress
+   * read through GitHub, never from a caller-supplied readback. The recovery
+   * is bound to the stored review digest and decision kind: an unmerged pull
+   * request cannot be marked applied under a merge decision, a merged one
+   * cannot be adopted under a publish decision, and a partial branch is either
+   * proven to be the exact reviewed addition — leaving a defined owner
+   * recovery path — or refused outright. A verified pre-PR absence resumes the
+   * stored decision and claims it again before the write runs.
    */
-  async function verifyPublication({
-    review, publication, deployment, fetchFn, timeoutMs = 5000
-  } = {}) {
+  async function recoverInterruptedAttempt({
+    review, authority, state, githubToken, fetchFn
+  }) {
+    const previous = state.decisionId;
+    const decisionKind = state.decisionKind;
+    if (typeof previous !== 'string' || !/^[a-f0-9]{32}$/.test(previous) ||
+        !['publish', 'merge'].includes(decisionKind))
+      refuse('publication_reconcile_required');
+
+    const progress = assertProgress(
+      await readPublicationProgress({ review, githubToken, fetchFn }), review);
+
+    if (progress.status === 'pull-request') {
+      if (decisionKind === 'merge' && progress.merged !== true)
+        refuse('publication_merge_unconfirmed');
+      if (decisionKind !== 'merge' && progress.merged === true)
+        refuse('merge_not_approved');
+      const receipt = buildReceipt(review, progress);
+      await store.record({ ...fenceOf(review),
+        status: 'applied', code: null, receipt, decisionId: previous,
+        decisionKind, reviewDigest: review.reviewDigest, finishedAt: nowSeconds()
+      });
+      try {
+        await authority.decisionStore.finishDecision({
+          decisionId: previous, decision: decisionKind, status: 'applied', receipt
+        });
+      } catch {}
+      return Object.freeze(await answer(review, receipt, false));
+    }
+
+    if (progress.status === 'partial') {
+      // A branch exists without a pull request. Never guess at its content and
+      // never open a second publication over it: verify the branch head is
+      // exactly the reviewed addition, then leave a defined owner recovery
+      // path — open the pull request yourself, or delete the branch and
+      // reconcile again so the stored decision resumes.
+      let reviewedHead = false;
+      try {
+        const read = githubClient({ githubToken, fetchFn });
+        await readReviewedHeadCommit({
+          read, root: repoRoot(review), review, headSha: progress.headSha
+        });
+        reviewedHead = true;
+      } catch {
+        reviewedHead = false;
+      }
+      refuse('publication_branch_recovery_required', {
+        branch: progress.branch,
+        headSha: progress.headSha,
+        reviewedHead,
+        manualStep: Object.freeze({
+          id: 'recover-publication-branch',
+          action: reviewedHead ? 'open-or-delete-branch' : 'resolve-branch-manually',
+          paths: Object.freeze(review.publication.files.map(file => file.path)),
+          note: reviewedHead
+            ? 'The branch head is exactly the reviewed addition. Open its pull request in GitHub ' +
+              'or delete the branch, then reconcile again.'
+            : 'The branch head is not the reviewed addition. Resolve the branch in GitHub, ' +
+              'then reconcile again.'
+        })
+      });
+    }
+
+    // Verified absence: the decision is re-read, re-verified, resumed and —
+    // only for the single winner of a fresh claim — re-run. A resumed write
+    // never starts under an unclaimed decision.
+    const stored = await authority.decisionStore.readDecision({
+      decisionId: previous, decision: decisionKind, review
+    });
+    if (!stored) refuse('publication_reconcile_required');
+    const verified = verifyPublicationDecision({
+      decision: stored, review, expected: decisionKind
+    });
+    if (!verified.ok) refuse(verified.code);
+    if (typeof authority.decisionStore.resumeDecision !== 'function')
+      refuse('publication_resume_requires_new_decision');
+    const resumed = await authority.decisionStore.resumeDecision({
+      decisionId: previous, decision: decisionKind, review, evidence: progress
+    });
+    if (resumed !== true) refuse('publication_decision_changed');
+    const claimed = await authority.decisionStore.claimDecision({
+      decisionId: previous, decision: decisionKind, review, envelopeDigest: verified.approvalDigest
+    });
+    if (claimed !== true) refuse('publication_decision_already_claimed');
+
+    await store.record({ ...fenceOf(review),
+      status: 'applying', decisionId: previous, decisionKind,
+      reviewDigest: review.reviewDigest, startedAt: nowSeconds()
+    });
+    return publishUnderDecision({
+      review, authority, decisionId: previous, decisionKind, githubToken, fetchFn
+    });
+  }
+
+  /**
+   * Check the exact deployed revision, the reviewed files and the reviewed
+   * redirects on the authorized Pages origin. The applied receipt is read from
+   * the trusted tenant store and the deployment from the adapter's configured
+   * authenticated reader; neither is accepted from the caller of this check.
+   */
+  async function verifyPublication({ review, fetchFn, timeoutMs = 5000 } = {}) {
     assertExistingReviewUnchanged(review);
-    const receipt = publication ?? (await readState(store, review))?.receipt;
-    if (!receipt) refuse('publication_receipt_required');
+    if (typeof fetchFn !== 'function') refuse('publication_reader_required');
+    const state = await readState(store, review);
+    if (!state || !state.receipt) refuse('publication_receipt_required');
+    if (state.reviewDigest !== review.reviewDigest) refuse('publication_review_changed');
+    const receipt = state.receipt;
     if (!sameFiles(receipt.files, review.publication.files.map(file => file.path)))
       refuse('publication_receipt_changed');
-    if (typeof fetchFn !== 'function') refuse('publication_reader_required');
+
+    if (typeof deploymentReader !== 'function') refuse('deployment_reader_required');
+    let deployment = null;
+    try {
+      deployment = await deploymentReader({ review, receipt });
+    } catch {
+      deployment = null;
+    }
     assertDeployment(review, receipt, deployment);
 
     const problems = [];
     const files = [];
     const redirects = [];
+    const directives = [];
     const rules = review.publication.kind === 'redirects'
       ? review.publication.payload.pathRules ?? []
       : [];
 
     if (review.publication.kind === 'redirects') {
+      const directive = review.publication.files.find(file => file.path === DIRECTIVE_PATH);
+      if (!directive) refuse('publication_receipt_changed');
+      // Request the directive as a served asset. Cloudflare Pages documents
+      // that `_redirects` "will not itself be served as a static asset, but
+      // will instead be parsed by Cloudflare Pages", so a non-200 is the
+      // documented platform behavior and the digest is then verified through
+      // the deployment's trusted source read. A host that does serve the file
+      // must serve the exact reviewed bytes.
+      let served = false;
+      let servedMatch = false;
       try {
-        assertDeployedDirective(review, deployment);
-      } catch (error) {
-        problems.push(error?.code || 'deployed_directive_changed');
+        const response = await fetchFn(fileUrl(deployment.origin, DIRECTIVE_PATH), {
+          redirect: 'manual', signal: AbortSignal.timeout(timeoutMs)
+        });
+        if (response?.status === 200) {
+          served = true;
+          servedMatch = await sha256Text(await response.text()) === lower(directive.sha256);
+        }
+      } catch {
+        served = false;
+        servedMatch = false;
+      }
+      if (served) {
+        directives.push(Object.freeze({ path: DIRECTIVE_PATH, served: true, verified: servedMatch }));
+        if (!servedMatch) problems.push('deployed_directive_changed');
+      } else {
+        let sourceProblem = null;
+        try {
+          assertDeployedDirective(review, deployment);
+        } catch (error) {
+          // A source read that disagrees is a changed directive; no read is unverified.
+          sourceProblem = error?.code === 'deployed_directive_changed'
+            ? 'deployed_directive_changed' : 'deployed_directive_readback_required';
+        }
+        directives.push(Object.freeze({
+          path: DIRECTIVE_PATH, served: false, verified: sourceProblem === null
+        }));
+        if (sourceProblem) problems.push(sourceProblem);
       }
     } else {
       for (const file of review.publication.files) {
@@ -482,6 +688,7 @@ export function createPublicationAdapter({ store, publisher, remover = null, aut
       problems: Object.freeze(problems),
       files: Object.freeze(files),
       redirects: Object.freeze(redirects),
+      directives: Object.freeze(directives),
       checkedAt: nowSeconds(),
       origin: deployment.origin,
       deployment: Object.freeze({
@@ -502,6 +709,7 @@ export function createPublicationAdapter({ store, publisher, remover = null, aut
         refuse('publication_review_required');
       const authority = requireAuthority(authorizations);
       const site = await liveFence(authority, review);
+      void site;
 
       const state = await readState(store, review);
       if (state?.status === 'revoked' || state?.status === 'withdrawn')
@@ -513,41 +721,8 @@ export function createPublicationAdapter({ store, publisher, remover = null, aut
         return Object.freeze(await answer(review, state.receipt, true));
       }
       if (state?.status === 'failed') refuse('publication_reconcile_required');
-
       if (state?.status === 'applying') {
-        const previous = state.decisionId;
-        if (typeof previous !== 'string' || !/^[a-f0-9]{32}$/.test(previous) ||
-            !['publish', 'merge'].includes(state.decisionKind))
-          refuse('publication_reconcile_required');
-        const progress = assertProgress(await readPublicationProgress({
-          review, githubToken, fetchFn
-        }), review);
-        if (progress.status === 'pull-request') {
-          const receipt = buildReceipt(review, progress);
-          await store.record({ ...fenceOf(review),
-            status: 'applied', code: null, receipt, decisionId: previous,
-            decisionKind: state.decisionKind, reviewDigest: review.reviewDigest,
-            finishedAt: nowSeconds()
-          });
-          try {
-            await authority.decisionStore.finishDecision({
-              decisionId: previous, decision: state.decisionKind,
-              status: 'applied', receipt
-            });
-          } catch {}
-          return Object.freeze(await answer(review, receipt, false));
-        }
-        if (progress.status !== 'absent') refuse('publication_reconcile_required');
-        if (typeof authority.decisionStore.resumeDecision !== 'function')
-          refuse('publication_resume_requires_new_decision');
-        const resumed = await authority.decisionStore.resumeDecision({
-          decisionId: previous, decision: state.decisionKind, review, evidence: progress
-        });
-        if (resumed !== true) refuse('publication_decision_changed');
-        return publishUnderDecision({
-          review, authority, site, decisionId: previous,
-          decisionKind: state.decisionKind, githubToken, fetchFn
-        });
+        return recoverInterruptedAttempt({ review, authority, state, githubToken, fetchFn });
       }
 
       const decisionKind = merge === true ? 'merge' : 'publish';
@@ -577,91 +752,25 @@ export function createPublicationAdapter({ store, publisher, remover = null, aut
         startedAt: nowSeconds()
       });
       return publishUnderDecision({
-        review, authority, site, decisionId, decisionKind, githubToken, fetchFn
+        review, authority, decisionId, decisionKind, githubToken, fetchFn
       });
     },
 
     /**
-     * Adopt a verified provider state after an interrupted or failed attempt.
-     * A readback of `pull-request` is adopted; a verified `absent` re-arms the
-     * single-use decision and resumes without opening a duplicate pull request.
-     * A `partial` branch is never guessed at.
+     * Adopt or resume an interrupted or failed attempt. The branch, the pull
+     * request and the head bytes are rechecked through GitHub by this adapter;
+     * no caller-supplied progress or absence claim is evidence. `partial`
+     * never completes here: it leaves the defined owner recovery path.
      */
-    async reconcile({ review, readback, githubToken, fetchFn } = {}) {
+    async reconcile({ review, githubToken, fetchFn } = {}) {
       assertExistingReviewUnchanged(review);
       const authority = requireAuthority(authorizations);
-      const site = await liveFence(authority, review);
+      await liveFence(authority, review);
       const state = await readState(store, review);
       if (!state || !['failed', 'applying'].includes(state.status))
         refuse('publication_reconcile_required');
-      if (!readback || readback.readBy !== 'github-publication-read' ||
-          !positive(readback.verifiedAt) ||
-          readback.repositoryId !== review.publication.repositoryId ||
-          readback.baseCommitSha !== review.site.baseCommitSha)
-        refuse('publication_readback_required');
-
-      const status = readback.status ?? (readback.number ? 'pull-request' : undefined);
-      if (status === 'partial') refuse('publication_resume_required');
-      if (status === 'absent') {
-        if (typeof state.decisionId !== 'string' || !/^[a-f0-9]{32}$/.test(state.decisionId) ||
-            typeof authority.decisionStore.resumeDecision !== 'function')
-          refuse('publication_resume_requires_new_decision');
-        const resumed = await authority.decisionStore.resumeDecision({
-          decisionId: state.decisionId, decision: state.decisionKind, review, evidence: readback
-        });
-        if (resumed !== true) refuse('publication_decision_changed');
-        await store.record({ ...fenceOf(review),
-          status: 'applying', decisionId: state.decisionId,
-          decisionKind: state.decisionKind, reviewDigest: review.reviewDigest,
-          startedAt: nowSeconds()
-        });
-        return publishUnderDecision({
-          review, authority, site, decisionId: state.decisionId,
-          decisionKind: state.decisionKind, githubToken, fetchFn
-        });
-      }
-      if (status !== 'pull-request') refuse('publication_readback_required');
-
-      const expected = review.publication.files.map(file => file.path);
-      if (!sameFiles(readback.files, expected) ||
-          !Number.isSafeInteger(readback.number) || readback.number < 1 ||
-          typeof readback.url !== 'string' || !/^https:\/\/github\.com\//.test(readback.url) ||
-          !SHA40.test(readback.headSha || '') ||
-          typeof readback.merged !== 'boolean')
-        refuse('publication_readback_unconfirmed');
-      if (readback.merged === true && review.publication.merge !== true)
-        refuse('merge_not_approved');
-
-      const receipt = Object.freeze({
-        number: readback.number,
-        url: readback.url,
-        merged: readback.merged,
-        files: Object.freeze([...expected]),
-        headSha: lower(readback.headSha),
-        mergeCommitSha: readback.merged === true && SHA40.test(readback.mergeCommitSha || '')
-          ? lower(readback.mergeCommitSha)
-          : null,
-        baseCommitSha: review.site.baseCommitSha,
-        reconciled: true
-      });
-      await store.record({ ...fenceOf(review),
-        status: 'applied',
-        code: null,
-        receipt,
-        decisionId: state.decisionId ?? null,
-        decisionKind: state.decisionKind ?? null,
-        reviewDigest: review.reviewDigest,
-        finishedAt: nowSeconds()
-      });
-      if (typeof state.decisionId === 'string' && state.decisionKind) {
-        try {
-          await authority.decisionStore.finishDecision({
-            decisionId: state.decisionId, decision: state.decisionKind,
-            status: 'applied', receipt
-          });
-        } catch {}
-      }
-      return Object.freeze(await answer(review, receipt, false));
+      if (state.reviewDigest !== review.reviewDigest) refuse('publication_review_changed');
+      return recoverInterruptedAttempt({ review, authority, state, githubToken, fetchFn });
     },
 
     /**
@@ -669,7 +778,7 @@ export function createPublicationAdapter({ store, publisher, remover = null, aut
      * happens unless the wiring supplies a reviewed revert publisher *and* a
      * stored single-use revert decision bound to the exact applied receipt.
      */
-    async revoke({ review, revertDecisionId, revertPublisher, fetchFn, deployment } = {}) {
+    async revoke({ review, revertDecisionId, revertPublisher, fetchFn } = {}) {
       assertExistingReviewUnchanged(review);
       const state = await readState(store, review);
       if (state?.status === 'revoked' || state?.status === 'withdrawn') {
@@ -683,6 +792,7 @@ export function createPublicationAdapter({ store, publisher, remover = null, aut
       }
       if (state?.status !== 'applied' || !state.receipt)
         refuse('publication_not_applied');
+      if (state.reviewDigest !== review.reviewDigest) refuse('publication_review_changed');
 
       const removal = typeof remover === 'function' ? remover : revertPublisher;
       if (typeof removal !== 'function') {
@@ -722,11 +832,12 @@ export function createPublicationAdapter({ store, publisher, remover = null, aut
       });
       if (claimed !== true) refuse('revert_decision_already_claimed');
 
-      const check = await verifyPublication({
-        review, publication: state.receipt, deployment, fetchFn
-      });
+      const check = await verifyPublication({ review, fetchFn });
       if (!check.verified) refuse('published_content_changed', { problems: check.problems });
 
+      // The deployment check above awaits HTTP reads. Re-fence immediately
+      // before the revert write so a revocation in that window stops it.
+      await liveFence(authority, review);
       const out = await removal({
         owner: review.publication.owner,
         repoName: review.publication.repository,

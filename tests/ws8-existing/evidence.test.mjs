@@ -140,7 +140,8 @@ test('domain evidence must match the tenant, project, hostname and served commit
 
 test('email evidence needs MX and a verified destination, and delivery needs a received message', async () => {
   const review = buildEmailAdapterReview({
-    owner: OWNER, site: SITE, hostname: HOSTNAME, mailbox: MAILBOX, domainConsent: true
+    owner: OWNER, site: SITE, hostname: HOSTNAME, mailbox: MAILBOX,
+    zone: { id: ZONE, name: HOSTNAME }, domainConsent: true
   });
   const receipt = Object.freeze({
     hostname: HOSTNAME, alias: ALIAS, mailbox: MAILBOX, zoneId: ZONE, ruleId: RULE_ID

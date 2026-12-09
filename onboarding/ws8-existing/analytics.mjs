@@ -1,8 +1,11 @@
 // Visitor-insights adapter.
 //
 // Reuses `buildAnalyticsOptInReview` and the shipped stored-approval consumer.
-// A registered site or a project tag is configuration evidence only: this
-// adapter never claims the beacon ran and never claims measured traffic.
+// Registration is only treated as complete after a Pages configuration
+// readback: the owned project's `build_config.web_analytics_tag` must match the
+// recorded site. A registered site or a project tag is configuration evidence
+// only: this adapter never claims the beacon ran and never claims measured
+// traffic.
 import {
   applyExisting, reconcileExisting, revokeExisting
 } from './activation.mjs';
@@ -56,19 +59,37 @@ export function createAnalyticsAdapter({ provider, store, authorizations, bounda
     }
   }
 
+  /**
+   * Pages configuration readback: a registered site is only complete when the
+   * owned Pages project itself is configured with the recorded site's tag.
+   * Without this readback a provider response alone would be treated as
+   * activation.
+   */
+  async function withPagesTagReadback(receipt, review) {
+    const project = await boundary.readPagesProject({
+      projectName: review.site.pagesProjectName
+    });
+    const pagesTag = typeof project?.build_config?.web_analytics_tag === 'string'
+      ? project.build_config.web_analytics_tag.toLowerCase()
+      : null;
+    if (!receipt.siteTag || pagesTag !== receipt.siteTag)
+      refuse('analytics_pages_beacon_unverified');
+    return receipt;
+  }
+
   return Object.freeze({
     v: 1,
     service: 'analytics',
 
-    async apply({ review, authorizationId, resumesAuthorizationId } = {}) {
+    async apply({ review: current, authorizationId, resumesAuthorizationId } = {}) {
       return applyExisting({
-        review, authorizationId, resumesAuthorizationId, store, authorizations, provider,
-        expectPayload: payload => payload.pagesProjectName === review.site.pagesProjectName &&
+        review: current, authorizationId, resumesAuthorizationId, store, authorizations, provider,
+        expectPayload: payload => payload.pagesProjectName === current.site.pagesProjectName &&
           payload.feature === 'cloudflare_web_analytics',
         async accept(result, context) {
-          return withSiteTag(accept(result, context));
+          return withPagesTagReadback(await withSiteTag(accept(result, context)), current);
         },
-        buildResult: async (receipt, alreadyComplete) => answer(review, receipt, alreadyComplete)
+        buildResult: async (receipt, alreadyComplete) => answer(current, receipt, alreadyComplete)
       });
     },
 
@@ -123,13 +144,17 @@ export function createAnalyticsAdapter({ provider, store, authorizations, bounda
             siteTag: receipt.siteTag, hostname: receipt.hostname
           }));
         },
-        remove: async receipt => {
-          if (!receipt.siteTag) {
+        remove: async (receipt, { assertCurrent } = {}) => {
+          let tag = receipt.siteTag;
+          if (!tag) {
             const site = await boundary.listAnalyticsSites({ hostname: receipt.hostname });
             if (!site?.site_tag) return { deleted: false };
-            return boundary.deleteAnalyticsSite({ siteTag: site.site_tag.toLowerCase() });
+            tag = site.site_tag.toLowerCase();
           }
-          return boundary.deleteAnalyticsSite({ siteTag: receipt.siteTag });
+          // Fence immediately before the DELETE, after the final identity read.
+          if (typeof assertCurrent !== 'function') refuse('removal_fence_required');
+          await assertCurrent();
+          return boundary.deleteAnalyticsSite({ siteTag: tag });
         },
         buildResult: async ({ receipt, deleted, alreadyAbsent, alreadyRevoked }) => ({
           kind: 'analytics-revocation',

@@ -272,15 +272,25 @@ export async function reconcileExisting({
 /**
  * Revoke exactly the resources a stored removal decision names.
  *
- * The authorization is never accepted as a caller-built object: the adapter
- * asks the trusted store to atomically consume one stored envelope, verifies it
- * against the exact review and applied receipt, and re-checks the live tenant
- * authorization before and after the provider write. A missing store is a
- * refusal, not an implicit "authorized".
+ * The authorization is never accepted as a caller-built object. Destructive
+ * removal requires all three of:
+ *
+ * 1. a stored removal decision — `consumeRemoval` must atomically consume one
+ *    stored envelope: exactly one caller wins the claim and receives the
+ *    envelope; every other caller is refused. Only the winner may proceed.
+ * 2. a mandatory current-authorization callback — `assertCurrentRemoval` is
+ *    re-run immediately before the destructive call.
+ * 3. a fenced deletion — `remove(receipt, { assertCurrent })` receives the
+ *    fence callback and must invoke it after its final identity read and
+ *    immediately before the DELETE. A deletion reported without that fence is
+ *    refused (`removal_fence_required`) and never recorded as revoked.
+ *
+ * A missing store is a refusal, not an implicit "authorized".
  *
  * @param {string} input.removalAuthorizationId stored, single-use approval id
  * @param {(receipt) => Promise<boolean>} input.observe true when the resource exists
- * @param {(receipt) => Promise<{deleted: boolean}>} input.remove exact deletion
+ * @param {(receipt, {assertCurrent: () => Promise<void>}) => Promise<{deleted: boolean}>} input.remove
+ *   exact deletion; must call `assertCurrent` immediately before the DELETE
  * @param {(receipt) => Array<object>} input.expectedResources
  * @param {(input) => Promise<object>} input.buildResult owner result
  */
@@ -366,8 +376,19 @@ export async function revokeExisting({
   let deleted = false;
   if (present) {
     await assertCurrentRemoval();
-    const outcome = await remove(state.receipt);
+    // Only the winner of the stored decision claim reaches the destructive
+    // call, and the callback receives the fence so the DELETE can be fenced
+    // immediately before it runs — after any final identity read inside the
+    // callback, so an authorization change during that read stops the delete.
+    let fenceCalls = 0;
+    const outcome = await remove(state.receipt, {
+      assertCurrent: async () => {
+        fenceCalls += 1;
+        await assertCurrentRemoval();
+      }
+    });
     if (outcome?.deleted !== true) refuse('removal_unconfirmed');
+    if (fenceCalls === 0) refuse('removal_fence_required');
     deleted = true;
   }
   await store.record({ ...fenceOf(review),

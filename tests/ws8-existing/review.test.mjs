@@ -13,7 +13,7 @@ import {
   getExistingService,
   WS8_SERVICE_IDS
 } from '../../onboarding/ws8-existing/index.mjs';
-import { ACCOUNT, DOMAIN_DIGEST, HOSTNAME, MAILBOX, OWNER, SITE } from './support.mjs';
+import { ACCOUNT, DOMAIN_DIGEST, HOSTNAME, MAILBOX, OWNER, SITE, ZONE } from './support.mjs';
 
 test('every WS8 descriptor still matches the WS2 provisioning catalogue', () => {
   const alignment = assertCatalogAlignment();
@@ -69,7 +69,8 @@ test('a changed review is refused instead of being applied', () => {
 
 test('the email review binds the mailbox, fixed alias and no delivery claim', () => {
   const review = buildEmailAdapterReview({
-    owner: OWNER, site: SITE, hostname: HOSTNAME, mailbox: MAILBOX, domainConsent: true
+    owner: OWNER, site: SITE, hostname: HOSTNAME, mailbox: MAILBOX,
+    zone: { id: ZONE, name: HOSTNAME }, domainConsent: true
   });
   assert.equal(review.service, 'email_routing');
   assert.equal(review.approval.kind, 'email');
@@ -83,7 +84,7 @@ test('the email review binds the mailbox, fixed alias and no delivery claim', ()
   assert.match(JSON.stringify(review.steps), /contact@willow\.example/);
   assert.throws(() => buildEmailAdapterReview({
     owner: OWNER, site: SITE, hostname: HOSTNAME, mailbox: 'someone@' + HOSTNAME,
-    domainConsent: true
+    zone: { id: ZONE, name: HOSTNAME }, domainConsent: true
   }), error => error.code === 'verified_external_mailbox_required');
 });
 

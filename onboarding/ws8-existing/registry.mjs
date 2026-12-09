@@ -5,13 +5,22 @@
 // shipping, and only one service may be mid-migration at a time so a shared
 // owner session never carries two half-applied resources.
 //
-// Promotion is not a free-text state write. `live` can only be reached through
-// `promote`, which reads the trusted applied activation record, binds the
-// evidence to that exact receipt and the exact review, and then re-runs the
-// consented live-evidence gate. `record` cannot jump to `live` or `verified`.
+// Promotion is not a free-text state write, and it is not driven by a
+// caller-supplied evidence object. `live` can only be reached through
+// `promote`, which loads three trusted records through the readers the wiring
+// injected at creation — the applied activation, the owner's stored consent and
+// the live provider observation — binds the consent and the observation to that
+// exact applied receipt, and re-runs the consented live-evidence gate on what
+// it loaded. A promote caller cannot assert `ownerAccepted`, `liveProvider` or
+// a provider observation. `record` cannot jump to `live` or `verified`.
+import { digestOf } from '../../src/ws2-provisioning/index.mjs';
 import { ExistingAdapterError } from './errors.mjs';
 import { WS8_SERVICE_IDS, findExistingService } from './catalog.mjs';
-import { verifyExistingLiveEvidence } from './evidence.mjs';
+import {
+  EXISTING_EVIDENCE_SOURCE,
+  EXISTING_EVIDENCE_VERSION,
+  verifyExistingLiveEvidence
+} from './evidence.mjs';
 
 const refuse = (code, details) => { throw new ExistingAdapterError(code, details); };
 const nowSeconds = () => Math.floor(Date.now() / 1000);
@@ -57,10 +66,19 @@ function normalizeStates(initial) {
  * @param {object} [options]
  * @param {object} [options.states] initial lifecycle states (tests/fixtures only)
  * @param {(input: {service: string, review: object}) => Promise<object|null>} [options.readActivation]
- *   trusted store reader for the exact applied activation record. Promotion is
- *   refused without it, so a caller-supplied object is never authority.
+ *   trusted reader for the exact applied activation record.
+ * @param {(input: {service: string, review: object}) => Promise<object|null>} [options.readConsent]
+ *   trusted reader for the owner's stored acceptance of this exact review:
+ *   `{ownerAccepted: true, consentId, consentedAt}`.
+ * @param {(input: {service: string, review: object, receipt: object}) => Promise<object|null>} [options.readObservation]
+ *   trusted reader for the live provider observation of the applied receipt:
+ *   `{liveProvider: true, observedAt, claims, correlation}`.
+ *   All three are refused at `promote` when missing, so a caller-supplied
+ *   object is never authority.
  */
-export function createMigrationRegistry({ states: initial, readActivation } = {}) {
+export function createMigrationRegistry({
+  states: initial, readActivation, readConsent, readObservation
+} = {}) {
   const states = normalizeStates(initial);
   const details = new Map();
   const history = [];
@@ -104,20 +122,25 @@ export function createMigrationRegistry({ states: initial, readActivation } = {}
   }
 
   /**
-   * Promote one service only from its trusted applied activation and its own
-   * consented live evidence. A local proof, a merged pull request, an injected
-   * fake or a caller-supplied "applied" object never qualifies.
+   * Promote one service only from trusted sources: the applied activation, the
+   * owner's stored consent and the live provider observation, all loaded
+   * through the readers injected at creation and all bound to the same applied
+   * receipt. The evidence envelope is built here from those records alone — a
+   * local proof, a merged pull request, an injected fake or a promote-time
+   * caller argument never qualifies.
    */
-  async function promote({ service, review, evidence, publication = null } = {}) {
+  async function promote({ service, review } = {}) {
     if (!findExistingService(service)) refuse('unknown_existing_service');
     const current = states.get(service);
     if (current === 'live') return Object.freeze({ promoted: false, reason: 'already_live', ...status(service) });
     if (current !== 'applied' && current !== 'verified') refuse('migration_not_applied');
-    if (typeof readActivation !== 'function') refuse('activation_store_required');
+    if (typeof readActivation !== 'function' || typeof readConsent !== 'function' ||
+        typeof readObservation !== 'function')
+      refuse('promotion_store_required');
     if (!review || review.service !== service || typeof review.reviewDigest !== 'string')
       refuse('review_required');
 
-    let activation;
+    let activation = null;
     try {
       activation = await readActivation({ service, review });
     } catch {
@@ -127,12 +150,48 @@ export function createMigrationRegistry({ states: initial, readActivation } = {}
         activation.status !== 'applied' || activation.service !== service ||
         activation.jobId !== review.site.jobId ||
         activation.reviewDigest !== review.reviewDigest ||
-        !activation.receipt || typeof activation.receipt !== 'object')
+        !activation.receipt || typeof activation.receipt !== 'object' ||
+        Array.isArray(activation.receipt))
       refuse('applied_activation_required');
 
-    const verdict = verifyExistingLiveEvidence({
-      service, review, evidence, publication, activation
-    });
+    let consent = null;
+    try {
+      consent = await readConsent({ service, review });
+    } catch {
+      consent = null;
+    }
+    let observation = null;
+    try {
+      observation = await readObservation({ service, review, receipt: activation.receipt });
+    } catch {
+      observation = null;
+    }
+
+    // Built only from the trusted records, bound to the applied receipt. The
+    // gate validates the consent shape and timing, the observation freshness,
+    // the claims and the correlation; nothing here can be asserted by the
+    // caller of promote.
+    const evidence = consent && observation &&
+        typeof consent === 'object' && !Array.isArray(consent) &&
+        typeof observation === 'object' && !Array.isArray(observation)
+      ? {
+        v: EXISTING_EVIDENCE_VERSION,
+        service,
+        jobId: review.site.jobId,
+        githubUserId: review.owner.githubUserId,
+        cloudflareAccountId: review.owner.cloudflareAccountId,
+        liveProvider: observation.liveProvider === true,
+        source: EXISTING_EVIDENCE_SOURCE,
+        consented: consent,
+        observedAt: observation.observedAt,
+        reviewDigest: review.reviewDigest,
+        receiptDigest: digestOf(activation.receipt),
+        claims: observation.claims,
+        correlation: observation.correlation
+      }
+      : null;
+
+    const verdict = verifyExistingLiveEvidence({ service, review, evidence, activation });
     if (!verdict.ok) {
       states.set(service, 'applied');
       details.set(service, { problems: verdict.problems, checkedAt: nowSeconds() });

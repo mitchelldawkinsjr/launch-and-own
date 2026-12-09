@@ -87,14 +87,17 @@ export function createPreviewAdapter({ store, reader } = {}) {
       assertExistingReviewUnchanged(review);
       const state = await readState(store, review);
       if (state?.status === 'withdrawn') refuse('preview_request_withdrawn_requires_new_review');
+      if (state && typeof state.reviewDigest === 'string' &&
+          state.reviewDigest !== review.reviewDigest) refuse('preview_review_changed');
       if (state?.status === 'applied') {
-        if (state.reviewDigest !== review.reviewDigest) refuse('preview_review_changed');
         if (!RETRYABLE_STATES.includes(state.receipt?.state))
           return Object.freeze(await answer(review, state.receipt, true));
         // A retryable result is not complete: fall through and read again.
       }
-      // `applying` can be left by an interrupted read. This adapter writes
+      // `applying` can be left by an interrupted read, and a `failed` or
+      // `retryable` record is retryable by nature. This adapter writes
       // nothing, so re-reading is always safe and recovers the request.
+      // An invalid response is persisted as `failed`, never left applying.
 
       await store.record({ ...fenceOf(review),
         service: review.service,

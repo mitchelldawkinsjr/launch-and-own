@@ -25,7 +25,8 @@ function setup(kind) {
     ? buildDomainAdapterReview({ owner: OWNER, site: SITE, hostname: HOSTNAME, domainConsent: true })
     : kind === 'email'
       ? buildEmailAdapterReview({
-        owner: OWNER, site: SITE, hostname: HOSTNAME, mailbox: MAILBOX, domainConsent: true
+        owner: OWNER, site: SITE, hostname: HOSTNAME, mailbox: MAILBOX,
+        zone: { id: ZONE, name: HOSTNAME }, domainConsent: true
       })
       : buildAnalyticsAdapterReview({
         owner: OWNER, site: SITE, analyticsConsent: true, privacyBeaconConsent: true
@@ -34,6 +35,13 @@ function setup(kind) {
   const harness = createApprovalHarness({ review });
   const store = createMemoryStore();
   const cloudflare = createCloudflareHarness();
+  // The fake beacon enable lands on the owned Pages project the readback reads.
+  const enable = provider.enablePagesAnalytics;
+  provider.enablePagesAnalytics = async (...args) => {
+    const result = await enable(...args);
+    cloudflare.state.analyticsTag = ANALYTICS_TAG;
+    return result;
+  };
   if (kind === 'email') provider.state.domains.set(HOSTNAME, { name: HOSTNAME, status: 'active' });
   const adapter = kind === 'domain'
     ? createDomainAdapter({ provider, store, authorizations: harness.authorizations, boundary: cloudflare.provider })

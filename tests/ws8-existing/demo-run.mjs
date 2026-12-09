@@ -141,14 +141,15 @@ const domain = await domainFixture();
 phase('email forwarding: fixed alias, verified destination, no delivery claim');
 {
   const review = buildEmailAdapterReview({
-    owner: OWNER, site: SITE, hostname: HOSTNAME, mailbox: MAILBOX, domainConsent: true
+    owner: OWNER, site: SITE, hostname: HOSTNAME, mailbox: MAILBOX,
+    zone: { id: ZONE, name: HOSTNAME }, domainConsent: true
   });
   for (const step of review.steps)
     console.log('        ' + step.method.padEnd(6) + ' ' + step.path + ' — ' + step.label);
   const ruleStep = review.steps.find(step => step.key === 'create_email_rule');
-  check('the reviewed rule names the exact forwarding rule and marks the zone provider-issued',
+  check('the reviewed rule names the exact forwarding rule and the reviewed zone',
     ruleStep.body.name === 'Launch & Own contact forwarding for ' + HOSTNAME &&
-    ruleStep.providerIssued.includes('zoneId') && ruleStep.deferred === true,
+    ruleStep.path === '/zones/' + ZONE + '/email/routing/rules' && review.zone.id === ZONE,
     ruleStep.path);
 
   const provider = createFakeExtensionProvider();
@@ -219,6 +220,13 @@ phase('visitor insights: register a site, never claim a beacon or measured traff
   const harness = createApprovalHarness({ review });
   const store = createMemoryStore();
   const cloudflare = createCloudflareHarness();
+  // The fake beacon enable lands on the owned Pages project the readback reads.
+  const enable = provider.enablePagesAnalytics;
+  provider.enablePagesAnalytics = async (...args) => {
+    const result = await enable(...args);
+    cloudflare.state.analyticsTag = ANALYTICS_TAG;
+    return result;
+  };
   const adapter = createAnalyticsAdapter({
     provider, store, authorizations: harness.authorizations, boundary: cloudflare.provider
   });
@@ -262,8 +270,18 @@ phase('redirects: stored decision, real publisher, trusted readback, deployment-
 
   const harness = createPublicationHarness({ review });
   harness.grant({ decision: 'publish', decisionId: PUBLISH_ID });
+  // Simulated authenticated Pages deployment reader: it answers from the stored
+  // receipt, as the wiring's reader answers from the provider.
+  const readerFor = (origin = PAGES_ORIGIN, withFiles = true) => async ({ review: current, receipt }) =>
+    createDeploymentRecord({
+      review: current, publication: receipt, origin,
+      files: withFiles
+        ? current.publication.files.map(file => ({ path: file.path, sha256: file.sha256 }))
+        : null
+    });
   const adapter = createPublicationAdapter({
-    store, publisher: github.publisher, authorizations: harness.authorizations
+    store, publisher: github.publisher, authorizations: harness.authorizations,
+    deploymentReader: readerFor()
   });
   await refuse(adapter.apply({
     review, githubToken: 'ghs_demo', fetchFn: github.fetchFn
@@ -283,18 +301,14 @@ phase('redirects: stored decision, real publisher, trusted readback, deployment-
     redirects: [{ from: '/old', to: '/new' }]
   });
   try {
-    const deployment = createDeploymentRecord({
-      review, publication: applied, origin: PAGES_ORIGIN,
-      files: review.publication.files.map(file => ({ path: file.path, sha256: file.sha256 }))
-    });
     const verdict = await adapter.verifyPublication({
-      review, publication: applied, deployment, fetchFn: loopbackFetch(server.origin)
+      review, fetchFn: loopbackFetch(server.origin)
     });
     check('the deployed directive digest and the 301 are verified on the exact deployment',
       verdict.verified === true && verdict.redirects[0].observed.status === 301,
       verdict.redirects[0].observed.location);
-    check('_redirects is configuration and is never fetched as a served asset',
-      server.requests.includes('/_redirects') === false &&
+    check('an unserved _redirects falls back to the deployment source digest',
+      verdict.directives[0].served === false && verdict.directives[0].verified === true &&
       server.requests.includes('/old') === true);
   } finally {
     await server.close();
@@ -319,7 +333,7 @@ phase('redirects: stored decision, real publisher, trusted readback, deployment-
   secondHarness.grant({ decision: 'publish', decisionId: PUBLISH_ID });
   const secondAdapter = createPublicationAdapter({
     store: secondStore, publisher: secondGithub.publisher,
-    authorizations: secondHarness.authorizations
+    authorizations: secondHarness.authorizations, deploymentReader: readerFor()
   });
   const secondApplied = await secondAdapter.apply({
     review: secondReview, decisionId: PUBLISH_ID,
@@ -328,15 +342,10 @@ phase('redirects: stored decision, real publisher, trusted readback, deployment-
   const revertServer = await startPublicationServer({
     redirects: [{ from: '/old', to: '/new' }]
   });
-  const revertDeployment = createDeploymentRecord({
-    review: secondReview, publication: secondApplied, origin: PAGES_ORIGIN,
-    files: secondReview.publication.files.map(file => ({
-      path: file.path, sha256: file.sha256
-    }))
-  });
+  void secondApplied;
   try {
     await refuse(secondAdapter.revoke({
-      review: secondReview, deployment: revertDeployment,
+      review: secondReview,
       fetchFn: loopbackFetch(revertServer.origin),
       revertPublisher: async () => ({ removed: ['public/_redirects'], headSha: '9'.repeat(40) })
     }), 'revert_decision_required', 'a revert writer needs a stored revert decision');
@@ -345,7 +354,7 @@ phase('redirects: stored decision, real publisher, trusted readback, deployment-
     });
     const reverted = await secondAdapter.revoke({
       review: secondReview, revertDecisionId: REVERT_ID,
-      deployment: revertDeployment, fetchFn: loopbackFetch(revertServer.origin),
+      fetchFn: loopbackFetch(revertServer.origin),
       revertPublisher: async () => ({ removed: ['public/_redirects'], headSha: '9'.repeat(40) })
     });
     check('the reviewed revert removes only the recorded files and keeps history',
@@ -373,9 +382,12 @@ phase('SEO: robots.txt and sitemap.xml only, verified on the reviewed origin');
   const harness = createPublicationHarness({ review });
   harness.grant({ decision: 'publish', decisionId: PUBLISH_ID });
   const adapter = createPublicationAdapter({
-    store, publisher: github.publisher, authorizations: harness.authorizations
+    store, publisher: github.publisher, authorizations: harness.authorizations,
+    deploymentReader: async ({ review: current, receipt }) => createDeploymentRecord({
+      review: current, publication: receipt, origin: 'https://' + HOSTNAME
+    })
   });
-  const applied = await adapter.apply({
+  await adapter.apply({
     review, decisionId: PUBLISH_ID, githubToken: 'ghs_demo', fetchFn: github.fetchFn
   });
   const proposal = await buildSiteFilesProposal({
@@ -383,11 +395,8 @@ phase('SEO: robots.txt and sitemap.xml only, verified on the reviewed origin');
   });
   const server = await startPublicationServer({ files: proposal.files });
   try {
-    const deployment = createDeploymentRecord({
-      review, publication: applied, origin: 'https://' + HOSTNAME
-    });
     const verdict = await adapter.verifyPublication({
-      review, publication: applied, deployment, fetchFn: loopbackFetch(server.origin)
+      review, fetchFn: loopbackFetch(server.origin)
     });
     check('both added files are served byte-for-byte on the deployed revision',
       verdict.verified === true && verdict.files.every(file => file.ok));
@@ -449,11 +458,16 @@ phase('promotion: a local proof is not live evidence; services migrate independe
       servedCommitSha: BASE, httpsResponded: true, dnsRecordsChanged: false
     }
   };
+  // Trusted stores/readers: the caller of promote supplies no evidence at all.
+  let observation = { liveProvider: false, observedAt: base.observedAt,
+    claims: base.claims, correlation: base.correlation };
   const registry = createMigrationRegistry({
     readActivation: async ({ review: current }) => ({
       status: 'applied', service: current.service, jobId: current.site.jobId,
       reviewDigest: current.reviewDigest, receipt
-    })
+    }),
+    readConsent: async () => base.consented,
+    readObservation: async () => observation
   });
   registry.begin({ service: 'email_routing' });
   await refuse(Promise.resolve().then(() => registry.begin({ service: 'analytics' })),
@@ -465,16 +479,11 @@ phase('promotion: a local proof is not live evidence; services migrate independe
 
   registry.begin({ service: 'domain' });
   registry.record({ service: 'domain', state: 'applied' });
-  const local = await registry.promote({
-    service: 'domain', review,
-    evidence: { ...base, liveProvider: false, source: 'local-contract-proof' }
-  });
+  const local = await registry.promote({ service: 'domain', review });
   check('a local contract proof cannot promote the domain adapter',
     local.promoted === false && local.reason === 'source_not_live');
-  const live = await registry.promote({
-    service: 'domain', review,
-    evidence: { ...base, liveProvider: true, source: 'owner-live' }
-  });
+  observation = { ...observation, liveProvider: true };
+  const live = await registry.promote({ service: 'domain', review });
   check('owner-consented provider evidence bound to the applied receipt promotes exactly one service',
     live.promoted === true && live.state === 'live' &&
     registry.status('email_routing').state === 'failed' &&
@@ -516,25 +525,23 @@ phase('publication promotion: the deployed head comes from the applied receipt')
       externalTarget: false
     }
   };
-  const registry = createMigrationRegistry({
+  const trusted = observed => createMigrationRegistry({
     states: { redirects: 'applied' },
-    readActivation: async () => activation
+    readActivation: async () => activation,
+    readConsent: async () => evidence.consented,
+    readObservation: async () => ({
+      liveProvider: true, observedAt: evidence.observedAt, claims: evidence.claims,
+      correlation: observed
+    })
   });
-  const promoted = await registry.promote({ service: 'redirects', review, evidence });
+  const promoted = await trusted(evidence.correlation).promote({ service: 'redirects', review });
   check('a publication promotes from the applied receipt without a caller-supplied head',
     promoted.promoted === true, (promoted.verdict?.problems ?? []).join(', '));
 
-  const forged = createMigrationRegistry({
-    states: { redirects: 'applied' },
-    readActivation: async () => activation
-  });
-  const refused = await forged.promote({
-    service: 'redirects', review, evidence,
-    publication: { ...receipt, headSha: '6'.repeat(40) }
-  });
-  check('a caller-supplied published head cannot replace the stored receipt',
-    refused.promoted === false && refused.reason === 'publication_receipt_mismatch',
-    refused.reason);
+  const refused = await trusted({ ...evidence.correlation, publishedHeadSha: '6'.repeat(40) })
+    .promote({ service: 'redirects', review });
+  check('an observation naming another head than the stored receipt is refused',
+    refused.promoted === false, refused.reason);
 }
 
 console.log('\nWS8 existing toolkit adapter demonstration: ' +

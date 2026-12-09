@@ -8,7 +8,7 @@ import {
 import { buildSiteFilesProposal } from '../../pipeline/site-files-proposal.mjs';
 import {
   BASE, HOSTNAME, OWNER, PROJECT, SITE,
-  createDeploymentRecord, createGitHubHarness, createMemoryStore,
+  createDeploymentRecord, createDeploymentReader, createGitHubHarness, createMemoryStore,
   createPublicationHarness, loopbackFetch, startPublicationServer
 } from './support.mjs';
 
@@ -19,24 +19,40 @@ const MERGE_ID = '2'.repeat(32);
 const REVERT_ID = '3'.repeat(32);
 const PAGES_ORIGIN = 'https://' + PROJECT + '.pages.dev';
 
+async function redirectsReview({ merge = false } = {}) {
+  return buildRedirectsAdapterReview({
+    owner: OWNER, site: SITE, hostname: HOSTNAME, paths: PATHS,
+    pathRules: [{ from: '/old', to: '/new' }], wwwMode: 'none',
+    redirectConsent: true, merge
+  });
+}
+
 function redirectsSetup({ merge = false } = {}) {
   const store = createMemoryStore();
   const github = createGitHubHarness({
     files: PATHS.map(path => ({ path, content: '<p>' + path + '</p>' }))
   });
-  const reviewPromise = buildRedirectsAdapterReview({
-    owner: OWNER, site: SITE, hostname: HOSTNAME, paths: PATHS,
-    pathRules: [{ from: '/old', to: '/new' }], wwwMode: 'none',
-    redirectConsent: true, merge
-  });
-  return reviewPromise.then(review => {
+  return redirectsReview({ merge }).then(review => {
     const harness = createPublicationHarness({ review });
     harness.grant({ decision: merge ? 'merge' : 'publish',
       decisionId: merge ? MERGE_ID : PUBLISH_ID });
-    const adapter = createPublicationAdapter({
-      store, publisher: github.publisher, authorizations: harness.authorizations
+    const deployment = createDeploymentRecord({
+      review, publication: { headSha: HEAD }, origin: PAGES_ORIGIN,
+      files: review.publication.files.map(file => ({ path: file.path, sha256: file.sha256 }))
     });
-    return { store, github, adapter, review, harness };
+    const adapter = createPublicationAdapter({
+      store, publisher: github.publisher, authorizations: harness.authorizations,
+      deploymentReader: createDeploymentReader(deployment)
+    });
+    return { store, github, adapter, review, harness, deployment };
+  });
+}
+
+/** A second adapter over the same applied receipt, with its own reader. */
+function adapterOverSetup(setup, record, { deploymentReader = createDeploymentReader(record) } = {}) {
+  return createPublicationAdapter({
+    store: setup.store, publisher: setup.github.publisher,
+    authorizations: setup.harness.authorizations, deploymentReader
   });
 }
 
@@ -88,6 +104,38 @@ test('publication refuses without a stored decision or current tenant authorizat
   assert.equal(github.state.pulls.length, 0);
 });
 
+test('a revocation that lands between the claim and the write stops the publication', async () => {
+  const setup = await redirectsSetup();
+  const { store, github, review, harness } = setup;
+  let publisherCalls = 0;
+  const authority = {
+    ...harness.authorizations,
+    decisionStore: {
+      ...harness.authorizations.decisionStore,
+      async claimDecision(input) {
+        const out = await harness.authorizations.decisionStore.claimDecision(input);
+        // The tenant authorization is revoked after the decision is claimed
+        // but before the provider write runs.
+        if (out === true) harness.setAuthorization(false);
+        return out;
+      }
+    }
+  };
+  const adapter = createPublicationAdapter({
+    store,
+    publisher: async (...args) => { publisherCalls += 1; return github.publisher(...args); },
+    authorizations: authority,
+    deploymentReader: createDeploymentReader(setup.deployment)
+  });
+  await assert.rejects(adapter.apply({
+    review, decisionId: PUBLISH_ID, githubToken: 'ghs_demo', fetchFn: github.fetchFn
+  }), error => error.code === 'authorization_changed');
+  assert.equal(publisherCalls, 0, 'the write never ran');
+  assert.equal(github.state.pulls.length, 0);
+  assert.equal(store.value.status, 'refused');
+  assert.equal(store.value.code, 'authorization_changed');
+});
+
 test('a decision cannot be reused for a second publication', async () => {
   const first = await redirectsSetup();
   await first.adapter.apply({
@@ -120,10 +168,42 @@ test('an approval-bound base commit and a changed review are refused before publ
   assert.equal(github.state.pulls.length, 0);
 });
 
-test('the publication check binds the deployed revision and observes the 301, never the directive asset', async () => {
-  const { adapter, github, review } = await redirectsSetup();
-  const applied = await adapter.apply({
+test('the readback verifies the reviewed bytes at the head, not just the paths', async () => {
+  const store = createMemoryStore();
+  const github = createGitHubHarness({
+    files: PATHS.map(path => ({ path, content: '<p>' + path + '</p>' }))
+  });
+  const review = await redirectsReview();
+  const harness = createPublicationHarness({ review });
+  harness.grant({ decision: 'publish', decisionId: PUBLISH_ID });
+  // The pull request head is swapped for different content after the publisher
+  // opens it: same paths, different bytes at the blob the head points to.
+  const tamperingPublisher = async (input, options) => {
+    const out = await github.publisher(input, options);
+    const [blobSha] = github.blobs.keys();
+    github.blobs.set(blobSha, new TextEncoder().encode('/hijacked /attacker 301\n'));
+    return out;
+  };
+  const adapter = createPublicationAdapter({
+    store, publisher: tamperingPublisher, authorizations: harness.authorizations,
+    deploymentReader: createDeploymentReader(createDeploymentRecord({
+      review, publication: { headSha: HEAD }, origin: PAGES_ORIGIN
+    }))
+  });
+  await assert.rejects(adapter.apply({
     review, decisionId: PUBLISH_ID, githubToken: 'ghs_demo', fetchFn: github.fetchFn
+  }), error => error.code === 'published_content_changed');
+  assert.equal(store.value.status, 'failed');
+  assert.equal(store.value.code, 'published_content_changed');
+  assert.equal(github.state.pulls.length, 1,
+    'the pull request exists on GitHub, but it is not recorded as the applied head');
+});
+
+test('the publication check reads the receipt from the store and the deployment from the trusted reader', async () => {
+  const setup = await redirectsSetup();
+  const { store, adapter, review } = setup;
+  await adapter.apply({
+    review, decisionId: PUBLISH_ID, githubToken: 'ghs_demo', fetchFn: setup.github.fetchFn
   });
 
   const server = await startPublicationServer({
@@ -131,82 +211,157 @@ test('the publication check binds the deployed revision and observes the 301, ne
     redirects: [{ from: '/old', to: '/new' }]
   });
   try {
-    const deployment = createDeploymentRecord({
-      review, publication: applied, origin: PAGES_ORIGIN,
-      files: review.publication.files.map(file => ({ path: file.path, sha256: file.sha256 }))
-    });
     const verdict = await adapter.verifyPublication({
-      review, publication: applied, deployment, fetchFn: loopbackFetch(server.origin)
+      review, fetchFn: loopbackFetch(server.origin)
     });
     assert.equal(verdict.verified, true, JSON.stringify(verdict.problems));
     assert.equal(verdict.redirects[0].ok, true);
     assert.equal(verdict.redirects[0].observed.status, 301);
-    assert.equal(server.requests.includes('/_redirects'), false,
-      'Pages consumes _redirects as configuration; it is not a served asset');
+    assert.deepEqual(verdict.directives[0],
+      { path: 'public/_redirects', served: false, verified: true });
     assert.equal(server.requests.includes('/old'), true);
+    assert.equal(server.requests.includes('/_redirects'), true,
+      'the directive is requested as a served asset before falling back to the source');
     assert.equal(verdict.deployment.commitSha, HEAD);
+    assert.equal(verdict.origin, PAGES_ORIGIN);
+
+    // Without a trusted deployment reader the check is refused, not guessed.
+    const noReader = createPublicationAdapter({
+      store, publisher: setup.github.publisher, authorizations: setup.harness.authorizations
+    });
+    await assert.rejects(noReader.verifyPublication({
+      review, fetchFn: loopbackFetch(server.origin)
+    }), error => error.code === 'deployment_reader_required');
+
+    // A changed review cannot reuse the applied receipt.
+    const changed = await buildRedirectsAdapterReview({
+      owner: OWNER, site: SITE, hostname: HOSTNAME, paths: PATHS,
+      pathRules: [{ from: '/old', to: '/other' }], wwwMode: 'none', redirectConsent: true
+    });
+    await assert.rejects(adapter.verifyPublication({
+      review: changed, fetchFn: loopbackFetch(server.origin)
+    }), error => error.code === 'publication_review_changed');
   } finally {
     await server.close();
   }
 
-  const wrongDirective = createDeploymentRecord({
-    review, publication: applied, origin: PAGES_ORIGIN,
-    files: review.publication.files.map(file => ({ path: file.path, sha256: 'a'.repeat(64) }))
+  // An empty store has no applied receipt to verify.
+  const emptyStore = createPublicationAdapter({
+    store: createMemoryStore(), publisher: setup.github.publisher,
+    authorizations: setup.harness.authorizations,
+    deploymentReader: createDeploymentReader(setup.deployment)
   });
-  const wrong = await startPublicationServer({ redirects: [{ from: '/old', to: '/new' }] });
-  try {
-    const verdict = await adapter.verifyPublication({
-      review, publication: applied, deployment: wrongDirective,
-      fetchFn: loopbackFetch(wrong.origin)
-    });
-    assert.equal(verdict.verified, false);
-    assert.deepEqual(verdict.problems, ['deployed_directive_changed']);
-  } finally {
-    await wrong.close();
-  }
+  await assert.rejects(emptyStore.verifyPublication({
+    review, fetchFn: async () => new Response('ok')
+  }), error => error.code === 'publication_receipt_required');
+});
 
-  const tampered = await startPublicationServer({ redirects: [{ from: '/old', to: '/other' }] });
+test('the deployment reader must name this project, a served origin and the exact revision', async () => {
+  const setup = await redirectsSetup();
+  const { adapter, review } = setup;
+  await adapter.apply({
+    review, decisionId: PUBLISH_ID, githubToken: 'ghs_demo', fetchFn: setup.github.fetchFn
+  });
+  const server = await startPublicationServer({ redirects: [{ from: '/old', to: '/new' }] });
+  const record = extra => createDeploymentRecord({
+    review, publication: { headSha: HEAD }, origin: PAGES_ORIGIN,
+    files: review.publication.files.map(file => ({ path: file.path, sha256: file.sha256 })),
+    ...extra
+  });
   try {
-    const deployment = createDeploymentRecord({
-      review, publication: applied, origin: PAGES_ORIGIN,
-      files: review.publication.files.map(file => ({ path: file.path, sha256: file.sha256 }))
+    // A deployment for another project is not readback for this one.
+    const otherProject = adapterOverSetup(setup, { ...record({}), pagesProjectId: 'other-project' });
+    await assert.rejects(otherProject.verifyPublication({
+      review, fetchFn: loopbackFetch(server.origin)
+    }), error => error.code === 'deployment_readback_required');
+
+    // An origin the project does not serve is refused, even if it looks right.
+    const foreignOrigin = adapterOverSetup(setup,
+      record({ origin: 'https://elsewhere.example', origins: [PAGES_ORIGIN] }));
+    await assert.rejects(foreignOrigin.verifyPublication({
+      review, fetchFn: loopbackFetch(server.origin)
+    }), error => error.code === 'deployment_origin_mismatch');
+
+    // The deployed revision must be the applied head, never just any commit.
+    const staleCommit = adapterOverSetup(setup, record({ commitSha: BASE }));
+    await assert.rejects(staleCommit.verifyPublication({
+      review, fetchFn: loopbackFetch(server.origin)
+    }), error => error.code === 'deployment_commit_mismatch');
+
+    // The pages.dev origin of the project itself is always authorized.
+    const verdict = await adapterOverSetup(setup, record({})).verifyPublication({
+      review, fetchFn: loopbackFetch(server.origin)
     });
-    const verdict = await adapter.verifyPublication({
-      review, publication: applied, deployment, fetchFn: loopbackFetch(tampered.origin)
-    });
-    assert.equal(verdict.verified, false);
-    assert.deepEqual(verdict.problems, ['redirect_not_observed:/old']);
+    assert.equal(verdict.verified, true, JSON.stringify(verdict.problems));
   } finally {
-    await tampered.close();
+    await server.close();
   }
 });
 
-test('the deployment must name the authorized Pages origin and the exact published head', async () => {
-  const { adapter, github, review } = await redirectsSetup();
-  const applied = await adapter.apply({
-    review, decisionId: PUBLISH_ID, githubToken: 'ghs_demo', fetchFn: github.fetchFn
+test('a served _redirects must carry the exact reviewed bytes; an unserved one falls back to the source', async () => {
+  const setup = await redirectsSetup();
+  const { adapter, review } = setup;
+  await adapter.apply({
+    review, decisionId: PUBLISH_ID, githubToken: 'ghs_demo', fetchFn: setup.github.fetchFn
   });
-  const server = await startPublicationServer({ redirects: [{ from: '/old', to: '/new' }] });
-  try {
-    await assert.rejects(adapter.verifyPublication({
-      review, publication: applied,
-      deployment: createDeploymentRecord({
-        review, publication: applied, origin: 'https://elsewhere.example',
-        files: review.publication.files.map(file => ({ path: file.path, sha256: file.sha256 }))
-      }),
-      fetchFn: loopbackFetch(server.origin)
-    }), error => error.code === 'deployment_readback_required');
 
-    await assert.rejects(adapter.verifyPublication({
-      review, publication: applied,
-      deployment: createDeploymentRecord({
-        review, publication: applied, origin: PAGES_ORIGIN, commitSha: BASE,
-        files: review.publication.files.map(file => ({ path: file.path, sha256: file.sha256 }))
-      }),
-      fetchFn: loopbackFetch(server.origin)
-    }), error => error.code === 'deployment_commit_mismatch');
+  const proposal = await buildSiteFilesProposal({
+    kind: 'redirects', payload: review.publication.payload, paths: ['public/index.html']
+  });
+  const directive = proposal.files[0];
+  assert.equal(directive.path, 'public/_redirects');
+
+  // A host that serves the directive: the served bytes must be exact, and no
+  // source read is needed.
+  const serving = await startPublicationServer({
+    files: [directive], redirects: [{ from: '/old', to: '/new' }]
+  });
+  try {
+    const verdict = await adapterOverSetup(setup, createDeploymentRecord({
+      review, publication: { headSha: HEAD }, origin: PAGES_ORIGIN
+    })).verifyPublication({ review, fetchFn: loopbackFetch(serving.origin) });
+    assert.equal(verdict.verified, true, JSON.stringify(verdict.problems));
+    assert.deepEqual(verdict.directives[0], { path: 'public/_redirects', served: true, verified: true });
   } finally {
-    await server.close();
+    await serving.close();
+  }
+
+  // Wrong served bytes are a changed directive, regardless of the source read.
+  const tampered = await startPublicationServer({
+    files: [{ path: 'public/_redirects', content: '/old /attacker 301\n' }],
+    redirects: [{ from: '/old', to: '/new' }]
+  });
+  try {
+    const verdict = await adapterOverSetup(setup, createDeploymentRecord({
+      review, publication: { headSha: HEAD }, origin: PAGES_ORIGIN,
+      files: review.publication.files.map(file => ({ path: file.path, sha256: file.sha256 }))
+    })).verifyPublication({ review, fetchFn: loopbackFetch(tampered.origin) });
+    assert.equal(verdict.verified, false);
+    assert.deepEqual(verdict.directives[0], { path: 'public/_redirects', served: true, verified: false });
+    assert.deepEqual(verdict.problems, ['deployed_directive_changed']);
+  } finally {
+    await tampered.close();
+  }
+
+  // Not served and no trusted source read: the directive is unverified.
+  const absent = await startPublicationServer({ redirects: [{ from: '/old', to: '/new' }] });
+  try {
+    const verdict = await adapterOverSetup(setup, createDeploymentRecord({
+      review, publication: { headSha: HEAD }, origin: PAGES_ORIGIN
+    })).verifyPublication({ review, fetchFn: loopbackFetch(absent.origin) });
+    assert.equal(verdict.verified, false);
+    assert.deepEqual(verdict.directives[0], { path: 'public/_redirects', served: false, verified: false });
+    assert.deepEqual(verdict.problems, ['deployed_directive_readback_required']);
+
+    // Not served with a mismatching trusted source read: changed.
+    const mismatched = await adapterOverSetup(setup, createDeploymentRecord({
+      review, publication: { headSha: HEAD }, origin: PAGES_ORIGIN,
+      files: review.publication.files.map(file => ({ path: file.path, sha256: 'a'.repeat(64) }))
+    })).verifyPublication({ review, fetchFn: loopbackFetch(absent.origin) });
+    assert.equal(mismatched.verified, false);
+    assert.deepEqual(mismatched.problems, ['deployed_directive_changed']);
+  } finally {
+    await absent.close();
   }
 });
 
@@ -229,17 +384,11 @@ test('withdrawing keeps published files; a stored revert decision is the only re
   // A fresh publication can be reverted in a new reviewed commit, but only
   // under a stored revert decision bound to that exact receipt.
   const second = await redirectsSetup();
-  const secondApplied = await second.adapter.apply({
+  await second.adapter.apply({
     review: second.review, decisionId: PUBLISH_ID,
     githubToken: 'ghs_demo', fetchFn: second.github.fetchFn
   });
   const server = await startPublicationServer({ redirects: [{ from: '/old', to: '/new' }] });
-  const deployment = createDeploymentRecord({
-    review: second.review, publication: secondApplied, origin: PAGES_ORIGIN,
-    files: second.review.publication.files.map(file => ({
-      path: file.path, sha256: file.sha256
-    }))
-  });
   const calls = [];
   const revertPublisher = async input => {
     calls.push(input);
@@ -247,15 +396,14 @@ test('withdrawing keeps published files; a stored revert decision is the only re
   };
   try {
     await assert.rejects(second.adapter.revoke({
-      review: second.review, revertPublisher, deployment,
-      fetchFn: loopbackFetch(server.origin)
+      review: second.review, revertPublisher, fetchFn: loopbackFetch(server.origin)
     }), error => error.code === 'revert_decision_required');
 
     second.harness.grant({
       decision: 'revert', decisionId: REVERT_ID, receipt: second.store.value.receipt
     });
     const reverted = await second.adapter.revoke({
-      review: second.review, revertDecisionId: REVERT_ID, revertPublisher, deployment,
+      review: second.review, revertDecisionId: REVERT_ID, revertPublisher,
       fetchFn: loopbackFetch(server.origin)
     });
     assert.equal(reverted.reverted, true);
@@ -265,6 +413,51 @@ test('withdrawing keeps published files; a stored revert decision is the only re
     assert.deepEqual(calls[0].paths, ['public/_redirects']);
     assert.equal(calls[0].baseCommitSha, BASE);
     assert.equal(second.store.value.status, 'revoked');
+  } finally {
+    await server.close();
+  }
+});
+
+test('a revocation during the revert deployment check stops the revert write', async () => {
+  const second = await redirectsSetup();
+  await second.adapter.apply({
+    review: second.review, decisionId: PUBLISH_ID,
+    githubToken: 'ghs_demo', fetchFn: second.github.fetchFn
+  });
+  second.harness.grant({
+    decision: 'revert', decisionId: REVERT_ID, receipt: second.store.value.receipt
+  });
+  const server = await startPublicationServer({ redirects: [{ from: '/old', to: '/new' }] });
+  const calls = [];
+  const revertPublisher = async input => {
+    calls.push(input);
+    return { removed: ['public/_redirects'], headSha: '9'.repeat(40) };
+  };
+  try {
+    // The tenant authorization is revoked while the deployment check is still
+    // awaiting its HTTP reads.
+    const revokingFetch = async (url, options) => {
+      second.harness.setAuthorization(false);
+      return loopbackFetch(server.origin)(url, options);
+    };
+    await assert.rejects(second.adapter.revoke({
+      review: second.review, revertDecisionId: REVERT_ID,
+      revertPublisher, fetchFn: revokingFetch
+    }), error => error.code === 'authorization_changed');
+    assert.equal(calls.length, 0, 'the revert writer never ran');
+
+    // After re-authorization the owner can revert under a fresh decision.
+    second.harness.setAuthorization(true);
+    const freshRevertId = '4'.repeat(32);
+    second.harness.grant({
+      decision: 'revert', decisionId: freshRevertId, receipt: second.store.value.receipt
+    });
+    const reverted = await second.adapter.revoke({
+      review: second.review, revertDecisionId: freshRevertId,
+      revertPublisher, fetchFn: loopbackFetch(server.origin)
+    });
+    assert.equal(reverted.reverted, true);
+    assert.equal(calls.length, 1);
   } finally {
     await server.close();
   }
@@ -281,8 +474,12 @@ test('SEO publishes only the missing robots and sitemap files on the reviewed or
   });
   const harness = createPublicationHarness({ review });
   harness.grant({ decision: 'publish', decisionId: PUBLISH_ID });
+  const record = extra => createDeploymentRecord({
+    review, publication: { headSha: HEAD }, origin: 'https://' + HOSTNAME, ...extra
+  });
   const adapter = createPublicationAdapter({
-    store, publisher: github.publisher, authorizations: harness.authorizations
+    store, publisher: github.publisher, authorizations: harness.authorizations,
+    deploymentReader: createDeploymentReader(record({}))
   });
   assert.deepEqual(review.publication.files.map(file => file.path).sort(),
     ['public/robots.txt', 'public/sitemap.xml']);
@@ -298,36 +495,43 @@ test('SEO publishes only the missing robots and sitemap files on the reviewed or
   });
   const server = await startPublicationServer({ files: proposal.files });
   try {
-    const deployment = createDeploymentRecord({
-      review, publication: applied, origin: 'https://' + HOSTNAME
-    });
     const verdict = await adapter.verifyPublication({
-      review, publication: applied, deployment, fetchFn: loopbackFetch(server.origin)
+      review, fetchFn: loopbackFetch(server.origin)
     });
     assert.equal(verdict.verified, true, JSON.stringify(verdict.problems));
     assert.deepEqual(verdict.redirects, []);
+    assert.deepEqual(verdict.directives, []);
+
+    // A reviewed origin the project does not serve is refused: the reader's
+    // authenticated origins, not the review text, decide the allowlist.
+    const unattached = createPublicationAdapter({
+      store, publisher: github.publisher, authorizations: harness.authorizations,
+      deploymentReader: createDeploymentReader(record({
+        origin: PAGES_ORIGIN, origins: [PAGES_ORIGIN]
+      }))
+    });
+    await assert.rejects(unattached.verifyPublication({
+      review, fetchFn: loopbackFetch(server.origin)
+    }), error => error.code === 'deployment_origin_mismatch');
+
+    const stale = createPublicationAdapter({
+      store, publisher: github.publisher, authorizations: harness.authorizations,
+      deploymentReader: createDeploymentReader(record({ commitSha: BASE }))
+    });
+    await assert.rejects(stale.verifyPublication({
+      review, fetchFn: async () => new Response('ok')
+    }), error => error.code === 'deployment_commit_mismatch');
   } finally {
     await server.close();
   }
-
-  await assert.rejects(adapter.verifyPublication({
-    review, publication: applied,
-    deployment: createDeploymentRecord({
-      review, publication: applied, origin: 'https://' + HOSTNAME, commitSha: BASE
-    }),
-    fetchFn: async () => new Response('ok')
-  }), error => error.code === 'deployment_commit_mismatch');
 });
 
-test('a failed publication is reconciled from an authoritative PR read, never retried blind', async () => {
+test('a failed publication is reconciled from a GitHub read the adapter makes itself', async () => {
   const store = createMemoryStore();
   const github = createGitHubHarness({
     files: PATHS.map(path => ({ path, content: '<p>' + path + '</p>' }))
   });
-  const review = await buildRedirectsAdapterReview({
-    owner: OWNER, site: SITE, hostname: HOSTNAME, paths: PATHS,
-    pathRules: [{ from: '/old', to: '/new' }], wwwMode: 'none', redirectConsent: true
-  });
+  const review = await redirectsReview();
   const harness = createPublicationHarness({ review });
   harness.grant({ decision: 'publish', decisionId: PUBLISH_ID });
   const losingPublisher = async (input, options) => {
@@ -335,7 +539,10 @@ test('a failed publication is reconciled from an authoritative PR read, never re
     throw Object.assign(new Error('response lost'), { code: 'publication_receipt_lost' });
   };
   const adapter = createPublicationAdapter({
-    store, publisher: losingPublisher, authorizations: harness.authorizations
+    store, publisher: losingPublisher, authorizations: harness.authorizations,
+    deploymentReader: createDeploymentReader(createDeploymentRecord({
+      review, publication: { headSha: HEAD }, origin: PAGES_ORIGIN
+    }))
   });
   await assert.rejects(adapter.apply({
     review, decisionId: PUBLISH_ID, githubToken: 'ghs_demo', fetchFn: github.fetchFn
@@ -348,34 +555,13 @@ test('a failed publication is reconciled from an authoritative PR read, never re
   }), error => error.code === 'publication_reconcile_required');
   assert.equal(github.state.pulls.length, 1, 'a blind retry would have opened a second PR');
 
-  await assert.rejects(adapter.reconcile({ review, readback: {
-    readBy: 'github-publication-read', verifiedAt: Math.floor(Date.now() / 1000),
-    repositoryId: review.publication.repositoryId, baseCommitSha: review.site.baseCommitSha,
-    status: 'pull-request',
-    number: 7, url: 'https://github.com/tester/esp-willow/pull/7',
-    files: ['public/other.txt'], merged: false, headSha: HEAD
-  } }), error => error.code === 'publication_readback_unconfirmed');
-
-  // A base-only proof is not a published head.
-  await assert.rejects(adapter.reconcile({ review, readback: {
-    readBy: 'github-publication-read', verifiedAt: Math.floor(Date.now() / 1000),
-    repositoryId: review.publication.repositoryId, baseCommitSha: review.site.baseCommitSha,
-    status: 'pull-request',
-    number: 7, url: 'https://github.com/tester/esp-willow/pull/7',
-    files: ['public/_redirects'], merged: false, headSha: null
-  } }), error => error.code === 'publication_readback_unconfirmed');
-
-  const reconciled = await adapter.reconcile({ review, readback: {
-    readBy: 'github-publication-read', verifiedAt: Math.floor(Date.now() / 1000),
-    repositoryId: review.publication.repositoryId, baseCommitSha: review.site.baseCommitSha,
-    status: 'pull-request',
-    number: 7, url: 'https://github.com/tester/esp-willow/pull/7',
-    files: ['public/_redirects'], merged: false, headSha: HEAD
-  } });
+  // No caller-supplied readback is accepted: the adapter rereads GitHub.
+  const reconciled = await adapter.reconcile({
+    review, githubToken: 'ghs_demo', fetchFn: github.fetchFn
+  });
   assert.equal(reconciled.alreadyComplete, false);
   assert.equal(reconciled.pullRequestNumber, 7);
   assert.equal(reconciled.headSha, HEAD);
-  assert.equal(store.value.receipt.reconciled, true);
   const repeat = await adapter.apply({
     review, decisionId: PUBLISH_ID, githubToken: 'ghs_demo', fetchFn: github.fetchFn
   });
@@ -383,27 +569,29 @@ test('a failed publication is reconciled from an authoritative PR read, never re
   assert.equal(github.state.pulls.length, 1);
 });
 
-test('verified pre-PR absence resumes the same decision without a duplicate pull request', async () => {
+test('verified pre-PR absence resumes and re-claims the same decision before the write', async () => {
   const store = createMemoryStore();
   const github = createGitHubHarness({
     files: PATHS.map(path => ({ path, content: '<p>' + path + '</p>' }))
   });
-  const review = await buildRedirectsAdapterReview({
-    owner: OWNER, site: SITE, hostname: HOSTNAME, paths: PATHS,
-    pathRules: [{ from: '/old', to: '/new' }], wwwMode: 'none', redirectConsent: true
-  });
+  const review = await redirectsReview();
   const harness = createPublicationHarness({ review });
   harness.grant({ decision: 'publish', decisionId: PUBLISH_ID });
+  let observedStatus = null;
   let failOnce = true;
   const publisher = async (input, options) => {
     if (failOnce) {
       failOnce = false;
       throw Object.assign(new Error('crashed before any write'), { code: 'publication_crashed' });
     }
+    observedStatus = harness.decisions.get(PUBLISH_ID).status;
     return github.publisher(input, options);
   };
   const adapter = createPublicationAdapter({
-    store, publisher, authorizations: harness.authorizations
+    store, publisher, authorizations: harness.authorizations,
+    deploymentReader: createDeploymentReader(createDeploymentRecord({
+      review, publication: { headSha: HEAD }, origin: PAGES_ORIGIN
+    }))
   });
   await assert.rejects(adapter.apply({
     review, decisionId: PUBLISH_ID, githubToken: 'ghs_demo', fetchFn: github.fetchFn
@@ -411,15 +599,78 @@ test('verified pre-PR absence resumes the same decision without a duplicate pull
   assert.equal(github.state.pulls.length, 0);
   assert.equal(github.state.branch, null);
 
-  const resumed = await adapter.reconcile({ review, readback: {
-    readBy: 'github-publication-read', verifiedAt: Math.floor(Date.now() / 1000),
-    repositoryId: review.publication.repositoryId, baseCommitSha: review.site.baseCommitSha,
-    status: 'absent', branch: 'launch-and-own/site-files-' +
-      review.publication.proposalDigest.slice(0, 20)
-  }, githubToken: 'ghs_demo', fetchFn: github.fetchFn });
+  const resumed = await adapter.reconcile({
+    review, githubToken: 'ghs_demo', fetchFn: github.fetchFn
+  });
   assert.equal(resumed.pullRequestNumber, 7);
   assert.equal(github.state.pulls.length, 1);
   assert.equal(store.value.status, 'applied');
+  assert.equal(observedStatus, 'applying',
+    'the resumed write runs only after the decision is claimed again');
+});
+
+test('recovery never marks an unmerged pull request applied under a merge decision', async () => {
+  const store = createMemoryStore();
+  const github = createGitHubHarness({
+    files: PATHS.map(path => ({ path, content: '<p>' + path + '</p>' }))
+  });
+  const review = await redirectsReview({ merge: true });
+  const harness = createPublicationHarness({ review });
+  harness.grant({ decision: 'merge', decisionId: MERGE_ID });
+  const adapter = createPublicationAdapter({
+    store, publisher: github.publisher, authorizations: harness.authorizations,
+    deploymentReader: createDeploymentReader(createDeploymentRecord({
+      review, publication: { headSha: HEAD }, origin: PAGES_ORIGIN
+    }))
+  });
+  // The merge is interrupted after the pull request exists but before it lands.
+  const interruptedFetch = async (url, options = {}) => {
+    if (String(url).endsWith('/pulls/7/merge') && (options.method || 'GET') === 'PUT')
+      throw Object.assign(new Error('interrupted'), { code: 'github_write_failed' });
+    return github.fetchFn(url, options);
+  };
+  await assert.rejects(adapter.apply({
+    review, decisionId: MERGE_ID, githubToken: 'ghs_demo', fetchFn: interruptedFetch, merge: true
+  }), error => error.code === 'github_write_failed');
+  assert.equal(store.value.status, 'failed');
+  assert.equal(github.state.pulls.length, 1);
+  assert.equal(github.state.merged, false);
+
+  await assert.rejects(adapter.reconcile({
+    review, githubToken: 'ghs_demo', fetchFn: github.fetchFn
+  }), error => error.code === 'publication_merge_unconfirmed');
+  assert.equal(store.value.status, 'failed', 'an unmerged PR is not recorded applied');
+});
+
+test('a merged pull request cannot be adopted under a publish-only decision', async () => {
+  const store = createMemoryStore();
+  const github = createGitHubHarness({
+    files: PATHS.map(path => ({ path, content: '<p>' + path + '</p>' }))
+  });
+  const review = await redirectsReview();
+  const harness = createPublicationHarness({ review });
+  harness.grant({ decision: 'publish', decisionId: PUBLISH_ID });
+  const adapter = createPublicationAdapter({
+    store, publisher: github.publisher, authorizations: harness.authorizations,
+    deploymentReader: createDeploymentReader(createDeploymentRecord({
+      review, publication: { headSha: HEAD }, origin: PAGES_ORIGIN
+    }))
+  });
+  await adapter.apply({
+    review, decisionId: PUBLISH_ID, githubToken: 'ghs_demo', fetchFn: github.fetchFn
+  });
+  // The pull request was merged outside the adapter's authority while an
+  // attempt looked interrupted.
+  github.state.merged = true;
+  await store.record({
+    service: review.service, jobId: review.site.jobId, status: 'applying',
+    decisionId: PUBLISH_ID, decisionKind: 'publish', reviewDigest: review.reviewDigest
+  });
+  harness.decisions.get(PUBLISH_ID).status = 'applying';
+  await assert.rejects(adapter.reconcile({
+    review, githubToken: 'ghs_demo', fetchFn: github.fetchFn
+  }), error => error.code === 'merge_not_approved');
+  assert.equal(store.value.status, 'applying', 'the merged PR is not recorded applied');
 });
 
 test('an interrupted apply is recovered from verified provider progress, not left applying', async () => {
@@ -427,10 +678,7 @@ test('an interrupted apply is recovered from verified provider progress, not lef
   const github = createGitHubHarness({
     files: PATHS.map(path => ({ path, content: '<p>' + path + '</p>' }))
   });
-  const review = await buildRedirectsAdapterReview({
-    owner: OWNER, site: SITE, hostname: HOSTNAME, paths: PATHS,
-    pathRules: [{ from: '/old', to: '/new' }], wwwMode: 'none', redirectConsent: true
-  });
+  const review = await redirectsReview();
   const harness = createPublicationHarness({ review });
   harness.grant({ decision: 'publish', decisionId: PUBLISH_ID });
   harness.decisions.get(PUBLISH_ID).status = 'applying';
@@ -439,7 +687,10 @@ test('an interrupted apply is recovered from verified provider progress, not lef
     decisionId: PUBLISH_ID, decisionKind: 'publish', reviewDigest: review.reviewDigest
   });
   const adapter = createPublicationAdapter({
-    store, publisher: github.publisher, authorizations: harness.authorizations
+    store, publisher: github.publisher, authorizations: harness.authorizations,
+    deploymentReader: createDeploymentReader(createDeploymentRecord({
+      review, publication: { headSha: HEAD }, origin: PAGES_ORIGIN
+    }))
   });
   const recovered = await adapter.apply({
     review, decisionId: PUBLISH_ID, githubToken: 'ghs_demo', fetchFn: github.fetchFn
@@ -449,19 +700,65 @@ test('an interrupted apply is recovered from verified provider progress, not lef
   assert.equal(store.value.status, 'applied');
 });
 
+test('a branch left without a pull request gets a defined owner recovery path, never a guess', async () => {
+  const store = createMemoryStore();
+  const github = createGitHubHarness({
+    files: PATHS.map(path => ({ path, content: '<p>' + path + '</p>' }))
+  });
+  const review = await redirectsReview();
+  const harness = createPublicationHarness({ review });
+  harness.grant({ decision: 'publish', decisionId: PUBLISH_ID });
+  const adapter = createPublicationAdapter({
+    store, publisher: github.publisher, authorizations: harness.authorizations,
+    deploymentReader: createDeploymentReader(createDeploymentRecord({
+      review, publication: { headSha: HEAD }, origin: PAGES_ORIGIN
+    }))
+  });
+  // A previous attempt created the exact branch but no pull request exists.
+  await adapter.apply({
+    review, decisionId: PUBLISH_ID, githubToken: 'ghs_demo', fetchFn: github.fetchFn
+  });
+  const pull = github.state.pulls[0];
+  github.state.pulls = [];
+  await store.record({
+    service: review.service, jobId: review.site.jobId, status: 'applying',
+    decisionId: PUBLISH_ID, decisionKind: 'publish', reviewDigest: review.reviewDigest
+  });
+  harness.decisions.get(PUBLISH_ID).status = 'applying';
+
+  const refusal = await adapter.reconcile({
+    review, githubToken: 'ghs_demo', fetchFn: github.fetchFn
+  }).then(() => null, error => error);
+  assert.equal(refusal.code, 'publication_branch_recovery_required');
+  assert.equal(refusal.details.reviewedHead, true,
+    'the branch head was verified to be the exact reviewed addition');
+  assert.equal(refusal.details.manualStep.action, 'open-or-delete-branch');
+  assert.equal(github.state.pulls.length, 0, 'the adapter never opens a second PR over it');
+
+  // The owner recovery path is real: opening the pull request in GitHub lets
+  // the next reconcile adopt the exact preexisting branch.
+  github.state.pulls.push(pull);
+  const adopted = await adapter.reconcile({
+    review, githubToken: 'ghs_demo', fetchFn: github.fetchFn
+  });
+  assert.equal(adopted.pullRequestNumber, 7);
+  assert.equal(store.value.status, 'applied');
+  assert.equal(github.state.pulls.length, 1);
+});
+
 test('an invalid publisher response is recorded failed, not left applying', async () => {
   const store = createMemoryStore();
   const github = createGitHubHarness({
     files: PATHS.map(path => ({ path, content: '<p>' + path + '</p>' }))
   });
-  const review = await buildRedirectsAdapterReview({
-    owner: OWNER, site: SITE, hostname: HOSTNAME, paths: PATHS,
-    pathRules: [{ from: '/old', to: '/new' }], wwwMode: 'none', redirectConsent: true
-  });
+  const review = await redirectsReview();
   const harness = createPublicationHarness({ review });
   harness.grant({ decision: 'publish', decisionId: PUBLISH_ID });
   const adapter = createPublicationAdapter({
-    store, publisher: async () => ({}), authorizations: harness.authorizations
+    store, publisher: async () => ({}), authorizations: harness.authorizations,
+    deploymentReader: createDeploymentReader(createDeploymentRecord({
+      review, publication: { headSha: HEAD }, origin: PAGES_ORIGIN
+    }))
   });
   await assert.rejects(adapter.apply({
     review, decisionId: PUBLISH_ID, githubToken: 'ghs_demo', fetchFn: github.fetchFn
@@ -470,10 +767,11 @@ test('an invalid publisher response is recorded failed, not left applying', asyn
   assert.equal(store.value.code, 'publication_unconfirmed');
 });
 
-test('an approved merge publishes exactly the reviewed head, and a stale base is refused', async () => {
-  const { adapter, github, review } = await redirectsSetup({ merge: true });
+test('an approved merge publishes exactly the reviewed head; the deployment is the merge commit', async () => {
+  const setup = await redirectsSetup({ merge: true });
+  const { github, review } = setup;
   assert.equal(review.publication.merge, true);
-  const applied = await adapter.apply({
+  const applied = await setup.adapter.apply({
     review, decisionId: MERGE_ID, githubToken: 'ghs_demo', fetchFn: github.fetchFn, merge: true
   });
   assert.equal(applied.merged, true);
@@ -481,26 +779,22 @@ test('an approved merge publishes exactly the reviewed head, and a stale base is
   assert.equal(applied.mergeCommitSha, '7'.repeat(40));
   assert.equal(github.state.merged, true);
 
-  // A merged publication is deployed as the merge commit, not the PR head.
   const server = await startPublicationServer({ redirects: [{ from: '/old', to: '/new' }] });
   try {
-    const mergedDeployment = createDeploymentRecord({
+    // A merged publication is deployed as the merge commit, not the PR head.
+    const mergedAdapter = adapterOverSetup(setup, createDeploymentRecord({
       review, publication: applied, origin: PAGES_ORIGIN, commitSha: applied.mergeCommitSha,
       files: review.publication.files.map(file => ({ path: file.path, sha256: file.sha256 }))
-    });
-    const verdict = await adapter.verifyPublication({
-      review, publication: applied, deployment: mergedDeployment,
-      fetchFn: loopbackFetch(server.origin)
+    }));
+    const verdict = await mergedAdapter.verifyPublication({
+      review, fetchFn: loopbackFetch(server.origin)
     });
     assert.equal(verdict.verified, true, JSON.stringify(verdict.problems));
+    assert.equal(verdict.deployment.commitSha, '7'.repeat(40));
 
-    await assert.rejects(adapter.verifyPublication({
-      review, publication: applied,
-      deployment: createDeploymentRecord({
-        review, publication: applied, origin: PAGES_ORIGIN, commitSha: HEAD,
-        files: review.publication.files.map(file => ({ path: file.path, sha256: file.sha256 }))
-      }),
-      fetchFn: loopbackFetch(server.origin)
+    // The setup reader still names the PR head: refused for a merged receipt.
+    await assert.rejects(setup.adapter.verifyPublication({
+      review, fetchFn: loopbackFetch(server.origin)
     }), error => error.code === 'deployment_commit_mismatch');
   } finally {
     await server.close();
