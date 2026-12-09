@@ -34,6 +34,26 @@ shared contracts published by M0 and proven by the other workstreams:
   executor with verified provider adapters. The checked-in CLI lacks the live
   authority integration and stops before opening a live execution.
 
+## Customer-owned runtime inputs
+
+WS9's integration points are the customer's own deployment, not the hosted
+onboarding Worker:
+
+- **Setup** — [`../setup/provision.mjs`](../setup/provision.mjs) plans and runs the
+  guarded install, and [`../setup/manifest-exchange.mjs`](../setup/manifest-exchange.mjs)
+  creates the private GitHub App. The M3 manifest exchange lives in
+  [`../setup/customer-manifest.mjs`](../setup/customer-manifest.mjs) and its
+  guarded browser route in [`../setup/customer-manifest-route.mjs`](../setup/customer-manifest-route.mjs).
+- **Worker** — [`../worker.mjs`](../worker.mjs) serves `/status`, `/provenance`,
+  `/self-check` and the customer-manifest setup route that verifies a deployed
+  revision. Access and the GitHub App stay owner configuration.
+- **App config** — [`../wrangler.example.jsonc`](../wrangler.example.jsonc) is the
+  template the owner copies to `wrangler.jsonc`, including the `DB` D1 binding
+  and `migrations_dir`. Secrets stay in the customer's `wrangler secret` store.
+- **Schema** — [`../migrations/`](../migrations/) holds the assistant's own D1
+  migrations. It is separate from the hosted onboarding ledger, which M2 does
+  not change.
+
 ## Updates consume the shared contract, not a local path
 
 The assistant's redeployment is a new pinned upstream revision — `kind:

@@ -176,8 +176,28 @@ test('the shared indexes link every M2 stream and its verification command', () 
   assert.ok(onboardingIndex.includes('ws8-existing/README.md'), 'onboarding/README must link WS8');
   assert.ok(onboardingIndex.includes('assistant/provisioning'), 'onboarding/README must point WS9 to the assistant contract');
 
+  // WS7/WS8 reuse the hosted dispatch, app config and schema rather than adding
+  // their own. The M2 index must link each shared integration point it reuses.
+  for (const target of [
+    'worker.mjs', 'post-launch-options.mjs', 'execute-option.mjs',
+    'option-execution-store.mjs', 'wrangler.jsonc', 'migrations/'
+  ]) {
+    assert.ok(onboardingIndex.includes(target),
+      `onboarding/README must link the reused integration point ${target}`);
+  }
+
   const assistantContract = read('assistant/provisioning/CONTRACT.md');
   const assistantIndex = read('assistant/README.md');
+  // WS9 runs in the customer's accounts, so its index links the customer-owned
+  // setup, Worker, Wrangler example and migration directory.
+  for (const target of [
+    '../setup/provision.mjs', '../worker.mjs', '../wrangler.example.jsonc', '../migrations/'
+  ]) {
+    assert.ok(assistantContract.includes(`](${target})`),
+      `the WS9 contract must link ${target}`);
+    assert.ok(existsSync(join(ROOT, 'assistant/provisioning', target)),
+      `the WS9 contract link ${target} must resolve`);
+  }
   assert.ok(assistantIndex.includes('tests/ws9-assistant/*.test.mjs'),
     'assistant/README must say the WS9 suite runs in npm test');
   assert.ok(assistantContract.includes('tests/ws9-assistant/*.test.mjs'),

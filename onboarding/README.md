@@ -21,7 +21,16 @@ The [M2 adapters](https://github.com/mitchelldawkinsjr/launch-and-own/issues/237
 - [ws7-forms/](ws7-forms/README.md) — reuses the customer-owned forms Worker, dedicated D1, Turnstile widget, #89 cost/privacy consent, connect-form pull request and owner inbox. It adds one fixed standard contact form for sites without one; there is no advanced intake builder. The review/digest module is consumed by the existing option-execution store; the adapter itself is not bound to a live execution path.
 - [ws8-existing/](ws8-existing/README.md) — custom domain, email routing, visitor insights, SEO/redirects and preview access, each keeping its own DNS, security and publication checks. Provider calls are injected and creation still runs through the shipped consumer and publisher; no unsafe DNS/MX change and no mailbox-hosting, delivery or traffic claim without evidence.
 
-Neither directory adds a route, `wrangler.jsonc` key or D1 migration: M2 reuses the existing option flags (`OPTION_FORMS_ENABLED`, `OPTION_DOMAIN_ENABLED`, `OPTION_EMAIL_ENABLED`, `OPTION_ANALYTICS_ENABLED`, `OPTION_SITE_FILES_ENABLED`) and schema. `npm test` runs `tests/ws7-forms/*.test.mjs` and `tests/ws8-existing/*.test.mjs`. The WS9 assistant integration lives in [`assistant/provisioning/`](../assistant/provisioning/CONTRACT.md) and runs as a customer-owned CLI, not inside this Worker. Availability is unchanged; a green mocked suite is not live-service acceptance.
+Neither directory adds a route, `wrangler.jsonc` key or D1 migration. M2 reuses these shipped integration points:
+
+| Integration point | Existing source | Reused for |
+| --- | --- | --- |
+| Hosted dispatch | [`worker.mjs`](worker.mjs) through [`post-launch-options.mjs`](post-launch-options.mjs) and [`execute-option.mjs`](execute-option.mjs) | the shipped `/site-options` → stored approval → execution path |
+| Execution store | [`option-execution-store.mjs`](option-execution-store.mjs) | the one runtime consumer of the WS7 review/digest module |
+| App config | [`wrangler.jsonc`](wrangler.jsonc) | the existing `OPTION_FORMS_ENABLED`, `OPTION_DOMAIN_ENABLED`, `OPTION_EMAIL_ENABLED`, `OPTION_ANALYTICS_ENABLED` and `OPTION_SITE_FILES_ENABLED` flags; no new key |
+| Schema | [`migrations/`](migrations/) | the existing option and forms tables from `0005`–`0014`; no new migration |
+
+`npm test` runs `tests/ws7-forms/*.test.mjs` and `tests/ws8-existing/*.test.mjs`. The WS9 assistant integration lives in [`assistant/provisioning/`](../assistant/provisioning/CONTRACT.md) and runs as a customer-owned CLI, not inside this Worker. Availability is unchanged; a green mocked suite is not live-service acceptance.
 
 ## Operator setup
 
