@@ -32,6 +32,7 @@ import {
   buildApprovalRequest,
   buildPreflightReport,
   buildResourceGraph,
+  buildUpdatePlan,
   canTransition,
   createServiceManifest,
   deepFreeze,
@@ -122,8 +123,8 @@ export function assistantFence({ ownerLogin, ownerId, accountId, siteSlug, siteI
 // files, so its artifact is the pinned upstream source: the exact commit the
 // Worker is deployed from. `sourceSha256` is derived from that commit, which
 // means the owner review shows the revision and the approval digest changes
-// when the revision does. `/provenance` on the deployed Worker reports the
-// same commit, so read-back can be compared with what was approved.
+// when the revision does. Verification compares the pin with the revision
+// established by a provider read of the deployed artifact.
 export function assistantSourceArtifact({ upstreamSha } = {}) {
   requireString(upstreamSha ?? '', SHA40, 'upstreamSha');
   return Object.freeze({
@@ -217,6 +218,52 @@ export function buildAssistantManifest({
     fail('assistant_service_drift', 'The catalogue no longer serves the assistant as ' + ASSISTANT_SERVICE_ID);
   }
   return manifest;
+}
+
+// An update is a new pinned revision of the same resources, never a second
+// install and never an edit in place. The resource set, the tenant fence and
+// every deterministic identity come from the base manifest; only the Worker's
+// pinned source changes (with optionally its bindings digest and compatibility
+// date). The shared update contract owns every rule this builder must not
+// repeat: no removal, no non-optional addition, identity stability, and a
+// refusal of an update that changes nothing (`no_change`).
+export function buildAssistantUpdate({
+  base, baseApproval, upstreamSha, bindingsDigest, compatibilityDate, facts,
+  revision = 'rev-1'
+} = {}) {
+  const current = validateManifest(base);
+  if (current.kind === 'uninstall') {
+    fail('invalid_update_base', 'An uninstalled assistant cannot be updated');
+  }
+  if (!baseApproval || baseApproval.manifestDigest !== manifestDigest(current) ||
+      baseApproval.decision !== current.kind) {
+    fail('base_changed', 'The update base approval no longer matches the current manifest');
+  }
+  const source = assistantSourceArtifact({ upstreamSha });
+  const resources = Object.fromEntries(current.resources.map(entry => {
+    if (entry.key !== 'worker') return [entry.key, entry.params];
+    const worker = { ...entry.params, sourceSha256: source.sourceSha256 };
+    if (bindingsDigest !== undefined) {
+      worker.bindingsDigest = requireString(bindingsDigest, SHA256, 'bindingsDigest');
+    }
+    if (compatibilityDate !== undefined) {
+      worker.compatibilityDate = requireString(compatibilityDate, DATE, 'compatibilityDate');
+    }
+    return [entry.key, Object.freeze(worker)];
+  }));
+  return buildAssistantManifest({
+    fence: current.fence,
+    kind: 'update',
+    upstreamSha,
+    resources,
+    facts: facts ?? current.facts,
+    base: {
+      manifestDigest: manifestDigest(current),
+      artifactDigest: digestOf(current.artifact),
+      approvalDigest: baseApproval.approvalDigest,
+      revision
+    }
+  });
 }
 
 // Re-derive the pinned source from a manifest and a claimed revision. Used by
@@ -349,6 +396,53 @@ export function buildAssistantReview({
   });
   const service = getService(normalized.service);
   const plan = assistantPlan({ manifest: normalized, baseManifest });
+  // An update review shows the exact mutation and nothing else: the shared
+  // update plan lists only the changed and added resources, and every
+  // unchanged resource is reported as carried forward, never rewritten.
+  let updatePlan = null;
+  if (normalized.kind === 'update') {
+    if (!baseManifest) {
+      fail('base_required', 'An update review needs the manifest it builds on');
+    }
+    updatePlan = buildUpdatePlan({ currentManifest: baseManifest, nextManifest: normalized });
+  }
+  const descriptorFor = key => service.resources.find(resource => resource.key === key);
+  const identityFor = key => {
+    const descriptor = descriptorFor(key);
+    const entry = normalized.resources.find(resource => resource.key === key);
+    return descriptor && entry
+      ? resourceIdentity({
+        fence: normalized.fence, serviceId: normalized.service, descriptor, params: entry.params
+      })
+      : null;
+  };
+  const reviewResources = normalized.kind === 'update'
+    ? updatePlan.resources.map(item => Object.freeze({
+      resourceKey: item.resourceKey,
+      provider: descriptorFor(item.resourceKey)?.provider ?? null,
+      ownership: descriptorFor(item.resourceKey)?.ownership ?? null,
+      action: item.operation,
+      providerName: identityFor(item.resourceKey)?.providerName ?? null,
+      dataHolding: descriptorFor(item.resourceKey)?.uninstall.requiresDataDeletionAcknowledgement === true,
+      change: item.change
+    }))
+    : plan.steps.map(step => Object.freeze({
+      resourceKey: step.resourceKey,
+      provider: step.provider,
+      ownership: step.ownership,
+      action: step.kind === 'manual' ? 'owner action'
+        : normalized.kind === 'uninstall' ? (step.disposition ?? 'delete') + ' ' + step.providerName
+          : step.operationId,
+      providerName: step.providerName,
+      dataHolding: step.dataHolding
+    }));
+  const unchanged = normalized.kind === 'update'
+    ? service.resources
+      .filter(resource => !resource.manual)
+      .map(resource => resource.key)
+      .filter(key => !updatePlan.order.includes(key))
+      .sort()
+    : null;
   const scopes = assistantScopePlan({ grantedScopes });
   const manual = service.requires
     .filter(requirement => requirement.kind === 'manual')
@@ -361,16 +455,15 @@ export function buildAssistantReview({
     manifestDigest: digestOf(normalized),
     source,
     lifecycle: assistantLifecyclePath(normalized.kind),
-    resources: plan.steps.map(step => Object.freeze({
-      resourceKey: step.resourceKey,
-      provider: step.provider,
-      ownership: step.ownership,
-      action: step.kind === 'manual' ? 'owner action'
-        : normalized.kind === 'uninstall' ? (step.disposition ?? 'delete') + ' ' + step.providerName
-          : step.operationId,
-      providerName: step.providerName,
-      dataHolding: step.dataHolding
-    })),
+    resources: reviewResources,
+    ...(normalized.kind === 'update' ? {
+      base: Object.freeze({
+        manifestDigest: normalized.base.manifestDigest,
+        approvalDigest: normalized.base.approvalDigest,
+        revision: normalized.base.revision
+      }),
+      unchanged: Object.freeze(unchanged)
+    } : {}),
     manualSteps: manual,
     scope: Object.freeze({
       purpose: scopes.purpose,
@@ -397,7 +490,7 @@ export function buildAssistantReview({
     manifest: normalized,
     approval,
     preflight,
-    plan,
+    plan: updatePlan ?? plan,
     scopes,
     ownerSummary
   });

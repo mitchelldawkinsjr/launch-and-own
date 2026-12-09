@@ -19,16 +19,47 @@ shared contracts published by M0 and proven by the other workstreams:
 ## What lives here
 
 - `contract.mjs` — manifests, the pinned source artifact, scope request,
-  preflight, review, plan and drift.
-- `run.mjs` — provision, resume, reconcile-one-ambiguous-attempt, verify and
-  uninstall. Authorization is re-read before every provider write; losing it
-  returns `needs_reauthorization` with the receipts recorded so far.
+  preflight, review, plan, drift and updates (`buildAssistantUpdate` pins a
+  new upstream revision into the shared update manifest shape).
+- `run.mjs` — provision, update, resume, reconcile-one-ambiguous-attempt,
+  verify and uninstall. Authorization is re-read before every provider write;
+  losing it returns `needs_reauthorization` with the receipts recorded so far.
+  An update writes only the shared plan's changed resources and verifies
+  against the update-phase receipt chain; an uninstall on top of an update
+  requires the recorded phase history.
 - `plan.mjs` — the owner-facing dry run. Prints provider names, scopes, the
   pinned revision, the preflight result and the approval digest. A blocked
   preflight still prints the plan and the blocker codes, with no approval.
 - `../setup/provision.mjs` — builds the simulated manifest or runs the guarded
   executor with verified provider adapters. The checked-in CLI lacks the live
   authority integration and stops before opening a live execution.
+
+## Updates consume the shared contract, not a local path
+
+The assistant's redeployment is a new pinned upstream revision — `kind:
+"update"` with a base of the current manifest, approval and revision, exactly
+as WS2 §12 defines it. `buildAssistantUpdate` changes only the Worker's
+`sourceSha256` (optionally its bindings digest and compatibility date); every
+other resource and every deterministic identity is carried over from the base,
+so `buildUpdatePlan` reports a one-resource change set and the review shows
+that exact mutation plus the unchanged resources it builds on. The runner
+verifies the complete base receipt chain and passes the existing resource ID
+to the update adapter. Immediately before each write it requires a positive
+response from the owner's `assertCurrentUpdateAuthorization` hook for that
+manifest, approval, operation and target. Update receipts retain the approval
+that issued them. `verifyAssistantUpdate` requires a provider read of the
+current deployment with the approved source pin, account, installed Worker ID,
+deployment ID and artifact digest from the update receipt before reporting
+`live`. The Worker’s self-reported revision alone is insufficient.
+
+Because the current manifest after an update is an update manifest, an
+uninstall on top of it must prove the whole phase chain: `runAssistantUninstall`
+takes `history` (the verified phases before the base, exactly as
+`buildUninstallPlan` accepts them), refuses an update base without it, and
+verifies each write against a chain in which every earlier phase keeps its own
+approval and receipts. Deletion targets still come from the recorded
+application receipts, so an update never causes a second provider object and a
+revoke never deletes the wrong one.
 
 ## The source artifact
 
@@ -78,8 +109,8 @@ lineage and must refer to the provider ID recorded at installation.
 ## Verification
 
 ```bash
-node --test "tests/ws9-assistant/*.test.mjs"
-node tests/ws9-assistant/demo-run.mjs
+node --test "tests/ws9-assistant/*.test.mjs"   # contract, run, update, uninstall, review, cli, drift
+node tests/ws9-assistant/demo-run.mjs          # end-to-end: review, provision, update, verify, revoke, drift
 node --test assistant/setup/provision.test.mjs
 node assistant/provisioning/plan.mjs --owner <login> --owner-id <id> \
   --account-id <32hex> --site-slug <slug> --upstream-sha <40hex> \
@@ -100,4 +131,9 @@ on missing inputs.
   assistant repository in `rollbackCreated`. The shared rollback contract
   retains it. That file belongs to the bootstrap stream, so WS9 only records the
   divergence here instead of editing it.
+- The shared `buildUninstallPlan` verifies its base chain without a
+  superseded-approvals mapping, so a base whose receipts span a mid-run
+  re-authorization still fails `state_not_complete` at the plan step even
+  though the runner-level chain accepts it. That mapping belongs to WS2, not
+  to this projection.
 - The hosted handoff, Access adapter ledger and editor remain #165 / #238–#240.

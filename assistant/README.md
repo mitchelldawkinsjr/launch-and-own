@@ -51,6 +51,8 @@ node assistant/provisioning/plan.mjs \
 
 It prints the deterministic provider names, the incremental `purpose=assistant` scopes, the pinned upstream revision and source digest, the preflight result and the exact approval digest. Without an owner evidence file it reports preflight as *not run* and approves nothing; a blocked preflight still prints the planned mutations and the blocker codes, with the approval withheld. Uninstall uses the shared plan: Worker and database delete in reverse order, the repository is retained, and deleting the private database requires an explicit data acknowledgement.
 
+Redeploying the Worker at a new pinned upstream revision is an **update** under the same contract, not a second install: the review shows exactly the one changed resource (the Worker and its new source digest) plus the revision it builds on, unchanged resources are carried forward untouched, and the assistant reports `live` again only after the deployed Worker's `/provenance` matches the newly approved pin. Uninstalling after an update presents the recorded phase history, so deletions still target the provider objects the install created.
+
 `npx wrangler login` is still required beforehand. Launch & Own never receives your tokens.
 
 ### Owner-operated setup

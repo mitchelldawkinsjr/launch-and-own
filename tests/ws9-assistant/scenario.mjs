@@ -8,7 +8,7 @@
 // No network, no credential, no secret material.
 
 import { createMockAdapter } from '../ws4-orchestration/scenario.mjs';
-import { createInertAdapter } from '../../src/ws2-provisioning/index.mjs';
+import { createInertAdapter, digestOf } from '../../src/ws2-provisioning/index.mjs';
 import {
   assistantCapabilitySnapshot,
   assistantFacts,
@@ -17,7 +17,8 @@ import {
   assistantSourceArtifact,
   buildAssistantManifest,
   buildAssistantPreflight,
-  buildAssistantReview
+  buildAssistantReview,
+  buildAssistantUpdate
 } from '../../assistant/provisioning/contract.mjs';
 
 export { createMockAdapter, createInertAdapter };
@@ -28,12 +29,14 @@ export const OWNER = Object.freeze({ login: 'willow-owner', id: 4242 });
 export const ACCOUNT_ID = 'a'.repeat(32);
 export const SITE = Object.freeze({ slug: 'willow-studio', id: 'site_willow' });
 export const UPSTREAM_SHA = 'a'.repeat(40);
+export const UPSTREAM_SHA_2 = 'b'.repeat(40);
 export const WORKER_SOURCE = '2'.repeat(64);
 export const BINDINGS = '3'.repeat(64);
 
 export const APPROVAL_IDS = Object.freeze({
   provision: '1a'.repeat(16),
   provisionAlt: '2b'.repeat(16),
+  update: '5e'.repeat(16),
   uninstall: '3c'.repeat(16)
 });
 
@@ -123,16 +126,64 @@ export function provenanceFor(upstreamSha = UPSTREAM_SHA) {
   return { upstreamSha, sourceSha256: assistantSourceArtifact({ upstreamSha }).sourceSha256 };
 }
 
+// A new pinned revision of an already-provisioned assistant: the shared
+// update contract in scenario form. Only the Worker's pinned source changes;
+// every other resource and identity is carried over from the base.
+export function makeAssistantUpdate(base, baseApproval, {
+  upstreamSha = UPSTREAM_SHA_2, bindingsDigest, compatibilityDate, facts,
+  approvalId = APPROVAL_IDS.update, now = NOW + 9, lifetimeSeconds = 600
+} = {}) {
+  const manifest = buildAssistantUpdate({
+    base,
+    baseApproval,
+    upstreamSha,
+    ...(bindingsDigest === undefined ? {} : { bindingsDigest }),
+    ...(compatibilityDate === undefined ? {} : { compatibilityDate }),
+    ...(facts === undefined ? {} : { facts })
+  });
+  const review = reviewFor(manifest, { now, approvalId, lifetimeSeconds, baseManifest: base, upstreamSha });
+  return { manifest, review, preflight: review.preflight, approval: review.approval };
+}
+
 export function createAdapters({ outcomes = {}, github, cloudflare } = {}) {
   const gh = github ?? createMockAdapter('github', { outcomes });
   const cf = cloudflare ?? createMockAdapter('cloudflare', { outcomes });
-  // The cloudflare mock reads the repository record the github mock created,
-  // exactly like the WS4 harness wires them.
   cf.connectGithub(gh);
+  const upload = 'cloudflare.workers.script.upload';
+  const implementation = cf.adapter.implementations[upload];
   return {
     github: gh.adapter,
-    cloudflare: cf.adapter,
+    cloudflare: {
+      ...cf.adapter,
+      implementations: {
+        ...cf.adapter.implementations,
+        [upload]: {
+          ...implementation,
+          async observe(context, options) {
+            const result = await implementation.observe(context, options);
+            if (!options?.targetResourceId || !result.found) return result;
+            const revision = [UPSTREAM_SHA, UPSTREAM_SHA_2].find(upstreamSha => {
+              const { sourceSha256 } = assistantSourceArtifact({ upstreamSha });
+              return result.output.digest === digestOf({ ...context.params, sourceSha256 });
+            });
+            return { ...result, output: { ...result.output, revision: revision ?? null } };
+          }
+        }
+      }
+    },
+    assertCurrentUpdateAuthorization: async () => true,
     mocks: { github: gh, cloudflare: cf }
+  };
+}
+
+export function updateDeployment(run, upstreamSha) {
+  const worker = run.receipts.findLast(receipt => receipt.resourceKey === 'worker');
+  return {
+    ...provenanceFor(upstreamSha),
+    accountId: ACCOUNT_ID,
+    workerId: worker.provider.resourceId,
+    deploymentId: 'mock-deployment',
+    artifactDigest: worker.output.digest
   };
 }
 

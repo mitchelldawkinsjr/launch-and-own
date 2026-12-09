@@ -112,7 +112,7 @@ export function createMockAdapter(provider, { id = 'mock-' + provider, outcomes 
       v: 1,
       operation: operationId,
       preflight: async () => ({ ok: true, observations: [] }),
-      apply: effect === 'delete' ? null : async (context, { attemptId } = {}) => {
+      apply: effect === 'delete' ? null : async (context, { attemptId, targetResourceId } = {}) => {
         if (attemptId) settledAttempts.add(attemptId);
         note('apply', context);
         appliedCount.set(operationId, (appliedCount.get(operationId) ?? 0) + 1);
@@ -136,7 +136,8 @@ export function createMockAdapter(provider, { id = 'mock-' + provider, outcomes 
         }
         const existing = state.get(identity.idempotencyKey);
         if (existing && !existing.deleted && existing.resourceName === identity.providerName &&
-            (context.operationId !== 'github.files.commit' || existing.outputDigest === outputDigestFor(context))) {
+            ((!targetResourceId && context.operationId !== 'github.files.commit') ||
+              existing.outputDigest === outputDigestFor(context))) {
           // The deterministic identity already exists at the provider: a
           // re-dispatch reports reuse, never a second resource.
           return {

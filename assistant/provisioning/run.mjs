@@ -26,6 +26,7 @@ import {
   RECEIPT_VERSION,
   assertAdapterConformance,
   buildUninstallPlan,
+  buildUpdatePlan,
   canTransition,
   createInertAdapter,
   digestOf,
@@ -71,8 +72,9 @@ function makeClock(source) {
   return { peek: read, next: read };
 }
 
-function attemptId(resourceKey, attempt) {
-  const id = 'attempt-' + String(attempt) + '-' + String(resourceKey).replaceAll('_', '-');
+function attemptId(resourceKey, attempt, tag = '') {
+  const id = 'attempt-' + (tag ? tag + '-' : '') + String(attempt) + '-' +
+    String(resourceKey).replaceAll('_', '-');
   if (!ATTEMPT_ID.test(id)) fail('invalid_attempt_id', 'Attempt id is invalid: ' + id);
   return id;
 }
@@ -101,12 +103,12 @@ function contextFor({ manifest, approval, step, params }) {
 
 function receiptFor({
   manifest, approval, step, attempt, provider, outcome, output, error,
-  startedAt, finishedAt
+  startedAt, finishedAt, idPrefix = 'assistant-'
 }) {
   const receipt = {
     v: RECEIPT_VERSION,
     kind: RECEIPT_KIND,
-    receiptId: 'assistant-' + String(step.resourceKey).replaceAll('_', '-') + '-' + String(attempt),
+    receiptId: idPrefix + String(step.resourceKey).replaceAll('_', '-') + '-' + String(attempt),
     approvalId: approval.approvalId,
     approvalDigest: approval.approvalDigest,
     fence: manifest.fence,
@@ -147,6 +149,22 @@ function lifecycleFor(decision, target) {
     const index = path.indexOf(target);
     if (index < 0) fail('assistant_lifecycle_drift', 'Unknown provision state ' + target);
     return Object.freeze(path.slice(0, index + 1));
+  }
+  if (decision === 'update') {
+    // live -> updating -> provisioning -> pending_deployment -> live. The
+    // runner dispatches, so it reports from 'provisioning' onwards; the
+    // review shows the owner the whole path.
+    if (target === 'updating') return Object.freeze(path.slice(0, 2));
+    if (target === 'provisioning') return Object.freeze(path.slice(0, 3));
+    if (['failed', 'reconciling', 'needs_reauthorization'].includes(target)) {
+      if (!canTransition('provisioning', target)) {
+        fail('assistant_lifecycle_drift', 'The shared lifecycle no longer allows provisioning -> ' + target);
+      }
+      return Object.freeze([...path.slice(0, 3), target]);
+    }
+    if (target === 'pending_deployment') return Object.freeze(path.slice(0, 4));
+    if (target === 'live') return Object.freeze(path);
+    fail('assistant_lifecycle_drift', 'Unknown update state ' + target);
   }
   if (decision === 'uninstall') {
     const head = path.indexOf('uninstalling') >= 0
@@ -229,6 +247,70 @@ function assertRemovalTarget(receipt, target) {
       resourceKey: receipt.resourceKey
     });
   }
+}
+
+// Composition for multi-phase chains (update, uninstall, reconcile). `history`
+// carries the verified phases strictly before the base, exactly as
+// `buildUninstallPlan` accepts them. The base becomes its own explicit phase
+// with its own receipts, because a base that is itself an update can only be
+// analyzed against the manifest it builds on. Receipts are routed by approval:
+// the base approval (and any approval it superseded) belongs to the base
+// phase, earlier history approvals stay inside their supplied phases, and only
+// the remainder belongs to the current phase — so an earlier phase's receipt
+// is never mistaken for a write of this one.
+function composePhases({ base, baseApproval, receipts, supersededApprovals = {}, history }) {
+  if (history !== undefined && !Array.isArray(history))
+    fail('invalid_history', 'Expected a list of assistant phases before the base');
+
+  const phases = [...(history ?? []), { manifest: base, approval: baseApproval }].map(entry => ({
+    manifest: entry.manifest,
+    approval: entry.approval,
+    receipts: [...(entry.receipts ?? [])]
+  }));
+  const byApproval = new Map();
+  const chainSuperseded = {};
+  for (const phase of phases) {
+    const digest = phase.approval?.approvalDigest;
+    const prior = supersededApprovals[digest] ?? [];
+    chainSuperseded[digest] = prior;
+    for (const approvalDigest of [...prior, digest]) {
+      if (byApproval.has(approvalDigest)) fail('invalid_history', 'Approval appears in multiple phases');
+      byApproval.set(approvalDigest, phase);
+    }
+  }
+  const currentReceipts = [];
+  for (const receipt of receipts) {
+    const phase = byApproval.get(receipt?.approvalDigest);
+    if (!phase) {
+      currentReceipts.push(receipt);
+      continue;
+    }
+    const prior = phase.receipts.find(item =>
+      item.approvalDigest === receipt.approvalDigest && item.receiptId === receipt.receiptId);
+    if (!prior) phase.receipts.push(receipt);
+    else if (digestOf(prior) !== digestOf(receipt))
+      fail('assistant_receipt_chain_invalid', 'Historical copies of a receipt disagree');
+  }
+  return {
+    baseReceipts: phases.at(-1).receipts,
+    currentReceipts,
+    chainHistory: phases,
+    chainSuperseded
+  };
+}
+
+function verifyAssistantBase({ base, baseApproval, phases, now }) {
+  const chain = assertChainValid(verifyReceiptChain({
+    manifest: base,
+    approval: baseApproval,
+    receipts: phases.baseReceipts,
+    history: phases.chainHistory.slice(0, -1),
+    supersededApprovals: phases.chainSuperseded,
+    now
+  }));
+  if (!chain.complete)
+    fail('assistant_receipt_chain_invalid', 'The installed base has incomplete provider receipts');
+  return chain;
 }
 
 // Provision or resume. `receipts` are the prior attempts; the chain decides
@@ -402,28 +484,394 @@ export async function runAssistantProvisioning({
   });
 }
 
+// Update through the shared update contract. A new pinned revision is a new
+// manifest that builds on the current one — never an edit in place and never a
+// second install. The shared plan lists exactly the changed resources, the
+// receipt chain carries every unchanged resource forward under the approval
+// that created it, and authorization is re-read immediately before each write
+// exactly like a provision.
+export async function runAssistantUpdate({
+  baseManifest, baseApproval, manifest, approval, preflight, adapters = {},
+  receipts = [], supersededApprovals = {}, history,
+  now = Math.floor(Date.now() / 1000), onAttempt, onStep
+} = {}) {
+  if (!baseManifest) fail('base_required', 'An update needs the manifest it builds on');
+  const base = validateManifest(baseManifest);
+  if (base.kind === 'uninstall') {
+    fail('assistant_manifest_kind', 'The update base cannot be an uninstall manifest');
+  }
+  const normalized = validateManifest(manifest);
+  if (normalized.kind !== 'update') {
+    fail('assistant_manifest_kind', 'runAssistantUpdate needs an update manifest');
+  }
+  const clock = makeClock(now);
+  const initial = verifyAssistantApproval({
+    approval, manifest: normalized, preflight, now: clock.peek(), baseManifest: base
+  });
+  if (!initial.ok) {
+    fail(initial.code ?? 'approval_invalid', initial.detail ?? 'The approval could not be verified');
+  }
+  // The shared update plan refuses a stale base, a removed resource, a changed
+  // identity and an empty change set before any adapter is reachable.
+  const plan = buildUpdatePlan({
+    currentManifest: base, nextManifest: normalized, currentApproval: baseApproval, approval
+  });
+  const selected = adaptersFor(normalized, adapters);
+  const service = getService(normalized.service);
+  const steps = assistantPlan({ manifest: normalized }).steps;
+  const manual = manualRequirements(normalized);
+  const manualSteps = manual.map(step => Object.freeze({ ...step, confirmed: false }));
+
+  const phases = composePhases({
+    base, baseApproval, receipts, supersededApprovals, history
+  });
+  const baseChain = verifyAssistantBase({ base, baseApproval, phases, now: clock.peek() });
+  const chainSuperseded = {
+    ...phases.chainSuperseded,
+    [approval.approvalDigest]: supersededApprovals[approval.approvalDigest] ?? []
+  };
+  const verify = (list, at) => assertChainValid(verifyReceiptChain({
+    manifest: normalized,
+    approval,
+    receipts: list,
+    history: phases.chainHistory,
+    supersededApprovals: chainSuperseded,
+    now: at
+  }));
+  let chain = verify(receipts, clock.peek());
+  for (const receipt of phases.currentReceipts) {
+    const target = baseChain.resources[receipt.resourceKey]?.provider;
+    if (target && receipt.provider && digestOf(receipt.provider) !== digestOf(target))
+      fail('provider_resource_mismatch', 'The update receipt names a different installed resource');
+  }
+  const writes = [];
+
+  if (chain.requiresReconciliation.length) {
+    return resultFor({
+      manifest: normalized, approval, plan, chain,
+      lifecycle: 'reconciling',
+      manualSteps,
+      nextActions: Object.freeze(chain.requiresReconciliation.map(resourceKey => Object.freeze({
+        action: 'reconcile', resourceKey
+      }))),
+      writes, receipts
+    });
+  }
+
+  const all = [...receipts];
+  const attemptTag = 'update-' + digestOf(normalized).slice(0, 20);
+  const phaseApprovals = new Set([
+    approval.approvalDigest, ...(supersededApprovals[approval.approvalDigest] ?? [])
+  ]);
+  for (const entry of plan.resources) {
+    const current = chain.resources[entry.resourceKey]?.state;
+    if (current === 'applied' || current === 'reused') continue;
+    if (current === 'unknown') break;
+
+    // Re-read authorization now, exactly like a provision.
+    const reauthorized = verifyAssistantApproval({
+      approval, manifest: normalized, preflight, now: clock.peek(), baseManifest: base
+    });
+    if (!reauthorized.ok) {
+      chain = verify(all, clock.peek());
+      assertReachable('update', 'needs_reauthorization');
+      return resultFor({
+        manifest: normalized, approval, plan, chain,
+        lifecycle: 'needs_reauthorization',
+        manualSteps,
+        nextActions: Object.freeze([Object.freeze({ action: 'reauthorize' })]),
+        writes, receipts: all
+      });
+    }
+
+    const step = steps.find(candidate => candidate.resourceKey === entry.resourceKey);
+    if (!step || step.kind !== 'provider') {
+      fail('assistant_manifest_changed', 'Resource ' + entry.resourceKey + ' has no provider step');
+    }
+    const descriptor = service.resources.find(resource => resource.key === entry.resourceKey);
+    for (const dependency of descriptor?.dependsOn ?? []) {
+      const dependencyState = chain.resources[dependency]?.state;
+      if (!['applied', 'reused', 'manual'].includes(dependencyState)) {
+        fail('assistant_dependency_pending',
+          'Resource ' + entry.resourceKey + ' cannot start before ' + dependency);
+      }
+    }
+    const manifestEntry = normalized.resources.find(resource => resource.key === entry.resourceKey);
+    if (!manifestEntry) {
+      fail('assistant_manifest_changed', 'Resource ' + entry.resourceKey + ' is absent from the manifest');
+    }
+    // Attempt numbers are per update phase: the base phase's attempts for the
+    // same resource are a different approval's history and never collide.
+    const attemptNumber = all.filter(receipt =>
+      receipt.resourceKey === entry.resourceKey && phaseApprovals.has(receipt.approvalDigest)).length + 1;
+    const targetProvider = entry.change === 'update'
+      ? baseChain.resources[entry.resourceKey]?.provider : undefined;
+    if (entry.change === 'update' && !targetProvider)
+      fail('assistant_update_target_missing', 'The installed update target is missing');
+    if (typeof adapters.assertCurrentUpdateAuthorization !== 'function')
+      fail('assistant_update_authorization_changed', 'Current update authorization is required');
+    const id = attemptId(entry.resourceKey, attemptNumber, attemptTag);
+    const startedAt = clock.next();
+    if (onAttempt) {
+      const receipt = receiptFor({
+        manifest: normalized, approval, step, attempt: attemptNumber,
+        idPrefix: 'assistant-' + attemptTag + '-',
+        provider: targetProvider ?? null, outcome: 'unknown', output: null, error: null,
+        startedAt, finishedAt: startedAt
+      });
+      await onAttempt({ step, receipt });
+    }
+    if (await adapters.assertCurrentUpdateAuthorization({
+      manifest: normalized, approval, preflight, resourceKey: entry.resourceKey,
+      operationId: step.operationId, targetProvider
+    }) !== true) fail('assistant_update_authorization_changed', 'Current update authorization is required');
+    const dispatchApproval = verifyAssistantApproval({
+      approval, manifest: normalized, preflight, now: clock.peek(), baseManifest: base
+    });
+    if (!dispatchApproval.ok)
+      fail(dispatchApproval.code ?? 'approval_invalid', dispatchApproval.detail ?? 'Update authorization expired');
+    let result;
+    try {
+      result = await invokeAdapter(selected.get(step.provider), {
+        method: 'apply',
+        context: contextFor({ manifest: normalized, approval, step, params: manifestEntry.params }),
+        manifest: normalized,
+        approval,
+        attemptId: id,
+        targetProvider
+      });
+    } catch (error) {
+      // An adapter that refuses never produced a provider outcome, so no
+      // receipt is invented for it.
+      fail(error.code ?? 'assistant_adapter_failed', error.message,
+        { resourceKey: entry.resourceKey, provider: step.provider });
+    }
+    const finishedAt = clock.next();
+    const receipt = receiptFor({
+      manifest: normalized, approval, step, attempt: attemptNumber,
+      idPrefix: 'assistant-' + attemptTag + '-',
+      provider: result.provider, outcome: result.outcome, output: result.output,
+      error: result.error, startedAt, finishedAt
+    });
+    all.push(receipt);
+    writes.push(Object.freeze({
+      resourceKey: entry.resourceKey,
+      provider: step.provider,
+      operationId: step.operationId,
+      attempt: attemptNumber,
+      outcome: receipt.outcome,
+      providerName: receipt.provider?.resourceName ?? null
+    }));
+    if (onStep) await onStep({ step, receipt });
+    if (receipt.outcome === 'failed' || receipt.outcome === 'unknown') break;
+    chain = verify(all, clock.peek());
+  }
+
+  chain = verify(all, clock.next());
+
+  let lifecycle;
+  const nextActions = [];
+  if (chain.requiresReconciliation.length) {
+    lifecycle = 'reconciling';
+    for (const resourceKey of chain.requiresReconciliation) {
+      nextActions.push(Object.freeze({ action: 'reconcile', resourceKey }));
+    }
+  } else if (Object.values(chain.resources).some(state => state.state === 'failed')) {
+    lifecycle = 'failed';
+    for (const [resourceKey, state] of Object.entries(chain.resources)) {
+      if (state.state === 'failed') nextActions.push(Object.freeze({ action: 'resume', resourceKey }));
+    }
+  } else if (!chain.complete) {
+    lifecycle = 'provisioning';
+    for (const resourceKey of chain.resumeFrom) {
+      nextActions.push(Object.freeze({ action: 'apply', resourceKey }));
+    }
+  } else {
+    // The changed resources are applied, but the deployment is not verified
+    // against the newly pinned revision yet. Only `verifyAssistantUpdate`
+    // observing that revision reports `live` again.
+    lifecycle = 'pending_deployment';
+    nextActions.push(Object.freeze({ action: 'verify-source' }));
+  }
+
+  assertReachable('update', lifecycle);
+
+  return resultFor({
+    manifest: normalized, approval, plan, chain, lifecycle,
+    manualSteps,
+    nextActions: Object.freeze(nextActions),
+    writes,
+    receipts: all
+  });
+}
+
+// Owner-observable verification of an update. Only a complete update chain on
+// top of a complete base, confirmed owner pauses, a successful self-check and
+// a deployed revision that matches the newly approved pin may report `live`.
+// A provider that answered `reused` for the existing identity proves nothing
+// about the deployed revision; the independent read-back does.
+export function verifyAssistantUpdate({
+  manifest, approval, preflight, baseManifest, baseApproval, receipts = [],
+  manualStepsConfirmed = [], selfCheck = null, deployedSource = null,
+  supersededApprovals = {}, history, now = Math.floor(Date.now() / 1000)
+} = {}) {
+  if (!baseManifest) fail('base_required', 'An update verification needs the manifest it builds on');
+  const base = validateManifest(baseManifest);
+  const normalized = validateManifest(manifest);
+  if (normalized.kind !== 'update') {
+    fail('assistant_manifest_kind', 'verifyAssistantUpdate needs an update manifest');
+  }
+  const clock = makeClock(now);
+  const verified = verifyAssistantApproval({
+    approval, manifest: normalized, preflight, now: clock.peek(), baseManifest: base
+  });
+  if (!verified.ok) {
+    fail(verified.code ?? 'approval_invalid', verified.detail ?? 'The approval could not be verified');
+  }
+  const phases = composePhases({
+    base, baseApproval, receipts, supersededApprovals, history
+  });
+  const baseChain = verifyAssistantBase({ base, baseApproval, phases, now: clock.peek() });
+  const chain = assertChainValid(verifyReceiptChain({
+    manifest: normalized,
+    approval,
+    receipts,
+    history: phases.chainHistory,
+    supersededApprovals: {
+      ...phases.chainSuperseded,
+      [approval.approvalDigest]: supersededApprovals[approval.approvalDigest] ?? []
+    },
+    now: clock.peek()
+  }));
+  const manual = manualRequirements(normalized);
+  const confirmed = new Set(manualStepsConfirmed);
+  const missingManual = manual.filter(step => !confirmed.has(step.id));
+  const nextActions = [];
+
+  let sourceVerified = false;
+  let sourceError = null;
+  if (deployedSource) {
+    try {
+      const pinned = assistantSourceArtifact({ upstreamSha: deployedSource.upstreamSha });
+      const worker = normalized.resources.find(resource => resource.key === 'worker');
+      if (!worker || pinned.sourceSha256 !== worker.params.sourceSha256) {
+        fail('upstream_not_pinned', 'The deployed upstream revision is not the approved revision');
+      }
+      if (deployedSource.sourceSha256 !== pinned.sourceSha256)
+        fail('source_digest_mismatch', 'The deployed source digest is not the approved digest');
+      const installed = baseChain.resources.worker?.provider;
+      const id = chain.resources.worker?.receipts.at(-1);
+      const applied = phases.currentReceipts.find(receipt => receipt.receiptId === id &&
+        ['applied', 'reused'].includes(receipt.outcome));
+      if (!installed || !applied || digestOf(applied.provider) !== digestOf(installed) ||
+          deployedSource.accountId !== normalized.fence.account.accountId ||
+          deployedSource.workerId !== installed.resourceId ||
+          typeof deployedSource.deploymentId !== 'string' || !deployedSource.deploymentId ||
+          deployedSource.artifactDigest !== applied.output.digest) {
+        fail('deployment_evidence_mismatch', 'The deployment does not match the approved update receipt');
+      }
+      sourceVerified = true;
+    } catch (error) {
+      sourceError = error.code ?? 'upstream_not_pinned';
+    }
+  }
+
+  let lifecycle;
+  if (chain.requiresReconciliation.length) {
+    lifecycle = 'reconciling';
+    for (const resourceKey of chain.requiresReconciliation) {
+      nextActions.push(Object.freeze({ action: 'reconcile', resourceKey }));
+    }
+  } else if (Object.values(chain.resources).some(state => state.state === 'failed')) {
+    lifecycle = 'failed';
+    for (const [resourceKey, state] of Object.entries(chain.resources)) {
+      if (state.state === 'failed') nextActions.push(Object.freeze({ action: 'resume', resourceKey }));
+    }
+  } else if (!chain.complete) {
+    lifecycle = 'provisioning';
+    for (const resourceKey of chain.resumeFrom) {
+      nextActions.push(Object.freeze({ action: 'apply', resourceKey }));
+    }
+  } else if (missingManual.length) {
+    lifecycle = 'pending_deployment';
+    for (const step of missingManual) nextActions.push(Object.freeze({ action: 'confirm', stepId: step.id }));
+  } else if (selfCheck?.ok !== true) {
+    lifecycle = 'pending_deployment';
+    nextActions.push(Object.freeze({ action: 'self-check' }));
+  } else if (!sourceVerified) {
+    lifecycle = 'pending_deployment';
+    nextActions.push(Object.freeze({ action: 'verify-source' }));
+  } else {
+    lifecycle = 'live';
+  }
+
+  return Object.freeze({
+    v: ASSISTANT_RUN_VERSION,
+    service: normalized.service,
+    lifecycle,
+    summary: summarizeLifecycle(lifecycle),
+    chainComplete: chain.complete,
+    missingManualSteps: Object.freeze(missingManual.map(step => step.id)),
+    selfCheckOk: selfCheck?.ok === true,
+    sourceVerified,
+    sourceError,
+    nextActions: Object.freeze(nextActions),
+    resources: chain.resources,
+    chain: Object.freeze({
+      ok: chain.ok,
+      complete: chain.complete,
+      codes: chain.codes,
+      requiresReconciliation: chain.requiresReconciliation
+    })
+  });
+}
+
 // Resolve one ambiguous attempt by observation. This is the local CLI's
 // equivalent of the WS4 store's `resolveReceipt`: the same receipt identity is
 // replaced in place, so the chain sees a terminal outcome instead of an
 // unresolved write. Observation goes through the shared adapter contract.
 // An ambiguous uninstall deletion is resolved against the base manifest, so
-// the deletion target is the resource the install approval created.
+// the deletion target is the resource the install approval created; an
+// ambiguous update attempt is observed with the update's own params, so the
+// resolved outcome proves the newly pinned write landed (or did not).
 export async function reconcileAssistantAttempt({
   manifest, approval, baseManifest, baseApproval, adapters = {}, receipts = [], resourceKey,
-  supersededApprovals = {}, now = Math.floor(Date.now() / 1000)
+  supersededApprovals = {}, history, now = Math.floor(Date.now() / 1000)
 } = {}) {
   const normalized = validateManifest(manifest);
   const clock = makeClock(now);
   const removal = normalized.kind === 'uninstall';
-  if (removal && !baseManifest) {
-    fail('base_required', 'Reconciling an uninstall deletion needs the base manifest');
+  const updating = normalized.kind === 'update';
+  if ((removal || updating) && !baseManifest) {
+    fail('base_required', 'Reconciling an ' + (removal ? 'uninstall deletion' : 'update attempt') +
+      ' needs the base manifest');
   }
   const source = removal ? validateManifest(baseManifest) : normalized;
-  const chainArgs = {
-    manifest: normalized, approval, supersededApprovals,
-    ...(removal ? { baseManifest: source, baseApproval } : {})
-  };
-  const before = assertChainValid(verifyReceiptChain({ ...chainArgs, receipts, now: clock.peek() }));
+  // A multi-phase chain is verified with the base as its own explicit phase,
+  // so a base that is itself an update is analyzed against the manifest it
+  // builds on instead of failing as an unexplained update.
+  const phases = removal || updating
+    ? composePhases({
+      base: validateManifest(baseManifest), baseApproval, receipts, supersededApprovals, history
+    })
+    : null;
+  const chainVerify = (list, at) => assertChainValid(verifyReceiptChain({
+    manifest: normalized,
+    approval,
+    receipts: list,
+    ...(phases ? {
+      history: phases.chainHistory,
+      supersededApprovals: {
+        ...phases.chainSuperseded,
+        [approval.approvalDigest]: supersededApprovals[approval.approvalDigest] ?? []
+      }
+    } : {
+      supersededApprovals,
+      ...(removal ? { baseManifest: source, baseApproval } : {})
+    }),
+    now: at
+  }));
+  const before = chainVerify(receipts, clock.peek());
   const phaseApprovals = new Set([
     approval.approvalDigest, ...(supersededApprovals[approval.approvalDigest] ?? [])
   ]);
@@ -433,8 +881,13 @@ export async function reconcileAssistantAttempt({
   if (!before.requiresReconciliation.includes(resourceKey) || !ambiguous) {
     fail('assistant_reconcile_not_needed', 'No ambiguous receipt for ' + String(resourceKey));
   }
-  const target = removal ? before.resources[resourceKey].provider : null;
+  const target = removal || updating
+    ? verifyAssistantBase({
+      base: validateManifest(baseManifest), baseApproval, phases, now: clock.peek()
+    }).resources[resourceKey]?.provider : undefined;
   if (removal) assertRemovalTarget(ambiguous, target);
+  if (updating && (!target || (ambiguous.provider && digestOf(ambiguous.provider) !== digestOf(target))))
+    fail('assistant_update_target_missing', 'The update attempt does not match the installed resource');
   const plan = assistantPlan({ manifest: normalized, ...(removal ? { baseManifest: source } : {}) });
   const step = plan.steps.find(candidate => candidate.resourceKey === resourceKey);
   if (!step || step.kind !== 'provider') {
@@ -454,7 +907,7 @@ export async function reconcileAssistantAttempt({
     manifest: normalized,
     ...(removal ? { baseManifest: source } : {}),
     approval,
-    ...(removal && ambiguous.provider ? { targetProvider: ambiguous.provider } : {})
+    ...(target ? { targetProvider: target } : {})
   });
   if (observed.error) {
     fail('assistant_reconcile_inconclusive',
@@ -497,6 +950,13 @@ export async function reconcileAssistantAttempt({
       fail('assistant_reconcile_incomplete',
         'The provider resource exists but reported no output digest', { resourceKey });
     }
+    if (updating && resourceKey === 'worker') {
+      const revision = observed.output.revision;
+      if (!/^[a-f0-9]{40}$/i.test(revision ?? '') ||
+          assistantSourceArtifact({ upstreamSha: revision }).sourceSha256 !== entry.params.sourceSha256) {
+        fail('assistant_reconcile_inconclusive', 'Provider observation does not verify the approved Worker revision');
+      }
+    }
     replacement = {
       ...ambiguous,
       outcome: 'applied',
@@ -519,10 +979,9 @@ export async function reconcileAssistantAttempt({
     reconcile: { required: false, reason: '' }
   }, { manifest: normalized, ...(removal ? { baseManifest: source } : {}) });
   const updated = receipts.map(receipt =>
-    receipt.receiptId === resolved.receiptId ? resolved : receipt);
-  const chain = assertChainValid(verifyReceiptChain({
-    ...chainArgs, receipts: updated, now: clock.peek()
-  }));
+    receipt.receiptId === resolved.receiptId && receipt.approvalDigest === resolved.approvalDigest
+      ? resolved : receipt);
+  const chain = chainVerify(updated, clock.peek());
   return Object.freeze({
     resolved,
     receipts: Object.freeze(updated),
@@ -635,8 +1094,17 @@ export async function runAssistantUninstall({
   serviceState, history, supersededApprovals = {}, now = Math.floor(Date.now() / 1000), onStep
 } = {}) {
   const base = validateManifest(baseManifest);
-  if (base.kind !== 'provision') {
-    fail('assistant_manifest_kind', 'The uninstall base must be a provision manifest');
+  // The base is the *current* manifest: the provision that created the
+  // resources, or a later update when the assistant was redeployed. An
+  // uninstall manifest can never be a base, and an update base must arrive
+  // with the history of the phase it builds on.
+  if (base.kind === 'uninstall') {
+    fail('assistant_manifest_kind', 'The uninstall base cannot itself be an uninstall manifest');
+  }
+  if (base.kind === 'update' && !Array.isArray(history)) {
+    fail('base_required', 'An uninstall on top of an update needs the phase history it builds on', {
+      history: 'pass [{ manifest, approval, receipts }] of every phase before the base'
+    });
   }
   if (!uninstall || !uninstall.manifest || !uninstall.preflight || !uninstall.approval) {
     fail('assistant_uninstall_incomplete', 'An uninstall manifest, preflight and approval are required');
@@ -646,11 +1114,24 @@ export async function runAssistantUninstall({
   const clock = makeClock(now);
   const state = serviceState ?? { fence: base.fence, activeServices: [base.service] };
 
-  // Two phases, two approvals: a provision receipt belongs to the install
-  // approval, a deletion receipt to the uninstall approval.
-  const baseReceipts = receipts.filter(receipt => receipt.approvalDigest === baseApproval?.approvalDigest);
+  // Two phases, two approvals: an application receipt belongs to the approval
+  // that created the resource, a deletion receipt to the uninstall approval.
+  // When the base is itself an update — or was re-approved mid-run — the
+  // receipts of every earlier phase arrive as history or superseded approvals
+  // and are never mistaken for deletions of this uninstall. The chain between
+  // writes is verified with the base as its own explicit phase, because a base
+  // that is an update can only be analyzed against the manifest it builds on.
   const uninstallDigest = uninstall.approval.approvalDigest;
-  const deletions = receipts.filter(receipt => receipt.approvalDigest !== baseApproval?.approvalDigest);
+  const phases = composePhases({
+    base, baseApproval, receipts, supersededApprovals, history
+  });
+  const baseReceipts = phases.baseReceipts;
+  const deletions = phases.currentReceipts;
+  const chainHistory = phases.chainHistory;
+  const chainSuperseded = {
+    ...phases.chainSuperseded,
+    [uninstallDigest]: supersededApprovals[uninstallDigest] ?? []
+  };
 
   const plan = buildUninstallPlan({
     manifest: target,
@@ -660,21 +1141,27 @@ export async function runAssistantUninstall({
     approval: uninstall.approval,
     preflight: uninstall.preflight,
     serviceState: state,
-    ...(history ? { history } : {}),
+    history: phases.chainHistory.slice(0, -1),
+    supersededApprovals: phases.chainSuperseded,
     now: clock.peek()
   });
 
-  const baseTargets = new Map(baseReceipts
-    .filter(receipt => ['applied', 'reused'].includes(receipt.outcome))
-    .map(receipt => [receipt.resourceKey, receipt.provider]));
+  // A deletion must remove the exact provider object the owner's history
+  // records: an unchanged resource keeps the identity its installing phase
+  // created, so targets are collected from the base phase's receipts and from
+  // every supplied history phase's receipts alike.
+  const baseChain = verifyAssistantBase({ base, baseApproval, phases, now: clock.peek() });
+  const baseTargets = new Map(Object.entries(baseChain.resources)
+    .map(([resourceKey, state]) => [resourceKey, state.provider]));
   const verify = () => {
     const chain = assertChainValid(verifyReceiptChain({
       manifest: target,
       approval: uninstall.approval,
       baseManifest: base,
       baseApproval,
-      supersededApprovals: { [uninstallDigest]: supersededApprovals[uninstallDigest] ?? [] },
       receipts: [...baseReceipts, ...deletions],
+      history: chainHistory,
+      supersededApprovals: chainSuperseded,
       now: clock.peek()
     }));
     for (const receipt of deletions) {
@@ -810,6 +1297,6 @@ export async function runAssistantUninstall({
     destructiveEffects: plan.destructiveEffects,
     dataDeletion: plan.dataDeletion,
     nextActions: Object.freeze(nextActions),
-    receipts: Object.freeze([...baseReceipts, ...deletions])
+    receipts: Object.freeze([...phases.chainHistory.flatMap(phase => phase.receipts), ...deletions])
   });
 }
