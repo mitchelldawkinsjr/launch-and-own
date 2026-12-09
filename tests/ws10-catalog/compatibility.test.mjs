@@ -10,6 +10,7 @@ import {
 } from '../../onboarding/ws10-catalog/index.mjs';
 import {
   GRANTS,
+  MANAGED_SITE_ROW,
   checksFor,
   makeSite,
   makeSnapshot
@@ -79,7 +80,7 @@ test('an unknown source kind is never treated as compatible evidence', () => {
     githubLogin: 'willow-owner',
     cloudflareAccountId: 'a'.repeat(32),
     repositoryId: 101,
-    repositoryName: 'esp-willow',
+    repositoryName: 'esp-willow-studio',
     pagesProjectId: 'pages-project-101',
     pagesProjectName: 'esp-willow-site',
     productionBranch: 'main',
@@ -94,6 +95,31 @@ test('an unknown source kind is never treated as compatible evidence', () => {
   assert.deepEqual(result.checks.site.unknownFacts, ['sourceKind']);
   assert.ok(result.reasons.some(item => item.code === 'source_kind_unknown'));
   assert.throws(() => assertCompatible(result), error => error.code === 'site_not_compatible');
+});
+
+test('an unverified or mismatched commit needs verification instead of passing', () => {
+  const managed = detectSiteProfile(MANAGED_SITE_ROW);
+  const unverified = assess('analytics', { site: managed });
+  assert.equal(unverified.state, 'needs_verification');
+  assert.ok(unverified.reasons.some(item => item.code === 'commit_unverified'));
+
+  const moved = makeSite({ productionCommitSha: 'd'.repeat(40) });
+  const mismatched = assess('analytics', { site: moved });
+  assert.equal(mismatched.state, 'needs_verification');
+  assert.ok(mismatched.reasons.some(item => item.code === 'commit_unverified'));
+});
+
+test('detected dynamic handlers are incompatible with a static-only service', () => {
+  const dynamic = makeSite({ files: ['public/index.html', 'functions/api.js'] });
+  const result = assess('forms', { site: dynamic });
+  assert.equal(result.state, 'incompatible');
+  assert.ok(result.reasons.some(item => item.code === 'dynamic_site'));
+});
+
+test('a forbidden existing file needs a listing that proves it is absent', () => {
+  const noListing = assess('redirects', { site: makeSite({ files: undefined }) });
+  assert.equal(noListing.state, 'needs_site_detail');
+  assert.ok(noListing.reasons.some(item => item.code === 'file_listing_unknown'));
 });
 
 test('a dynamic or unsupported site is incompatible and never dispatched', () => {

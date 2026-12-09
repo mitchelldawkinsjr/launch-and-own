@@ -12,7 +12,13 @@ import {
   createLifecycleHarness,
   makeManifest
 } from '../ws5-lifecycle/scenario.mjs';
-import { providerWrites, fixtureHarness, makeSite } from './support.mjs';
+import {
+  fixtureHarness,
+  makeSite,
+  providerWrites,
+  provisionFixture,
+  uninstallFixture
+} from './support.mjs';
 
 const refusal = (fn, code) => assert.throws(fn, error => {
   assert.equal(error.code, code, 'expected ' + code + ', got ' + error.code);
@@ -140,25 +146,25 @@ test('one Add click is one job and a second click is answered honestly', async (
 
 test('the fixture runs the complete shared lifecycle and verifies live', async () => {
   const f = fixtureHarness();
-  const result = await f.adapter.journey({
+  const run = await provisionFixture(f, {
     jobId: 'ws10-journey',
-    clickKey: 'ws10-click-journey',
-    site: f.site,
-    snapshot: f.snapshot,
-    approvalId: APPROVAL_IDS.zip,
-    expected: f.expected(),
-    checks: f.checks
+    clickKey: 'ws10-click-journey'
   });
-  assert.equal(result.status, 'verified');
+  const result = run.verified;
   assert.equal(result.verified, true);
-  assert.equal(result.phase, 'live');
-  assert.equal(result.availability, 'not_available');
-  assert.equal(result.fixtureOnly, true);
-  assert.equal(result.service, 'analytics');
-  assert.equal(result.entry, 'fixture.visitor-insights');
+  assert.equal(result.checkpoint.phase, 'live');
+  assert.equal(run.started.assessment.state, 'fixture_only');
+  assert.equal(run.started.site.digest, f.site.digest);
+  assert.equal(run.reviewed.checkpoint.phase, 'awaiting_approval');
+  assert.equal(run.decision.reviewDigest, run.reviewed.bundle.reviewDigest);
+  assert.equal(run.decision.decision, 'approved');
+  assert.equal(f.adapter.availability, 'fixture_only');
+  assert.equal(f.adapter.fixtureOnly, true);
+  assert.equal(f.adapter.service, 'analytics');
+  assert.equal(f.adapter.id, 'fixture.visitor-insights');
   assert.equal(result.observations.length, 1);
   assert.equal(result.observations[0].resourceKey, 'analytics_site');
-  assert.deepEqual(result.dispatched, ['analytics_site']);
+  assert.deepEqual(run.ran.dispatched, ['analytics_site']);
 
   const writes = providerWrites(f.lifecycle);
   assert.equal(writes.length, 1, 'exactly one provider write');
@@ -170,24 +176,151 @@ test('the fixture runs the complete shared lifecycle and verifies live', async (
   assert.equal(ticket.service, 'analytics');
 });
 
-test('a second Add after live points at update or uninstall instead of a new pipeline', async () => {
+test('review stops before any write and authorization needs a recorded owner decision', async () => {
   const f = fixtureHarness();
-  await f.adapter.journey({
-    jobId: 'ws10-journey-live',
-    clickKey: 'ws10-click-live',
+  const started = await f.adapter.begin({
+    jobId: 'ws10-decision-required',
+    clickKey: 'ws10-click-decision',
     site: f.site,
     snapshot: f.snapshot,
-    approvalId: APPROVAL_IDS.zip,
-    expected: f.expected(),
     checks: f.checks
   });
-  const error = await refusesAsync(f.adapter.journey({
+  const consent = f.consentFor(started.manifest);
+  const reviewed = await f.adapter.review({
+    jobId: 'ws10-decision-required',
+    manifest: started.manifest,
+    preflight: started.report,
+    approvalId: APPROVAL_IDS.zip,
+    consent,
+    expected: f.expected()
+  });
+  assert.equal(reviewed.checkpoint.phase, 'awaiting_approval');
+  assert.equal(reviewed.reviewDigest, reviewed.bundle.reviewDigest);
+  assert.equal(providerWrites(f.lifecycle).length, 0, 'review never dispatches');
+
+  // The SDK does not expose a one-call journey that turns its own review into
+  // an authorization, and an approval envelope alone is not a decision.
+  assert.equal(f.adapter.journey, undefined);
+  assert.equal(f.adapter.uninstall, undefined);
+  await refusesAsync(f.adapter.authorize({
+    jobId: 'ws10-decision-required',
+    manifest: started.manifest,
+    preflight: started.report,
+    approval: reviewed.approvalRequest,
+    consent,
+    expected: f.expected()
+  }), 'owner_decision_required');
+  await refusesAsync(f.adapter.authorize({
+    jobId: 'ws10-decision-required',
+    manifest: started.manifest,
+    preflight: started.report,
+    approval: reviewed.approvalRequest,
+    decisionId: '0'.repeat(64),
+    consent,
+    expected: f.expected()
+  }), 'untrusted_owner_decision');
+  assert.equal(providerWrites(f.lifecycle).length, 0);
+
+  assert.throws(() => f.adapter.recordOwnerDecision({
+    jobId: 'ws10-decision-required',
+    manifest: started.manifest,
+    review: reviewed
+  }), error => error.code === 'invalid_owner_decision');
+
+  const rejected = f.adapter.recordOwnerDecision({
+    jobId: 'ws10-decision-required',
+    manifest: started.manifest,
+    review: reviewed,
+    decision: 'rejected',
+    decidedBy: 'fixture-owner'
+  });
+  await refusesAsync(f.adapter.authorize({
+    jobId: 'ws10-decision-required',
+    manifest: started.manifest,
+    preflight: started.report,
+    approval: reviewed.approvalRequest,
+    decisionId: rejected.decisionId,
+    consent,
+    expected: f.expected()
+  }), 'owner_decision_rejected');
+
+  const decision = f.adapter.recordOwnerDecision({
+    jobId: 'ws10-decision-required',
+    manifest: started.manifest,
+    review: reviewed,
+    decidedBy: 'fixture-owner'
+  });
+  const approved = await f.adapter.authorize({
+    jobId: 'ws10-decision-required',
+    manifest: started.manifest,
+    preflight: started.report,
+    approval: reviewed.approvalRequest,
+    decisionId: decision.decisionId,
+    consent,
+    expected: f.expected()
+  });
+  const ran = await f.adapter.apply({
+    jobId: 'ws10-decision-required',
+    manifest: started.manifest,
+    preflight: started.report,
+    approval: reviewed.approvalRequest,
+    execution: approved.execution,
+    expected: f.expected()
+  });
+  assert.deepEqual(ran.dispatched, ['analytics_site']);
+  assert.equal(providerWrites(f.lifecycle).length, 1);
+});
+
+test('the assessed site, manifest and snapshot must be the same tenant', async () => {
+  const f = fixtureHarness();
+  const wrongAccount = makeSite({ cloudflareAccountId: 'f'.repeat(32) });
+  await refusesAsync(f.adapter.begin({
+    jobId: 'ws10-wrong-account',
+    clickKey: 'ws10-click-wrong-account',
+    site: wrongAccount,
+    snapshot: f.snapshot,
+    checks: f.checks
+  }), 'site_account_mismatch');
+
+  const wrongSite = makeSite({ siteId: 'site_other' });
+  await refusesAsync(f.adapter.begin({
+    jobId: 'ws10-wrong-site',
+    clickKey: 'ws10-click-wrong-site',
+    site: wrongSite,
+    snapshot: f.snapshot,
+    checks: f.checks
+  }), 'site_manifest_mismatch');
+
+  const wrongRepository = makeSite({ repositoryName: 'esp-other-site' });
+  await refusesAsync(f.adapter.begin({
+    jobId: 'ws10-wrong-repository',
+    clickKey: 'ws10-click-wrong-repository',
+    site: wrongRepository,
+    snapshot: f.snapshot,
+    checks: f.checks
+  }), 'site_manifest_mismatch');
+
+  await refusesAsync(f.adapter.begin({
+    jobId: 'ws10-site-override',
+    clickKey: 'ws10-click-site-override',
+    site: f.site,
+    snapshot: f.snapshot,
+    checks: { ...f.checks, site: wrongSite }
+  }), 'assessment_site_conflict');
+  assert.equal(providerWrites(f.lifecycle).length, 0);
+});
+
+test('a second Add after live points at update or uninstall instead of a new pipeline', async () => {
+  const f = fixtureHarness();
+  await provisionFixture(f, {
+    jobId: 'ws10-journey-live',
+    clickKey: 'ws10-click-live'
+  });
+  const error = await refusesAsync(f.adapter.begin({
     jobId: 'ws10-journey-second',
     clickKey: 'ws10-click-second',
     site: f.site,
     snapshot: f.snapshot,
-    approvalId: APPROVAL_IDS.alt,
-    expected: f.expected(),
     checks: f.checks
   }), 'activation_live');
   assert.equal(error.details.phase, 'live');
@@ -196,31 +329,19 @@ test('a second Add after live points at update or uninstall instead of a new pip
 
 test('uninstall reuses the same lifecycle and deletes exactly the recorded resource', async () => {
   const f = fixtureHarness();
-  const run = await f.adapter.journey({
+  const run = await provisionFixture(f, {
     jobId: 'ws10-uninstall-base',
-    clickKey: 'ws10-click-uninstall-base',
-    site: f.site,
-    snapshot: f.snapshot,
-    approvalId: APPROVAL_IDS.zip,
-    expected: f.expected(),
-    checks: f.checks
+    clickKey: 'ws10-click-uninstall-base'
   });
-  const removed = await f.adapter.uninstall({
+  const removed = await uninstallFixture(f, run, {
     jobId: 'ws10-uninstall-job',
-    clickKey: 'ws10-click-uninstall',
-    site: f.site,
-    baseManifest: run.manifest,
-    baseApproval: run.approval,
-    snapshot: f.snapshot,
-    approvalId: APPROVAL_IDS.uninstall,
-    expected: f.expected(),
-    checks: f.checks
+    clickKey: 'ws10-click-uninstall'
   });
-  assert.equal(removed.status, 'uninstalled');
-  assert.equal(removed.checkpoint.phase, 'uninstalled');
-  assert.equal(removed.exportObligation.destructive, false);
-  assert.equal(removed.exportRecord, null);
-  assert.equal(removed.availability, 'not_available');
+  assert.equal(removed.ran.checkpoint.phase, 'uninstalled');
+  assert.equal(removed.begun.exportObligation.destructive, false);
+  assert.equal(removed.decision.reviewDigest, removed.reviewed.bundle.reviewDigest);
+  assert.equal(removed.approved.exportRecord, undefined);
+  assert.equal(f.adapter.availability, 'fixture_only');
   const removeCalls = f.lifecycle.cloudflare.calls.filter(call => call.method === 'remove');
   assert.equal(removeCalls.length, 1);
   assert.equal(removeCalls[0].operationId, 'cloudflare.analytics.site.delete');
@@ -235,6 +356,10 @@ test('a foreign snapshot fence cannot be used to authorize the fixture', async (
       owner: { provider: 'github', id: 9999, login: 'someone-else' },
       account: { provider: 'cloudflare', accountId: 'f'.repeat(32) },
       site: { id: 'site_other', slug: 'other-site' }
+    },
+    providers: {
+      ...f.snapshot.providers,
+      cloudflare: { ...f.snapshot.providers.cloudflare, accountId: 'f'.repeat(32) }
     }
   };
   await refusesAsync(f.adapter.begin({
@@ -243,7 +368,7 @@ test('a foreign snapshot fence cannot be used to authorize the fixture', async (
     site: f.site,
     snapshot: foreign,
     checks: f.checks
-  }), 'account_mismatch');
+  }), 'snapshot_fence_mismatch');
   assert.equal(providerWrites(f.lifecycle).length, 0);
 });
 

@@ -112,13 +112,21 @@ function siteAssessment(entry, site) {
     reasons.push(reason('needs_pages_project',
       'The site has no connected Cloudflare Pages project yet', 'missing'));
   }
-  if (rules.requiresVerifiedCommit &&
-      site.pins.baseCommitSha === null && site.pins.productionCommitSha === null) {
-    reasons.push(reason('needs_verified_commit',
-      'The site has no verified source commit yet', 'missing'));
+  if (rules.requiresVerifiedCommit && site.sourceKind !== 'unknown') {
+    if (site.pins.baseCommitSha === null && site.pins.productionCommitSha === null) {
+      reasons.push(reason('needs_verified_commit',
+        'The site has no verified source commit yet', 'missing'));
+    } else if (site.facts.commitVerified !== true) {
+      reasons.push(reason('commit_unverified',
+        'The selected source commit is not verified as the live deployment', 'missing'));
+    }
   }
   if (rules.requiresStaticHosting) {
-    if (site.facts.staticHosting === false) {
+    if (site.facts.staticOnly === false) {
+      reasons.push(reason('dynamic_site',
+        'This service needs a static site; the detected source contains dynamic handlers',
+        'incompatible'));
+    } else if (site.facts.staticHosting === false) {
       reasons.push(reason('static_hosting_required',
         'This service needs a static site; the detected site is not static', 'incompatible'));
     } else if (site.facts.staticHosting !== true) {
@@ -142,7 +150,16 @@ function siteAssessment(entry, site) {
       'No verified hostname is recorded for this site', 'missing'));
   }
   for (const path of rules.forbidsExistingFiles) {
-    if (site.files !== null && site.files.includes(path)) {
+    if (site.files === null) {
+      // The live-site store does not carry a source listing. Assuming the
+      // file is absent would quietly overwrite the owner's configuration.
+      if (!unknown.includes('files')) unknown.push('files');
+      reasons.push(reason('file_listing_unknown',
+        'The site file listing is unavailable, so ' + path + ' cannot be checked',
+        'unknown'));
+      break;
+    }
+    if (site.files.includes(path)) {
       reasons.push(reason('existing_file_present:' + path,
         'The site already has ' + path + '; this adapter never replaces an existing file',
         'incompatible'));
@@ -345,7 +362,8 @@ function assess({
     const codes = checks.site.reasons.map(item => item.code);
     state = codes.some(code => code === 'needs_repository' || code === 'needs_pages_project')
       ? 'needs_launch'
-      : codes.some(code => code === 'needs_verified_commit') ? 'needs_verification'
+      : codes.some(code => code === 'needs_verified_commit' || code === 'commit_unverified')
+        ? 'needs_verification'
         : 'needs_site_detail';
   } else if (checks.site.state === 'needs_site_detail') state = 'needs_site_detail';
   else if (readyServices.includes(entry.service) || readyServices.includes(entry.id)) state = 'already_present';

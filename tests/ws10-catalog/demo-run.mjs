@@ -110,16 +110,20 @@ phase('discovered sites are normalised, and only provable facts are kept');
 const site = makeSite();
 {
   console.log('        live row      → ' + site.sourceKind + ' / static ' +
-    site.facts.staticHosting + ' / index ' + site.facts.publicIndexHtml);
+    site.facts.staticHosting + ' / index ' + site.facts.publicIndexHtml +
+    ' / commit verified ' + site.facts.commitVerified);
   const managed = detectSiteProfile(MANAGED_SITE_ROW);
-  console.log('        managed row   → ' + managed.sourceKind + ' / ' + managed.siteId);
+  console.log('        managed row   → ' + managed.sourceKind + ' / ' + managed.siteId +
+    ' / commit verified ' + managed.facts.commitVerified);
   const files = detectSiteFiles(['public/index.html', 'public/_redirects']);
   console.log('        file listing  → index ' + files.publicIndexHtml +
     ' / redirects ' + files.hasRedirectsFile + ' / staticOnly ' + files.staticOnly);
   check('a verified launch row yields one digest-pinned profile',
-    site.siteId === LIVE_SITE_ROW.jobId && site.digest.length === 64);
-  check('a managed inventory record keeps its own source kind',
-    managed.sourceKind === 'managed-existing' && managed.facts.publicIndexHtml === true);
+    site.siteId === LIVE_SITE_ROW.siteId && site.digest.length === 64 &&
+    site.facts.commitVerified === true);
+  check('a managed inventory record keeps its own source kind and unverified publication state',
+    managed.sourceKind === 'managed-existing' && managed.facts.publicIndexHtml === true &&
+    managed.facts.commitVerified === false);
   check('the file listing detects the entry page and an existing redirects file',
     files.publicIndexHtml === true && files.hasRedirectsFile === true);
 
@@ -195,7 +199,7 @@ phase('the owner card shows dependencies, permissions and cost without inventing
 }
 
 // ------------------------------------------------------- fixture lifecycle
-phase('a new adapter reuses the shared begin → review → authorize → apply → verify path');
+phase('a new adapter reuses the shared begin → review → decide → authorize → apply → verify path');
 const f = fixtureHarness();
 const started = await f.adapter.begin({
   jobId: 'ws10-demo-live',
@@ -229,14 +233,23 @@ const started = await f.adapter.begin({
     jobId: 'ws10-demo-live', manifest: started.manifest, preflight: started.report,
     approvalId: APPROVAL_IDS.zip, consent
   });
-  check('the review binds the exact approval the owner decides on',
+  check('the review binds the exact approval the owner decides on and stops there',
     reviewed.approvalRequest.approvalId === APPROVAL_IDS.zip &&
-    reviewed.approvalRequest.approvalDigest.length === 64,
-    'phase ' + reviewed.checkpoint.phase);
+    reviewed.approvalRequest.approvalDigest.length === 64 &&
+    reviewed.checkpoint.phase === 'awaiting_approval' &&
+    providerWrites(f.lifecycle).length === 0,
+    'phase ' + reviewed.checkpoint.phase + ', review ' + reviewed.reviewDigest.slice(0, 12));
 
+  const decision = f.adapter.recordOwnerDecision({
+    jobId: 'ws10-demo-live', manifest: started.manifest, review: reviewed,
+    decidedBy: 'demo-owner'
+  });
+  console.log('        decision    ' + decision.decision + ' by ' + decision.decidedBy +
+    ' over review ' + decision.reviewDigest.slice(0, 12));
   const approved = await f.adapter.authorize({
     jobId: 'ws10-demo-live', manifest: started.manifest, preflight: started.report,
-    approval: reviewed.approvalRequest, consent, expected: f.expected()
+    approval: reviewed.approvalRequest, decisionId: decision.decisionId,
+    consent, expected: f.expected()
   });
   const ran = await f.adapter.apply({
     jobId: 'ws10-demo-live', manifest: started.manifest, preflight: started.report,
@@ -259,33 +272,56 @@ const started = await f.adapter.begin({
     verified.checkpoint.phase === 'live' &&
     f.adapter.fixtureOnly === true && f.adapter.availability === 'fixture_only');
 
-  await refuseAsync(f.adapter.journey({
+  await refuseAsync(f.adapter.begin({
     jobId: 'ws10-demo-second',
     clickKey: 'ws10-demo-click-0002',
     site: f.site,
     snapshot: f.snapshot,
-    approvalId: APPROVAL_IDS.alt,
-    expected: f.expected(),
     checks: f.checks
   }), 'activation_live', 'a second Add after live points at update or uninstall');
   check('no second provider call was made', providerWrites(f.lifecycle).length === 1);
 
-  const removed = await f.adapter.uninstall({
+  const began = await f.adapter.beginUninstall({
     jobId: 'ws10-demo-uninstall',
     clickKey: 'ws10-demo-click-0003',
     site: f.site,
     baseManifest: started.manifest,
     baseApproval: reviewed.approvalRequest,
     snapshot: f.snapshot,
-    approvalId: APPROVAL_IDS.uninstall,
-    expected: f.expected(),
     checks: f.checks
   });
-  console.log('        uninstall   ' + removed.status + ' / data export required ' +
-    removed.exportObligation.destructive);
-  check('uninstall runs through the same lifecycle and deletes exactly the recorded resource',
-    removed.status === 'uninstalled' &&
-    removed.exportObligation.destructive === false &&
+  const uninstallConsent = f.consentFor(began.manifest);
+  const uninstallReview = await f.adapter.review({
+    jobId: 'ws10-demo-uninstall', manifest: began.manifest, preflight: began.report,
+    approvalId: APPROVAL_IDS.uninstall, consent: uninstallConsent,
+    baseManifest: began.baseManifest, baseApproval: reviewed.approvalRequest,
+    expected: f.expected()
+  });
+  check('the uninstall review also stops before any deletion',
+    providerWrites(f.lifecycle).length === 1 &&
+    uninstallReview.checkpoint.phase === 'live' &&
+    uninstallReview.checkpoint.nextAction === 'await_approval');
+  const uninstallDecision = f.adapter.recordOwnerDecision({
+    jobId: 'ws10-demo-uninstall', manifest: began.manifest, review: uninstallReview,
+    decidedBy: 'demo-owner'
+  });
+  const uninstallApproved = await f.adapter.authorize({
+    jobId: 'ws10-demo-uninstall', manifest: began.manifest, preflight: began.report,
+    approval: uninstallReview.approvalRequest, decisionId: uninstallDecision.decisionId,
+    consent: uninstallConsent, baseManifest: began.baseManifest,
+    baseApproval: reviewed.approvalRequest, expected: f.expected()
+  });
+  const removed = await f.adapter.apply({
+    jobId: 'ws10-demo-uninstall', manifest: began.manifest, preflight: began.report,
+    approval: uninstallReview.approvalRequest, execution: uninstallApproved.execution,
+    baseManifest: began.baseManifest, baseApproval: reviewed.approvalRequest,
+    expected: f.expected()
+  });
+  console.log('        uninstall   ' + removed.checkpoint.phase + ' / data export required ' +
+    began.exportObligation.destructive);
+  check('uninstall runs through the same phased lifecycle and deletes exactly the recorded resource',
+    removed.checkpoint.phase === 'uninstalled' &&
+    began.exportObligation.destructive === false &&
     f.lifecycle.cloudflare.calls.some(call =>
       call.method === 'remove' && call.operationId === 'cloudflare.analytics.site.delete'));
 }

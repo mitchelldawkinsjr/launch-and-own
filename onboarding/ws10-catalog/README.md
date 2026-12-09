@@ -25,10 +25,10 @@ route.
 | Module | Guarantee |
 | --- | --- |
 | `registry.mjs` | One immutable registry built from the WS2 catalogue plus reviewed `defineExtension()` descriptors. Every entry is digest-pinned to the catalogue, operation, scope and cost policy versions; `assertAligned()` re-derives it and refuses drift. A descriptor can only bind an existing WS2 service to a subset of its existing resources. Uploaded, cloned, spread, executable, URL-bearing or credential-bearing descriptors are refused (`uploaded_service_manifest_forbidden`, `untrusted_extension_descriptor`, `extension_executable_forbidden`, `extension_secret_forbidden`). |
-| `sites.mjs` | Normalises a verified launch row, a managed-site inventory record or an imported-site summary into one digest-pinned site profile. Derives `staticHosting` and `publicIndexHtml` only from evidence; every unprovable fact stays `null` (`unknown`). A tampered profile fails `site_profile_tampered` before any decision. `detectSiteFiles()` reads a source-file listing for the entry page, an existing `public/_redirects` and dynamic handlers. |
-| `compatibility.mjs` | One closed state per service/site: `compatible`, `already_present`, `needs_dependency`, `needs_permission`, `needs_plan`, `needs_cost_review`, `needs_manual_step`, `needs_recheck`, `needs_site_detail`, `needs_verification`, `needs_launch`, `external_setup`, `fixture_only`, `incompatible`. Reuses the WS2 dependency graph and requirement declarations and the WS3 grants/cost policy. `compatibleServices()` and `sitesForService()` answer both directions. |
+| `sites.mjs` | Normalises a verified launch row, a managed-site inventory record or an imported-site summary into one digest-pinned site profile. Derives `staticHosting`, `staticOnly`, `publicIndexHtml` and `commitVerified` only from evidence; every unprovable fact stays `null` (`unknown`). A production SHA that differs from the selected source SHA, a managed record that reports `publicationVerified: false`, or a detected dynamic handler is never treated as static/verified evidence. A tampered profile fails `site_profile_tampered` before any decision. `detectSiteFiles()` reads a source-file listing for the entry page, an existing `public/_redirects` and dynamic handlers. |
+| `compatibility.mjs` | One closed state per service/site: `compatible`, `already_present`, `needs_dependency`, `needs_permission`, `needs_plan`, `needs_cost_review`, `needs_manual_step`, `needs_recheck`, `needs_site_detail`, `needs_verification`, `needs_launch`, `external_setup`, `fixture_only`, `incompatible`. Requires a verified, matching commit revision; treats dynamic handlers as incompatible with static-only services; and requires a file listing before allowing a service that must not replace an existing file. Reuses the WS2 dependency graph and requirement declarations and the WS3 grants/cost policy. `compatibleServices()` and `sitesForService()` answer both directions. |
 | `display.mjs` | The owner model: transitive dependencies, required/granted/missing scopes with the WS3 consent copy, the WS3 cost policy and published provider limits, outstanding manual steps, the shared lifecycle path and an explicit `not_available` truth. `formatServiceCard()` is deterministic plain text for the developer guide and CLI; there is no HTML, no price estimate and no billing action. |
-| `sdk.mjs` | Binds one extension descriptor to the injected WS5 manager. It refuses an incompatible site, refuses a manifest outside the descriptor's service/resources, proves the registry is aligned, and delegates every phase (`begin → review → authorize → apply → verify`, plus `uninstall`). It holds no adapter, token or approval; `journey()` exists for tests/demos and still requires a real approval id. |
+| `sdk.mjs` | Binds one extension descriptor to the injected WS5 manager. It proves the selected site, manifest fence and capability snapshot are the same tenant, refuses an incompatible site, refuses a manifest outside the descriptor's service/resources, proves the registry is aligned, and delegates every phase (`begin → review → decide → authorize → apply → verify`, plus staged uninstall). It holds no adapter, token or approval. `review()` stops at the owner decision; `authorize()` requires a decision recorded against the exact review digest, so no SDK call turns its own review into a write. There is deliberately no one-call `journey()` or `uninstall()`. |
 | `fixture.mjs` | The fixture adapter used to prove the SDK. It binds to `analytics` / `analytics_site`, is registered `fixture_only`, and is never a release. |
 
 ## Registry rules
@@ -80,9 +80,14 @@ const board = compatibleServices({
 ```
 
 Precedence is deliberate: a site rule failure (`incompatible`) beats every other
-reason, then missing launch evidence, then dependencies, permissions, plan,
-cost review, manual steps, stale evidence, and finally `fixture_only` /
-`compatible`. Omitting `grants` or `capabilitySnapshot` leaves permissions and
+reason, then missing launch/verification/file evidence, then dependencies,
+permissions, plan, cost review, manual steps, stale evidence, and finally
+`fixture_only` / `compatible`. A required commit whose discovery state is
+unverified, or whose production revision differs from the selected source, is
+`needs_verification`; a dynamic source is `incompatible` with a static-only
+service; and a forbidden existing file needs a listing that proves it is absent
+(`needs_site_detail` otherwise). Omitting `grants` or `capabilitySnapshot`
+leaves permissions and
 plan **unchecked**; it never assumes a grant.
 
 `detectSiteProfile()` accepts the three discovery shapes already in the
@@ -91,8 +96,10 @@ ignores unrelated database columns. It derives:
 
 | Fact | Source |
 | --- | --- |
-| `staticHosting` | Pages project + a verified commit pin, or an explicit boolean |
+| `staticHosting` | Pages project + a verified, matching commit pin, or an explicit boolean; a detected dynamic handler forces `false` |
+| `staticOnly` | the source-file listing (`functions/` or `_worker.js` makes it `false`) |
 | `publicIndexHtml` | an explicit boolean, `homepageHtmlSha256`, or a source-file listing |
+| `commitVerified` | the record's own discovery state: a live launch row, or a managed/imported record whose publication was verified; a mismatched production SHA is always `false` |
 | `sourceKind` | explicit (`zip`, `managed-existing`, `imported`) or inferred from the record |
 | `hostnames` | only hosts recorded as verified |
 | `files` | only the caller-supplied source listing |
@@ -156,15 +163,21 @@ ignores unrelated database columns. It derives:
      manager,                                      // WS5 lifecycle manager
      consentFor,                                   // server-side WS3 consent builder
      manifestFor,
+     ownerDecisions,                               // trusted record/get decision log
      now: () => Math.floor(Date.now() / 1000)
    });
    ```
 
 7. **Wire the phases, not a new pipeline.** The browser calls `begin()` to get
    the assessment, manifest, preflight and idempotent job; `review()` after the
-   exact approval is built; `authorize()`, `apply()` and `verify()` after the
-   owner decision. `uninstall()` uses the same manager. No adapter method
-   receives a provider client or a credential.
+   exact approval is built. `review()` stops there. After the owner decides,
+   the trusted server calls `recordOwnerDecision()` and passes that decision id
+   to `authorize()`, then `apply()` and `verify()`. An approval envelope alone is
+   never a decision. Uninstall is staged the same way: `beginUninstall()` →
+   `review()` → `recordOwnerDecision()` → `authorize()` → `apply()`. No adapter
+   method receives a provider client or a credential, and there is no one-call
+   journey or uninstall helper. The offline fixture harness may record its own
+   decision explicitly; the SDK does not.
 
 8. **Verify and promote separately.** `npm test` proves the contract. Promotion
    still needs consented live evidence for the exact review and the release
@@ -175,10 +188,15 @@ ignores unrelated database columns. It derives:
 | Refusal | When |
 | --- | --- |
 | `site_not_compatible` | the registry assessment is not `compatible`/`fixture_only`; no provider call is made |
+| `site_manifest_mismatch` / `site_owner_mismatch` / `site_account_mismatch` | the selected site profile is not the tenant, owner or site the manifest names |
+| `snapshot_fence_mismatch` | the capability snapshot belongs to another tenant than the manifest |
+| `assessment_site_conflict` / `assessment_snapshot_conflict` | assessment checks try to substitute a different site or snapshot |
 | `adapter_service_mismatch` | the manifest names another WS2 service |
 | `adapter_resource_scope_violation` | the manifest names resources outside the descriptor |
 | `extension_manifest_invalid` | the manifest fails WS2 validation (including URLs or secret-shaped values) |
-| `journey_already_started` / `activation_live` | a repeat click or a second Add after live |
+| `owner_decision_required` / `untrusted_owner_decision` | authorization has no decision recorded by this adapter for the exact review |
+| `owner_decision_rejected` / `owner_decision_mismatch` / `owner_decision_expired` | the recorded decision is rejected, belongs elsewhere, or expired |
+| `activation_live` | a second Add after live; use update or staged uninstall |
 | `journey_phase_unavailable` | a phase the shared lifecycle already passed |
 | `capability_changed` | the provider evidence moved while the job was open |
 
@@ -190,8 +208,11 @@ ignores unrelated database columns. It derives:
 - `availability: 'fixture_only'` and every result reports `not_available`;
 - `createFixtureAdapter()` takes the shared WS5 manager, the server consent
   builder and the server-held fence;
-- the demonstration runs `begin` → `review` → `authorize` → `apply` → `verify`,
-  proves one provider write, then uninstalls the same resource.
+- the demonstration runs `begin` → `review` → `recordOwnerDecision` →
+  `authorize` → `apply` → `verify`, proves one provider write, then stages and
+  runs the same phased uninstall for the same resource;
+- the automatic owner decision lives in the test harness (`provisionFixture` /
+  `uninstallFixture`), never in the SDK.
 
 ## Verification
 
@@ -201,11 +222,13 @@ node tests/ws10-catalog/demo-run.mjs
 ```
 
 The Node suite covers the registry pin and alignment, every refusal above,
-site-profile detection and tamper detection, each compatibility state, the
-display card's permission/cost/dependency content, the SDK's lifecycle run,
-one-click idempotency, the post-live refusal and uninstall. The demonstration
-prints the registry, the detected site, the board, the cards and the full
-lifecycle run.
+site-profile detection and tamper detection, verified/mismatched commit
+evidence, dynamic-handler rejection, forbidden-file evidence, each compatibility
+state, the display card's permission/cost/dependency content, the SDK's site and
+snapshot binding, review stopping before a decision, owner-decision enforcement,
+one-click idempotency, the post-live refusal, and the staged uninstall. The
+demonstration prints the registry, the detected site, the board, the cards and
+the full lifecycle run.
 
 `npm test` and the hosted Worker binding are the wiring stream's responsibility:
 this directory adds no route, Wrangler key or D1 migration, and
@@ -216,9 +239,10 @@ this directory adds no route, Wrangler key or D1 migration, and
 - Every platform entry stays `availability: 'not_available'`. The release matrix
   is unchanged by this workstream.
 - Compatible-site detection reports `unknown` for any fact the record cannot
-  prove; it never infers a live deployment from a project id.
+  prove; it never infers a live deployment from a project id, a GitHub branch
+  head, or a SHA that differs from the recorded production revision.
 - The fixture's verified `live` phase is an in-memory rehearsal against mock
-  providers. It is not owner-live evidence and not independent customer
-  acceptance.
+  providers. Its owner decision is recorded explicitly by the test harness and
+  is not owner-live evidence or independent customer acceptance.
 - No uploaded manifest is ever executed, and no descriptor can add a provider
   call. A future service still needs the reviewed WS2 catalogue revision first.

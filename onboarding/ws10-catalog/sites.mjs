@@ -135,6 +135,39 @@ function booleanFact(...values) {
   return null;
 }
 
+// The selected source SHA is only "verified" when the record's own discovery
+// state says its publication was checked and the production revision still
+// matches the selected one. A repository SHA alone proves a file exists in
+// Git, not that the site serves it.
+function commitVerifiedFor({ raw, pins, sourceKind }) {
+  const explicit = [
+    isPlainObject(raw.facts) ? raw.facts.commitVerified : undefined,
+    isPlainObject(raw.verification) ? raw.verification.commitVerified : undefined,
+    raw.commitVerified
+  ].find(value => value === true || value === false);
+  if (pins.baseCommitSha === null) return null;
+  // A production revision that differs from the selected source revision is
+  // never evidence for the selected SHA, however the record labels itself.
+  if (pins.productionCommitSha !== null &&
+      pins.productionCommitSha !== pins.baseCommitSha) return false;
+  // The managed inventory records `publicationVerified: false` until the
+  // public homepage has actually been checked. A descriptor cannot override
+  // that contradiction with an explicit `true`.
+  if (raw.publicationVerified === false) return false;
+  if (explicit !== undefined) return explicit;
+  if (sourceKind === 'zip') {
+    return raw.status === 'live' ||
+      raw.deployment?.state === 'verified_deployment' ||
+      raw.deployment?.state === 'verified';
+  }
+  if (sourceKind === 'managed-existing' || sourceKind === 'imported') {
+    return raw.publicationVerified === true ||
+      raw.deployment?.state === 'verified_deployment' ||
+      raw.publicationCheck?.state === 'verified_homepage';
+  }
+  return false;
+}
+
 function inferSourceKind(raw) {
   const declared = raw.sourceKind;
   if (declared !== undefined && declared !== null) {
@@ -198,11 +231,18 @@ export function detectSiteProfile(raw) {
   const explicitFacts = isPlainObject(raw.facts) ? raw.facts : {};
   const explicitCapabilities = isPlainObject(raw.capabilities) ? raw.capabilities : {};
 
+  // A detected dynamic handler is real evidence about the site's build, so it
+  // wins over the "Pages project exists" inference even when the record also
+  // carries a commit pin.
+  const staticOnly = booleanFact(explicitFacts.staticOnly,
+    fileFacts === null ? null : fileFacts.staticOnly);
+  const pagesProveStatic = pagesProject !== null &&
+    (pins.baseCommitSha !== null || pins.productionCommitSha !== null) &&
+    staticOnly !== false;
   const staticHosting = booleanFact(
     explicitFacts.staticHosting, raw.staticHosting, explicitCapabilities.static_hosting,
-    pagesProject !== null && (pins.baseCommitSha !== null || pins.productionCommitSha !== null)
-      ? true
-      : null
+    staticOnly === false ? false : null,
+    pagesProveStatic ? true : null
   );
   const publicIndexHtml = booleanFact(
     explicitFacts.publicIndexHtml, raw.publicIndexHtml, raw.hasIndexHtml,
@@ -211,6 +251,7 @@ export function detectSiteProfile(raw) {
       ? true
       : null
   );
+  const commitVerified = commitVerifiedFor({ raw, pins, sourceKind });
 
   const payload = {
     v: SITE_PROFILE_VERSION,
@@ -228,7 +269,7 @@ export function detectSiteProfile(raw) {
     pins,
     hostnames,
     files,
-    facts: Object.freeze({ staticHosting, publicIndexHtml })
+    facts: Object.freeze({ staticHosting, publicIndexHtml, staticOnly, commitVerified })
   };
   return deepFreeze({ ...payload, digest: digestOf(payload) });
 }

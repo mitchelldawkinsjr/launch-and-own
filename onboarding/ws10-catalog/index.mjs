@@ -55,7 +55,10 @@ export {
 export {
   ADAPTER_PHASES,
   ADAPTER_SDK_VERSION,
-  createExtensionAdapter
+  OWNER_DECISION_KIND,
+  OWNER_DECISION_VERSION,
+  createExtensionAdapter,
+  createOwnerDecisionLog
 } from './sdk.mjs';
 
 export {

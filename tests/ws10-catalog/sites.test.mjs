@@ -11,6 +11,7 @@ import {
   MANAGED_SITE_ROW,
   makeSite
 } from './support.mjs';
+import { FENCE } from '../ws5-lifecycle/scenario.mjs';
 
 const refusal = (fn, code) => assert.throws(fn, error => {
   assert.equal(error.code, code, 'expected ' + code + ', got ' + error.code);
@@ -19,17 +20,19 @@ const refusal = (fn, code) => assert.throws(fn, error => {
 
 test('a verified launch row becomes one fenced profile with only supported facts', () => {
   const site = detectSiteProfile(LIVE_SITE_ROW);
-  assert.equal(site.siteId, LIVE_SITE_ROW.jobId);
+  assert.equal(site.siteId, FENCE.site.id);
   assert.equal(site.owner.githubUserId, 4242);
   assert.equal(site.owner.githubLogin, 'willow-owner');
   assert.equal(site.owner.cloudflareAccountId, 'a'.repeat(32));
-  assert.deepEqual(site.repository, { id: 101, name: 'esp-willow' });
+  assert.deepEqual(site.repository, { id: 101, name: 'esp-willow-studio' });
   assert.deepEqual(site.pagesProject, { id: 'pages-project-101', name: 'esp-willow-site' });
   assert.equal(site.sourceKind, 'zip');
   assert.equal(site.pins.baseCommitSha, 'b'.repeat(40));
   assert.deepEqual(site.hostnames, ['willow.example']);
   assert.equal(site.facts.staticHosting, true);
+  assert.equal(site.facts.staticOnly, true);
   assert.equal(site.facts.publicIndexHtml, true);
+  assert.equal(site.facts.commitVerified, true);
   assert.equal(site.digest.length, 64);
   assert.equal(assertSiteProfile(site), site);
 });
@@ -41,6 +44,33 @@ test('a managed inventory record keeps its source kind and homepage evidence', (
   assert.equal(site.owner.githubLogin, 'willow-owner');
   assert.equal(site.facts.staticHosting, true);
   assert.equal(site.facts.publicIndexHtml, true);
+  // The managed inventory says publication was not verified, so a matching
+  // GitHub/production SHA here is a file revision, not a live deployment.
+  assert.equal(site.facts.commitVerified, false);
+});
+
+test('a production revision that differs from the selected source never verifies the site', () => {
+  const site = detectSiteProfile({
+    ...LIVE_SITE_ROW,
+    productionCommitSha: 'd'.repeat(40)
+  });
+  assert.equal(site.facts.commitVerified, false);
+
+  const contradictory = detectSiteProfile({
+    ...MANAGED_SITE_ROW,
+    commitVerified: true
+  });
+  assert.equal(contradictory.facts.commitVerified, false,
+    'publicationVerified false cannot be overridden by an explicit true');
+});
+
+test('detected dynamic handlers make the site non-static even with a Pages pin', () => {
+  const site = detectSiteProfile({
+    ...LIVE_SITE_ROW,
+    files: ['public/index.html', 'functions/api.js']
+  });
+  assert.equal(site.facts.staticOnly, false);
+  assert.equal(site.facts.staticHosting, false);
 });
 
 test('the file listing detects the entry page, redirects file and dynamic handlers', () => {
@@ -76,6 +106,8 @@ test('facts the record cannot prove stay unknown instead of becoming a guess', (
   });
   assert.equal(bare.facts.staticHosting, null);
   assert.equal(bare.facts.publicIndexHtml, null);
+  assert.equal(bare.facts.staticOnly, null);
+  assert.equal(bare.facts.commitVerified, null);
   assert.equal(bare.sourceKind, 'unknown');
   assert.equal(bare.pins.baseCommitSha, null);
 });

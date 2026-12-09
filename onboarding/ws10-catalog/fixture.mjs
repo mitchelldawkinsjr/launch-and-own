@@ -76,7 +76,7 @@ export function createFixtureRegistry() {
  */
 export function createFixtureAdapter({
   registry = createFixtureRegistry(), manager, consentFor, fence, hostname = null,
-  now = () => Math.floor(Date.now() / 1000)
+  ownerDecisions, now = () => Math.floor(Date.now() / 1000)
 } = {}) {
   return createExtensionAdapter({
     registry,
@@ -84,6 +84,7 @@ export function createFixtureAdapter({
     manager,
     consentFor,
     now,
+    ...(ownerDecisions === undefined ? {} : { ownerDecisions }),
     manifestFor: input => fixtureManifestFor({ ...input, fence, hostname })
   });
 }
