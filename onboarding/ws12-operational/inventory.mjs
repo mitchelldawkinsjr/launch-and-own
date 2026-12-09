@@ -19,10 +19,14 @@
 import {
   deepFreeze,
   digestOf,
+  siteNames,
   validateFence
 } from '../../src/ws2-provisioning/index.mjs';
 import { validateCheckpoint } from '../ws4-orchestration/checkpoints.mjs';
-import { verifiedActions } from '../activation-shell/availability.mjs';
+import {
+  verifiedActions,
+  verifiedLaunchEvidence
+} from '../activation-shell/availability.mjs';
 import {
   limitsViewFor,
   providersOf,
@@ -43,9 +47,11 @@ import {
 import { servicePaths } from './paths.mjs';
 import {
   activityFor,
+  isRemovalEvent,
   levelsFor,
   mergeEvidence,
   mergeInstallEvidence,
+  orderSummaries,
   summarizeJob
 } from './status.mjs';
 
@@ -81,30 +87,42 @@ function entryFor(registry, serviceId) {
   }
 }
 
-function launchRecord(evidence, fence, at) {
-  if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) return null;
-  const commitSha = typeof evidence.commitSha === 'string' ? evidence.commitSha : null;
-  if (!commitSha || !GIT_SHA40.test(commitSha)) return null;
-  if (!Number.isSafeInteger(evidence.verifiedAt) || evidence.verifiedAt < 1 ||
-      evidence.verifiedAt > at) return null;
-  if (evidence.siteId !== undefined && evidence.siteId !== null &&
-      evidence.siteId !== fence.site.id) return null;
-  let href = null;
-  if (typeof evidence.href === 'string') {
-    try {
-      const url = new URL(evidence.href);
-      if (url.protocol === 'https:' && !url.username && !url.password) {
-        href = url.pathname === '/' ? url.origin : url.origin + url.pathname;
-      }
-    } catch {
-      href = null;
-    }
+// A launch is evidence only when the WS6 verifier accepts it for this exact
+// tenant and site: owner id/login, Cloudflare account, site/repository/project
+// identity, the live state and one full production commit SHA must all agree
+// with the current fence. A launch-only record never existed without that
+// check, so the raw row is not accepted as proof just because it carries a
+// SHA-shaped string and a plausible timestamp.
+//
+// The open link is derived from the verified site identity (`siteNames`), not
+// from a URL supplied with the evidence. WS6 permits a verified launch whose
+// verification time was never stored; that record is kept with `verifiedAt:
+// null` and the screens say the time is unknown.
+function launchRecord({ evidence, fence, site, at, verifyLaunch }) {
+  if (typeof verifyLaunch !== 'function') return null;
+  let verified;
+  try {
+    verified = verifyLaunch({ evidence, fence, site, now: at });
+  } catch {
+    return null;
   }
+  if (!verified || typeof verified !== 'object' || Array.isArray(verified)) return null;
+  const commitSha = typeof verified.commitSha === 'string' ? verified.commitSha : null;
+  if (!commitSha || !GIT_SHA40.test(commitSha)) return null;
+  if (verified.siteId !== fence.site.id) return null;
+  let verifiedAt = null;
+  if (verified.verifiedAt !== undefined && verified.verifiedAt !== null) {
+    if (!Number.isSafeInteger(verified.verifiedAt) || verified.verifiedAt < 1 ||
+        verified.verifiedAt > at) return null;
+    verifiedAt = verified.verifiedAt;
+  }
+  const href = 'https://' + siteNames(fence).hostname;
+  if (verified.href !== undefined && verified.href !== null && verified.href !== href) return null;
   return deepFreeze({
     commitSha: commitSha.toLowerCase(),
-    verifiedAt: evidence.verifiedAt,
+    verifiedAt,
     href,
-    sourceJobId: typeof evidence.sourceJobId === 'string' ? evidence.sourceJobId : null
+    sourceJobId: typeof verified.sourceJobId === 'string' ? verified.sourceJobId : null
   });
 }
 
@@ -165,8 +183,10 @@ function readJobs({ store, fence }) {
     list.push(summary);
     byService.set(checkpoint.service, list);
   }
-  for (const list of byService.values()) {
-    list.sort((a, b) => b.updatedAt - a.updatedAt || a.jobId.localeCompare(b.jobId));
+  for (const [serviceId, list] of byService) {
+    // Newest first for display. The order itself comes from the lifecycle
+    // ordering in status.mjs, never from the job id spelling.
+    byService.set(serviceId, orderSummaries(list).reverse());
   }
   return { byService, ignoredJobs };
 }
@@ -188,30 +208,36 @@ function genericProviderLinks(fence, providers) {
   return links;
 }
 
-function linksFor({ record, fence, launch }) {
+// Only resources the verified read-back observed may unlock a service-specific
+// WS6 manage link. A resource from an applied-but-unverified run is not proof
+// that the service is manageable yet: until something is verified the owner
+// gets the generic account dashboard, and an unverified update over a verified
+// base keeps exactly the base's verified links.
+function linksFor({ record, fence, launch, verifiedKeys }) {
   if (record.status === 'removed') return deepFreeze({ open: null, manage: Object.freeze([]) });
-  const observed = record.resources
-    .filter(resource => resource.recorded && resource.effect !== 'delete')
-    .map(resource => resource.resourceKey);
   const verified = verifiedActions({
     serviceId: record.service,
     fence,
-    observedResourceKeys: observed,
+    observedResourceKeys: verifiedKeys,
     foundationLive: record.service === 'zip_launch' &&
       Boolean(record.liveJobId || launch)
   });
-  let open = verified.open;
-  if (record.service === 'zip_launch' && launch?.href) {
-    open = { href: launch.href, label: 'Open your website' };
-  }
   let manage = [...verified.manage];
   if (manage.length === 0) {
     manage = genericProviderLinks(fence, record.providers);
   }
   return deepFreeze({
-    open: open ? deepFreeze({ ...open }) : null,
+    open: verified.open ? deepFreeze({ ...verified.open }) : null,
     manage: Object.freeze(manage.map(link => deepFreeze({ ...link })))
   });
+}
+
+function verifiedKeysFor(summaries) {
+  const verifiedInstalls = summaries.filter(item =>
+    item.liveVerified && item.decision !== 'uninstall');
+  return mergeInstallEvidence(verifiedInstalls)
+    .filter(resource => resource.recorded && resource.effect !== 'delete')
+    .map(resource => resource.resourceKey);
 }
 
 function attentionFor({ status, activity, liveBase }) {
@@ -267,17 +293,43 @@ function attentionFor({ status, activity, liveBase }) {
   return null;
 }
 
-function buildFromJobs({ serviceId, summaries, fence, registry, paths, controller, at }) {
+// The current install window starts after the last confirmed removal. An
+// install from before a removal is history, not a current live base: it must
+// not make a removed service look live, and it must not be used as the base of
+// a removal offered after a newer install began.
+function lifecycleWindow(summaries) {
+  const ordered = orderSummaries(summaries);
+  let lastRemoval = -1;
+  for (let index = 0; index < ordered.length; index += 1) {
+    if (isRemovalEvent(ordered[index])) lastRemoval = index;
+  }
+  const removedNow = lastRemoval === ordered.length - 1;
+  const window = lastRemoval < 0 ? ordered : ordered.slice(lastRemoval + 1);
+  const installsOf = list => list.filter(item =>
+    item.decision !== 'uninstall' && item.status !== 'not_installed');
+  const lastVerified = list => [...list].reverse().find(item =>
+    item.liveVerified && item.decision !== 'uninstall') ?? null;
+  const beforeRemoval = lastRemoval < 0 ? [] : ordered.slice(0, lastRemoval);
+  const liveBase = removedNow ? lastVerified(beforeRemoval) : lastVerified(window);
+  return {
+    ordered,
+    latest: ordered[ordered.length - 1],
+    removedNow,
+    installs: installsOf(removedNow ? beforeRemoval : window),
+    liveBase,
+    // Links are only unlocked by the verified base of the current window.
+    verifiedInstalls: (removedNow ? [] : installsOf(window)).filter(item => item.liveVerified)
+  };
+}
+
+function buildFromJobs({ serviceId, summaries, fence, registry, paths, controller, at, providerConnections }) {
   const entry = entryFor(registry, serviceId);
   const service = serviceDescriptor(serviceId);
-  const latest = summaries[0];
-  const uninstallJob = summaries.find(item =>
-    item.decision === 'uninstall' && item.phase === 'uninstalled') ?? null;
-  const liveBase = summaries.find(item =>
-    item.liveVerified && item.decision !== 'uninstall') ?? null;
+  const window = lifecycleWindow(summaries);
+  const { latest, liveBase, removedNow } = window;
 
   let status;
-  if (latest.decision === 'uninstall' && latest.phase === 'uninstalled') status = 'removed';
+  if (removedNow) status = 'removed';
   else if (liveBase) status = 'live_verified';
   else if (latest.status === 'removed') status = 'removed';
   else if (latest.status === 'failed') status = 'failed';
@@ -287,8 +339,7 @@ function buildFromJobs({ serviceId, summaries, fence, registry, paths, controlle
 
   const activity = activityFor({ latest, liveBase: status === 'removed' ? null : liveBase, at });
   const attention = attentionFor({ status, activity, liveBase });
-  const installResources = mergeInstallEvidence(summaries.filter(item =>
-    item.decision !== 'uninstall' && item.status !== 'not_installed'));
+  const installResources = mergeInstallEvidence(window.installs);
   const merged = latest.decision === 'uninstall'
     ? mergeEvidence({ resources: installResources }, latest)
     : installResources;
@@ -328,7 +379,7 @@ function buildFromJobs({ serviceId, summaries, fence, registry, paths, controlle
     executionId: latest.executionId,
     receiptCount: summaries.reduce((count, item) => count + item.receiptCount, 0),
     resources: merged,
-    history: Object.freeze(summaries.map(item => deepFreeze({
+    history: Object.freeze([...window.ordered].reverse().map(item => deepFreeze({
       jobId: item.jobId,
       decision: item.decision,
       phase: item.phase,
@@ -373,12 +424,19 @@ function buildFromJobs({ serviceId, summaries, fence, registry, paths, controlle
     actions: null,
     generatedAt: at
   };
-  base.links = linksFor({ record: base, fence, launch: null });
-  const actions = servicePaths({ record: base, controller, paths });
+  base.links = linksFor({
+    record: base,
+    fence,
+    launch: null,
+    verifiedKeys: verifiedKeysFor(window.verifiedInstalls)
+  });
+  const actions = servicePaths({ record: base, controller, paths, providerConnections });
   return deepFreeze({ ...base, actions });
 }
 
-function buildFromLaunch({ serviceId, launch, fence, registry, paths, controller, at }) {
+function buildFromLaunch({
+  serviceId, launch, fence, registry, paths, controller, at, providerConnections
+}) {
   const entry = entryFor(registry, serviceId);
   const service = serviceDescriptor(serviceId);
   const levels = levelsFor({ resources: [], liveBase: null, launchVerified: launch });
@@ -442,8 +500,8 @@ function buildFromLaunch({ serviceId, launch, fence, registry, paths, controller
     actions: null,
     generatedAt: at
   };
-  base.links = linksFor({ record: base, fence, launch });
-  const actions = servicePaths({ record: base, controller, paths });
+  base.links = linksFor({ record: base, fence, launch, verifiedKeys: [] });
+  const actions = servicePaths({ record: base, controller, paths, providerConnections });
   return deepFreeze({ ...base, actions });
 }
 
@@ -461,9 +519,14 @@ function sortRecords(records) {
  * @param {object|null} [options.controller] the shared lifecycle controller
  * @param {Function} [options.now]
  * @param {object} [options.paths] the paths the wiring binds
+ * @param {Function} [options.verifyLaunch] the WS6 launch verifier; defaults to
+ *   the one WS6 already uses (`verifiedLaunchEvidence`)
+ * @param {string[]|null} [options.providerConnections] optional default for
+ *   the signed-in owner's provider connections; `list()` can pass its own
  */
 export function createOperationalInventory({
-  registry, store, controller = null, now = () => Math.floor(Date.now() / 1000), paths
+  registry, store, controller = null, now = () => Math.floor(Date.now() / 1000),
+  paths, verifyLaunch = verifiedLaunchEvidence, providerConnections: boundConnections = null
 } = {}) {
   if (!registry || typeof registry.get !== 'function' ||
       typeof registry.assertAligned !== 'function') {
@@ -477,15 +540,21 @@ export function createOperationalInventory({
   const boundPaths = mergePaths(paths);
   registry.assertAligned();
 
-  function list({ fence, launchEvidence = null, includeRemoved = false } = {}) {
+  function list({
+    fence, launchEvidence = null, site = null, includeRemoved = false,
+    providerConnections: connections = boundConnections
+  } = {}) {
     const checked = checkedFence(fence);
     const at = timeOf(now);
     const { byService, ignoredJobs } = readJobs({ store, fence: checked });
-    const launch = launchRecord(launchEvidence, checked, at);
+    const launch = launchRecord({
+      evidence: launchEvidence, fence: checked, site, at, verifyLaunch
+    });
     const records = [];
     for (const [serviceId, summaries] of byService) {
       const record = buildFromJobs({
-        serviceId, summaries, fence: checked, registry, paths: boundPaths, controller, at
+        serviceId, summaries, fence: checked, registry, paths: boundPaths, controller, at,
+        providerConnections: connections
       });
       if (record.status === 'not_installed') continue;
       if (record.status === 'removed' && includeRemoved !== true) continue;
@@ -494,7 +563,7 @@ export function createOperationalInventory({
     if (launch && !byService.has('zip_launch')) {
       records.push(buildFromLaunch({
         serviceId: 'zip_launch', launch, fence: checked, registry,
-        paths: boundPaths, controller, at
+        paths: boundPaths, controller, at, providerConnections: connections
       }));
     }
     return deepFreeze({
@@ -517,17 +586,24 @@ export function createOperationalInventory({
     });
   }
 
-  function detail({ serviceId, fence, launchEvidence = null } = {}) {
+  function detail({
+    serviceId, fence, launchEvidence = null, site = null,
+    providerConnections: connections = boundConnections
+  } = {}) {
     if (typeof serviceId !== 'string' || !serviceId) {
       fail('invalid_service_id', 'A service id is required');
     }
-    const inventory = list({ fence, launchEvidence, includeRemoved: true });
+    const inventory = list({
+      fence, launchEvidence, site, includeRemoved: true, providerConnections: connections
+    });
     return inventory.records.find(record => record.service === serviceId) ?? null;
   }
 
-  function actionsFor(record) {
+  function actionsFor(record, { providerConnections: connections = boundConnections } = {}) {
     assertRecord(record);
-    return servicePaths({ record, controller, paths: boundPaths });
+    return servicePaths({
+      record, controller, paths: boundPaths, providerConnections: connections
+    });
   }
 
   return deepFreeze({

@@ -14,13 +14,18 @@
 // helpers to skip the shared review/decision/apply stages because they never
 // expose an authorize or apply call.
 
-import { deepFreeze } from '../../src/ws2-provisioning/index.mjs';
+import {
+  deepFreeze,
+  digestOf,
+  manifestDigest
+} from '../../src/ws2-provisioning/index.mjs';
 import { fail } from './errors.mjs';
 import {
   RECORD_KIND,
   RECORD_VERSION,
   assertRecord
 } from './model.mjs';
+import { normalizeProviderConnections } from './paths.mjs';
 
 const DIGEST = /^[a-f0-9]{64}$/;
 const APPROVAL_ID = /^[a-f0-9]{32}$/;
@@ -72,6 +77,17 @@ function requireInput(input) {
   return input;
 }
 
+function manifestDigestOf(manifest) {
+  try {
+    return manifestDigest(manifest);
+  } catch {
+    fail('invalid_staged_manifest',
+      'The controller returned a manifest the reviewed catalogue cannot validate');
+  }
+}
+
+// The staged manifest must be the reviewed change for this exact inventory
+// record: the same service, site and tenant fence, and one manifest digest.
 function assertManifest(manifest, record, kind) {
   if (!isPlainObject(manifest) || manifest.kind !== kind) {
     fail('invalid_staged_manifest',
@@ -80,23 +96,93 @@ function assertManifest(manifest, record, kind) {
   if (manifest.service !== record.service) {
     fail('staged_service_mismatch', 'The staged manifest names another service');
   }
-  if (!manifest.fence || !manifest.fence.site ||
+  if (!isPlainObject(manifest.fence) || !isPlainObject(manifest.fence.site) ||
       manifest.fence.site.id !== record.siteId) {
     fail('staged_site_mismatch', 'The staged manifest names another site');
   }
-  return manifest;
+  if (digestOf(manifest.fence) !== record.fenceDigest) {
+    fail('staged_fence_mismatch',
+      'The staged manifest names another tenant for this site');
+  }
+  return manifestDigestOf(manifest);
 }
 
-function assertCheckpoint(checkpoint, record, decision) {
+// The checkpoint must be the lifecycle job the review was expected to open,
+// under the same fence, for the same reviewed manifest. A same-site job from
+// another tenant, a different job, or a checkpoint for something else is
+// refused before its payload is ever shown as this record's review.
+function assertCheckpoint(checkpoint, record, {
+  decision, jobId, manifestDigest: reviewedDigest
+}) {
   if (!isPlainObject(checkpoint) || typeof checkpoint.jobId !== 'string' ||
       checkpoint.decision !== decision || checkpoint.siteId !== record.siteId) {
     fail('invalid_staged_checkpoint',
       'The controller returned no honest checkpoint for this site');
   }
+  if (checkpoint.jobId !== jobId) {
+    fail('staged_job_mismatch',
+      'The staged checkpoint belongs to another lifecycle job');
+  }
+  if (checkpoint.fenceDigest !== record.fenceDigest) {
+    fail('staged_fence_mismatch',
+      'The staged checkpoint belongs to another tenant fence');
+  }
+  if (checkpoint.manifestDigest !== reviewedDigest) {
+    fail('staged_manifest_mismatch',
+      'The staged checkpoint belongs to another reviewed manifest');
+  }
   return checkpoint;
 }
 
-export function createOperationalActions({ controller = null } = {}) {
+function assertReport(report, checkpoint) {
+  if (isPlainObject(report) && typeof report.digest === 'string' &&
+      report.digest !== checkpoint.capabilityDigest) {
+    fail('staged_report_mismatch',
+      'The staged preflight report belongs to another run');
+  }
+  return report;
+}
+
+// The review the owner is shown must be the one that produced the approval
+// and the exact reviewed manifest. When the controller returns the WS4 review
+// bundle, its own digest is recomputed as well.
+function assertReview(review, record, {
+  decision, manifestDigest: reviewedDigest, approval
+}) {
+  if (!isPlainObject(review)) {
+    fail('invalid_staged_review', 'The controller returned no reviewed approval');
+  }
+  const bundle = isPlainObject(review.bundle) ? review.bundle : review;
+  if (bundle.service !== record.service || bundle.decision !== decision) {
+    fail('staged_review_mismatch', 'The review names another service or change');
+  }
+  if (bundle.siteId !== record.siteId) {
+    fail('staged_review_mismatch', 'The review names another site');
+  }
+  // The WS4 review bundle records the WS2 envelope fence digest, which is a
+  // different derivation from the checkpoint/inventory fence digest. Binding
+  // the review to the reviewed manifest — and the manifest to this exact
+  // fence in assertManifest — proves the same tenant without comparing two
+  // differently-derived digests.
+  if (bundle.manifestDigest !== reviewedDigest) {
+    fail('staged_review_mismatch', 'The review names another reviewed manifest');
+  }
+  if (bundle.approvalId !== approval.approvalId ||
+      bundle.approvalDigest !== approval.approvalDigest) {
+    fail('staged_review_mismatch', 'The review and the approval request disagree');
+  }
+  if (isPlainObject(review.bundle)) {
+    const { reviewDigest, ...payload } = review.bundle;
+    if (review.reviewDigest !== reviewDigest || digestOf(payload) !== reviewDigest) {
+      fail('staged_review_mismatch', 'The review digest does not match the review it shows');
+    }
+  }
+  return review;
+}
+
+export function createOperationalActions({
+  controller = null, providerConnections: boundConnections = null
+} = {}) {
   async function beginUpdate({ record, input } = {}) {
     const checked = requireRecord(record);
     requireLiveIdle(checked, 'update');
@@ -104,12 +190,20 @@ export function createOperationalActions({ controller = null } = {}) {
       fail('update_path_not_wired',
         'This build has no shared update controller for the service');
     }
-    const staged = await controller.beginUpdate(requireInput(input));
+    const expected = requireInput(input);
+    const staged = await controller.beginUpdate(expected);
     if (!isPlainObject(staged)) {
       fail('invalid_staged_update', 'The update controller returned no staged review');
     }
-    assertManifest(staged.manifest, checked, 'update');
-    const checkpoint = assertCheckpoint(staged.checkpoint, checked, 'update');
+    if ('decision' in staged || 'decisionId' in staged) {
+      fail('invalid_staged_update',
+        'The operational path never records the owner decision itself');
+    }
+    const reviewedDigest = assertManifest(staged.manifest, checked, 'update');
+    const checkpoint = assertCheckpoint(staged.checkpoint, checked, {
+      decision: 'update', jobId: expected.jobId, manifestDigest: reviewedDigest
+    });
+    assertReport(staged.report, checkpoint);
     const review = staged.review ?? staged.reviewed ?? null;
     const approval = review?.approvalRequest;
     if (!isPlainObject(review) || typeof review.reviewDigest !== 'string' ||
@@ -119,15 +213,14 @@ export function createOperationalActions({ controller = null } = {}) {
       fail('invalid_staged_update',
         'The update path must stop at a reviewed approval, not a decision');
     }
+    assertReview(review, checked, {
+      decision: 'update', manifestDigest: reviewedDigest, approval
+    });
     if (checkpoint.nextAction !== 'await_approval' || checkpoint.executionId !== null ||
         checkpoint.reviewApprovalId !== approval.approvalId ||
         checkpoint.reviewApprovalDigest !== approval.approvalDigest) {
       fail('invalid_staged_update',
         'The staged update is not the review the owner still has to decide');
-    }
-    if ('decision' in staged || 'decisionId' in staged) {
-      fail('invalid_staged_update',
-        'The operational path never records the owner decision itself');
     }
     return deepFreeze({
       v: 1,
@@ -155,19 +248,23 @@ export function createOperationalActions({ controller = null } = {}) {
       fail('uninstall_path_not_wired',
         'This build has no shared uninstall controller for the service');
     }
-    const staged = await controller.beginUninstall(requireInput(input));
+    const expected = requireInput(input);
+    const staged = await controller.beginUninstall(expected);
     if (!isPlainObject(staged)) {
       fail('invalid_staged_uninstall', 'The uninstall controller returned no staged review');
-    }
-    assertManifest(staged.manifest, checked, 'uninstall');
-    const checkpoint = assertCheckpoint(staged.checkpoint, checked, 'uninstall');
-    if (checkpoint.phase === 'uninstalled') {
-      fail('invalid_staged_uninstall',
-        'A staged uninstall must not have deleted anything yet');
     }
     if ('decision' in staged || 'decisionId' in staged) {
       fail('invalid_staged_uninstall',
         'The operational path never records the owner decision itself');
+    }
+    const reviewedDigest = assertManifest(staged.manifest, checked, 'uninstall');
+    const checkpoint = assertCheckpoint(staged.checkpoint, checked, {
+      decision: 'uninstall', jobId: expected.jobId, manifestDigest: reviewedDigest
+    });
+    assertReport(staged.report, checkpoint);
+    if (checkpoint.phase === 'uninstalled') {
+      fail('invalid_staged_uninstall',
+        'A staged uninstall must not have deleted anything yet');
     }
     const review = staged.review ?? staged.reviewed ?? null;
     const approval = review?.approvalRequest;
@@ -178,6 +275,9 @@ export function createOperationalActions({ controller = null } = {}) {
       fail('invalid_staged_uninstall',
         'The uninstall path must stop at a reviewed approval, not a deletion');
     }
+    assertReview(review, checked, {
+      decision: 'uninstall', manifestDigest: reviewedDigest, approval
+    });
     if (checkpoint.nextAction !== 'await_approval' || checkpoint.executionId !== null ||
         checkpoint.reviewApprovalId !== approval.approvalId ||
         checkpoint.reviewApprovalDigest !== approval.approvalDigest) {
@@ -208,13 +308,23 @@ export function createOperationalActions({ controller = null } = {}) {
     });
   }
 
-  async function revokeAccess({ record, input = {} } = {}) {
+  async function revokeAccess({
+    record, input = {}, providerConnections: connections = boundConnections
+  } = {}) {
     const checked = requireRecord(record);
     if (typeof controller?.revokeAccess !== 'function') {
       fail('revoke_path_not_wired', 'This build has no provider revocation path');
     }
-    if (!Array.isArray(checked.providers) || checked.providers.length === 0) {
-      fail('no_provider_connection', 'This service records no provider connection to disconnect');
+    // The descriptor and this action must agree about what may be
+    // disconnected, and that answer comes from the signed-in owner's current
+    // provider connections — not from the resources a lifecycle run recorded.
+    const connected = normalizeProviderConnections(connections);
+    if (connected === null) {
+      fail('provider_connections_unavailable',
+        'Sign in again so this action can read your provider connections');
+    }
+    if (connected.length === 0) {
+      fail('no_provider_connection', 'You have no connected provider account to disconnect');
     }
     if (!isPlainObject(input)) {
       fail('invalid_action_input', 'The revocation input must be an object');
@@ -232,6 +342,7 @@ export function createOperationalActions({ controller = null } = {}) {
       kind: 'launch-and-own-provider-revocation',
       service: checked.service,
       siteId: checked.siteId,
+      providers: connected,
       statuses: deepFreeze({ github: result.github, cloudflare: result.cloudflare }),
       fullyRevoked: result.fullyRevoked,
       deletesResources: false,

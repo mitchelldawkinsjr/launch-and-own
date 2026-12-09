@@ -31,12 +31,15 @@ export {
   TERMINAL_PHASES,
   VERIFICATION_STATES,
   activityFor,
+  compareJobs,
   evidenceLevel,
   isOpenPhase,
+  isRemovalEvent,
   isTerminalPhase,
   levelsFor,
   mergeEvidence,
   mergeInstallEvidence,
+  orderSummaries,
   summarizeJob
 } from './status.mjs';
 
@@ -54,7 +57,12 @@ export {
   mergePaths
 } from './model.mjs';
 
-export { PATH_KINDS, servicePaths } from './paths.mjs';
+export {
+  PATH_KINDS,
+  REVOCABLE_PROVIDERS,
+  normalizeProviderConnections,
+  servicePaths
+} from './paths.mjs';
 
 export { createOperationalActions } from './actions.mjs';
 

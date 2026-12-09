@@ -65,8 +65,12 @@ export const OPEN_PHASES = Object.freeze([
 
 export const TERMINAL_PHASES = Object.freeze(['uninstalled', 'cancelled', 'expired']);
 
+// WS4 records every failed provider read-back with one of these codes. A
+// mismatch is an executed read-back that disagreed with the approved resource
+// or revision, which is a failed verification — never "not started".
 const VERIFICATION_FAILURE_CODES = Object.freeze([
   'verification_inconclusive',
+  'verification_mismatch',
   'verification_not_observed'
 ]);
 
@@ -107,6 +111,49 @@ function latestReceipt(receipts) {
 export function isVerifiedLive(checkpoint) {
   return checkpoint.phase === 'live' && checkpoint.nextAction === 'none' &&
     typeof checkpoint.executionId === 'string' && checkpoint.executionId.length > 0;
+}
+
+// A terminal removal means the provider confirmed the deletion (or the run was
+// rolled back to nothing). It is the boundary after which an earlier install
+// can no longer be the current live base.
+export function isRemovalEvent(summary) {
+  return Boolean(summary) && summary.decision === 'uninstall' &&
+    (summary.phase === 'uninstalled' ||
+      (summary.phase === 'failed' && summary.lastCode === 'rolled_back'));
+}
+
+// Lifecycle rank, not spelling. An uninstall can only exist after the install
+// it removes, so within the same recorded second a removal sorts after the
+// attempt it deletes; a terminal removal sorts last. The job id is never used
+// as an order: two jobs recorded in one second used to be ordered by how their
+// ids happened to be spelled, which could resurrect a removed service.
+function removalRank(summary) {
+  if (!summary || summary.decision !== 'uninstall') return 0;
+  return isRemovalEvent(summary) ? 2 : 1;
+}
+
+function textOrder(left, right) {
+  if (left === right) return 0;
+  if (left === null || left === undefined) return 1;
+  if (right === null || right === undefined) return -1;
+  return left < right ? -1 : 1;
+}
+
+/**
+ * Order this service's attempts oldest first. `issuedAt`/`updatedAt` are
+ * second-resolution, so ties are broken by the lifecycle meaning of the job
+ * (removal after install) and then by recorded digests — never by the job id.
+ */
+export function compareJobs(left, right) {
+  return (left.issuedAt ?? 0) - (right.issuedAt ?? 0) ||
+    (left.updatedAt ?? 0) - (right.updatedAt ?? 0) ||
+    removalRank(left) - removalRank(right) ||
+    textOrder(left.approvalDigest, right.approvalDigest) ||
+    textOrder(left.manifestDigest, right.manifestDigest);
+}
+
+export function orderSummaries(summaries = []) {
+  return [...summaries].sort(compareJobs);
 }
 
 function verificationStateOf(checkpoint) {
@@ -267,8 +314,7 @@ export function mergeEvidence(base, latest) {
  */
 export function mergeInstallEvidence(summaries = []) {
   const merged = new Map();
-  const ordered = [...summaries].sort((a, b) => a.updatedAt - b.updatedAt ||
-    a.jobId.localeCompare(b.jobId));
+  const ordered = orderSummaries(summaries);
   for (const summary of ordered) {
     for (const resource of summary.resources ?? []) merged.set(resource.resourceKey, resource);
   }

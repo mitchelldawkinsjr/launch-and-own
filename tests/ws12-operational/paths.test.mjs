@@ -15,8 +15,11 @@ import {
   APPROVAL_IDS,
   FENCE,
   LAUNCH_EVIDENCE,
+  LAUNCH_SITE,
+  PROVIDER_CONNECTIONS,
   checksFor,
   createUpdateController,
+  makeManifest,
   makeSnapshot,
   providerWrites,
   provisionFixture,
@@ -61,7 +64,9 @@ test('without a wired controller every path is honestly unavailable', async () =
 
 test('a fully wired controller exposes update, removal and revocation with gates', async () => {
   const { record } = await liveZipRecord();
-  const paths = servicePaths({ record, controller });
+  const paths = servicePaths({
+    record, controller, providerConnections: PROVIDER_CONNECTIONS
+  });
   assert.equal(paths.update.available, true);
   assert.equal(paths.update.method, 'beginUpdate');
   assert.deepEqual(paths.update.gates.map(gate => gate.id), [
@@ -73,7 +78,51 @@ test('a fully wired controller exposes update, removal and revocation with gates
   assert.ok(paths.uninstall.gates.some(gate => gate.id === 'data_disposition'));
   assert.equal(paths.revoke.available, true);
   assert.equal(paths.revoke.destructive, false);
+  assert.deepEqual([...paths.revoke.providers], ['cloudflare', 'github']);
   assert.match(paths.revoke.note, /deletes nothing/);
+});
+
+test('revocation availability comes from the owner connections, not resource evidence', async () => {
+  const h = ws12Harness();
+  const foundation = h.inventory.list({
+    fence: FENCE, launchEvidence: LAUNCH_EVIDENCE, site: LAUNCH_SITE
+  }).records[0];
+  // A launch-only foundation records no resources by design.
+  assert.deepEqual([...foundation.providers], []);
+
+  const revoking = {
+    ...controller,
+    revokeAccess: async () => ({ github: 'revoked', cloudflare: 'revoked', fullyRevoked: true })
+  };
+  const paths = servicePaths({
+    record: foundation, controller: revoking, providerConnections: PROVIDER_CONNECTIONS
+  });
+  assert.equal(paths.revoke.available, true);
+  const actions = createOperationalActions({
+    controller: revoking, providerConnections: PROVIDER_CONNECTIONS
+  });
+  const result = await actions.revokeAccess({ record: foundation });
+  assert.equal(result.fullyRevoked, true);
+  assert.deepEqual([...result.providers], ['cloudflare', 'github']);
+
+  // The WS6 snapshot shape is accepted as the same input.
+  const fromSnapshot = servicePaths({
+    record: foundation,
+    controller: revoking,
+    providerConnections: { github: { connected: true }, cloudflare: { connected: true } }
+  });
+  assert.equal(fromSnapshot.revoke.available, true);
+  assert.deepEqual([...fromSnapshot.revoke.providers], ['cloudflare', 'github']);
+
+  assert.equal(servicePaths({ record: foundation, controller }).revoke.code,
+    'provider_connections_unavailable');
+  assert.equal(servicePaths({
+    record: foundation, controller, providerConnections: []
+  }).revoke.code, 'no_provider_connection');
+  await assert.rejects(
+    createOperationalActions({ controller }).revokeAccess({ record: foundation }),
+    error => error.code === 'provider_connections_unavailable'
+  );
 });
 
 test('update and removal require a verified live base, not merely applied writes', async () => {
@@ -134,7 +183,9 @@ test('an open, pending, failed or removed attempt cannot stack another change', 
 
 test('a launch-only foundation points at the launch flow instead of inventing a job', async () => {
   const h = ws12Harness();
-  const record = h.inventory.list({ fence: FENCE, launchEvidence: LAUNCH_EVIDENCE }).records[0];
+  const record = h.inventory.list({
+    fence: FENCE, launchEvidence: LAUNCH_EVIDENCE, site: LAUNCH_SITE
+  }).records[0];
   const paths = servicePaths({ record, controller });
   assert.equal(paths.update.code, 'no_lifecycle_job');
   assert.equal(paths.uninstall.code, 'no_lifecycle_job');
@@ -220,45 +271,35 @@ test('the staged uninstall delegates and refuses anything but a staged review', 
   );
 
   const before = providerWrites(h.lifecycle).length;
+  const input = {
+    jobId: 'ws12-uninstall',
+    clickKey: 'ws12-click-uninstall-1',
+    site: h.site,
+    baseManifest: provisioned.started.manifest,
+    baseApproval: provisioned.reviewed.approvalRequest,
+    snapshot: h.snapshot,
+    checks: checksFor()
+  };
+  const staged = await h.actions.beginUninstall({ record, input });
+
   // A controller that only ran the begin phase hands back a preflight, not a
   // review. The operational path refuses it instead of presenting it as a
   // decision the owner can approve.
   const beginOnly = createOperationalActions({
     controller: {
       beginUninstall: async () => ({
-        manifest: {
-          kind: 'uninstall', service: 'analytics',
-          fence: { site: { id: FENCE.site.id } }
-        },
-        checkpoint: {
-          jobId: 'ws12-uninstall-unreviewed', decision: 'uninstall',
-          siteId: FENCE.site.id, nextAction: 'authorize', executionId: null,
-          reviewApprovalId: null, reviewApprovalDigest: null
-        },
-        report: {}
+        manifest: staged.manifest,
+        checkpoint: { ...staged.checkpoint, nextAction: 'authorize' },
+        report: staged.report,
+        review: staged.review
       })
     }
   });
   await assert.rejects(
-    beginOnly.beginUninstall({
-      record,
-      input: { jobId: 'ws12-uninstall-unreviewed', clickKey: 'ws12-click-unreviewed-1' }
-    }),
+    beginOnly.beginUninstall({ record, input }),
     error => error.code === 'invalid_staged_uninstall'
   );
 
-  const staged = await h.actions.beginUninstall({
-    record,
-    input: {
-      jobId: 'ws12-uninstall',
-      clickKey: 'ws12-click-uninstall-1',
-      site: h.site,
-      baseManifest: provisioned.started.manifest,
-      baseApproval: provisioned.reviewed.approvalRequest,
-      snapshot: h.snapshot,
-      checks: checksFor()
-    }
-  });
   assert.equal(staged.kind, 'launch-and-own-staged-uninstall');
   assert.equal(staged.wroteNothing, true);
   assert.equal(staged.checkpoint.phase, 'live');
@@ -283,56 +324,82 @@ test('the staged update stops at a review and never carries a decision', async (
     error => error.code === 'update_path_not_wired'
   );
 
-  // A controller that already holds an execution (a decision was recorded) is
-  // refused: the operational path only offers the review.
-  const approved = createOperationalActions({
-    controller: {
-      beginUpdate: async () => ({
-        manifest: {
-          kind: 'update', service: 'zip_launch',
-          fence: { site: { id: FENCE.site.id } }
-        },
-        checkpoint: {
-          jobId: 'ws12-update', decision: 'update', siteId: FENCE.site.id,
-          nextAction: 'none', executionId: 'f'.repeat(32),
-          reviewApprovalId: 'a'.repeat(32), reviewApprovalDigest: 'b'.repeat(64)
-        },
-        review: {
-          reviewDigest: 'c'.repeat(64),
-          approvalRequest: {
-            approvalId: 'a'.repeat(32), approvalDigest: 'b'.repeat(64)
-          }
-        }
-      })
-    }
-  });
-  await assert.rejects(
-    approved.beginUpdate({
-      record,
-      input: { jobId: 'ws12-update', clickKey: 'ws12-click-update-1' }
-    }),
-    error => error.code === 'invalid_staged_update'
-  );
-
   // This is the real staged update: the reviewed change over the verified live
   // base, stopping at an approval request the owner still has to decide.
   const baseManifest = launch.manifest;
   const baseApproval = launch.authorization;
   const manifest = updateManifestFor(baseManifest, baseApproval);
   const before = providerWrites(h.lifecycle).length;
-  const staged = await h.actions.beginUpdate({
-    record,
-    input: {
-      manifest,
-      snapshot: makeSnapshot(),
-      baseManifest,
-      baseApproval,
-      currentManifest: baseManifest,
-      jobId: 'ws12-update',
-      clickKey: 'ws12-click-update-1',
-      approvalId: APPROVAL_IDS.updateAlt
+  const input = {
+    manifest,
+    snapshot: makeSnapshot(),
+    baseManifest,
+    baseApproval,
+    currentManifest: baseManifest,
+    jobId: 'ws12-update',
+    clickKey: 'ws12-click-update-1',
+    approvalId: APPROVAL_IDS.updateAlt
+  };
+  const staged = await h.actions.beginUpdate({ record, input });
+
+  // A controller that already holds an execution (a decision was recorded) is
+  // refused: the operational path only offers the review.
+  const approved = createOperationalActions({
+    controller: {
+      beginUpdate: async () => ({
+        manifest: staged.manifest,
+        checkpoint: {
+          ...staged.checkpoint, nextAction: 'none', executionId: 'f'.repeat(32)
+        },
+        review: staged.review
+      })
     }
   });
+  await assert.rejects(
+    approved.beginUpdate({ record, input }),
+    error => error.code === 'invalid_staged_update'
+  );
+
+  // A same-site payload for another tenant, another job, or another reviewed
+  // manifest is refused before it can be shown as this record's review.
+  const otherFence = {
+    ...FENCE,
+    owner: { ...FENCE.owner, id: 9999, login: 'other-owner' }
+  };
+  const otherManifest = makeManifest('zip_launch', { fence: otherFence, kind: 'update', base: manifest.base });
+  for (const [label, payload, code] of [
+    ['another tenant', {
+      manifest: otherManifest, checkpoint: staged.checkpoint, review: staged.review
+    }, 'staged_fence_mismatch'],
+    ['another job', {
+      manifest: staged.manifest,
+      checkpoint: { ...staged.checkpoint, jobId: 'ws12-other-update' },
+      review: staged.review
+    }, 'staged_job_mismatch'],
+    ['another manifest', {
+      manifest: staged.manifest,
+      checkpoint: { ...staged.checkpoint, manifestDigest: 'f'.repeat(64) },
+      review: staged.review
+    }, 'staged_manifest_mismatch'],
+    ['another preflight report', {
+      manifest: staged.manifest,
+      checkpoint: staged.checkpoint,
+      report: { digest: 'f'.repeat(64) },
+      review: staged.review
+    }, 'staged_report_mismatch']
+  ]) {
+    const swapped = createOperationalActions({
+      controller: { beginUpdate: async () => payload }
+    });
+    await assert.rejects(
+      swapped.beginUpdate({ record, input }),
+      error => {
+        assert.equal(error.code, code, label);
+        return true;
+      }
+    );
+  }
+
   assert.equal(staged.kind, 'launch-and-own-staged-update');
   assert.equal(staged.requiresOwnerDecision, true);
   assert.equal(staged.wroteNothing, true);
@@ -347,6 +414,7 @@ test('the staged update stops at a review and never carries a decision', async (
 test('revocation returns only the summarized provider outcome', async () => {
   const { record } = await liveZipRecord();
   const actions = createOperationalActions({
+    providerConnections: PROVIDER_CONNECTIONS,
     controller: {
       revokeAccess: async () => ({
         github: 'revoked',
@@ -366,15 +434,14 @@ test('revocation returns only the summarized provider outcome', async () => {
 
   await assert.rejects(
     createOperationalActions({
+      providerConnections: PROVIDER_CONNECTIONS,
       controller: { revokeAccess: async () => ({ github: 'maybe', cloudflare: 'revoked', fullyRevoked: true }) }
     }).revokeAccess({ record }),
     error => error.code === 'invalid_revocation_result'
   );
 
-  const noProvider = clone(record);
-  noProvider.providers = [];
   await assert.rejects(
-    actions.revokeAccess({ record: noProvider }),
+    actions.revokeAccess({ record, providerConnections: [] }),
     error => error.code === 'no_provider_connection'
   );
 });

@@ -31,11 +31,11 @@ project id, a branch head or the existence of a provider resource.
 
 | Module | Guarantee |
 | --- | --- |
-| `status.mjs` | Derives one installed service from its redacted checkpoints plus its own approval-bound receipts. `provisioned`, `connected` and `live_verified` are **three separate facts**; a `live` phase that is only an update/uninstall *seed* is `in_flight`, never verified. `mergeInstallEvidence()` keeps cumulative facts across an update; `mergeEvidence()` lets a later attempt win per resource so a deleted resource stops counting as provisioned. `activityFor()` describes the current open attempt without promoting any state. |
-| `inventory.mjs` | `createOperationalInventory({ registry, store, controller, now, paths })` builds one record per service this tenant and site actually attempted. Tenant-fenced by the exact fence digest; corrupt or foreign rows are ignored and counted (`ignoredJobs`) instead of listed. Verified launch evidence can create the foundation record for a site the launch flow produced (no WS4 job); a launch record for another site is ignored. Removed services are hidden unless `includeRemoved` is set. `registry.assertAligned()` runs before any list. |
+| `status.mjs` | Derives one installed service from its redacted checkpoints plus its own approval-bound receipts. `provisioned`, `connected` and `live_verified` are **three separate facts**; a `live` phase that is only an update/uninstall *seed* is `in_flight`, never verified. A WS4 read-back that failed with `verification_mismatch`, `verification_not_observed` or `verification_inconclusive` is a **failed** verification, not "not started". `orderSummaries()` orders attempts by lifecycle, never by job id: a removal sorts after the install it removed, and a terminal removal is the boundary after which an earlier live base cannot be reused. `mergeInstallEvidence()` keeps cumulative facts across an update; `mergeEvidence()` lets a later attempt win per resource so a deleted resource stops counting as provisioned. `activityFor()` describes the current open attempt without promoting any state. |
+| `inventory.mjs` | `createOperationalInventory({ registry, store, controller, now, paths, verifyLaunch, providerConnections })` builds one record per service this tenant and site actually attempted. Tenant-fenced by the exact fence digest; corrupt or foreign rows are ignored and counted (`ignoredJobs`) instead of listed. Verified launch evidence can create the foundation record for a site the launch flow produced (no WS4 job): the stored row is passed through the **WS6 `verifiedLaunchEvidence` verifier** with the discovered site, so owner, account, site/repository/project, live state and one full production SHA must all agree, and the open link is derived from the verified site identity rather than any URL in the row. A WS6-verified launch with no recorded time is kept with `verifiedAt: null`. Removed services are hidden unless `includeRemoved` is set. Open/manage links are unlocked only by resources of a **verified** install, so an applied-but-unverified run gets the generic account link and an unverified update keeps only the verified base's links. `registry.assertAligned()` runs before any list. |
 | `catalog.mjs` | Projects the reviewed WS2 uninstall dispositions (`uninstallRiskFor`, `dataAtRisk`) and the reviewed WS3 cost policy (`limitsViewFor`, `providerLimits`), with `usage: null` — the inventory holds no measurement. An unknown service id is reported honestly instead of crashing the list. |
-| `paths.mjs` | `servicePaths({ record, controller, paths })` decides the three owner paths and every reason one is unavailable. It names the exact shared call (`beginUpdate`, `beginUninstall`, `revokeAccess`), the gates that call enforces, and whether an uninstall would destroy customer data. |
-| `actions.mjs` | `createOperationalActions({ controller })` delegates a *staged* update or uninstall to the injected controller and validates that it stopped at a review: the review digest, the approval request, `nextAction: 'await_approval'`, no execution. It never exposes authorize/apply, so a caller cannot use it to skip the owner decision. Revocation returns only the summarized provider outcome. |
+| `paths.mjs` | `servicePaths({ record, controller, providerConnections, paths })` decides the three owner paths and every reason one is unavailable. It names the exact shared call (`beginUpdate`, `beginUninstall`, `revokeAccess`), the gates that call enforces, and whether an uninstall would destroy customer data. Revocation availability comes from the signed-in owner's provider connections, not from the lifecycle resource list: a launch-only verified foundation has no recorded resources but still has OAuth grants. |
+| `actions.mjs` | `createOperationalActions({ controller, providerConnections })` delegates a *staged* update or uninstall to the injected controller and validates that it stopped at a review: the staged manifest is fence-bound and digest-bound, the checkpoint is the expected lifecycle job under the same fence and reviewed manifest, the review is bound to that manifest and approval, and it ends at `nextAction: 'await_approval'` with no execution. It never exposes authorize/apply, so a caller cannot use it to skip the owner decision. Revocation validates the same `providerConnections` input as the descriptor and returns only the summarized provider outcome. |
 | `screens.mjs` | Server-rendered bodies for the inventory and the per-service detail (the wiring owns the frame, routes and session). Three separate level rows, honest unavailable copy, the verified open/manage links, published limits, resource evidence, attempt history, and the three action cards with their gates. Every value is escaped. `formatInventory()` / `formatServiceRecord()` are the plain-text equivalents. |
 | `model.mjs` | The shared record vocabulary (`status`, labels, sort order, default paths) and the record assertion the action layer uses. |
 
@@ -75,13 +75,13 @@ and a removed service cannot disagree between the card and the detail page:
 | --- | --- | --- |
 | Update | `controller.beginUpdate(input)` → `ws5.manager.reviewJob` | fresh review + explicit decision, verified-live base, undrifted base, execution pin |
 | Uninstall | `controller.beginUninstall(input)` → `ws5.manager.reviewJob` | fresh review + explicit decision, verified-live base, data disposition, and data export or explicit deletion acknowledgement when the catalogue marks a data-bearing resource |
-| Revoke | `controller.revokeAccess(input)` | the owner chooses to disconnect provider authorization |
+| Revoke | `controller.revokeAccess(input)` | the owner chooses to disconnect provider authorization; the owner's current provider connections must be supplied |
 
 Revocation is deliberately **not** an uninstall: it deletes nothing, but it also
 removes Launch & Own's ability to verify or manage every service in that account
 until the owner reconnects. The action returns only
-`{ github, cloudflare, fullyRevoked, deletesResources: false }`; tokens, provider
-responses and exception bodies never leave it.
+`{ providers, github, cloudflare, fullyRevoked, deletesResources: false }`;
+tokens, provider responses and exception bodies never leave it.
 
 ### What a staged action must return
 
@@ -92,11 +92,14 @@ responses and exception bodies never leave it.
 | `update_requires_verified_live` / `uninstall_requires_verified_live` | the record is not `live_verified` |
 | `service_busy` / `verify_current_run_first` / `resolve_failed_run_first` | another attempt is open for the service |
 | `update_path_not_wired` / `uninstall_path_not_wired` / `revoke_path_not_wired` | the injected controller lacks the call |
-| `invalid_staged_manifest` / `staged_service_mismatch` / `staged_site_mismatch` | the controller returned another kind, service or site |
-| `invalid_staged_checkpoint` | the controller returned no honest checkpoint for this site |
+| `invalid_staged_manifest` / `staged_service_mismatch` / `staged_site_mismatch` / `staged_fence_mismatch` | the controller returned another kind, service, site or tenant fence |
+| `invalid_staged_checkpoint` / `staged_job_mismatch` / `staged_manifest_mismatch` | the checkpoint is not the expected lifecycle job, sits under another fence, or belongs to another reviewed manifest |
+| `invalid_staged_review` / `staged_review_mismatch` | the review is missing, or its service/change/site/manifest/approval (or recomputed digest) disagrees with the staged record |
+| `staged_report_mismatch` | the staged preflight report belongs to another capability snapshot |
 | `invalid_staged_update` / `invalid_staged_uninstall` | the review digest or approval is missing, an execution is already recorded, or `nextAction` is not `await_approval` (a preflight or a decision is never presented as a review) |
 | `invalid_revocation_result` | revocation does not report one outcome per provider |
-| `no_provider_connection` | the service records no provider connection to disconnect |
+| `provider_connections_unavailable` | the signed-in session did not supply the owner's provider connections |
+| `no_provider_connection` | the signed-in owner has no connected provider account to disconnect |
 
 ## Limits and cost
 
@@ -130,17 +133,29 @@ const inventory = createOperationalInventory({
   }
 });
 
-const listed = inventory.list({ fence, launchEvidence });   // signed-in session's fence
-const record = inventory.detail({ serviceId: 'analytics', fence });
+// `site` is the discovered site record the fence was built from; the stored
+// launch row is only accepted after WS6 verifies it against this tenant/site.
+const listed = inventory.list({
+  fence, site, launchEvidence,
+  providerConnections: session.providerConnections   // e.g. ['github', 'cloudflare']
+});
+const record = inventory.detail({ serviceId: 'analytics', fence, site, providerConnections });
 const body = inventoryBody({ inventory: listed, paths, csrf });
 ```
 
 A controller that is not wired at all is honest, not broken: every path reports
 its `*_path_not_wired` code and the screens render that instead of a button.
+The same is true when the session does not supply the owner's provider
+connections: revocation reports `provider_connections_unavailable` instead of
+guessing.
 
-`createOperationalActions({ controller })` is the server-side counterpart the
-route calls after it has read the record; the route still owns CSRF, the
-session, the tenant fence and the redirect.
+`createOperationalActions({ controller, providerConnections })` is the
+server-side counterpart the route calls after it has read the record; the route
+still owns CSRF, the session, the tenant fence and the redirect. It must pass
+the same `providerConnections` input the descriptor used, and
+`revokeAccess({ record, providerConnections })` accepts a per-call override.
+`createOperationalInventory({ verifyLaunch })` can inject the WS6 verifier (the
+default is already `verifiedLaunchEvidence`).
 
 ## Verification
 
@@ -154,9 +169,9 @@ adapter (in-memory store, truthful mock providers, no network, no credential):
 
 | Suite | Covers |
 | --- | --- |
-| `inventory.test.mjs` | separate levels, verified and launch-only foundations, tenant fencing, corrupt rows, applied-but-unverified, cumulative update facts, removal hidden/shown, registry drift |
-| `status.test.mjs` | provisioned vs connected vs live verified, pending verification, a `live` seed phase that is not verified, a failed update after a live base, cancelled preflight, foreign receipts |
-| `paths.test.mjs` | every unavailable reason, the wired gates, the no-live-base and busy precedence, launch-only foundations, data-bearing uninstall copy, staged review validation, summarized revocation |
+| `inventory.test.mjs` | separate levels, WS6-verified and launch-only foundations (foreign tenant/site/commit rejections, no recorded time, derived open link), tenant fencing, corrupt rows, applied-but-unverified, verified-only manage links, unverified-update base links, cumulative update facts, same-second install/uninstall ordering, the post-removal live-base boundary, removal hidden/shown, registry drift |
+| `status.test.mjs` | provisioned vs connected vs live verified, pending verification, a `live` seed phase that is not verified, a failed update after a live base, a read-back mismatch as failed verification, cancelled preflight, foreign receipts |
+| `paths.test.mjs` | every unavailable reason, the wired gates, the no-live-base and busy precedence, launch-only foundations, revocation from owner connections, data-bearing uninstall copy, staged manifest/job/fence/review binding, summarized revocation |
 | `screens.test.mjs` | the three level rows, unverified copy, posting forms and CSRF, unavailable codes, open/manage links, resources/history/limits, escaping |
 
 `demo-run.mjs` runs the whole surface end to end and exits non-zero on the first

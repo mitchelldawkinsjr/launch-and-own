@@ -31,6 +31,49 @@ import {
 
 export const PATH_KINDS = Object.freeze(['update', 'uninstall', 'revoke']);
 
+export const REVOCABLE_PROVIDERS = Object.freeze(['github', 'cloudflare']);
+
+/**
+ * Normalize the signed-in owner's provider connections for the revocation
+ * path. Revocation is about the OAuth grant the owner holds now, not about
+ * which providers a lifecycle resource list happens to mention: a launch-only
+ * verified foundation records no resources but the owner still has grants.
+ *
+ * `null` means the caller did not supply the session's connections, which is
+ * reported honestly instead of being read as "nothing is connected".
+ */
+const isPlainObject = value => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+};
+
+export function normalizeProviderConnections(value) {
+  if (value === undefined || value === null) return null;
+  const found = new Set();
+  const add = provider => {
+    if (REVOCABLE_PROVIDERS.includes(provider)) found.add(provider);
+  };
+  if (Array.isArray(value)) {
+    for (const entry of value) {
+      if (typeof entry === 'string') add(entry);
+      else if (entry && typeof entry === 'object' && entry.connected === true) add(entry.provider);
+    }
+  } else if (isPlainObject(value)) {
+    // The WS6 capability snapshot shape: { github: { connected: true }, … }.
+    for (const provider of REVOCABLE_PROVIDERS) {
+      const entry = value[provider];
+      if (entry === true || (entry && typeof entry === 'object' && entry.connected === true)) {
+        add(provider);
+      }
+    }
+  } else {
+    fail('invalid_provider_connections',
+      'Provider connections must be the signed-in owner\'s provider list');
+  }
+  return Object.freeze([...found].sort());
+}
+
 const GATES = Object.freeze({
   owner_review: Object.freeze({
     id: 'owner_review',
@@ -71,7 +114,7 @@ const GATES = Object.freeze({
 
 function path(kind, {
   available, code = null, message = null, label, href, method = null,
-  gates = [], note = null, destructive = false, dataAtRisk = []
+  gates = [], note = null, destructive = false, dataAtRisk = [], providers = []
 } = {}) {
   return deepFreeze({
     v: PATH_VERSION,
@@ -86,7 +129,8 @@ function path(kind, {
     gates: Object.freeze(gates.map(gate => deepFreeze({ ...gate }))),
     note,
     destructive: destructive === true,
-    dataAtRisk: Object.freeze([...dataAtRisk])
+    dataAtRisk: Object.freeze([...dataAtRisk]),
+    providers: Object.freeze([...providers])
   });
 }
 
@@ -133,9 +177,14 @@ function challengeFor(record, kind) {
  * @param {object} input.record an inventory record
  * @param {object|null} [input.controller] the wiring's shared lifecycle
  *   controller; only its capability surface is inspected here
+ * @param {string[]|null} [input.providerConnections] the signed-in owner's
+ *   current provider connections (the same input the server-side revoke
+ *   action uses); `null`/omitted means the session did not supply them
  * @param {object} [input.paths] the paths the wiring stream binds
  */
-export function servicePaths({ record, controller = null, paths } = {}) {
+export function servicePaths({
+  record, controller = null, paths, providerConnections = null
+} = {}) {
   assertRecordShape(record);
   const bound = mergePaths(paths);
   const risk = record.uninstall ?? uninstallRiskFor(record.service);
@@ -262,16 +311,24 @@ export function servicePaths({ record, controller = null, paths } = {}) {
     });
   }
 
-  const providers = Array.isArray(record.providers) ? record.providers : [];
+  // Revocation availability comes from the signed-in owner's provider
+  // connections — the same input the server-side action validates — not from
+  // the resources a lifecycle run recorded. A launch-only verified foundation
+  // has an empty resource list by design but still has live OAuth grants.
+  const connections = normalizeProviderConnections(providerConnections);
   const revokeGates = [GATES.provider_consent];
   let revoke;
   if (!supports.revoke) {
     revoke = unavailable('revoke', 'revoke_path_not_wired',
       'Provider access cannot be disconnected from this build.',
       { label: 'Disconnect provider access', href: bound.revoke, gates: revokeGates });
-  } else if (providers.length === 0) {
+  } else if (connections === null) {
+    revoke = unavailable('revoke', 'provider_connections_unavailable',
+      'Sign in again so this page can read your provider connections before disconnecting them.',
+      { label: 'Disconnect provider access', href: bound.revoke, gates: revokeGates });
+  } else if (connections.length === 0) {
     revoke = unavailable('revoke', 'no_provider_connection',
-      'This service records no provider connection to disconnect.',
+      'You have no connected provider account to disconnect.',
       { label: 'Disconnect provider access', href: bound.revoke, gates: revokeGates });
   } else {
     revoke = path('revoke', {
@@ -279,6 +336,7 @@ export function servicePaths({ record, controller = null, paths } = {}) {
       label: 'Disconnect provider access',
       href: bound.revoke,
       gates: revokeGates,
+      providers: connections,
       note: 'This deletes nothing, but it disconnects every service in this account until you reconnect.'
     });
   }

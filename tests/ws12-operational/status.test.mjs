@@ -170,6 +170,42 @@ test('a failed update after a live base keeps the live fact and records the fail
   assert.equal(record.evidence.liveJobId, 'ws12-zip-launch');
 });
 
+test('a read-back mismatch is reported as failed verification, not not_started', async () => {
+  const h = ws12Harness();
+  await provisionZipLaunch(h.lifecycle);
+  const base = h.lifecycle.store.readJob('ws12-zip-launch');
+  let checkpoint = newCheckpoint({
+    jobId: 'ws12-verification-mismatch',
+    service: 'zip_launch',
+    decision: 'update',
+    fence: FENCE,
+    manifest: makeManifest('zip_launch'),
+    capabilityDigest: 'b'.repeat(64),
+    phase: 'provisioning',
+    issuedAt: base.updatedAt + 1,
+    nextAction: 'apply'
+  });
+  checkpoint = advanceCheckpoint(checkpoint, {
+    to: 'failed',
+    now: base.updatedAt + 2,
+    nextAction: 'owner_decision',
+    lastCode: 'verification_mismatch'
+  });
+  h.lifecycle.store.saveJob(checkpoint, { expected: null });
+
+  const summary = summarizeJob({ checkpoint, receipts: [], now: checkpoint.updatedAt });
+  assert.equal(summary.status, 'failed');
+  assert.equal(summary.verificationState, 'failed');
+  assert.equal(summary.liveVerified, false);
+
+  const record = h.inventory.detail({ serviceId: 'zip_launch', fence: FENCE });
+  assert.equal(record.status, 'live_verified');
+  assert.equal(record.evidence.latestVerification, 'failed');
+  assert.equal(record.evidence.latestJobId, 'ws12-verification-mismatch');
+  assert.equal(record.activity.failed, true);
+  assert.equal(record.attention.code, 'last_run_failed');
+});
+
 test('a cancelled preflight job creates no installed service', async () => {
   const { fixtureHarness } = await import('./support.mjs');
   const f = fixtureHarness();

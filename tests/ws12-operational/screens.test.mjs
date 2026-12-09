@@ -20,6 +20,8 @@ import {
   APPROVAL_IDS,
   FENCE,
   LAUNCH_EVIDENCE,
+  LAUNCH_SITE,
+  PROVIDER_CONNECTIONS,
   makeManifest,
   makeSnapshot,
   provisionZipLaunch,
@@ -109,7 +111,13 @@ test('an available action renders a posting form; a missing session renders sign
 
   // The screens read the record's own action descriptors, so bind a record the
   // fully wired paths produced.
-  const wired = { ...record, actions: servicePaths({ record, controller: CONTROLLER, paths: PATHS }) };
+  const wired = {
+    ...record,
+    actions: servicePaths({
+      record, controller: CONTROLLER, paths: PATHS,
+      providerConnections: PROVIDER_CONNECTIONS
+    })
+  };
   const html = detailBody({ record: wired, paths: PATHS, csrf: 'csrf-9' });
   assert.ok(html.includes('<form method="post" action="/services/update">'));
   assert.ok(html.includes('<input type="hidden" name="csrf" value="csrf-9">'));
@@ -161,7 +169,9 @@ test('the detail body shows resources, history, limits and the limits of the liv
 
 test('a launch-only foundation is rendered without inventing per-resource detail', async () => {
   const h = ws12Harness();
-  const record = h.inventory.list({ fence: FENCE, launchEvidence: LAUNCH_EVIDENCE }).records[0];
+  const record = h.inventory.list({
+    fence: FENCE, launchEvidence: LAUNCH_EVIDENCE, site: LAUNCH_SITE
+  }).records[0];
   const html = detailBody({ record, paths: PATHS, csrf: 'csrf-1' });
   assert.ok(html.includes('Verified launch record from the existing launch flow'));
   assert.ok(html.includes('Not recorded by the launch flow'));

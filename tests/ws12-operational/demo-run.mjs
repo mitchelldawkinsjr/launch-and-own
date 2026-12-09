@@ -29,6 +29,8 @@ import {
   APPROVAL_IDS,
   FENCE,
   LAUNCH_EVIDENCE,
+  LAUNCH_HREF,
+  LAUNCH_SITE,
   checksFor,
   createUpdateController,
   makeSnapshot,
@@ -245,7 +247,9 @@ phase('disconnecting provider access reports a summary and deletes nothing');
 phase('a verified launch with no lifecycle job is listed honestly, not invented');
 {
   const launchOnly = ws12Harness();
-  const listed = launchOnly.inventory.list({ fence: FENCE, launchEvidence: LAUNCH_EVIDENCE });
+  const listed = launchOnly.inventory.list({
+    fence: FENCE, launchEvidence: LAUNCH_EVIDENCE, site: LAUNCH_SITE
+  });
   const foundation = listed.records[0];
   console.log(indent(formatServiceRecord(foundation)));
   check('the launch flow created the foundation without per-resource detail',
@@ -253,8 +257,8 @@ phase('a verified launch with no lifecycle job is listed honestly, not invented'
     foundation.levels.provisioned.state === 'unknown' &&
     foundation.levels.connected.state === 'unknown' &&
     foundation.levels.live_verified.state === 'yes');
-  check('its open link is the verified launch address and its updates belong to the launch flow',
-    foundation.links.open.href === LAUNCH_EVIDENCE.href &&
+  check('its open link is derived from the verified site and its updates belong to the launch flow',
+    foundation.links.open.href === LAUNCH_HREF &&
     foundation.actions.update.code === 'no_lifecycle_job');
 }
 

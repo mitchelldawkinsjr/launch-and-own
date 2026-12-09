@@ -20,7 +20,9 @@ import {
   makeSnapshot
 } from '../ws5-lifecycle/scenario.mjs';
 import {
+  GRANTS,
   HOSTNAME,
+  LIVE_SITE_ROW,
   checksFor,
   fixtureHarness,
   makeSite,
@@ -39,7 +41,9 @@ export {
   APPROVAL_IDS,
   ARTIFACT,
   FENCE,
+  GRANTS,
   HOSTNAME,
+  LIVE_SITE_ROW,
   NOW,
   RESOURCE_PARAMS,
   checksFor,
@@ -57,12 +61,36 @@ export {
   uninstallFixture
 };
 
+// The discovered site record and the stored launch row WS6 already reads. The
+// inventory runs them through `verifiedLaunchEvidence`, so a launch-only
+// foundation is bound to this owner, account, site, repository, project and
+// production commit.
+export const LAUNCH_SITE = LIVE_SITE_ROW;
+export const LAUNCH_COMMIT = 'b'.repeat(40);
+export const LAUNCH_HREF = 'https://esp-willow-studio-site.pages.dev';
 export const LAUNCH_EVIDENCE = Object.freeze({
-  siteId: FENCE.site.id,
-  commitSha: 'b'.repeat(40),
-  verifiedAt: NOW,
-  href: 'https://esp-willow-studio-site.pages.dev'
+  ...LIVE_SITE_ROW,
+  expectedCommitSha: LAUNCH_COMMIT,
+  verifiedAt: NOW
 });
+
+// The signed-in owner's provider connections, the input revocation uses.
+export const PROVIDER_CONNECTIONS = Object.freeze(['github', 'cloudflare']);
+
+/**
+ * Rewrite a stored checkpoint's recorded second so a test can force the
+ * second-resolution tie the inventory has to order without the job id.
+ */
+export function retime(store, jobId, at) {
+  const checkpoint = store.readJob(jobId);
+  if (!checkpoint) throw new Error('no such job: ' + jobId);
+  store.saveJob({
+    ...checkpoint,
+    issuedAt: at,
+    updatedAt: at,
+    expiresAt: at + 3600
+  }, { expected: checkpoint });
+}
 
 /** The shared WS5 lifecycle plus the WS10 fixture adapter and WS12 wiring. */
 export function ws12Harness({ lifecycle = createLifecycleHarness({}) } = {}) {
@@ -77,9 +105,13 @@ export function ws12Harness({ lifecycle = createLifecycleHarness({}) } = {}) {
     registry: fixture.registry,
     store: lifecycle.store,
     controller,
-    now: lifecycle.now
+    now: lifecycle.now,
+    providerConnections: PROVIDER_CONNECTIONS
   });
-  const actions = createOperationalActions({ controller });
+  const actions = createOperationalActions({
+    controller,
+    providerConnections: PROVIDER_CONNECTIONS
+  });
   return {
     ...fixture,
     lifecycle,
