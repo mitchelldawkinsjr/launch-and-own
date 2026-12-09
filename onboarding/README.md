@@ -4,6 +4,16 @@ The Worker in this directory is deployed as a **hosted browser beta** at **https
 
 Its customer journey: connect GitHub, connect Cloudflare, choose an account, **create a one-page website or upload a static ZIP**, inspect the exact preview, separately approve resource creation, and verify the approved GitHub commit plus public file bytes. The hosted ZIP beta has passed a real owner-consented 5/5-file launch ([#45](https://github.com/mitchelldawkinsjr/launch-and-own/issues/45#issuecomment-7087063896)); an independent customer launch is still pending.
 
+## Shared provisioning engine modules (M1, offline)
+
+The [M1 shared provisioning engine](https://github.com/mitchelldawkinsjr/launch-and-own/issues/237) lives in three sibling module directories. Each is composed from the M0 contracts and is wired into `npm test` and the browser workflow, not into this Worker:
+
+- [ws4-orchestration/](ws4-orchestration/README.md) — one preflight/review/authorization/provisioning/verification path, exact owner-bound mutation plans, redacted checkpoints and receipts, safe retry/resume and ambiguous-response reconciliation.
+- [ws5-lifecycle/](ws5-lifecycle/README.md) — click idempotency, rollback of only the approved run's creations, explicit uninstall/data export, version pinning and safe update approvals.
+- [activation-shell/](activation-shell/README.md) — the route-less browser activation surface: truthful service cards and Add → review → missing-provider-consent → progress → verified open/manage, with accessibility and recovery screens.
+
+Nothing in these directories is imported by `worker.mjs`: M1 adds no route, `wrangler.jsonc` key or D1 migration, so the deployed Worker and live service availability are unchanged. Binding a hosted route is a separate release decision. `npm test` runs `tests/ws4-orchestration/*.test.mjs`, `tests/ws5-lifecycle/*.test.mjs` and `activation-shell.test.mjs`; `npm run test:browser` runs the WS6 Playwright spec in [`tests/ws6-browser/`](../tests/ws6-browser/accessibility.spec.mjs).
+
 ## Operator setup
 
 1. The dedicated **Launch & Own beta D1** (`launch-and-own-onboarding-beta`) is provisioned and has **migrations 0001–0004 applied** and recorded in the ordered ledger. Its nonsecret UUID is set in `wrangler.jsonc`. Do not reapply migrations from old setup notes; verify the actual ledger and required schema. Never reuse a customer's contact-form database or the older prototype D1.
