@@ -3,6 +3,7 @@
 // `onboarding/ws10-catalog.test.mjs`.
 import '../tests/ws11-first/provider-evidence.test.mjs';
 import '../tests/ws11-first/scope.test.mjs';
+import '../tests/ws11-first/select-scope.test.mjs';
 import '../tests/ws11-first/catalogue-revision.test.mjs';
 import '../tests/ws11-first/plan.test.mjs';
 import '../tests/ws11-first/worker.test.mjs';

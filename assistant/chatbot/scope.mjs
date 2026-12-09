@@ -11,7 +11,7 @@
 
 import { deepFreeze } from '../../src/ws2-provisioning/index.mjs';
 import { stableDigest } from './digest.mjs';
-import { PROVIDER_EVIDENCE, assertScopeSupported } from './provider-evidence.mjs';
+import { PROVIDER_EVIDENCE, assertProviderEvidence, assertScopeSupported } from './provider-evidence.mjs';
 
 export const SCOPE_DECISION_VERSION = 1;
 export const SCOPE_DECISION_KIND = 'launch-and-own-chatbot-scope-decision';
@@ -153,6 +153,9 @@ export function createOwnerScopeDecision({
     error.code = 'scope_decision_date_invalid';
     throw error;
   }
+  // The provider facts must still be current on the day the owner selects, not
+  // only when the plan is later built.
+  assertProviderEvidence({ today: selectedAt });
   if (!Array.isArray(acknowledgements)) {
     const error = new Error('acknowledgements must be an array');
     error.code = 'scope_decision_acknowledgements_invalid';

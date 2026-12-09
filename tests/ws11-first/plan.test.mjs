@@ -59,6 +59,9 @@ test('the canonical plan carries the selected scope and every effective setting'
   assert.equal(plan.workerVars.AI_MODEL, '@cf/openai/gpt-oss-120b');
   assert.equal(plan.workerVars.RETENTION_DAYS, '7');
   assert.equal(plan.workerVars.CHATBOT_PLAN_DIGEST, plan.planDigest);
+  assert.equal(plan.workerVars.CHATBOT_SOURCE_SHA256, plan.build.sourceSha256);
+  assert.equal(plan.workerVars.AI_SEARCH_INSTANCE, 'lo-chatbot-willow-studio');
+  assert.ok(!plan.workerVars.AI_SEARCH_INSTANCE.includes('<'));
   assert.ok(!JSON.stringify(plan.workerVars).includes('TURNSTILE_SECRET'));
 
   assert.equal(plan.estimate.model, '@cf/openai/gpt-oss-120b');

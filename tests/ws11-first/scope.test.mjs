@@ -72,6 +72,9 @@ test('an owner decision needs an option, an owner, a date, a monthly cap and eve
     error => error.code === 'scope_decision_monthly_questions_invalid');
   assert.throws(() => createOwnerScopeDecision({ ...base, monthlyQuestions: 0 }),
     error => error.code === 'scope_decision_monthly_questions_invalid');
+  // The provider record must still be current on the day the owner selects.
+  assert.throws(() => createOwnerScopeDecision({ ...base, selectedAt: '2027-12-31' }),
+    error => error.code === 'provider_evidence_unverified');
 
   const decision = createOwnerScopeDecision(base);
   assert.match(decision.digest, /^[a-f0-9]{64}$/);

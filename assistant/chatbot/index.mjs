@@ -44,6 +44,14 @@ export {
 } from './scope.mjs';
 
 export {
+  SELECTION_USAGE,
+  buildSelection,
+  parseSelectionArgs,
+  readSelection,
+  writeSelection
+} from './select-scope.mjs';
+
+export {
   CHATBOT_BUILD_VERSION,
   chatbotBindingsDigest,
   chatbotBindingsProjection,

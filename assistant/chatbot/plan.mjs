@@ -19,11 +19,13 @@
 import {
   assertOperationParams,
   getService,
-  resourceIdentity
+  resourceIdentity,
+  siteNames
 } from '../../src/ws2-provisioning/index.mjs';
 import { chatbotBindingsDigest, chatbotSchemaSha256, chatbotSourceSha256 } from './build.mjs';
 import {
   CHATBOT_MANUAL_STEPS,
+  CHATBOT_NAME_TEMPLATES,
   CHATBOT_RESOURCE_KEYS,
   CHATBOT_SERVICE_ID,
   installationStatus
@@ -219,17 +221,29 @@ function getServiceIfInstalled() {
   }
 }
 
-function workerVarsFor(settings, { hostname, planDigest, compatibilityDate }) {
+/** The deterministic AI Search instance name from the reviewed name template. */
+function instanceNameFor(fence) {
+  const template = CHATBOT_NAME_TEMPLATES['chatbot-instance'];
+  const name = template.build(siteNames(fence));
+  if (typeof name !== 'string' || name.length > template.max || !template.pattern.test(name)) {
+    fail('chatbot_instance_name_invalid', 'The AI Search instance name is not valid', { name });
+  }
+  return name;
+}
+
+function workerVarsFor(settings, { hostname, planDigest, compatibilityDate, sourceSha256, instanceName }) {
   if (!settings.routes.includes(CHATBOT_ROUTES[0])) return null;
   return Object.freeze({
     CHATBOT_VERSION: '0.2.0',
     CHATBOT_SCOPE: settings.scope,
     CHATBOT_PLAN_DIGEST: planDigest,
-    CHATBOT_SOURCE_SHA256: '<64-hex digest from assistant/chatbot/build.mjs>',
-    AI_SEARCH_INSTANCE: '<instance name from the plan>',
+    CHATBOT_SOURCE_SHA256: sourceSha256,
+    AI_SEARCH_INSTANCE: instanceName,
     CHATBOT_SITE_ORIGIN: 'https://' + hostname,
     CHATBOT_ALLOWED_ORIGINS: 'https://' + hostname,
     AI_MODEL: settings.model,
+    // The site key exists only after the widget operation has run; every other
+    // deployment value is derived from the approved plan.
     TURNSTILE_SITE_KEY: '<Turnstile site key from the created widget>',
     DAILY_QUESTION_LIMIT: String(settings.limits.dailyQuestions),
     MONTHLY_QUESTION_LIMIT: String(settings.limits.monthlyQuestions),
@@ -274,6 +288,7 @@ export function chatbotPlan({
   if (!/^[a-f0-9]{64}$/.test(sourceSha256) || !/^[a-f0-9]{64}$/.test(schemaSha256)) {
     fail('chatbot_build_pin_invalid', 'The chatbot build pin must be two sha256 digests');
   }
+  const instanceName = instanceNameFor(fence);
   const settings = chatbotSettings({
     option: option.id,
     monthlyQuestions: decision.monthlyQuestions,
@@ -334,7 +349,7 @@ export function chatbotPlan({
   return Object.freeze({
     ...payload,
     operations: reviewOperations({ fence, option, resources, settings }),
-    workerVars: workerVarsFor(settings, { hostname, planDigest, compatibilityDate }),
+    workerVars: workerVarsFor(settings, { hostname, planDigest, compatibilityDate, sourceSha256, instanceName }),
     planDigest
   });
 }

@@ -46,6 +46,31 @@ refuses a manifest for any other option.
 (`CHATBOT_SCOPE`). The other two are AI Search-only surfaces with no Turnstile
 front door, and their `notClaimed` text says so.
 
+### Recording the owner selection
+
+List the options, then record exactly one:
+
+```sh
+node assistant/chatbot/select-scope.mjs --list
+node assistant/chatbot/select-scope.mjs \
+  --option grounded_chat_worker \
+  --selected-by owner@example.com \
+  --monthly-questions 1000 \
+  --ceiling 5 \
+  --ack public-content-reviewed,transcript-retention,model-cost-approved \
+  --out "$HOME/.config/launch-and-own/chatbot-scope-decision.json"
+```
+
+Keep that file outside the repository: it names the owner who selected the
+scope.
+
+The command refuses a missing scope, a partial acknowledgement set, a question
+cap above the scope's ceiling and an unknown flag. It writes one digest-bound
+JSON decision (mode `0600`) and creates nothing; `readSelection()` re-validates
+that file, and the adapter takes the result as `scopeDecision`. It is still not a
+deployment approval — the shared lifecycle asks separately for the exact
+mutation plan.
+
 ## The canonical plan
 
 `plan.mjs` builds the one object the owner approves. It carries:
@@ -125,7 +150,9 @@ for it.
 3. **Create the Turnstile widget** for the site hostname. Put the site key in
    `wrangler.jsonc` and the secret in `wrangler secret put TURNSTILE_SECRET`.
 4. **Deploy the Worker** with `wrangler deploy` using `wrangler.example.jsonc`.
-   Copy `workerVars` from the plan. The four routes intercept only
+   Copy `workerVars` from the plan: the source digest, instance name, model and
+   every limit are already derived. The only value you supply is the Turnstile
+   site key from step 3. The four routes intercept only
    `<site-hostname>/chat`, `/widget.js`, `/chatbot/healthz` and
    `/chatbot/provenance`; the rest of the site is untouched. The template also
    sets a daily cron for transcript expiration.
@@ -175,6 +202,7 @@ becomes a silent default.
 | --- | --- |
 | `provider-evidence.mjs` | Dated provider facts, rates and unsupported claims |
 | `scope.mjs` | The three owner-selectable scopes, the decision record and cost |
+| `select-scope.mjs` | The owner's explicit selection CLI and decision file |
 | `catalogue-revision.mjs` | Reviewed WS2/WS3/WS10 revision and the wiring patch |
 | `build.mjs` | Pinned source, schema and settings-aware bindings digests |
 | `limits.mjs` | Shared routes, binding names and clamped limits |
@@ -195,6 +223,7 @@ becomes a silent default.
 ```sh
 node assistant/chatbot/demo.mjs            # end-to-end demonstration over HTTP
 node assistant/chatbot/demo.mjs --evidence # plus the provider dossier
+node assistant/chatbot/select-scope.mjs --list # the owner's choice, then --option ...
 node --test assistant/ws11-first.test.mjs  # the WS11 suite
 ```
 

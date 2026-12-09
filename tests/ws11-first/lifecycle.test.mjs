@@ -44,6 +44,9 @@ test('the chatbot runs the shared WS4/WS5 lifecycle and is reachable', { timeout
   assert.equal(evidence.plan.settings.retentionDays, 7);
   assert.equal(evidence.plan.settings.limits.monthlyQuestions, 1000);
   assert.equal(evidence.plan.workerVars.MONTHLY_QUESTION_LIMIT, '1000');
+  const indexStep = evidence.lifecycle.planPreview.find(step => step.resourceKey === 'index');
+  assert.equal(evidence.plan.workerVars.AI_SEARCH_INSTANCE, indexStep.providerName);
+  assert.match(evidence.plan.workerVars.CHATBOT_SOURCE_SHA256, /^[a-f0-9]{64}$/);
   assert.equal(evidence.plan.manualSteps.length, 3);
   assert.equal(evidence.planReport.runnable, true);
   assert.equal(evidence.planReport.checks.filter(check => !check.ok).length, 0);
