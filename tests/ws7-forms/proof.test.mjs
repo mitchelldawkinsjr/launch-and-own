@@ -1,0 +1,91 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  createCustomerFormDatabase,
+  proveFormsSubmissionAndReadback
+} from '../../onboarding/ws7-forms/proof.mjs';
+import {
+  ACCOUNT,
+  CONSENT,
+  DBID,
+  GATE,
+  HOST,
+  TURNSTILE_SECRET
+} from './support.mjs';
+
+function options(database, overrides = {}) {
+  return {
+    database,
+    hostname: HOST,
+    gateApprovalId: GATE,
+    limits: CONSENT,
+    turnstileSecret: TURNSTILE_SECRET,
+    accountId: ACCOUNT,
+    databaseId: DBID,
+    ...overrides
+  };
+}
+
+test('a real form submit is server-Siteverified, stored in the customer D1 and read back by the owner', async () => {
+  const database = createCustomerFormDatabase();
+  try {
+    const evidence = await proveFormsSubmissionAndReadback(options(database));
+    assert.equal(evidence.ok, true);
+    assert.equal(evidence.source, 'injected-customer-d1');
+    assert.equal(evidence.liveProvider, false, 'the evidence is not a live provider claim');
+    assert.equal(evidence.serverSiteverify, true);
+    assert.equal(evidence.siteverifyCalls, 1, 'one real Siteverify call');
+    assert.equal(evidence.siteverifyCallsAfterReplay, 1, 'the replay never reached Siteverify');
+    assert.equal(evidence.customerD1Bound, true);
+    assert.equal(evidence.healthStatus, 200);
+    assert.equal(evidence.acceptedStatus, 303);
+    assert.match(evidence.acceptedLocation, /form=sent#form-sent$/);
+    assert.equal(evidence.replayRejected, true);
+    assert.match(evidence.replayLocation, /form=error.*turnstile_token_reuse.*#form-error$/);
+    assert.equal(evidence.storedSubmissions, 1);
+    assert.equal(evidence.ownerReadback.count, 1);
+    assert.deepEqual(evidence.ownerReadback.firstEntries.map(entry => entry.key),
+      ['name', 'email', 'message']);
+    assert.match(evidence.ownerReadback.html, /Hello from the Launch &amp; Own forms acceptance probe\./);
+    assert.match(evidence.ownerReadback.html, /customer-forms-database/);
+    assert.equal(JSON.stringify(evidence).includes(TURNSTILE_SECRET), false);
+    assert.equal(database.sqlite.prepare('SELECT COUNT(*) AS n FROM turnstile_token_uses').get().n, 1);
+  } finally {
+    database.close();
+  }
+});
+
+test('a rejected Siteverify stores nothing and never claims the form works', async () => {
+  const database = createCustomerFormDatabase();
+  try {
+    let calls = 0;
+    await assert.rejects(proveFormsSubmissionAndReadback(options(database, {
+      siteverifyFetch: async () => {
+        calls += 1;
+        return Response.json({ success: false, 'error-codes': ['invalid-input-response'] });
+      }
+    })), /forms_submission_not_accepted/);
+    assert.equal(calls, 1);
+    assert.equal(database.sqlite.prepare('SELECT COUNT(*) AS n FROM contact_submissions').get().n, 0);
+    assert.equal(database.sqlite.prepare('SELECT COUNT(*) AS n FROM turnstile_token_uses').get().n, 0);
+  } finally {
+    database.close();
+  }
+});
+
+test('the probe refuses a platform database or missing limits before touching the Worker', async () => {
+  const database = createCustomerFormDatabase();
+  try {
+    await assert.rejects(proveFormsSubmissionAndReadback(options(database, {
+      databaseId: '11111111-2222-3333-4444-555555555555x'
+    })), /customer_d1_required/);
+    await assert.rejects(proveFormsSubmissionAndReadback(options(database, {
+      limits: { retentionDays: 0, maxSubmissionsPerDay: 1, maxBodyBytes: 256 }
+    })), /forms_limits_required/);
+    await assert.rejects(proveFormsSubmissionAndReadback(options(database, {
+      hostname: 'not a host'
+    })), /forms_hostname_required/);
+  } finally {
+    database.close();
+  }
+});
