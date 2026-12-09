@@ -48,8 +48,15 @@ test('the review lists the seven exact Cloudflare writes and binds the stored co
 
   assert.equal(review.gate.approvalId, 'f2345678-1234-4234-8234-123456789abc');
   assert.equal(review.gate.retentionDays, CONSENT.retentionDays);
-  assert.equal(review.costPrivacy.row.approval_digest, review.gate.approvalDigest);
-  assert.equal(review.costPrivacy.row.github_user_id, reviewInput().owner.githubUserId);
+  assert.equal(review.costPrivacy.status, 'awaiting_cost_privacy_storage');
+  assert.equal(review.costPrivacy.approvalDigest, review.gate.approvalDigest);
+  assert.equal('row' in review.costPrivacy, false, 'review creation never records consent');
+  assert.equal(review.authorizationRequest.payload.ws7ReviewDigest, review.reviewDigest);
+  assert.equal(review.authorizationRequest.payload.baseCommitSha, review.site.baseCommitSha);
+  assert.equal(review.authorizationRequest.payload.pagesProjectId, review.site.pagesProjectId);
+  assert.equal(review.authorizationRequest.payload.hostname, HOST);
+  assert.equal(review.authorizationRequest.payload.name, 'Willow');
+  assert.equal(review.authorizationRequest.payload.ownerEmail, 'owner@example.net');
   assert.equal(review.formsDigest, undefined, 'the internal digest is not leaked as a review field');
   assert.equal(review.gate.formsDigest, FORMS_DIGEST);
 });

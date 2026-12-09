@@ -3,6 +3,11 @@
 import { base64Decode, base64Encode, gitBlobSha } from '../../imported/bytes.mjs';
 import { CUSTOMER_FORM_WORKER_MODULE } from '../../pipeline/customer-form-worker-source.mjs';
 import { formsResourceNames } from '../../pipeline/forms-provider-plan.mjs';
+import { planCustomer } from '../../pipeline/plan-customer.mjs';
+import { materializeApprovedFormsCostPrivacyRow,
+  verifyStoredFormsCostPrivacyApproval } from '../../pipeline/forms-cost-privacy-approval.mjs';
+import { createFormsRevocationProvider } from '../../onboarding/ws7-forms/revocation-provider.mjs';
+import { buildFormsRemovalAuthorization } from '../../onboarding/ws7-forms/removal.mjs';
 
 export const ACCOUNT = 'abcdef0123456789abcdef0123456789';
 export const PROJECT = 'esp-willow-site';
@@ -11,14 +16,28 @@ export const DBID = '11111111-2222-3333-4444-555555555555';
 export const GITHUB_USER = 42;
 export const LOGIN = 'tester';
 export const REPOSITORY = 'esp-willow';
+export const REPOSITORY_ID = 101;
+export const PAGES_PROJECT_ID = 'pages-project-101';
+export const SITE_NAME = 'Willow';
+export const OWNER_EMAIL = 'owner@example.net';
 export const BASE = 'a'.repeat(40);
 export const JOB = '11111111-1111-4111-8111-111111111111';
-export const FORMS_DIGEST = 'b'.repeat(64);
+export const AUTHORIZATION_ID = '12345678-1234-4234-8234-123456789abc';
+export const REMOVAL_ID = 'a'.repeat(32);
 export const SITEKEY = '0x4AAAAAAAtestkey';
 export const TURNSTILE_SECRET = '0x4AAAAAAA-test-secret-value';
 export const GATE = 'f2345678-1234-4234-8234-123456789abc';
 export const SCRIPT = formsResourceNames(PROJECT).script;
 export const WORKER_URL = 'https://' + SCRIPT + '.acct.workers.dev';
+export const FORMS_DIGEST = planCustomer({
+  name: SITE_NAME,
+  accountId: ACCOUNT,
+  githubOwner: LOGIN,
+  forms: true,
+  formsConsent: true,
+  ownerEmail: OWNER_EMAIL,
+  hostname: HOST
+}).formsReview.approvalDigest;
 
 const encoder = new TextEncoder();
 export const bytes = value => encoder.encode(value);
@@ -35,6 +54,10 @@ export const SITE = Object.freeze({
   pagesProjectName: PROJECT,
   githubLogin: LOGIN,
   repositoryName: REPOSITORY,
+  repositoryId: REPOSITORY_ID,
+  pagesProjectId: PAGES_PROJECT_ID,
+  name: SITE_NAME,
+  ownerEmail: OWNER_EMAIL,
   productionBranch: 'main',
   baseCommitSha: BASE
 });
@@ -82,11 +105,17 @@ export function noFormSiteFiles() {
 /** A receipt store with the same write-once semantics as migration 0010/0013. */
 export function createMemoryReceiptStore() {
   let receipt = null;
+  let failField = null;
   return {
     get value() { return receipt; },
+    failNextRecord(field) { failField = field; },
     async read() { return receipt; },
     async record(fields) {
       if (!fields || typeof fields.gateApprovalId !== 'string' || !fields.gateApprovalId) return null;
+      if (failField && Object.hasOwn(fields, failField)) {
+        failField = null;
+        throw Object.assign(new Error('receipt_write_failed'), { code: 'receipt_write_failed' });
+      }
       if (receipt && receipt.gateApprovalId !== fields.gateApprovalId) return null;
       const next = { ...(receipt || {}), ...fields };
       if (receipt) {
@@ -111,6 +140,163 @@ export function createMemoryRevocationStore() {
       state = Object.freeze({ ...(state || {}), ...fields });
       return state;
     }
+  };
+}
+
+/** Simulate the separately stored #89 row; review creation never emits it. */
+export function approvedCostPrivacyRow(review) {
+  return materializeApprovedFormsCostPrivacyRow({
+    status: 'awaiting_cost_privacy_storage',
+    plan: review.costPrivacy.plan,
+    approvalDigest: review.costPrivacy.approvalDigest
+  }, { approvalId: review.gate.approvalId });
+}
+
+/**
+ * Simulate the shared stored-approval contract (claim/finish/fail + live site
+ * fence + #89 gate + stored removal authorization). The adapter still drives
+ * the real `consumeStoredToolkitApproval`; this is only the storage boundary.
+ */
+export function createAuthorizationHarness({ review, costPrivacyRow } = {}) {
+  const state = { status: 'approved', result: null, reason: null };
+  const removals = new Map();
+  const usedRemovals = new Set();
+  const raw = {
+    id: AUTHORIZATION_ID,
+    job_id: review.jobId,
+    github_user_id: review.owner.githubUserId,
+    cloudflare_account_id: review.owner.cloudflareAccountId,
+    kind: 'forms',
+    approval_digest: review.gate.formsDigest,
+    payload_json: JSON.stringify(review.authorizationRequest.payload),
+    status: 'approved'
+  };
+  const liveSite = {
+    jobId: review.jobId,
+    githubUserId: review.owner.githubUserId,
+    githubLogin: review.site.githubLogin,
+    cloudflareAccountId: review.owner.cloudflareAccountId,
+    repositoryId: review.site.repositoryId,
+    repositoryName: review.site.repositoryName,
+    pagesProjectId: review.site.pagesProjectId,
+    pagesProjectName: review.site.pagesProjectName,
+    productionBranch: 'main',
+    expectedCommitSha: review.site.baseCommitSha,
+    status: 'live'
+  };
+  const approvalStore = {
+    async readApproved({ id }) {
+      if (id !== AUTHORIZATION_ID || state.status !== 'approved') return null;
+      return { ...raw, status: state.status };
+    },
+    async claimApproved(row) {
+      if (row?.id !== AUTHORIZATION_ID || state.status !== 'approved') return false;
+      state.status = 'applying';
+      return true;
+    },
+    async finish(_row, result) {
+      state.status = 'applied';
+      state.result = result;
+      return true;
+    },
+    async fail(_row, { reason } = {}) {
+      state.status = 'failed';
+      state.reason = reason || 'unknown';
+      return true;
+    }
+  };
+  const authorizations = {
+    approvalStore,
+    siteStore: { async readLiveSite() { return state.status === 'revoked' ? null : liveSite; } },
+    assertCurrentAuthorization: async () => true,
+    async verifyFormsCostPrivacyGate({ jobId, owner, site, formsDigest }) {
+      return verifyStoredFormsCostPrivacyApproval(costPrivacyRow, {
+        jobId,
+        githubUserId: owner.githubUserId,
+        cloudflareAccountId: owner.cloudflareAccountId,
+        pagesProjectId: site.pagesProjectId,
+        formsDigest
+      });
+    },
+    async readAuthorizationState({ authorizationId }) {
+      if (authorizationId !== AUTHORIZATION_ID) return null;
+      return {
+        status: state.status,
+        result: state.result,
+        reason: state.reason,
+        reviewDigest: review.reviewDigest,
+        baseCommitSha: review.site.baseCommitSha,
+        gateApprovalId: review.gate.approvalId
+      };
+    },
+    async consumeRemoval({ authorizationId }) {
+      const authorization = removals.get(authorizationId);
+      if (!authorization || usedRemovals.has(authorizationId))
+        throw Object.assign(new Error('removal authorization unavailable'), { code: 'removal_authorization_consumed' });
+      usedRemovals.add(authorizationId);
+      return authorization;
+    }
+  };
+  return {
+    authorizations,
+    state,
+    raw,
+    liveSite,
+    reauthorize() {
+      state.status = 'approved';
+      state.result = null;
+      state.reason = null;
+    },
+    storeRemoval(authorization) {
+      removals.set(authorization.approvalId, authorization);
+      return authorization;
+    }
+  };
+}
+
+/** A fake account-scoped Cloudflare request behind the real revocation provider. */
+export function createCloudflareRevocationHarness({ live } = {}) {
+  const state = live ?? { worker: true, widget: true, database: true, schema: true,
+    subdomain: true, workersSubdomain: 'acct' };
+  const calls = [];
+  const json = result => ({ success: true, result });
+  const request = async ({ method, path, body }) => {
+    calls.push({ method, path, body });
+    const names = formsResourceNames(PROJECT);
+    if (method === 'GET' && path === '/accounts/' + ACCOUNT + '/workers/scripts')
+      return json(state.worker ? [{ id: SCRIPT }] : []);
+    if (method === 'GET' && path === '/accounts/' + ACCOUNT + '/challenges/widgets?page=1&per_page=50')
+      return json(state.widget ? [{ sitekey: SITEKEY, name: names.widget }] : []);
+    if (method === 'GET' && path.startsWith('/accounts/' + ACCOUNT + '/d1/database?name='))
+      return json(state.database ? [{ uuid: DBID, name: names.database }] : []);
+    if (method === 'POST' && path === '/accounts/' + ACCOUNT + '/d1/database/' + DBID + '/query') {
+      if (!body || typeof body.sql !== 'string') throw new Error('schema query expected');
+      return { success: true, result: [{ results: state.schema
+        ? [{ name: 'contact_submissions' }, { name: 'turnstile_token_uses' }]
+        : [] }] };
+    }
+    if (method === 'GET' && path === '/accounts/' + ACCOUNT + '/workers/subdomain')
+      return json({ subdomain: state.workersSubdomain });
+    if (method === 'GET' && path === '/accounts/' + ACCOUNT + '/workers/scripts/' + SCRIPT + '/subdomain')
+      return json({ enabled: state.subdomain });
+    if (method === 'DELETE' && path === '/accounts/' + ACCOUNT + '/workers/scripts/' + SCRIPT) {
+      state.worker = false;
+      return { success: true };
+    }
+    if (method === 'DELETE' && path === '/accounts/' + ACCOUNT + '/challenges/widgets/' + SITEKEY) {
+      state.widget = false;
+      return { success: true };
+    }
+    if (method === 'DELETE' && path === '/accounts/' + ACCOUNT + '/d1/database/' + DBID) {
+      state.database = false;
+      return { success: true };
+    }
+    throw new Error('unmocked revocation request: ' + method + ' ' + path);
+  };
+  return {
+    state,
+    calls,
+    provider: createFormsRevocationProvider({ accountId: ACCOUNT, request })
   };
 }
 
@@ -173,24 +359,31 @@ export function createFakeProvider({ failAt = null } = {}) {
       enter('worker_schedule');
       return { cron: '17 3 * * *' };
     },
-    async deleteFormWorker() {
-      enter('delete_worker');
-      live.worker = false;
-      return { deleted: true };
+    async readPagesProject() {
+      enter('read_pages');
+      return {
+        id: PAGES_PROJECT_ID,
+        name: PROJECT,
+        subdomain: HOST,
+        production_branch: 'main',
+        uses_functions: false,
+        build_config: { build_command: null, root_dir: '', destination_dir: 'public' },
+        source: { type: 'github', config: {
+          owner: LOGIN, owner_id: String(GITHUB_USER), repo_name: REPOSITORY,
+          repo_id: String(REPOSITORY_ID), production_deployments_enabled: true
+        } }
+      };
     },
-    async deleteTurnstileWidget() {
-      enter('delete_widget');
-      live.widget = false;
-      return { deleted: true };
+    async readGithubRepository() {
+      enter('read_repository');
+      return {
+        id: REPOSITORY_ID, name: REPOSITORY, private: true, default_branch: 'main',
+        owner: { id: GITHUB_USER, login: LOGIN }
+      };
     },
-    async deleteCustomerD1() {
-      enter('delete_database');
-      live.database = false;
-      return { deleted: true };
-    },
-    async observeFormsResources() {
-      enter('observe');
-      return { ...live };
+    async readGithubBranchHead() {
+      enter('read_branch');
+      return { commit: { sha: BASE } };
     }
   };
 }

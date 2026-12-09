@@ -2,15 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createCustomerFormDatabase,
-  proveFormsSubmissionAndReadback
+  proveFormsSubmissionAndReadback,
+  verifyFormsLiveEvidence
 } from '../../onboarding/ws7-forms/proof.mjs';
+import { buildFormsAdapterReview } from '../../onboarding/ws7-forms/review.mjs';
 import {
   ACCOUNT,
   CONSENT,
   DBID,
   GATE,
   HOST,
-  TURNSTILE_SECRET
+  TURNSTILE_SECRET,
+  WORKER_URL,
+  reviewInput
 } from './support.mjs';
 
 function options(database, overrides = {}) {
@@ -73,6 +77,35 @@ test('a rejected Siteverify stores nothing and never claims the form works', asy
   }
 });
 
+test('the local proof is not accepted as live promotion evidence', async () => {
+  const database = createCustomerFormDatabase();
+  try {
+    const review = buildFormsAdapterReview(reviewInput());
+    const local = await proveFormsSubmissionAndReadback(options(database));
+    const verdict = verifyFormsLiveEvidence({ evidence: local, review });
+    assert.equal(verdict.ok, false);
+    assert.equal(verdict.problems.includes('source_not_live'), true);
+    assert.equal(local.kind, 'forms-local-contract-proof');
+    assert.equal(local.promotionEligible, false);
+
+    const missingConsent = {
+      kind: 'launch-and-own-forms-live-evidence',
+      source: 'live-cloudflare',
+      liveProvider: true,
+      reviewDigest: review.reviewDigest,
+      siteUrl: 'https://' + HOST + '/contact',
+      workerUrl: WORKER_URL,
+      submission: { status: 303, submittedAt: Math.floor(Date.now() / 1000), submissionId: 'sub-1' },
+      siteverify: { endpoint: 'https://challenges.cloudflare.com/turnstile/v0/siteverify', accepted: true },
+      ownerReadback: { authenticated: true, accountId: ACCOUNT, databaseId: DBID, count: 1,
+        submissionId: 'sub-1', readAt: Math.floor(Date.now() / 1000) }
+    };
+    assert.equal(verifyFormsLiveEvidence({ evidence: missingConsent, review }).ok, false);
+    assert.equal(verifyFormsLiveEvidence({ evidence: missingConsent, review }).code, 'consent_mismatch');
+  } finally {
+    database.close();
+  }
+});
 test('the probe refuses a platform database or missing limits before touching the Worker', async () => {
   const database = createCustomerFormDatabase();
   try {

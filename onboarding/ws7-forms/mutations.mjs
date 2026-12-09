@@ -1,16 +1,15 @@
 // The exact Cloudflare writes the forms adapter is allowed to make.
 //
 // `forms-provider-plan.mjs` already owns the closed allowlist
-// (`isApprovedFormsMutation`). This module turns the seven ordered setup steps
-// into those exact method/path/body triples, so the review can show them and the
-// adapter can re-check each one immediately before dispatch. No URL, method or
-// body comes from a caller or a manifest.
+// (`isApprovedFormsMutation`), and the shared stored-approval consumer invokes
+// the provider's exact execution gate. This module turns the seven ordered
+// setup steps into the review's exact method/path/body triples. No URL, method
+// or body comes from a caller or a manifest.
 import {
   CUSTOMER_FORM_SCHEMA_SQL,
   FORM_WORKER_SCHEDULES,
   formWorkerMetadata,
-  formsResourceNames,
-  isApprovedFormsMutation
+  formsResourceNames
 } from '../../pipeline/forms-provider-plan.mjs';
 import { CUSTOMER_FORM_WORKER_MODULE, CUSTOMER_FORM_WORKER_SOURCE } from '../../pipeline/customer-form-worker-source.mjs';
 import { FormsAdapterError } from './errors.mjs';
@@ -24,16 +23,6 @@ export const FORMS_STEP_KEYS = Object.freeze([
   'worker_subdomain',
   'worker_schedule'
 ]);
-
-const STORED_STEPS = Object.freeze({
-  turnstile_widget: 'widget_sitekey',
-  customer_d1: 'database_id',
-  customer_schema: 'schema_applied',
-  turnstile_secret: 'worker_deployed',
-  form_worker: 'worker_deployed',
-  worker_subdomain: 'worker_subdomain_enabled',
-  worker_schedule: 'worker_schedule_set'
-});
 
 function refuse(code) {
   throw new FormsAdapterError(code);
@@ -107,39 +96,6 @@ export function formsMutationRequest(stepKey, {
     default:
       return refuse('forms_step_unknown');
   }
-}
-
-/**
- * Refuse anything outside the closed forms allowlist for this exact receipt.
- * Called immediately before each provider method.
- */
-export function assertApprovedFormsMutation(stepKey, context) {
-  const request = formsMutationRequest(stepKey, context);
-  const allowed = isApprovedFormsMutation({
-    method: request.method,
-    path: request.path,
-    requestBody: request.body,
-    accountId: context.accountId,
-    pagesProjectName: context.pagesProjectName,
-    hostname: context.hostname,
-    gate: context.gate,
-    receipt: context.receipt
-  });
-  if (!allowed) {
-    throw new FormsAdapterError('forms_mutation_not_approved', {
-      step: stepKey,
-      method: request.method,
-      path: request.path
-    });
-  }
-  return request;
-}
-
-/** Which receipt field proves a step finished. */
-export function receiptFieldForStep(stepKey) {
-  const field = STORED_STEPS[stepKey];
-  if (!field) refuse('forms_step_unknown');
-  return field;
 }
 
 /** A copy-safe description of one step, with no secret or database value invented. */

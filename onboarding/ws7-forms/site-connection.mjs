@@ -142,9 +142,13 @@ export async function planFormConnection({ files, workerUrl, sitekey, baseCommit
   const afterFiles = nextFiles.map(file => file === source
     ? { path: file.path, bytes: afterBytes }
     : file);
+  // The base blob is the file as published, before any intermediate insertion.
+  // The approval's after hash is the final connected file.
+  const original = files.find(file => file.path === target.path);
+  if (!original) refuse('form_not_found');
   const changed = [{
     path: 'public/' + target.path,
-    beforeBlobSha: await gitBlobSha(source.bytes),
+    beforeBlobSha: await gitBlobSha(original.bytes),
     afterSha256: await sha256Bytes(afterBytes)
   }];
   const proposal = { v: 1, kind: 'form_connect', baseCommitSha: base, ...target, workerUrl, sitekey };

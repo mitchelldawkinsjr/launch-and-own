@@ -92,6 +92,8 @@ export async function proveFormsSubmissionAndReadback({
   accountId,
   databaseId,
   siteverifyFetch,
+  useRealSiteverify = false,
+  token: providedToken,
   fields = {}
 } = {}) {
   if (!database?.db || !database?.sqlite) refuse('customer_d1_required');
@@ -108,8 +110,10 @@ export async function proveFormsSubmissionAndReadback({
     refuse('forms_limits_required');
 
   const worker = await loadDeployableFormWorker();
+  const realFetch = globalThis.fetch;
   const origin = 'https://' + hostname;
-  const token = 'tok_' + randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '').slice(0, 8);
+  const token = providedToken ||
+    'tok_' + randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '').slice(0, 8);
   const payload = {
     name: 'Ada Example',
     email: 'ada@example.net',
@@ -132,6 +136,7 @@ export async function proveFormsSubmissionAndReadback({
     siteverifyCalls += 1;
     if (url !== SITEVERIFY) refuse('turnstile_siteverify_url_unexpected');
     if (siteverifyFetch) return siteverifyFetch(url, init);
+    if (useRealSiteverify) return realFetch(url, init);
     const body = new URLSearchParams(init?.body);
     if (body.get('secret') !== turnstileSecret || body.get('response') !== token)
       refuse('turnstile_siteverify_payload_invalid');
@@ -187,8 +192,10 @@ export async function proveFormsSubmissionAndReadback({
 
   return Object.freeze({
     ok: true,
+    kind: 'forms-local-contract-proof',
     source: 'injected-customer-d1',
     liveProvider: false,
+    promotionEligible: false,
     serverSiteverify: siteverifyCalls === 1,
     siteverifyCalls,
     siteverifyCallsAfterReplay: callsAfterReplay,
@@ -206,5 +213,58 @@ export async function proveFormsSubmissionAndReadback({
       firstEntries: Object.freeze(messages[0].entries.map(([key, value]) => Object.freeze({ key, value }))),
       html: inboxHtml
     })
+  });
+}
+
+/**
+ * A live acceptance record must come from the approved deployed site and the
+ * customer's own Worker/D1. The local contract proof above is deliberately not
+ * accepted here; promotion stays gated until this passes.
+ */
+export function verifyFormsLiveEvidence({ evidence, review, now = Math.floor(Date.now() / 1000) } = {}) {
+  const problems = [];
+  const fail = code => Object.freeze({ ok: false, code, problems: Object.freeze([...problems]) });
+  if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence))
+    return fail('live_evidence_required');
+  if (evidence.kind !== 'launch-and-own-forms-live-evidence' ||
+      evidence.source !== 'live-cloudflare' || evidence.liveProvider !== true)
+    problems.push('source_not_live');
+  if (!review || evidence.reviewDigest !== review.reviewDigest) problems.push('review_changed');
+  if (evidence.consent?.approvalId !== review?.gate?.approvalId ||
+      evidence.consent?.formsDigest !== review?.gate?.formsDigest)
+    problems.push('consent_mismatch');
+  if (!Number.isSafeInteger(evidence.consent?.approvedAt) ||
+      evidence.consent.approvedAt < 1 || evidence.consent.approvedAt > now)
+    problems.push('consent_time_invalid');
+  if (!/^https:\/\/[^\s/]+/.test(evidence.siteUrl || '') ||
+      !String(evidence.siteUrl).includes(review?.site?.hostname || '\0'))
+    problems.push('site_url_invalid');
+  if (!/^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/.test(evidence.workerUrl || ''))
+    problems.push('worker_url_invalid');
+  if (!Number.isSafeInteger(evidence.submission?.status) ||
+      ![200, 303].includes(evidence.submission.status) ||
+      !Number.isSafeInteger(evidence.submission?.submittedAt) ||
+      evidence.submission.submittedAt > now ||
+      typeof evidence.submission?.submissionId !== 'string' ||
+      !evidence.submission.submissionId)
+    problems.push('submission_invalid');
+  if (evidence.siteverify?.endpoint !== SITEVERIFY || evidence.siteverify?.accepted !== true)
+    problems.push('siteverify_not_accepted');
+  if (evidence.ownerReadback?.authenticated !== true ||
+      evidence.ownerReadback?.accountId !== review?.owner?.cloudflareAccountId ||
+      !isCustomerFormsDatabaseId(evidence.ownerReadback?.databaseId) ||
+      !Number.isSafeInteger(evidence.ownerReadback?.count) || evidence.ownerReadback.count < 1 ||
+      evidence.ownerReadback?.submissionId !== evidence.submission?.submissionId ||
+      !Number.isSafeInteger(evidence.ownerReadback?.readAt) || evidence.ownerReadback.readAt > now)
+    problems.push('owner_readback_invalid');
+  if (evidence.workerUrl && review?.worker?.scriptName &&
+      !evidence.workerUrl.startsWith('https://' + review.worker.scriptName + '.'))
+    problems.push('worker_review_mismatch');
+  if (problems.length) return fail(problems[0]);
+  return Object.freeze({
+    ok: true,
+    promotion: 'eligible',
+    reviewDigest: evidence.reviewDigest,
+    submissionId: evidence.submission.submissionId
   });
 }

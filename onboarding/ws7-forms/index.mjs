@@ -31,16 +31,26 @@ export {
 
 export {
   FORMS_STEP_KEYS,
-  assertApprovedFormsMutation,
   describeFormsMutation,
-  formsMutationRequest,
-  receiptFieldForStep
+  formsMutationRequest
 } from './mutations.mjs';
 
 export { createFormsAdapter } from './adapter.mjs';
 
 export {
+  FORMS_REMOVAL_VERSION,
+  FORMS_REMOVAL_KIND,
+  FORMS_REMOVAL_RESOURCES,
+  buildFormsRemovalAuthorization,
+  formsReceiptDigest,
+  verifyFormsRemovalAuthorization
+} from './removal.mjs';
+
+export { createFormsRevocationProvider } from './revocation-provider.mjs';
+
+export {
   createCustomerFormDatabase,
   loadDeployableFormWorker,
-  proveFormsSubmissionAndReadback
+  proveFormsSubmissionAndReadback,
+  verifyFormsLiveEvidence
 } from './proof.mjs';

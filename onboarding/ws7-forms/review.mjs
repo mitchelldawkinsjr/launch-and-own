@@ -5,8 +5,7 @@
 // owner is approving. It never calls a provider, stores consent or creates a
 // resource. The adapter refuses to run a review whose digest no longer matches.
 import { randomUUID } from 'node:crypto';
-import { buildFormsCostPrivacyReview, materializeApprovedFormsCostPrivacyRow }
-  from '../../pipeline/forms-cost-privacy-approval.mjs';
+import { buildFormsCostPrivacyReview } from '../../pipeline/forms-cost-privacy-approval.mjs';
 import { formsResourceNames } from '../../pipeline/forms-provider-plan.mjs';
 import { CUSTOMER_FORM_WORKER_SOURCE } from '../../pipeline/customer-form-worker-source.mjs';
 import { digestOf, sha256Hex } from '../../src/ws2-provisioning/index.mjs';
@@ -24,6 +23,8 @@ const ACCOUNT = /^[a-f0-9]{32}$/i;
 const SHA = /^[a-f0-9]{40}$/i;
 const PROJECT = /^esp-[a-z0-9]+(?:-[a-z0-9]+)*-site$/;
 const LOGIN = /^[A-Za-z0-9_.-]{1,40}$/;
+const OPAQUE = /^[a-z0-9_-]{1,128}$/i;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function refuse(code, details) {
   throw new FormsAdapterError(code, details);
@@ -78,6 +79,10 @@ export function buildFormsAdapterReview({
   if (!site || !PROJECT.test(site.pagesProjectName || '') ||
       typeof site.baseCommitSha !== 'string' || !SHA.test(site.baseCommitSha) ||
       !LOGIN.test(site.githubLogin || '') ||
+      !Number.isSafeInteger(site.repositoryId) || site.repositoryId < 1 ||
+      !OPAQUE.test(site.pagesProjectId || '') ||
+      typeof site.name !== 'string' || !site.name.trim() || site.name.length > 100 ||
+      typeof site.ownerEmail !== 'string' || !EMAIL.test(site.ownerEmail) || site.ownerEmail.length > 90 ||
       (site.productionBranch ?? 'main') !== 'main')
     refuse('forms_site_required');
   if (typeof formsDigest !== 'string' || !DIGEST.test(formsDigest))
@@ -107,7 +112,7 @@ export function buildFormsAdapterReview({
     jobId,
     githubUserId: owner.githubUserId,
     cloudflareAccountId: owner.cloudflareAccountId,
-    pagesProjectId: site.pagesProjectName,
+    pagesProjectId: site.pagesProjectId,
     formsDigest,
     retentionDays: consent.retentionDays,
     maxSubmissionsPerDay: consent.maxSubmissionsPerDay,
@@ -120,13 +125,12 @@ export function buildFormsAdapterReview({
     refuse('forms_consent_required', { reason: cost.reason || 'cost_privacy_review_refused' });
 
   const approvalId = UUID.test(costPrivacyApprovalId || '') ? costPrivacyApprovalId : randomUUID();
-  const costPrivacyRow = materializeApprovedFormsCostPrivacyRow(cost, { approvalId });
 
   const gate = Object.freeze({
     approvalId,
     approvalDigest: cost.approvalDigest,
     formsDigest: formsDigest.toLowerCase(),
-    pagesProjectId: site.pagesProjectName,
+    pagesProjectId: site.pagesProjectId,
     retentionDays: consent.retentionDays,
     maxSubmissionsPerDay: consent.maxSubmissionsPerDay,
     maxBodyBytes: consent.maxBodyBytes
@@ -153,6 +157,10 @@ export function buildFormsAdapterReview({
       hostname,
       githubLogin: site.githubLogin,
       repositoryName,
+      repositoryId: site.repositoryId,
+      pagesProjectId: site.pagesProjectId,
+      name: site.name,
+      ownerEmail: site.ownerEmail,
       productionBranch: 'main',
       baseCommitSha: site.baseCommitSha.toLowerCase()
     }),
@@ -175,13 +183,30 @@ export function buildFormsAdapterReview({
     }),
     connection,
     costPrivacy: Object.freeze({
+      status: 'awaiting_cost_privacy_storage',
       approvalDigest: cost.approvalDigest,
-      plan: cost.plan,
-      row: costPrivacyRow
+      plan: cost.plan
     }),
+    authorizationRequest: null,
     reviewDigest: null
   };
   review.reviewDigest = formsReviewDigest(review);
+  review.authorizationRequest = Object.freeze({
+    kind: 'forms',
+    jobId,
+    githubUserId: review.owner.githubUserId,
+    cloudflareAccountId: review.owner.cloudflareAccountId,
+    approvalDigest: review.gate.formsDigest,
+    payload: Object.freeze({
+      name: review.site.name,
+      ownerEmail: review.site.ownerEmail,
+      hostname: review.site.hostname,
+      pagesProjectId: review.site.pagesProjectId,
+      baseCommitSha: review.site.baseCommitSha,
+      ws7ReviewDigest: review.reviewDigest,
+      ws7Version: FORMS_ADAPTER_REVIEW_VERSION
+    })
+  });
   deepFreezeReview(review);
   return review;
 }

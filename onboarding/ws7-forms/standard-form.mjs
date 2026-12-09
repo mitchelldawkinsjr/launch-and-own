@@ -57,10 +57,13 @@ export function insertStandardContactForm(html, { path = 'index.html' } = {}) {
   // A previous attempt may already have inserted it; never add a second form.
   if (html.includes('id="contact-form"') && /name="message"/i.test(html)) refuse('standard_form_exists');
 
-  const formIndex = [...html.matchAll(FORM)].length;
   const beforeMain = html.search(/<\/main>/i);
   const at = beforeMain >= 0 ? beforeMain : html.search(/<\/body>/i);
   if (at < 0) refuse('page_body_missing');
+  // The inserted form's index is its position among the forms that appear
+  // before the insertion point. Forms after it (for example a footer search
+  // box) must not shift the index onto the wrong form.
+  const formIndex = [...html.slice(0, at).matchAll(FORM)].length;
   return {
     html: html.slice(0, at) + STANDARD_FORM_HTML + html.slice(at),
     formIndex
