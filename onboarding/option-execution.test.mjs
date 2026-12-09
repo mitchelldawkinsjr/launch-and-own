@@ -6,6 +6,7 @@ import {
   newPreview, post
 } from './worker-test-support.mjs';
 import { createD1OptionExecutionStore } from './option-execution-store.mjs';
+import { buildFormsAdapterReview, formsExecutionGrantId } from './ws7-forms/review.mjs';
 import { buildFormsCostPrivacyReview, materializeApprovedFormsCostPrivacyRow } from '../pipeline/forms-cost-privacy-approval.mjs';
 import { CUSTOMER_FORM_SCHEMA_SQL } from '../pipeline/forms-provider-plan.mjs';
 
@@ -474,6 +475,44 @@ async function storedFormsForOwner(h,t){
   return {tenant,jobId,row,writes,choices};
 }
 const gateRows=h=>h.sqlite.prepare('SELECT operator_grant_id, retention_days, max_submissions_per_day FROM onboarding_forms_cost_privacy_approvals').all();
+
+test('WS7 D1 grant binds the exact review without changing the legacy payload or execution route', async t => {
+  const h = harness();
+  t.after(() => h.sqlite.close());
+  const {jobId, row} = await storedFormsForOwner(h, t);
+  const job = jobRow(h);
+  const session = ownerSession(h);
+  const principal = {
+    id, githubUserId: job.github_user_id, cloudflareAccountId: job.cloudflare_account_id
+  };
+  const input = {
+    jobId, owner: principal, formsDigest: row.approval_digest,
+    site: {
+      githubLogin: job.github_login, repositoryId: job.repository_id,
+      pagesProjectId: job.pages_project_id, pagesProjectName: 'esp-' + job.site_slug + '-site',
+      baseCommitSha: job.expected_commit_sha, name: job.customer_name, ownerEmail: 'owner@example.net'
+    },
+    files: [{path: 'index.html', bytes: new TextEncoder().encode(
+      '<!doctype html><html><head><title>Willow</title></head><body><main>Hello</main></body></html>')}],
+    consent: {costApproved: true, privacyApproved: true, retentionDays: 30,
+      maxSubmissionsPerDay: 50, maxBodyBytes: 4096}
+  };
+  const review = buildFormsAdapterReview(input);
+  operatorGrant(h, row, id, {operator_grant_id: formsExecutionGrantId(id, review)});
+
+  const legacy = createD1OptionExecutionStore(h.env, session);
+  assert.equal(await legacy.approvalStore.readApproved(principal), null);
+  const wrong = createD1OptionExecutionStore(h.env, session, {formsReview: buildFormsAdapterReview({
+    ...input, costPrivacyApprovalId: review.gate.approvalId,
+    consent: {...input.consent, budgetPlanDigest: 'a'.repeat(64)}
+  })});
+  assert.equal(await wrong.approvalStore.readApproved(principal), null);
+  const store = createD1OptionExecutionStore(h.env, session, {formsReview: review});
+  const approved = await store.approvalStore.readApproved(principal);
+  assert.equal(approved.ws7_binding.ws7ReviewDigest, review.reviewDigest);
+  assert.equal(approved.ws7_binding.costPrivacyApprovalDigest, review.gate.approvalDigest);
+  assert.deepEqual(Object.keys(JSON.parse(approved.payload_json)).sort(), ['hostname', 'name', 'ownerEmail']);
+});
 
 test('owner turns on the contact form after the cost/privacy review: gate row from the owner, then the real setup',async t=>{
   const h=harness();t.after(()=>h.sqlite.close());

@@ -70,12 +70,13 @@ export function createFormsCostPrivacyGate(env, current) {
       throw Object.assign(new Error('cost_privacy_gate_required'),
         {code: 'cost_privacy_gate_required'});
 
-    return verifyStoredFormsCostPrivacyApproval(row, {
+    const gate = verifyStoredFormsCostPrivacyApproval(row, {
       jobId,
       githubUserId: owner.githubUserId,
       cloudflareAccountId: owner.cloudflareAccountId,
       pagesProjectId: site.pagesProjectId,
       formsDigest
     });
+    return Object.freeze({ ...gate, approvalDigest: row.approval_digest.toLowerCase() });
   };
 }
