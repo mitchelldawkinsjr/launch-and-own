@@ -16,7 +16,8 @@ export {
   serviceBoard,
   verifiedActions,
   verifiedHostnames,
-  verifiedLaunchEvidence
+  verifiedLaunchEvidence,
+  withVerifiedLaunchDependency
 } from './availability.mjs';
 
 export {

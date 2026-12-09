@@ -26,8 +26,8 @@ recover  cancel, reconcile, re-authorize, rollback, data export
   lifecycle manager over the WS4 engine. The shell has no adapter, credential
   or network call, and it cannot grant itself provider permission.
 - **Shows only proven state.** A card is `live`, `in_flight`, `ready`,
-  `needs_consent`, `needs_plan`, `needs_site`, `needs_launch`, `stale` or
-  `external_setup` from a recorded checkpoint, a fresh fenced snapshot, or the
+  `needs_consent`, `needs_plan`, `needs_site`, `needs_launch`, `needs_domain`,
+  `stale` or `external_setup` from a recorded checkpoint, a fresh fenced snapshot, or the
   WS3 scope catalogue — never from a guess. A stale snapshot says so; it is
   not turned into a consent request.
 - **Fences by site.** Every job screen and action first proves the checkpoint's
@@ -78,19 +78,33 @@ process.
 `launchEvidence({ fence, site })` returns the existing onboarding evidence for
 a site the owner already launched — an `onboarding_launch_jobs` live row or the
 toolkit's current publication summary — or `null`. The shell accepts it only
-when the owner id/login, Cloudflare account, site, repository, project and
-branch agree with the current fence and discovery, the status is a verified
-live state, the commit is a full SHA, and any current production commit is that
-same SHA. That evidence enables the dependency gate and the verified site
-action without inventing a second launch record; the wiring must feed the same
-evidence to the engine's live-evidence collector so preflight agrees with the
-board.
+when the owner and Cloudflare account match the fence, at least one recorded
+site, repository, or Pages project ID matches discovery, and all comparable
+identities agree. A launch row supplies the expected commit SHA. A toolkit
+summary supplies the SHA from its last verified publication. Each production
+SHA supplied by the launch record or current discovery must match that pin.
+
+Pass the same `launchEvidence` reader to the shell and the shared engine
+composition. Use the returned collector for both WS4 and WS5:
+
+```js
+const collectEvidence = withVerifiedLaunchDependency({
+  collectEvidence: collectProviderEvidence,
+  findSite,   // ({ fence }) => the current server-discovered site or null
+  launchEvidence,
+  now
+})
+```
+
+The collector reads the launch again at dispatch and supplies the verified
+`zip_launch` dependency to the existing WS3 fence.
 
 `siteDomains({ fence, site })` returns the hostnames already verified on that
 exact site (strings, or `{ hostname, verified: true }`). Email forwarding uses
 one automatically when only one exists, or lets the owner select among them
-when there are several; it never asks the owner to retype a hostname it already
-verified. Only the destination inbox is collected.
+when there are several. The chosen address stays with the activation through
+provider consent. The card directs owners to custom domain setup when the site
+has no verified address. The destination inbox is the only typed value.
 
 Every approval form names the exact review it was rendered from. A submission
 from a tab whose review was replaced is answered with the current review (or an

@@ -18,6 +18,7 @@ import { SHELL_CSS } from '../../onboarding/activation-shell/index.mjs';
 import {
   DISCOVERED_SITES,
   createShellHarness,
+  defaultProviderSession,
   formsConsentMissingSession,
   seedLiveFoundation,
   seedLiveService
@@ -246,8 +247,10 @@ test.describe('WS6 activation shell', () => {
     await expect(page.getByRole('button', { name: 'Close this activation' })).toBeVisible();
   });
 
-  test('the email card selects a verified address instead of asking for it', async ({ page }) => {
+  test('the email card offers verified addresses when provider consent is missing', async ({ page }) => {
+    const providerSession = defaultProviderSession();
     const harness = createShellHarness({
+      providerSession,
       siteDomains: () => ['www.willow-studio.com', 'shop.willow-studio.com']
     });
     await seedLiveFoundation(harness);
@@ -255,10 +258,13 @@ test.describe('WS6 activation shell', () => {
       jobId: 'was-seed-domain',
       params: { pages_domain: { hostname: 'www.willow-studio.com' } }
     });
+    providerSession.scopes.cloudflare = providerSession.scopes.cloudflare
+      .filter(scope => scope !== 'email-routing-rule.write');
     await page.setViewportSize(MOBILE);
     await render(page, await harness.shell.board());
 
     const card = page.locator('#email_routing');
+    await expect(card.getByText('Needs your provider permission')).toBeVisible();
     await card.locator('summary').click();
     const select = card.getByLabel('The website address receiving email');
     await expect(select).toBeVisible();

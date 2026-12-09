@@ -39,12 +39,14 @@ import {
 import { createLifecycleManager } from '../../onboarding/ws5-lifecycle/index.mjs';
 import { defaultExportData } from '../ws5-lifecycle/scenario.mjs';
 import { buildConsentRecords } from '../../onboarding/ws4-orchestration/review.mjs';
-import { createActivationShell } from '../../onboarding/activation-shell/index.mjs';
-import { fenceForSite } from '../../onboarding/activation-shell/availability.mjs';
+import {
+  createActivationShell, fenceForSite, withVerifiedLaunchDependency
+} from '../../onboarding/activation-shell/index.mjs';
 import { assertScreenHonest } from '../../onboarding/activation-shell/audit.mjs';
 import {
   createServiceManifest,
   deepFreeze,
+  digestOf,
   getService,
   manualRequirements,
   siteNames
@@ -225,19 +227,27 @@ export function createShellHarness({
   // The evidence collector re-reads the live session epoch and the store's
   // verified-live services on every call: a mid-flow re-key refuses honestly
   // and a dependency fence tells the truth about what is actually live.
-  const dynamicOverrides = {
-    get authorizationEpoch() { return providerSession.authorizationEpoch; },
-    get sessionHash() { return providerSession.sessionHash; },
-    get appliedServices() {
-      const applied = new Set();
-      for (const job of store.snapshot().jobs) {
-        if (job.decision === 'provision' && job.phase === 'live') applied.add(job.service);
-      }
-      return [...applied].sort();
+  const collectProviderEvidence = createMockEvidenceCollector({
+    github: gh, cloudflare: cf,
+    overrides: {
+      get authorizationEpoch() { return providerSession.authorizationEpoch; },
+      get sessionHash() { return providerSession.sessionHash; }
     }
-  };
-  const collectEvidence = createMockEvidenceCollector({
-    github: gh, cloudflare: cf, overrides: dynamicOverrides
+  });
+  const readLaunch = launchEvidence
+    ? args => launchEvidence({ ...args, harness: api })
+    : null;
+  const collectEvidence = withVerifiedLaunchDependency({
+    now,
+    launchEvidence: readLaunch,
+    findSite: ({ fence }) => sites.find(site => site.siteId === fence.site.id),
+    collectEvidence: async request => {
+      const live = await collectProviderEvidence(request);
+      const fenceDigest = digestOf(request.manifest.fence);
+      const jobs = store.snapshot().jobs.filter(job => job.fenceDigest === fenceDigest &&
+        job.decision === 'provision' && job.phase === 'live');
+      return { ...live, appliedServices: [...new Set(jobs.map(job => job.service))].sort() };
+    }
   });
   const readAttemptEvidence = mockAttemptEvidence({ github: gh, cloudflare: cf });
   const registry = mockRegistry({ github: gh, cloudflare: cf });
@@ -302,9 +312,7 @@ export function createShellHarness({
         : value;
     },
     serviceInputs,
-    launchEvidence: launchEvidence
-      ? ({ fence: runFence, site }) => launchEvidence({ fence: runFence, site, harness: api })
-      : null,
+    launchEvidence: readLaunch,
     siteDomains: siteDomains
       ? ({ fence: runFence, site }) => siteDomains({ fence: runFence, site, harness: api })
       : null,

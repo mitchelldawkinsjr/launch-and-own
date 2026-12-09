@@ -25,7 +25,7 @@ export const SHELL_CSS = `
 .was-pill{justify-self:start;font-size:.78rem}
 .was-pill.is-live{background:var(--green-soft);color:var(--green)}
 .was-pill.is-ready{background:var(--blue-soft);color:var(--blue-deep)}
-.was-pill.is-needs_consent,.was-pill.is-needs_plan,.was-pill.is-needs_site,.was-pill.is-needs_launch{background:var(--warn-soft);color:var(--warn)}
+.was-pill.is-needs_consent,.was-pill.is-needs_plan,.was-pill.is-needs_site,.was-pill.is-needs_launch,.was-pill.is-needs_domain{background:var(--warn-soft);color:var(--warn)}
 .was-pill.is-in_flight{background:#EFF6FF;color:var(--blue-deep)}
 .was-pill.is-stale{background:#F1F5F9;color:var(--muted)}
 .was-missing{margin:0;padding-left:18px;color:var(--muted);font-size:.84rem}
@@ -74,6 +74,7 @@ export const STATE_LABELS = Object.freeze({
   needs_consent: 'Needs your provider permission',
   needs_plan: 'Needs a provider plan capability',
   needs_site: 'Needs your live website first',
+  needs_domain: 'Needs a verified domain',
   needs_launch: 'Created during website launch',
   stale: 'Could not check availability just now',
   external_setup: 'Available to add'
@@ -86,6 +87,7 @@ export const STATE_DETAILS = Object.freeze({
   needs_consent: 'Allow the permission below in your own provider account, then check again. Nothing is pasted or typed here.',
   needs_plan: 'Your provider plan does not include a capability this service uses. Change the plan in your provider account, then check again. Nothing is pasted or typed here.',
   needs_site: 'This service builds on the website for this site, which is not live yet.',
+  needs_domain: 'Add a custom domain to this site first. Email forwarding then reuses that verified address.',
   needs_launch: 'The website itself is launched by the launch flow, not from this board.',
   stale: 'Availability could not be re-checked from your provider accounts. Try again in a moment.',
   external_setup: 'Setup runs in the existing assistant wizard; this board only reports its availability.'
@@ -359,27 +361,14 @@ export function servicesBody({ site, cards, csrf, paths, principalLabel, snapsho
     } else if (card.action.kind === 'external') {
       actions = '<div class="was-actions"><a class="btn" href="' + escape(paths.assistant) +
         '">Open assistant setup</a></div>';
-    } else if (card.state === 'needs_plan') {
+    } else if (card.action.kind === 'refresh') {
       actions = '<div class="was-actions"><a class="btn btn-secondary" href="' +
         escape(paths.board) + '?site=' + encodeURIComponent(site.siteId) +
-        '">Check again</a></div>';
-    } else if (card.state === 'stale') {
-      // Availability expired or could not be read. The card never posts an
-      // Add whose evidence would be blind; it offers the same re-read the
-      // Add would run first.
-      actions = '<div class="was-actions"><a class="btn btn-secondary" href="' +
-        escape(paths.board) + '?site=' + encodeURIComponent(site.siteId) +
-        '">Check again</a></div>';
-    } else if (card.state === 'needs_site') {
-      actions = '';
-    } else if (card.hostnameSelection && card.hostnameSelection.options.length === 0) {
-      // Email forwarding needs a hostname already verified on this site. With
-      // none there is nothing to choose and nothing safe to type, so the card
-      // points at the custom-domain card instead of opening an Add form.
-      actions = '<p class="was-role">Add a custom domain to this site first. ' +
-        'Email forwarding then reuses that verified address.</p>' +
-        '<div class="was-actions"><a class="btn btn-secondary" href="#domain">Set up your domain</a></div>';
-    } else {
+        '">' + escape(card.action.label) + '</a></div>';
+    } else if (card.action.kind === 'domain') {
+      actions = '<div class="was-actions"><a class="btn btn-secondary" href="#domain">' +
+        escape(card.action.label) + '</a></div>';
+    } else if (card.action.kind === 'add') {
       const inputs = (card.inputs ?? []).map(input =>
         '<label for="was-' + escape(card.id + '-' + input.key) + '">' + escape(input.label) +
         '<br><input id="was-' + escape(card.id + '-' + input.key) + '" name="' + escape(input.key) +

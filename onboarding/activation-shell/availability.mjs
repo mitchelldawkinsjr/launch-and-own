@@ -27,6 +27,7 @@ import {
   getService,
   manualRequirements,
   siteNames,
+  transitiveDependencies,
   validateFence
 } from '../../src/ws2-provisioning/index.mjs';
 import { scopeRequirementsForService } from '../../src/ws3-security/index.mjs';
@@ -34,7 +35,7 @@ import { SERVICE_HOSTNAME_SELECTIONS, SERVICE_INPUTS, SLUG } from './inputs.mjs'
 
 export const SHELL_STATES = Object.freeze([
   'live', 'in_flight', 'ready', 'needs_consent', 'needs_plan', 'needs_site',
-  'needs_launch', 'stale', 'external_setup'
+  'needs_launch', 'stale', 'external_setup', 'needs_domain'
 ]);
 
 // The foundation service is created by the existing launch flow, never by an
@@ -92,6 +93,15 @@ export function verifiedLaunchEvidence({ evidence, fence, site, now } = {}) {
   try {
     if (!evidence || typeof evidence !== 'object' || !fence || !site) return null;
     if (!Number.isSafeInteger(now) || now < 1) return null;
+    if (site.siteId !== fence.site.id || discoveredSlug(site.repositoryName) !== fence.site.slug) {
+      return null;
+    }
+    if (site.githubUserId != null && site.githubUserId !== fence.owner.id) return null;
+    if (site.githubOwner != null &&
+        site.githubOwner.toLowerCase() !== fence.owner.login.toLowerCase()) return null;
+    if (site.cloudflareAccountId != null && site.cloudflareAccountId !== fence.account.accountId) {
+      return null;
+    }
 
     const ownerId = evidence.githubUserId ?? evidence.github_user_id;
     const ownerLogin = evidence.githubLogin ?? evidence.github_login ?? evidence.githubOwner;
@@ -101,40 +111,42 @@ export function verifiedLaunchEvidence({ evidence, fence, site, now } = {}) {
         ownerLogin.toLowerCase() !== fence.owner.login.toLowerCase()) return null;
     if (accountId !== fence.account.accountId) return null;
 
-    const siteId = evidence.siteId ?? evidence.site_id;
-    const repositoryId = evidence.repositoryId ?? evidence.repository_id;
-    const pagesProjectId = evidence.pagesProjectId ?? evidence.pages_project_id;
-    // At least one site identifier must bind the launch evidence to this
-    // site; owner and account alone are not enough.
-    if (siteId === undefined && repositoryId === undefined && pagesProjectId === undefined) {
-      return null;
+    let matchedSite = false;
+    for (const [discovered, ...recorded] of [
+      [site.siteId, evidence.siteId, evidence.site_id],
+      [site.repositoryId, evidence.repositoryId, evidence.repository_id],
+      [site.pagesProjectId, evidence.pagesProjectId, evidence.pages_project_id]
+    ]) {
+      for (const value of recorded) {
+        if (value == null || discovered == null) continue;
+        if (value !== discovered) return null;
+        matchedSite = true;
+      }
     }
-    if (siteId !== undefined && siteId !== site.siteId) return null;
-    if (repositoryId !== undefined && site.repositoryId !== undefined &&
-        repositoryId !== site.repositoryId) return null;
-    if (pagesProjectId !== undefined && site.pagesProjectId !== undefined &&
-        pagesProjectId !== site.pagesProjectId) return null;
-    const branch = evidence.branch ?? evidence.productionBranch ?? evidence.production_branch;
-    if (branch !== undefined && site.branch !== undefined && branch !== site.branch) return null;
+    if (!matchedSite) return null;
+    const branch = site.productionBranch ?? site.branch;
+    if (branch != null && [evidence.branch, evidence.productionBranch, evidence.production_branch]
+      .some(value => value != null && value !== branch)) return null;
 
     const deployment = evidence.deployment ?? null;
-    if (deployment && deployment.state !== undefined &&
-        deployment.state !== 'verified_deployment') return null;
+    for (const state of [deployment?.state, site.deployment?.state]) {
+      if (state != null && state !== 'verified_deployment') return null;
+    }
     const live = evidence.status === 'live' || deployment?.state === 'verified_deployment';
     if (!live) return null;
 
-    const pinned = evidence.expectedCommitSha ?? evidence.expected_commit_sha ??
-      deployment?.lastVerified?.commitSha ?? deployment?.productionCommitSha;
+    const pins = [evidence.expectedCommitSha, evidence.expected_commit_sha,
+      deployment?.lastVerified?.commitSha].filter(value => value != null);
+    const [pinned] = pins;
     if (typeof pinned !== 'string' || !GIT_SHA40.test(pinned)) return null;
-    const production = evidence.productionCommitSha ?? deployment?.productionCommitSha ??
-      site.productionCommitSha;
-    if (typeof production === 'string' && production.toLowerCase() !== pinned.toLowerCase()) {
-      return null;
-    }
+    const commitSha = pinned.toLowerCase();
+    const observations = [evidence.productionCommitSha, deployment?.productionCommitSha,
+      site.productionCommitSha, site.deployment?.productionCommitSha];
+    if ([...pins, ...observations].some(value => value != null &&
+      (typeof value !== 'string' || value.toLowerCase() !== commitSha))) return null;
 
     let verifiedAt = null;
-    for (const value of [evidence.verifiedAt, evidence.updated_at, evidence.approved_at,
-      deployment?.lastVerified?.verifiedAt]) {
+    for (const value of [evidence.verifiedAt, deployment?.lastVerified?.verifiedAt, evidence.updated_at]) {
       if (value === undefined || value === null) continue;
       if (!Number.isSafeInteger(value) || value < 1 || value > now) return null;
       verifiedAt = value;
@@ -142,7 +154,7 @@ export function verifiedLaunchEvidence({ evidence, fence, site, now } = {}) {
     }
 
     return Object.freeze({
-      commitSha: pinned.toLowerCase(),
+      commitSha,
       verifiedAt,
       siteId: site.siteId,
       sourceJobId: typeof evidence.id === 'string' ? evidence.id : null,
@@ -151,6 +163,41 @@ export function verifiedLaunchEvidence({ evidence, fence, site, now } = {}) {
   } catch {
     return null;
   }
+}
+
+export async function readVerifiedLaunch({ launchEvidence, fence, site, now }) {
+  if (!fence || !site || typeof launchEvidence !== 'function') return null;
+  try {
+    const evidence = await launchEvidence({ fence, site, now: now() });
+    return verifiedLaunchEvidence({ evidence, fence, site, now: now() });
+  } catch {
+    return null;
+  }
+}
+
+// The existing evidence collector still owns session, grant and resource checks.
+// Resolve the site from current server-side discovery for every dependency read.
+export function withVerifiedLaunchDependency({ collectEvidence, findSite, launchEvidence, now }) {
+  return async function collectActivationEvidence(request) {
+    const live = await collectEvidence(request);
+    const { fence, service, kind } = request.manifest;
+    if (!Array.isArray(live?.appliedServices) || live.siteId !== fence.site.id ||
+        live.appliedServices.includes(FOUNDATION_SERVICE) || kind === 'uninstall' ||
+        typeof launchEvidence !== 'function' ||
+        !transitiveDependencies(service).includes(FOUNDATION_SERVICE)) {
+      return live;
+    }
+    let site;
+    try {
+      site = await findSite({ fence });
+    } catch {
+      return live;
+    }
+    const launch = await readVerifiedLaunch({ launchEvidence, fence, site, now });
+    return launch
+      ? { ...live, appliedServices: [...live.appliedServices, FOUNDATION_SERVICE] }
+      : live;
+  };
 }
 
 // The hostnames already verified on this exact site, from the trusted
@@ -236,7 +283,10 @@ function cardAction(state, serviceId, { jobId = null } = {}) {
   if (state === 'in_flight') return { kind: 'continue', label: 'Continue', jobId };
   if (state === 'needs_launch') return { kind: 'launch', label: 'Launch your website first', jobId: null };
   if (state === 'needs_site') return { kind: 'none', label: null, jobId: null };
-  if (state === 'needs_plan') return { kind: 'refresh', label: 'Check again', jobId: null };
+  if (state === 'needs_domain') return { kind: 'domain', label: 'Set up your domain', jobId: null };
+  if (state === 'needs_plan' || state === 'stale') {
+    return { kind: 'refresh', label: 'Check again', jobId: null };
+  }
   if (EXTERNAL_SETUP_SERVICES.includes(serviceId)) {
     return { kind: 'external', label: 'Open assistant setup', jobId: null };
   }
@@ -284,21 +334,24 @@ export function serviceBoard({
     const open = openByService.get(serviceId) ?? null;
     const manualSteps = manualRequirements(serviceId);
     const missing = snapshot ? missingConsentFor(serviceId, snapshot) : null;
+    const hostnameSpec = Object.hasOwn(SERVICE_HOSTNAME_SELECTIONS, serviceId)
+      ? SERVICE_HOSTNAME_SELECTIONS[serviceId] : null;
 
     let state;
     if (live.has(serviceId)) state = 'live';
     else if (open) state = 'in_flight';
     else if (serviceId === FOUNDATION_SERVICE) state = 'needs_launch';
     else if (missingDeps.length) state = 'needs_site';
+    else if (hostnameSpec && !knownHostnames.length) state = 'needs_domain';
     else if (!snapshot) state = 'stale';
     else if (missing?.some(item => item.connection || item.scopes.length)) state = 'needs_consent';
     else if (missing?.some(item => item.features.length)) state = 'needs_plan';
     else state = 'ready';
 
     const foundationVerified = Boolean(verifiedSite) && serviceId === FOUNDATION_SERVICE;
-    const hostnameSelection = state === 'ready' && Object.hasOwn(SERVICE_HOSTNAME_SELECTIONS, serviceId)
+    const hostnameSelection = hostnameSpec && (state === 'ready' || state === 'needs_consent')
       ? Object.freeze({
-        ...SERVICE_HOSTNAME_SELECTIONS[serviceId],
+        ...hostnameSpec,
         options: Object.freeze([...knownHostnames])
       })
       : null;

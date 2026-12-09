@@ -99,12 +99,11 @@ test('WS6 board states are derived from recorded evidence, not guesses', async (
   // so instead of claiming available or unavailable.
   const stale = serviceBoard({ snapshot: null, liveServices: new Set([FOUNDATION_SERVICE]) });
   assert.equal(stale.find(card => card.id === 'forms').state, 'stale');
-  assert.equal(stale.find(card => card.id === 'forms').action.kind, 'add',
-    'stale still offers the Add form; the request re-reads evidence before writing');
+  assert.equal(stale.find(card => card.id === 'forms').action.kind, 'refresh');
 
   assert.deepEqual(SHELL_STATES, [
     'live', 'in_flight', 'ready', 'needs_consent', 'needs_plan', 'needs_site',
-    'needs_launch', 'stale', 'external_setup'
+    'needs_launch', 'stale', 'external_setup', 'needs_domain'
   ]);
 });
 
@@ -775,12 +774,12 @@ function launchEvidenceFor({ commitSha = 'ab'.repeat(20), extra = {} } = {}) {
     pagesProjectId: SITE.pagesProjectId,
     expected_commit_sha: commitSha,
     productionCommitSha: commitSha,
-    approved_at: NOW,
+    updated_at: NOW,
     ...extra
   };
 }
 
-test('WS6 an existing verified launch enables dependent services and its site action', async () => {
+test('WS6 an existing verified launch supports activation through the shared engine', async () => {
   const h = createShellHarness({ launchEvidence: () => launchEvidenceFor() });
   const board = await h.shell.board();
   assert.equal(board.status, 200);
@@ -795,8 +794,32 @@ test('WS6 an existing verified launch enables dependent services and its site ac
   assert.match(formsCard, /Available to add/);
   assert.match(formsCard, /<form action="\/services\/add"/);
 
-  // The inferred launch does not claim a WS4 live job; opening the board card
-  // goes straight to the verified site.
+  const review = await h.shell.add({ form: addForm(h, 'analytics', analyticsAck) });
+  assert.equal(review.title, 'Review: adding Visitor insights');
+  const jobId = jobIdIn(review);
+  const approved = await h.shell.approve({ form: approveForm(h, jobId) });
+  assert.equal(approved.title, 'Visitor insights activation');
+  const applied = await h.shell.apply({ form: h.form({ job: jobId }) });
+  assert.equal(applied.title, 'Visitor insights is live');
+  assert.match(applied.body, /Open your website/);
+  assert.equal(h.store.readJob(jobId).phase, 'live');
+  assert.ok(h.store.snapshot().jobs.every(job => job.service !== FOUNDATION_SERVICE));
+  assertAudited(h);
+});
+
+test('WS6 launch drift after approval stops the shared engine before provider writes', async () => {
+  const sites = [{ ...SITE, productionCommitSha: 'ab'.repeat(20) }];
+  const h = createShellHarness({ sites, launchEvidence: () => launchEvidenceFor() });
+  const review = await h.shell.add({ form: addForm(h, 'analytics', analyticsAck) });
+  const jobId = jobIdIn(review);
+  await h.shell.approve({ form: approveForm(h, jobId) });
+
+  sites[0] = { ...sites[0], productionCommitSha: 'cd'.repeat(20) };
+  await h.shell.apply({ form: h.form({ job: jobId }) });
+  assert.equal(h.store.readJob(jobId).lastCode, 'service_dependency_missing');
+  assert.equal(h.cloudflare.calls.length, 0);
+  const board = await h.shell.board();
+  assert.doesNotMatch(board.body, /Open your website/);
   assertAudited(h);
 });
 
@@ -827,6 +850,30 @@ test('WS6 launch evidence from another owner, account, site or commit is ignored
   assert.ok(verifiedLaunchEvidence({
     evidence: launchEvidenceFor(), fence, site: SITE, now: NOW + 1
   }));
+});
+
+test('WS6 launch evidence requires an independent pin and matching discovered identity', () => {
+  const commitSha = 'ab'.repeat(20);
+  const deployment = {
+    state: 'verified_deployment', productionCommitSha: commitSha,
+    lastVerified: { commitSha, verifiedAt: NOW }
+  };
+  const fence = fenceForSite(PRINCIPAL, SITE);
+  const check = (evidence, site = SITE) => verifiedLaunchEvidence({ evidence, fence, site, now: NOW });
+  const summary = launchEvidenceFor({ extra: {
+    status: undefined, expected_commit_sha: undefined, deployment
+  } });
+  assert.equal(check(summary)?.commitSha, commitSha);
+  assert.equal(check({ ...summary, deployment: { ...deployment, lastVerified: null } }), null);
+  assert.equal(check(launchEvidenceFor(), { ...SITE, productionCommitSha: 'cd'.repeat(20) }), null);
+  assert.equal(check(summary, { ...SITE, deployment: {
+    ...deployment, productionCommitSha: 'cd'.repeat(20)
+  } }), null);
+  assert.equal(check({ ...summary, expected_commit_sha: 'cd'.repeat(20) }), null);
+
+  const legacyRow = launchEvidenceFor({ extra: { siteId: undefined, pagesProjectId: undefined } });
+  assert.equal(check(legacyRow)?.commitSha, commitSha);
+  assert.equal(check(legacyRow, { ...SITE, repositoryId: undefined }), null);
 });
 
 test('WS6 a checkpoint from the same site under another fence is not shown or actionable', async () => {
@@ -988,8 +1035,11 @@ test('WS6 email forwarding reuses the one verified address and asks only for the
   assertAudited(h);
 });
 
-test('WS6 several verified addresses become a selection; an unverified one is refused', async () => {
+test('WS6 email forwarding carries the selected verified address through provider consent', async () => {
+  const providerSession = defaultProviderSession();
+  const scope = 'email-routing-rule.write';
   const h = createShellHarness({
+    providerSession,
     siteDomains: () => ['www.willow-studio.com', 'shop.willow-studio.com']
   });
   await seedLiveFoundation(h);
@@ -997,8 +1047,10 @@ test('WS6 several verified addresses become a selection; an unverified one is re
     jobId: 'was-seed-domain',
     params: { pages_domain: { hostname: 'www.willow-studio.com' } }
   });
+  providerSession.scopes.cloudflare = providerSession.scopes.cloudflare.filter(value => value !== scope);
   const board = await h.shell.board();
   const card = /<article class="was-card" id="email_routing">[\s\S]*?<\/article>/.exec(board.body)?.[0];
+  assert.match(card, /Needs your provider permission/);
   assert.match(card, /<select[^>]+name="hostname"/);
   assert.match(card, /www\.willow-studio\.com/);
   assert.match(card, /shop\.willow-studio\.com/);
@@ -1011,16 +1063,20 @@ test('WS6 several verified addresses become a selection; an unverified one is re
   assert.equal(crafted.status, 400);
   assert.match(labels(crafted.body), /not verified on this site/);
 
-  const review = await h.shell.add({ form: addForm(h, 'email_routing', {
+  const consent = await h.shell.add({ form: addForm(h, 'email_routing', {
     hostname: 'shop.willow-studio.com',
     destination: 'owner@example.com',
     'ack_cloudflare-email-routing-enablement': 'yes'
   }) });
-  assert.equal(review.status, 200);
+  assert.equal(consent.title, 'Allow Email forwarding in your own account');
+  h.grant('cloudflare', [scope]);
+  const review = await h.shell.recheck({ form: h.form({ job: jobIdIn(consent) }) });
+  assert.equal(review.title, 'Review: adding Email forwarding');
   const jobId = jobIdIn(review);
   const rule = h.shell.jobContext.read(jobId).manifest.resources
     .find(resource => resource.key === 'email_rule');
   assert.equal(rule.params.hostname, 'shop.willow-studio.com');
+  assert.equal(rule.params.destination, 'owner@example.com');
   assert.equal(verifiedHostnames([
     'www.willow-studio.com', 'WWW.Willow-Studio.com', 'not a host',
     { hostname: 'shop.willow-studio.com', verified: false }, 42
@@ -1037,6 +1093,8 @@ test('WS6 email forwarding without a verified address points at the domain, neve
   });
   const board = await h.shell.board();
   const card = /<article class="was-card" id="email_routing">[\s\S]*?<\/article>/.exec(board.body)?.[0];
+  assert.match(card, /Needs a verified domain/);
+  assert.doesNotMatch(card, /Available to add/);
   assert.match(card, /Add a custom domain to this site first/);
   assert.doesNotMatch(card, /<form action="\/services\/add"/);
   assert.doesNotMatch(card, /name="hostname"/);

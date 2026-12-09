@@ -45,10 +45,10 @@ import {
   EXTERNAL_SETUP_SERVICES,
   FOUNDATION_SERVICE,
   fenceForSite,
+  readVerifiedLaunch,
   serviceBoard,
   verifiedActions,
-  verifiedHostnames,
-  verifiedLaunchEvidence
+  verifiedHostnames
 } from './availability.mjs';
 import { validateOwnerInputs } from './inputs.mjs';
 import {
@@ -354,13 +354,7 @@ export function createActivationShell({
   // Anything less than a verified, SHA-pinned launch is not evidence, and a
   // reader failure is treated the same way: no claim is better than a guess.
   async function launchFor(fence, site) {
-    if (!fence || !site || typeof launchEvidence !== 'function') return null;
-    try {
-      const raw = await launchEvidence({ fence, site, now: time() });
-      return verifiedLaunchEvidence({ evidence: raw, fence, site, now: time() });
-    } catch {
-      return null;
-    }
+    return readVerifiedLaunch({ launchEvidence, fence, site, now: time });
   }
 
   async function hostnamesFor(fence, site) {
@@ -946,11 +940,11 @@ export function createActivationShell({
       return fail('That activation has no approved decision to run yet.', 400);
     }
     const card = cardFor(context.serviceId);
-    return guard(async () => runApproved({ jobId, context, card, record }),
+    return guard(async () => runApproved({ jobId, context, card, record, site: owned.site }),
       { jobId, serviceId: context.serviceId });
   }
 
-  async function runApproved({ jobId, context, card, record }) {
+  async function runApproved({ jobId, context, card, record, site }) {
     const checkpoint = validateCheckpoint(store.readJob(jobId));
     // The run presents the session facts the owner's approval was bound to —
     // the checkpoint's own recorded facts, never a re-read of the current
@@ -985,7 +979,7 @@ export function createActivationShell({
         approval: context.approvalRequest
       });
       if (verified.status === 'applied' && verified.result.verified === true) {
-        const launch = await launchFor(context.manifest.fence, context.site ?? null);
+        const launch = await launchFor(context.manifest.fence, site);
         return liveAfterVerify({ jobId, context, card, record, launch,
           checkpoint: verified.result.checkpoint, observations: verified.result.observations });
       }
