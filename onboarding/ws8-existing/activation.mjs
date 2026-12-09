@@ -42,7 +42,7 @@ const NO_WRITE_CODES = new Set([
   'verified_existing_destination_required', 'existing_email_rule_conflict',
   'approval_fence_mismatch', 'approval_payload_invalid', 'approval_review_mismatch',
   'review_site_changed', 'review_changed', 'review_required', 'stored_approval_required',
-  'activation_store_required', 'activation_fence_mismatch'
+  'activation_store_required', 'activation_fence_mismatch', 'email_zone_changed'
 ]);
 
 function requireAuthorizations(authorizations) {

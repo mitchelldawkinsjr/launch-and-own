@@ -354,6 +354,17 @@ test('email refuses when the destination is not verified or the MX set is incomp
   assert.equal(second.provider.calls.some(call => call.step === 'create_rule'), false);
 });
 
+test('email refuses a replacement zone before the shared consumer can create a rule', async () => {
+  const { review, provider, adapter, store } = setup('email');
+  provider.state.zoneId = '9'.repeat(32);
+  await assert.rejects(adapter.apply({ review, authorizationId: APPROVAL_ID }),
+    error => error.code === 'email_zone_changed');
+  assert.equal(provider.calls.some(call => call.step === 'read_zone'), true);
+  assert.equal(provider.calls.some(call => call.step === 'create_rule'), false);
+  assert.equal(provider.state.rule, null);
+  assert.equal(store.value.status, 'refused');
+});
+
 test('analytics registers a site, claims no beacon, and revokes collection only', async () => {
   const { review, harness, provider, store, cloudflare, adapter } = setup('analytics');
   const applied = await adapter.apply({ review, authorizationId: APPROVAL_ID });

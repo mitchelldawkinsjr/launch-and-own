@@ -459,14 +459,16 @@ phase('promotion: a local proof is not live evidence; services migrate independe
     }
   };
   // Trusted stores/readers: the caller of promote supplies no evidence at all.
-  let observation = { liveProvider: false, observedAt: base.observedAt,
-    claims: base.claims, correlation: base.correlation };
+  const promotionIdentity = { service: base.service, jobId: JOB, githubUserId: GITHUB_USER,
+    cloudflareAccountId: ACCOUNT, reviewDigest: review.reviewDigest };
+  let observation = { ...promotionIdentity, receiptDigest: base.receiptDigest,
+    liveProvider: false, observedAt: base.observedAt, claims: base.claims, correlation: base.correlation };
   const registry = createMigrationRegistry({
     readActivation: async ({ review: current }) => ({
       status: 'applied', service: current.service, jobId: current.site.jobId,
       reviewDigest: current.reviewDigest, receipt
     }),
-    readConsent: async () => base.consented,
+    readConsent: async () => ({ ...promotionIdentity, ...base.consented }),
     readObservation: async () => observation
   });
   registry.begin({ service: 'email_routing' });
@@ -525,11 +527,14 @@ phase('publication promotion: the deployed head comes from the applied receipt')
       externalTarget: false
     }
   };
+  const promotionIdentity = { service: evidence.service, jobId: JOB, githubUserId: GITHUB_USER,
+    cloudflareAccountId: ACCOUNT, reviewDigest: review.reviewDigest };
   const trusted = observed => createMigrationRegistry({
     states: { redirects: 'applied' },
     readActivation: async () => activation,
-    readConsent: async () => evidence.consented,
+    readConsent: async () => ({ ...promotionIdentity, ...evidence.consented }),
     readObservation: async () => ({
+      ...promotionIdentity, receiptDigest: evidence.receiptDigest,
       liveProvider: true, observedAt: evidence.observedAt, claims: evidence.claims,
       correlation: observed
     })

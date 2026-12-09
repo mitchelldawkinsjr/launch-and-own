@@ -59,6 +59,13 @@ function domainReview() {
   });
 }
 
+function identity(review) {
+  return {
+    service: review.service, jobId: review.site.jobId, reviewDigest: review.reviewDigest,
+    githubUserId: review.owner.githubUserId, cloudflareAccountId: review.owner.cloudflareAccountId
+  };
+}
+
 test('the registry plans every service independently and allows one migration at a time', () => {
   const registry = createMigrationRegistry();
   const plan = registry.plan();
@@ -90,10 +97,11 @@ test('record cannot jump a service to live or verified', () => {
 function readers(review, { observation = {}, consent = {}, activation = activationFor(review) } = {}) {
   return {
     readActivation: async () => activation,
-    readConsent: async () => ({ ...evidence(review).consented, ...consent }),
+    readConsent: async () => ({ ...identity(review), ...evidence(review).consented, ...consent }),
     readObservation: async () => {
       const { liveProvider, observedAt, claims, correlation } = evidence(review);
-      return { liveProvider, observedAt, claims, correlation, ...observation };
+      return { ...identity(review), receiptDigest: digestOf(RECEIPT),
+        liveProvider, observedAt, claims, correlation, ...observation };
     }
   };
 }
@@ -158,6 +166,23 @@ test('a migration can be recorded failed without blocking another service', () =
     error => error.code === 'unknown_existing_service');
 });
 
+test('trusted observations and consents cannot carry a different review, receipt or tenant', async () => {
+  const review = domainReview();
+  for (const [override, reason] of [
+    [{ consent: { githubUserId: OWNER.githubUserId + 1 } }, 'promotion_consent_mismatch'],
+    [{ consent: { reviewDigest: 'f'.repeat(64) } }, 'promotion_consent_mismatch'],
+    [{ observation: { cloudflareAccountId: 'f'.repeat(32) } }, 'promotion_observation_mismatch'],
+    [{ observation: { reviewDigest: 'f'.repeat(64) } }, 'promotion_observation_mismatch'],
+    [{ observation: { receiptDigest: 'f'.repeat(64) } }, 'promotion_observation_mismatch']
+  ]) {
+    const registry = createMigrationRegistry({ states: { domain: 'applied' }, ...readers(review, override) });
+    const outcome = await registry.promote({ service: 'domain', review });
+    assert.equal(outcome.promoted, false);
+    assert.equal(outcome.reason, reason);
+    assert.equal(registry.status('domain').state, 'applied');
+  }
+});
+
 test('an already live service does not promote twice', async () => {
   const registry = createMigrationRegistry({
     states: { domain: 'live' }
@@ -216,8 +241,9 @@ test('a publication promotes from the applied receipt, never a caller-supplied h
   const trusted = (observed = live) => ({
     states: { redirects: 'applied' },
     readActivation: async () => activation,
-    readConsent: async () => live.consented,
+    readConsent: async () => ({ ...identity(review), ...live.consented }),
     readObservation: async () => ({
+      ...identity(review), receiptDigest: observed.receiptDigest,
       liveProvider: observed.liveProvider, observedAt: observed.observedAt,
       claims: observed.claims, correlation: observed.correlation
     })

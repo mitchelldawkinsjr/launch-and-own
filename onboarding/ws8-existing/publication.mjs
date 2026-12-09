@@ -15,7 +15,7 @@
 //   refused (`published_content_changed`), never stored as the applied head;
 // - a deployment check that reads the applied receipt from the trusted tenant
 //   store and the Pages deployment from the adapter's configured authenticated
-//   reader: the observed origin must be one the project actually serves, and
+//   reader: the observed origin must be an alias of that exact deployment, and
 //   the deployed revision must equal the receipt's head (or merge commit);
 // - an HTTP check on that origin: served bytes for SEO files, the reviewed 301
 //   for redirects, plus a `/_redirects` request — a host that serves the
@@ -33,6 +33,7 @@ import { verifyPublicationDecision } from './decisions.mjs';
 import { ExistingAdapterError } from './errors.mjs';
 import { requireStore, readState } from './activation.mjs';
 import { sameReviewedSite, SHA40 } from './site.mjs';
+import { pagesOrigin } from './pages-deployment.mjs';
 
 const refuse = (code, details) => { throw new ExistingAdapterError(code, details); };
 const nowSeconds = () => Math.floor(Date.now() / 1000);
@@ -40,7 +41,6 @@ const lower = value => typeof value === 'string' ? value.toLowerCase() : '';
 const positive = value => Number.isSafeInteger(value) && value > 0;
 const fenceOf = review => ({ service: review.service, jobId: review.site.jobId });
 
-const PAGES_ORIGIN = projectName => 'https://' + projectName + '.pages.dev';
 const BRANCH_PREFIX = 'launch-and-own/site-files-';
 const DIRECTIVE_PATH = 'public/_redirects';
 
@@ -93,6 +93,7 @@ function requireAuthority(authorizations) {
   if (!authorizations || typeof authorizations !== 'object' ||
       typeof authorizations.decisionStore?.readDecision !== 'function' ||
       typeof authorizations.decisionStore?.claimDecision !== 'function' ||
+      typeof authorizations.decisionStore?.assertCurrentDecision !== 'function' ||
       typeof authorizations.decisionStore?.finishDecision !== 'function' ||
       typeof authorizations.siteStore?.readLiveSite !== 'function' ||
       typeof authorizations.assertCurrentAuthorization !== 'function')
@@ -112,9 +113,33 @@ async function liveFence(authority, review) {
   return site;
 }
 
-async function assertCurrent(authority, review, site) {
-  if (await authority.assertCurrentAuthorization({ owner: review.owner, site }) !== true)
-    refuse('authorization_changed');
+function validateDecision(stored, decisionId, decisionKind, review, receipt) {
+  if (stored?.decisionId !== decisionId) refuse('publication_decision_changed');
+  const verified = verifyPublicationDecision({ decision: stored, review, expected: decisionKind, receipt });
+  if (!verified.ok) refuse(verified.code);
+  return verified;
+}
+
+async function assertClaim({ authority, review, decision, claimId, receipt }) {
+  const site = await liveFence(authority, review);
+  if (await authority.decisionStore.assertCurrentDecision({
+    decisionId: decision.decisionId, decision: decision.decision, review, claimId,
+    envelopeDigest: decision.approvalDigest, owner: review.owner, site
+  }) !== true) refuse('publication_decision_changed');
+  validateDecision(decision, decision.decisionId, decision.decision, review, receipt);
+}
+
+function guardedGithubFetch(fetchFn, review, check) {
+  const transport = fetchFn ?? fetch;
+  return async (input, options) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    const method = (options?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
+    if (url.origin !== 'https://api.github.com' || url.username || url.password ||
+        (url.pathname !== repoRoot(review) && !url.pathname.startsWith(repoRoot(review) + '/')))
+      refuse('publication_provider_target_changed');
+    if (method !== 'GET' && method !== 'HEAD') await check();
+    return transport(input, { ...options, redirect: 'manual' });
+  };
 }
 
 /** Read-only GitHub metadata client. It never writes. */
@@ -251,12 +276,18 @@ async function readPublicationProgress({ review, githubToken, fetchFn } = {}) {
 
   const ref = await read(root + '/git/ref/heads/' + encodeURIComponent(branch), { allow404: true });
   const branchSha = lower(ref?.object?.sha);
+  if (ref && !SHA40.test(branchSha)) refuse('publication_readback_required');
 
-  const pulls = await read(root + '/pulls?state=all&per_page=100');
-  const list = Array.isArray(pulls) ? pulls : [];
-  const candidate = list.find(pull =>
-    (lower(pull?.head?.ref) === lower(branch) || lower(pull?.head?.sha) === branchSha) &&
-    lower(pull?.base?.sha) === review.site.baseCommitSha);
+  const query = new URLSearchParams({
+    state: 'all', head: review.publication.owner + ':' + branch, base: 'main', per_page: '100'
+  });
+  const pulls = await read(root + '/pulls?' + query);
+  if (!Array.isArray(pulls) || pulls.length >= 100) refuse('publication_readback_required');
+  const matching = pulls.filter(pull => pull?.head?.ref === branch &&
+    pull.head.repo?.id === review.publication.repositoryId);
+  if (matching.length !== pulls.length || matching.length > 1)
+    refuse('publication_readback_required');
+  const [candidate] = matching;
 
   if (candidate) {
     const exact = await readPublishedPullRequest({
@@ -280,15 +311,15 @@ function assertProgress(progress, review) {
 
 /**
  * The deployment record must come from the adapter's configured authenticated
- * reader, name this exact Pages project, prove the observed origin is one the
- * project serves (its pages.dev origin plus attached custom domains — so a
- * reviewed SEO origin that was never attached to the project is refused), and
+ * reader, name this exact Pages project and account, prove the observed origin
+ * serves this deployment, and
  * carry the exact deployed revision: the receipt's merge commit when merged,
  * its head otherwise.
  */
 function assertDeployment(review, receipt, deployment) {
   if (!deployment || typeof deployment !== 'object' ||
       !positive(deployment.verifiedAt) || deployment.status !== 'success' ||
+      deployment.cloudflareAccountId !== review.owner.cloudflareAccountId ||
       deployment.pagesProjectId !== review.site.pagesProjectId ||
       deployment.pagesProjectName !== review.site.pagesProjectName ||
       typeof deployment.deploymentId !== 'string' || !deployment.deploymentId ||
@@ -299,13 +330,10 @@ function assertDeployment(review, receipt, deployment) {
     refuse('published_head_required');
   if (lower(deployment.commitSha) !== lower(deployedRevision))
     refuse('deployment_commit_mismatch');
-  const origins = Array.isArray(deployment.origins) ? deployment.origins : [];
-  if (origins.length === 0 ||
-      origins.some(origin => typeof origin !== 'string' || !/^https:\/\//.test(origin)) ||
-      !origins.includes(PAGES_ORIGIN(review.site.pagesProjectName)))
-    refuse('deployment_readback_required');
-  if (!origins.includes(deployment.origin)) refuse('deployment_origin_mismatch');
-  if (review.publication.kind === 'seo' && !origins.includes(review.publication.origin))
+  if (pagesOrigin(deployment.origin) !== deployment.origin ||
+      deployment.servedAlias?.origin !== deployment.origin ||
+      deployment.servedAlias?.deploymentId !== deployment.deploymentId ||
+      (review.publication.kind === 'seo' && deployment.origin !== review.publication.origin))
     refuse('deployment_origin_mismatch');
   return deployment;
 }
@@ -349,15 +377,16 @@ export function createPublicationAdapter({
   }
 
   async function publishUnderDecision({
-    review, authority, decisionId, decisionKind, githubToken, fetchFn
+    review, authority, decision, claimId, githubToken, fetchFn
   }) {
     // The decision claim and the lifecycle record are awaited store
     // operations. A revocation that lands anywhere in that window must stop
     // the write, so the live tenant/site authorization is re-checked
     // immediately before the provider mutation — publish or merge.
-    let current;
+    const { decisionId, decision: decisionKind } = decision;
+    const check = () => assertClaim({ authority, review, decision, claimId });
     try {
-      current = await liveFence(authority, review);
+      await check();
     } catch (error) {
       await store.record({ ...fenceOf(review),
         status: 'refused',
@@ -379,7 +408,7 @@ export function createPublicationAdapter({
         approvedDigest: review.publication.proposalDigest,
         approvedBaseSha: review.site.baseCommitSha,
         merge: decisionKind === 'merge'
-      }, { githubToken, fetchFn });
+      }, { githubToken, fetchFn: guardedGithubFetch(fetchFn, review, check) });
     } catch (error) {
       const code = error?.code || 'publication_failed';
       await store.record({ ...fenceOf(review),
@@ -434,7 +463,7 @@ export function createPublicationAdapter({
     }
 
     try {
-      await assertCurrent(authority, review, current);
+      await check();
     } catch (error) {
       await store.record({ ...fenceOf(review),
         status: 'failed', code: error?.code || 'authorization_changed',
@@ -454,7 +483,7 @@ export function createPublicationAdapter({
     });
     try {
       await authority.decisionStore.finishDecision({
-        decisionId, decision: decisionKind, status: 'applied', receipt
+        decisionId, decision: decisionKind, claimId, status: 'applied', receipt
       });
     } catch {
       // The provider write and its receipt are already recorded. A failed
@@ -477,14 +506,24 @@ export function createPublicationAdapter({
   async function recoverInterruptedAttempt({
     review, authority, state, githubToken, fetchFn
   }) {
+    if (state.reviewDigest !== review.reviewDigest) refuse('publication_review_changed');
     const previous = state.decisionId;
     const decisionKind = state.decisionKind;
     if (typeof previous !== 'string' || !/^[a-f0-9]{32}$/.test(previous) ||
-        !['publish', 'merge'].includes(decisionKind))
+        !['publish', 'merge'].includes(decisionKind) || typeof state.claimId !== 'string' ||
+        (decisionKind === 'merge' && review.publication.merge !== true))
       refuse('publication_reconcile_required');
+    const stored = await authority.decisionStore.readDecision({
+      decisionId: previous, decision: decisionKind, review
+    });
+    if (!stored) refuse('publication_reconcile_required');
+    const verified = validateDecision(stored, previous, decisionKind, review);
+    const check = () => assertClaim({ authority, review, decision: stored, claimId: state.claimId });
+    await check();
 
     const progress = assertProgress(
       await readPublicationProgress({ review, githubToken, fetchFn }), review);
+    await check();
 
     if (progress.status === 'pull-request') {
       if (decisionKind === 'merge' && progress.merged !== true)
@@ -494,11 +533,11 @@ export function createPublicationAdapter({
       const receipt = buildReceipt(review, progress);
       await store.record({ ...fenceOf(review),
         status: 'applied', code: null, receipt, decisionId: previous,
-        decisionKind, reviewDigest: review.reviewDigest, finishedAt: nowSeconds()
+        decisionKind, claimId: state.claimId, reviewDigest: review.reviewDigest, finishedAt: nowSeconds()
       });
       try {
         await authority.decisionStore.finishDecision({
-          decisionId: previous, decision: decisionKind, status: 'applied', receipt
+          decisionId: previous, decision: decisionKind, claimId: state.claimId, status: 'applied', receipt
         });
       } catch {}
       return Object.freeze(await answer(review, receipt, false));
@@ -540,31 +579,25 @@ export function createPublicationAdapter({
     // Verified absence: the decision is re-read, re-verified, resumed and —
     // only for the single winner of a fresh claim — re-run. A resumed write
     // never starts under an unclaimed decision.
-    const stored = await authority.decisionStore.readDecision({
-      decisionId: previous, decision: decisionKind, review
-    });
-    if (!stored) refuse('publication_reconcile_required');
-    const verified = verifyPublicationDecision({
-      decision: stored, review, expected: decisionKind
-    });
-    if (!verified.ok) refuse(verified.code);
     if (typeof authority.decisionStore.resumeDecision !== 'function')
       refuse('publication_resume_requires_new_decision');
     const resumed = await authority.decisionStore.resumeDecision({
-      decisionId: previous, decision: decisionKind, review, evidence: progress
+      decisionId: previous, decision: decisionKind, review, claimId: state.claimId,
+      envelopeDigest: verified.approvalDigest, evidence: progress
     });
     if (resumed !== true) refuse('publication_decision_changed');
+    const claimId = crypto.randomUUID();
     const claimed = await authority.decisionStore.claimDecision({
-      decisionId: previous, decision: decisionKind, review, envelopeDigest: verified.approvalDigest
+      decisionId: previous, decision: decisionKind, review, claimId, envelopeDigest: verified.approvalDigest
     });
     if (claimed !== true) refuse('publication_decision_already_claimed');
 
     await store.record({ ...fenceOf(review),
-      status: 'applying', decisionId: previous, decisionKind,
+      status: 'applying', decisionId: previous, decisionKind, claimId,
       reviewDigest: review.reviewDigest, startedAt: nowSeconds()
     });
     return publishUnderDecision({
-      review, authority, decisionId: previous, decisionKind, githubToken, fetchFn
+      review, authority, decision: stored, claimId, githubToken, fetchFn
     });
   }
 
@@ -578,20 +611,24 @@ export function createPublicationAdapter({
     assertExistingReviewUnchanged(review);
     if (typeof fetchFn !== 'function') refuse('publication_reader_required');
     const state = await readState(store, review);
-    if (!state || !state.receipt) refuse('publication_receipt_required');
+    if (state?.status !== 'applied' || !state.receipt) refuse('publication_receipt_required');
     if (state.reviewDigest !== review.reviewDigest) refuse('publication_review_changed');
     const receipt = state.receipt;
     if (!sameFiles(receipt.files, review.publication.files.map(file => file.path)))
       refuse('publication_receipt_changed');
 
     if (typeof deploymentReader !== 'function') refuse('deployment_reader_required');
-    let deployment = null;
-    try {
-      deployment = await deploymentReader({ review, receipt });
-    } catch {
-      deployment = null;
-    }
-    assertDeployment(review, receipt, deployment);
+    const readDeployment = async () => {
+      let observed;
+      try {
+        observed = await deploymentReader({ review, receipt, branch: branchFor(review) });
+      } catch (error) {
+        if (error instanceof ExistingAdapterError) throw error;
+        refuse('deployment_readback_required');
+      }
+      return assertDeployment(review, receipt, observed);
+    };
+    const deployment = await readDeployment();
 
     const problems = [];
     const files = [];
@@ -683,6 +720,9 @@ export function createPublicationAdapter({
       if (!ok) problems.push('redirect_not_observed:' + rule.from);
     }
 
+    const current = await readDeployment();
+    if (current.deploymentId !== deployment.deploymentId || current.origin !== deployment.origin)
+      refuse('deployment_origin_mismatch');
     return Object.freeze({
       verified: problems.length === 0,
       problems: Object.freeze(problems),
@@ -708,8 +748,7 @@ export function createPublicationAdapter({
       if (review.publication.kind !== 'redirects' && review.publication.kind !== 'seo')
         refuse('publication_review_required');
       const authority = requireAuthority(authorizations);
-      const site = await liveFence(authority, review);
-      void site;
+      await liveFence(authority, review);
 
       const state = await readState(store, review);
       if (state?.status === 'revoked' || state?.status === 'withdrawn')
@@ -722,6 +761,8 @@ export function createPublicationAdapter({
       }
       if (state?.status === 'failed') refuse('publication_reconcile_required');
       if (state?.status === 'applying') {
+        if (decisionId !== state.decisionId || (merge === true) !== (state.decisionKind === 'merge'))
+          refuse('publication_decision_changed');
         return recoverInterruptedAttempt({ review, authority, state, githubToken, fetchFn });
       }
 
@@ -733,12 +774,10 @@ export function createPublicationAdapter({
         decisionId, decision: decisionKind, review
       });
       if (!stored) refuse('publication_decision_required');
-      const verified = verifyPublicationDecision({
-        decision: stored, review, expected: decisionKind
-      });
-      if (!verified.ok) refuse(verified.code);
+      const verified = validateDecision(stored, decisionId, decisionKind, review);
+      const claimId = crypto.randomUUID();
       const claimed = await authority.decisionStore.claimDecision({
-        decisionId, decision: decisionKind, review, envelopeDigest: verified.approvalDigest
+        decisionId, decision: decisionKind, review, claimId, envelopeDigest: verified.approvalDigest
       });
       if (claimed !== true) refuse('publication_decision_already_claimed');
 
@@ -748,11 +787,12 @@ export function createPublicationAdapter({
         status: 'applying',
         decisionId,
         decisionKind,
+        claimId,
         reviewDigest: review.reviewDigest,
         startedAt: nowSeconds()
       });
       return publishUnderDecision({
-        review, authority, decisionId, decisionKind, githubToken, fetchFn
+        review, authority, decision: stored, claimId, githubToken, fetchFn
       });
     },
 
@@ -778,7 +818,7 @@ export function createPublicationAdapter({
      * happens unless the wiring supplies a reviewed revert publisher *and* a
      * stored single-use revert decision bound to the exact applied receipt.
      */
-    async revoke({ review, revertDecisionId, revertPublisher, fetchFn } = {}) {
+    async revoke({ review, revertDecisionId, revertPublisher, fetchFn, githubFetchFn } = {}) {
       assertExistingReviewUnchanged(review);
       const state = await readState(store, review);
       if (state?.status === 'revoked' || state?.status === 'withdrawn') {
@@ -815,19 +855,17 @@ export function createPublicationAdapter({
       }
 
       const authority = requireAuthority(authorizations);
-      const site = await liveFence(authority, review);
+      await liveFence(authority, review);
       if (typeof revertDecisionId !== 'string' || !/^[a-f0-9]{32}$/.test(revertDecisionId))
         refuse('revert_decision_required');
       const stored = await authority.decisionStore.readDecision({
         decisionId: revertDecisionId, decision: 'revert', review
       });
       if (!stored) refuse('revert_decision_required');
-      const verified = verifyPublicationDecision({
-        decision: stored, review, receipt: state.receipt, expected: 'revert'
-      });
-      if (!verified.ok) refuse(verified.code);
+      const verified = validateDecision(stored, revertDecisionId, 'revert', review, state.receipt);
+      const claimId = crypto.randomUUID();
       const claimed = await authority.decisionStore.claimDecision({
-        decisionId: revertDecisionId, decision: 'revert', review,
+        decisionId: revertDecisionId, decision: 'revert', review, claimId,
         envelopeDigest: verified.approvalDigest
       });
       if (claimed !== true) refuse('revert_decision_already_claimed');
@@ -837,19 +875,24 @@ export function createPublicationAdapter({
 
       // The deployment check above awaits HTTP reads. Re-fence immediately
       // before the revert write so a revocation in that window stops it.
-      await liveFence(authority, review);
+      const checkClaim = () => assertClaim({ authority, review, decision: stored, claimId, receipt: state.receipt });
+      await checkClaim();
       const out = await removal({
         owner: review.publication.owner,
         repoName: review.publication.repository,
         repositoryId: review.publication.repositoryId,
         paths: state.receipt.files,
-        baseCommitSha: review.site.baseCommitSha
-      });
+        baseCommitSha: review.site.baseCommitSha,
+        async assertCurrentAuthorization() {
+          await checkClaim();
+          return true;
+        }
+      }, { fetchFn: guardedGithubFetch(githubFetchFn, review, checkClaim) });
       if (!out || !sameFiles(out.removed, state.receipt.files)) refuse('revert_unconfirmed');
-      await assertCurrent(authority, review, site);
+      await checkClaim();
       await store.record({ ...fenceOf(review), status: 'revoked', finishedAt: nowSeconds() });
       await authority.decisionStore.finishDecision({
-        decisionId: revertDecisionId, decision: 'revert', status: 'revoked',
+        decisionId: revertDecisionId, decision: 'revert', claimId, status: 'revoked',
         receipt: state.receipt
       });
       return Object.freeze({

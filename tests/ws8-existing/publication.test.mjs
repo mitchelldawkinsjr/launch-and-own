@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import {
   buildRedirectsAdapterReview,
   buildSeoAdapterReview,
+  createPagesDeploymentReader,
   createPublicationAdapter
 } from '../../onboarding/ws8-existing/index.mjs';
 import { buildSiteFilesProposal } from '../../pipeline/site-files-proposal.mjs';
 import {
-  BASE, HOSTNAME, OWNER, PROJECT, SITE,
+  ACCOUNT, BASE, HOSTNAME, OWNER, PROJECT, SITE, managedProject,
   createDeploymentRecord, createDeploymentReader, createGitHubHarness, createMemoryStore,
   createPublicationHarness, loopbackFetch, startPublicationServer
 } from './support.mjs';
@@ -681,10 +682,14 @@ test('an interrupted apply is recovered from verified provider progress, not lef
   const review = await redirectsReview();
   const harness = createPublicationHarness({ review });
   harness.grant({ decision: 'publish', decisionId: PUBLISH_ID });
-  harness.decisions.get(PUBLISH_ID).status = 'applying';
+  const claimId = 'interrupted-claim';
+  await harness.authorizations.decisionStore.claimDecision({
+    decisionId: PUBLISH_ID, decision: 'publish', claimId,
+    envelopeDigest: harness.decisions.get(PUBLISH_ID).envelope.approvalDigest
+  });
   await store.record({
     service: review.service, jobId: review.site.jobId, status: 'applying',
-    decisionId: PUBLISH_ID, decisionKind: 'publish', reviewDigest: review.reviewDigest
+    decisionId: PUBLISH_ID, decisionKind: 'publish', claimId, reviewDigest: review.reviewDigest
   });
   const adapter = createPublicationAdapter({
     store, publisher: github.publisher, authorizations: harness.authorizations,
@@ -807,4 +812,136 @@ test('an approved merge publishes exactly the reviewed head; the deployment is t
     githubToken: 'ghs_demo', fetchFn: stale.github.fetchFn, merge: true
   }), error => error.code === 'approval_digest_mismatch' ||
     error.code === 'review_site_changed' || error.code === 'review_changed');
+});
+
+test('each shared publisher write rechecks tenant authorization and the exact merge claim', async () => {
+  const first = await redirectsSetup();
+  const writes = [];
+  await assert.rejects(first.adapter.apply({
+    review: first.review, decisionId: PUBLISH_ID, githubToken: 'ghs_demo',
+    async fetchFn(url, options) {
+      if (options.method !== 'GET') writes.push(new URL(url).pathname);
+      const result = await first.github.fetchFn(url, options);
+      if (writes.length === 1) first.harness.setAuthorization(false);
+      return result;
+    }
+  }), error => error.code === 'authorization_changed');
+  assert.equal(writes.length, 1);
+  assert.match(writes[0], /\/git\/blobs$/);
+  assert.equal(first.github.state.pulls.length, 0);
+
+  const second = await redirectsSetup({ merge: true });
+  const entry = second.harness.decisions.get(MERGE_ID);
+  await assert.rejects(second.adapter.apply({
+    review: second.review, decisionId: MERGE_ID, merge: true, githubToken: 'ghs_demo',
+    async fetchFn(url, options) {
+      const result = await second.github.fetchFn(url, options);
+      if (options.method === 'GET' && url.endsWith('/branches/main') && second.github.state.pulls.length)
+        entry.claimId = 'replacement-claim';
+      return result;
+    }
+  }), error => error.code === 'publication_decision_changed');
+  assert.equal(second.github.state.pulls.length, 1);
+  assert.equal(second.github.state.merged, false);
+});
+
+test('the revert writer can only use a mutation while its exact claim remains current', async () => {
+  const setup = await redirectsSetup();
+  const { review, adapter, store, harness, github } = setup;
+  await adapter.apply({ review, decisionId: PUBLISH_ID, githubToken: 'ghs_demo', fetchFn: github.fetchFn });
+  harness.grant({ decision: 'revert', decisionId: REVERT_ID, receipt: store.value.receipt });
+  const githubRequests = [];
+  const repo = 'https://api.github.com/repos/tester/esp-willow';
+  await assert.rejects(adapter.revoke({
+    review, revertDecisionId: REVERT_ID,
+    fetchFn: async url => url.endsWith('/old')
+      ? new Response(null, { status: 301, headers: { location: '/new' } })
+      : new Response(null, { status: 404 }),
+    githubFetchFn: async (url, options) => {
+      githubRequests.push(options.method);
+      harness.decisions.get(REVERT_ID).status = 'revoked';
+      return Response.json({ ok: true });
+    },
+    revertPublisher: async (_input, { fetchFn }) => {
+      await fetchFn(repo, { method: 'GET' });
+      await fetchFn(repo + '/git/commits', { method: 'POST' });
+      return { removed: ['public/_redirects'] };
+    }
+  }), error => error.code === 'publication_decision_changed');
+  assert.deepEqual(githubRequests, ['GET']);
+  assert.equal(store.value.status, 'applied');
+});
+
+test('apply refuses interrupted progress for another review or a missing decision before reading GitHub', async () => {
+  const setup = await redirectsSetup();
+  const { adapter, review, store, harness, github } = setup;
+  await adapter.apply({ review, decisionId: PUBLISH_ID, githubToken: 'ghs_demo', fetchFn: github.fetchFn });
+  await store.record({ status: 'applying' });
+  const read = async () => assert.fail('unbound recovery must not read GitHub');
+  const changed = await buildRedirectsAdapterReview({
+    owner: OWNER, site: SITE, hostname: HOSTNAME, paths: PATHS,
+    pathRules: [{ from: '/old', to: '/other' }], wwwMode: 'none', redirectConsent: true
+  });
+  await assert.rejects(adapter.apply({ review: changed, decisionId: PUBLISH_ID, githubToken: 'ghs_demo', fetchFn: read }),
+    error => error.code === 'publication_review_changed');
+  harness.decisions.delete(PUBLISH_ID);
+  await assert.rejects(adapter.apply({ review, decisionId: PUBLISH_ID, githubToken: 'ghs_demo', fetchFn: read }),
+    error => error.code === 'publication_reconcile_required');
+});
+
+test('authenticated Pages GET binds the exact deployment to the reviewed SEO origin', async () => {
+  const review = await buildSeoAdapterReview({
+    owner: OWNER, site: SITE, hostname: HOSTNAME, paths: PATHS,
+    origin: 'https://' + HOSTNAME, seoConsent: true, merge: true
+  });
+  const project = {
+    ...managedProject(), canonical_deployment: { id: 'approved-deployment' },
+    domains: [HOSTNAME, PROJECT + '.pages.dev']
+  };
+  const deployment = {
+    id: 'approved-deployment', project_id: SITE.pagesProjectId, project_name: PROJECT,
+    environment: 'production', latest_stage: { name: 'deploy', status: 'success' },
+    short_id: 'abcd1234', url: 'https://abcd1234.' + PROJECT + '.pages.dev',
+    deployment_trigger: { type: 'github:push', metadata: { branch: 'main', commit_hash: HEAD } },
+    aliases: [HOSTNAME]
+  };
+  const root = '/accounts/' + ACCOUNT + '/pages/projects/' + PROJECT;
+  const calls = [];
+  const read = createPagesDeploymentReader({
+    accountId: ACCOUNT,
+    async request({ method, path }) {
+      assert.equal(method, 'GET');
+      calls.push(path);
+      return { success: true, result: path === root ? project : deployment };
+    }
+  });
+  const receipt = { headSha: BASE, mergeCommitSha: HEAD, merged: true };
+  const observed = await read({ review, receipt });
+  assert.deepEqual(calls, [root, root + '/deployments/approved-deployment']);
+  assert.deepEqual(observed.servedAlias, { origin: 'https://' + HOSTNAME, deploymentId: deployment.id });
+  deployment.aliases = ['https://other.example'];
+  await assert.rejects(read({ review, receipt }), error => error.code === 'deployment_origin_mismatch');
+  deployment.aliases = [HOSTNAME];
+  deployment.deployment_trigger.metadata.commit_hash = BASE;
+  await assert.rejects(read({ review, receipt }), error => error.code === 'deployment_commit_mismatch');
+});
+
+test('publication verification refuses an alias that moves while its content is being checked', async () => {
+  const setup = await redirectsSetup();
+  const { adapter, review, github, deployment } = setup;
+  await adapter.apply({ review, decisionId: PUBLISH_ID, githubToken: 'ghs_demo', fetchFn: github.fetchFn });
+  let current = deployment;
+  const verifier = adapterOverSetup(setup, deployment, { deploymentReader: async () => current });
+  await assert.rejects(verifier.verifyPublication({
+    review,
+    fetchFn: async url => {
+      current = {
+        ...deployment, deploymentId: 'new-deployment',
+        servedAlias: { origin: deployment.origin, deploymentId: 'new-deployment' }
+      };
+      return url.endsWith('/old')
+        ? new Response(null, { status: 301, headers: { location: '/new' } })
+        : new Response(null, { status: 404 });
+    }
+  }), error => error.code === 'deployment_origin_mismatch');
 });

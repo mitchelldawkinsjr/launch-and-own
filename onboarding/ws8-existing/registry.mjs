@@ -16,6 +16,7 @@
 import { digestOf } from '../../src/ws2-provisioning/index.mjs';
 import { ExistingAdapterError } from './errors.mjs';
 import { WS8_SERVICE_IDS, findExistingService } from './catalog.mjs';
+import { assertExistingReviewUnchanged } from './review.mjs';
 import {
   EXISTING_EVIDENCE_SOURCE,
   EXISTING_EVIDENCE_VERSION,
@@ -24,6 +25,14 @@ import {
 
 const refuse = (code, details) => { throw new ExistingAdapterError(code, details); };
 const nowSeconds = () => Math.floor(Date.now() / 1000);
+
+function belongsToReview(record, review) {
+  return record && typeof record === 'object' && !Array.isArray(record) &&
+    record.service === review.service && record.jobId === review.site.jobId &&
+    record.githubUserId === review.owner.githubUserId &&
+    record.cloudflareAccountId === review.owner.cloudflareAccountId &&
+    record.reviewDigest === review.reviewDigest;
+}
 
 export const MIGRATION_STATES = Object.freeze([
   'not_started', // no review yet
@@ -139,6 +148,7 @@ export function createMigrationRegistry({
       refuse('promotion_store_required');
     if (!review || review.service !== service || typeof review.reviewDigest !== 'string')
       refuse('review_required');
+    assertExistingReviewUnchanged(review);
 
     let activation = null;
     try {
@@ -167,29 +177,37 @@ export function createMigrationRegistry({
       observation = null;
     }
 
+    const receiptDigest = digestOf(activation.receipt);
+    const bindingProblem = !belongsToReview(consent, review) ? 'promotion_consent_mismatch'
+      : !belongsToReview(observation, review) || observation.receiptDigest !== receiptDigest
+        ? 'promotion_observation_mismatch' : null;
+    if (bindingProblem) {
+      states.set(service, 'applied');
+      const problems = Object.freeze([bindingProblem]);
+      details.set(service, { problems, checkedAt: nowSeconds() });
+      return Object.freeze({ promoted: false, reason: bindingProblem,
+        verdict: Object.freeze({ ok: false, problems }) });
+    }
+
     // Built only from the trusted records, bound to the applied receipt. The
     // gate validates the consent shape and timing, the observation freshness,
     // the claims and the correlation; nothing here can be asserted by the
     // caller of promote.
-    const evidence = consent && observation &&
-        typeof consent === 'object' && !Array.isArray(consent) &&
-        typeof observation === 'object' && !Array.isArray(observation)
-      ? {
-        v: EXISTING_EVIDENCE_VERSION,
-        service,
-        jobId: review.site.jobId,
-        githubUserId: review.owner.githubUserId,
-        cloudflareAccountId: review.owner.cloudflareAccountId,
-        liveProvider: observation.liveProvider === true,
-        source: EXISTING_EVIDENCE_SOURCE,
-        consented: consent,
-        observedAt: observation.observedAt,
-        reviewDigest: review.reviewDigest,
-        receiptDigest: digestOf(activation.receipt),
-        claims: observation.claims,
-        correlation: observation.correlation
-      }
-      : null;
+    const evidence = {
+      v: EXISTING_EVIDENCE_VERSION,
+      service: observation.service,
+      jobId: observation.jobId,
+      githubUserId: observation.githubUserId,
+      cloudflareAccountId: observation.cloudflareAccountId,
+      liveProvider: observation.liveProvider === true,
+      source: EXISTING_EVIDENCE_SOURCE,
+      consented: consent,
+      observedAt: observation.observedAt,
+      reviewDigest: observation.reviewDigest,
+      receiptDigest: observation.receiptDigest,
+      claims: observation.claims,
+      correlation: observation.correlation
+    };
 
     const verdict = verifyExistingLiveEvidence({ service, review, evidence, activation });
     if (!verdict.ok) {

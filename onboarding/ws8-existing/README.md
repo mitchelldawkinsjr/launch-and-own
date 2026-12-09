@@ -86,20 +86,29 @@ const adapters = {
   domain: createDomainAdapter({ provider, store, authorizations, boundary }),
   email_routing: createEmailAdapter({ provider, store, authorizations, boundary }),
   analytics: createAnalyticsAdapter({ provider, store, authorizations, boundary }),
-  redirects: createPublicationAdapter({ store, publisher: publishSiteFiles, authorizations }),
+  redirects: createPublicationAdapter({
+    store, publisher: publishSiteFiles, authorizations,
+    deploymentReader: createPagesDeploymentReader({ accountId, request, readSourceFiles })
+  }),
   previews: createPreviewAdapter({ store, reader: createToolkitPreviewReader({ cloudflareAccessToken, assertCurrentAuthorization }) })
 };
 
 const registry = createMigrationRegistry({
-  readActivation: ({ service, review }) => activationStore.readApplied({ service, review })
+  readActivation: ({ service, review }) => activationStore.readApplied({ service, review }),
+  readConsent,
+  readObservation
 });
 ```
 
 `store` must be a tenant-fenced `{read, record}` record; `record` merges fields for the same service
 and job. `authorizations` is the shared approval store, live-site store and current-authorization
-fence. For publication it additionally provides `decisionStore` with `readDecision`,
-`claimDecision`, `resumeDecision` (after verified pre-PR absence) and `finishDecision`, all keyed by a
-32-hex decision id. For revocation it provides `consumeRemoval` (atomic single-winner claim) and
+fence. Publication also uses `decisionStore` with `readDecision`, `claimDecision`,
+`assertCurrentDecision`, `resumeDecision` and `finishDecision`. The claim stores the supplied
+`claimId` alongside the decision digest. `assertCurrentDecision` checks the active claim, exact
+decision and live owner/site together immediately before each GitHub mutation. After provider
+readback confirms pre-PR absence, resuming replaces the old claim.
+Revert writers use the guarded GitHub transport passed by the publication adapter.
+For revocation the store provides `consumeRemoval` (atomic single-winner claim) and
 `assertCurrentRemoval`; a missing store is a refusal, never an implicit authorization. A failed
 activation cannot be retried until `readVerifiedActivationProgress` attests the previous attempt and
 the caller names it as `resumesAuthorizationId` under a new approved row.
@@ -113,9 +122,13 @@ const decision = buildPublicationDecision({
 await decisionStore.store(decision); // one single-use row, then pass decisionId to apply()
 ```
 
-A revert decision is built with `decision: 'revert'` and the applied `receipt`; it binds the exact
-receipt digest. Promotion in the registry reads the applied activation from the trusted store and
-requires `evidence.receiptDigest` to match that receipt.
+A revert decision is built with `decision: 'revert'` and the applied `receipt` and binds its
+digest. `createPagesDeploymentReader` uses an authenticated Cloudflare request for the selected
+account to verify the project, deployment, commit and alias. SEO checks the reviewed origin.
+For redirects, `readSourceFiles` reads reviewed file digests at the exact deployed GitHub commit.
+
+Promotion validates the service, job, tenant and review on both trusted records. The stored
+observation must also name the exact applied receipt digest.
 
 ## Truthfulness
 

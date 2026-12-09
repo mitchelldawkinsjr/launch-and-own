@@ -123,7 +123,7 @@ export function createFakeExtensionProvider({ domainStatus = 'active' } = {}) {
     },
     async readOwnedZone() {
       enter('read_zone');
-      return { id: ZONE, name: HOSTNAME, status: 'active', account: { id: ACCOUNT } };
+      return { id: state.zoneId, name: HOSTNAME, status: 'active', account: { id: ACCOUNT } };
     },
     async readEmailRoutingSettings() { enter('read_routing'); return state.routing; },
     async readRoutingMxRecords() { enter('read_mx'); return state.mx; },
@@ -330,23 +330,29 @@ export function createPublicationHarness({ review } = {}) {
       const entry = decisions.get(decisionId);
       return entry && entry.decision === decision ? entry.envelope : null;
     },
-    async claimDecision({ decisionId, decision, envelopeDigest }) {
+    async claimDecision({ decisionId, decision, envelopeDigest, claimId }) {
       const entry = decisions.get(decisionId);
       if (!entry || entry.decision !== decision || entry.status !== 'approved' ||
           entry.envelope.approvalDigest !== envelopeDigest) return false;
       entry.status = 'applying';
+      entry.claimId = claimId;
       return true;
     },
-    async resumeDecision({ decisionId, decision, evidence }) {
+    async assertCurrentDecision({ decisionId, decision, envelopeDigest, claimId }) {
+      const entry = decisions.get(decisionId);
+      return Boolean(currentAuthorization && entry && entry.decision === decision && entry.status === 'applying' &&
+        entry.claimId === claimId && entry.envelope.approvalDigest === envelopeDigest);
+    },
+    async resumeDecision({ decisionId, decision, evidence, claimId }) {
       const entry = decisions.get(decisionId);
       if (!entry || entry.decision !== decision || entry.status !== 'applying' ||
-          evidence?.status !== 'absent') return false;
+          entry.claimId !== claimId || evidence?.status !== 'absent') return false;
       entry.status = 'approved';
       return true;
     },
-    async finishDecision({ decisionId, decision, status, receipt }) {
+    async finishDecision({ decisionId, decision, status, receipt, claimId }) {
       const entry = decisions.get(decisionId);
-      if (!entry || entry.decision !== decision) return false;
+      if (!entry || entry.decision !== decision || entry.claimId !== claimId) return false;
       entry.status = status;
       entry.receipt = receipt ?? null;
       return true;
@@ -373,13 +379,14 @@ export function createDeploymentRecord({
   return {
     verifiedAt: now(),
     status: 'success',
+    cloudflareAccountId: review.owner.cloudflareAccountId,
     pagesProjectId: review.site.pagesProjectId,
     pagesProjectName: review.site.pagesProjectName,
     deploymentId: 'deployment-1',
     origin,
-    // The authenticated origins this deployment serves: the project's
-    // pages.dev origin plus attached custom domains.
-    origins: origins ?? [origin, 'https://' + review.site.pagesProjectName + '.pages.dev'],
+    servedAlias: origins && !origins.includes(origin) ? null : {
+      origin, deploymentId: 'deployment-1'
+    },
     commitSha: commitSha ?? publication.headSha,
     ...(files ? { sourceFiles: files } : {})
   };

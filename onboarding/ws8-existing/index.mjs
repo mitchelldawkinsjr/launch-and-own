@@ -99,6 +99,7 @@ export { createDomainAdapter } from './domain.mjs';
 export { createEmailAdapter } from './email.mjs';
 export { createAnalyticsAdapter } from './analytics.mjs';
 export { createPublicationAdapter } from './publication.mjs';
+export { createPagesDeploymentReader } from './pages-deployment.mjs';
 export { createPreviewAdapter, createToolkitPreviewReader } from './previews.mjs';
 
 export {

@@ -95,8 +95,20 @@ export function createEmailAdapter({ provider, store, authorizations, boundary }
     service: 'email_routing',
 
     async apply({ review, authorizationId, resumesAuthorizationId } = {}) {
+      // Fence the zone the shared consumer actually reads and uses. Checking
+      // only its result would come after it had already created the rule.
+      const zoneBoundProvider = {
+        ...provider,
+        async readOwnedZone(site, hostname) {
+          if (typeof provider?.readOwnedZone !== 'function') refuse('owned_zone_required');
+          const zone = await provider.readOwnedZone(site, hostname);
+          if (zone && lower(zone.id) !== review.zone.id) refuse('email_zone_changed');
+          return zone;
+        }
+      };
       return applyExisting({
-        review, authorizationId, resumesAuthorizationId, store, authorizations, provider,
+        review, authorizationId, resumesAuthorizationId, store, authorizations,
+        provider: zoneBoundProvider,
         expectPayload: payload => payload.hostname === review.hostname &&
           lower(payload.mailbox) === lower(review.consent.mailbox) &&
           payload.zoneId === review.zone.id,
