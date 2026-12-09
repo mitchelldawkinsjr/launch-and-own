@@ -170,14 +170,15 @@ phase('a provider side effect without a checkpoint is failed, reconciled, then r
   await refuse(f.adapter.apply({ review: f.review, authorizationId: AUTHORIZATION_ID }),
     'forms_reconcile_required', 'a retry is refused until reconciliation');
 
-  const reconciled = await f.adapter.reconcileActivation({ review: f.review });
+  f.harness.recordVerifiedProgress({ widgetSitekey: SITEKEY });
+  const reconciled = await f.adapter.reconcileActivation({ review: f.review, authorizationId: AUTHORIZATION_ID });
   check('reconciliation adopts the existing widget without a provider write',
     reconciled.recovered.widgetSitekey === SITEKEY &&
     f.provider.calls.filter(call => call.step === 'turnstile_widget').length === 1 &&
     f.cloudflare.calls.filter(call => call.method === 'DELETE').length === 0);
 
-  f.harness.reauthorize();
-  const resumed = await f.adapter.apply({ review: f.review, authorizationId: AUTHORIZATION_ID });
+  const freshId = f.harness.reauthorize();
+  const resumed = await f.adapter.apply({ review: f.review, authorizationId: freshId });
   check('a fresh approval resumes without recreating the widget or database',
     resumed.receipt.widgetSitekey === SITEKEY &&
     f.provider.calls.filter(call => call.step === 'turnstile_widget').length === 1 &&

@@ -8,6 +8,7 @@ import {createFormsCostPrivacyGate} from './forms-cost-privacy-store.mjs';
 import {createD1FormsProvisioningStore} from './forms-provisioning-store.mjs';
 import { hasCurrentOwnerSession, isLaunchId } from './launch-jobs.mjs';
 import { readOwnedStoredOptionApproval } from './stored-option-approvals.mjs';
+import { assertFormsReviewUnchanged, formsExecutionGrantId } from './ws7-forms/review.mjs';
 
 const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 const SHA = /^[a-f0-9]{40}$/i;
@@ -75,8 +76,9 @@ const CURRENT_EXECUTION = String.raw`
     AND j.expected_commit_sha = x.expected_commit_sha LIMIT 1
 `;
 
-export function createD1OptionExecutionStore(env, current) {
+export function createD1OptionExecutionStore(env, current, {formsReview} = {}) {
   if (!env?.DB || !current) denied();
+  if (formsReview) assertFormsReviewUnchanged(formsReview);
   const claims = new Map();
   let pending = null;
 
@@ -90,6 +92,18 @@ export function createD1OptionExecutionStore(env, current) {
       .bind(id, current.github_user_id, current.cloudflare_account_id,
         current.authorization_epoch, time, time).first();
     if (!raw) return null;
+    if (formsReview) {
+      if (raw.kind !== 'forms' || raw.job_id !== formsReview.jobId ||
+          raw.repository_id !== formsReview.site.repositoryId ||
+          raw.pages_project_id !== formsReview.site.pagesProjectId ||
+          raw.expected_commit_sha !== formsReview.site.baseCommitSha ||
+          raw.approval_digest !== formsReview.gate.formsDigest ||
+          raw.github_user_id !== formsReview.owner.githubUserId ||
+          raw.cloudflare_account_id !== formsReview.owner.cloudflareAccountId ||
+          raw.operator_grant_id !== formsExecutionGrantId(id, formsReview)) return null;
+    } else if (raw.operator_grant_id?.startsWith('ws7:')) {
+      return null;
+    }
     const reviewed = await readOwnedStoredOptionApproval(env, current, raw.option_approval_id);
     if (!reviewed || !sameSnapshot(raw, reviewed, current)) return null;
     return {raw, reviewed};
@@ -125,7 +139,12 @@ export function createD1OptionExecutionStore(env, current) {
         id: x.id, job_id: x.job_id, github_user_id: x.github_user_id,
         cloudflare_account_id: x.cloudflare_account_id, kind: x.kind,
         approval_digest: x.approval_digest, payload_json: x.payload_json,
-        status: x.status
+        status: x.status,
+        ...(formsReview ? {ws7_binding: {
+          ws7ReviewDigest: formsReview.reviewDigest, ws7Version: formsReview.v,
+          baseCommitSha: x.expected_commit_sha, pagesProjectId: x.pages_project_id,
+          costPrivacyApprovalDigest: formsReview.gate.approvalDigest
+        }} : {})
       };
     },
     async claimApproved(row) {
@@ -141,7 +160,7 @@ export function createD1OptionExecutionStore(env, current) {
         "lease_id = ?, updated_at = ? WHERE x.id = ? AND x.status = 'approved' " +
         "AND x.option_approval_id = ? AND x.job_id = ? AND x.github_user_id = ? " +
         "AND x.cloudflare_account_id = ? AND x.kind = ? AND x.approval_digest = ? " +
-        "AND x.payload_json = ? AND x.repository_id = ? AND x.pages_project_id = ? " +
+        "AND x.payload_json = ? AND x.operator_grant_id = ? AND x.repository_id = ? AND x.pages_project_id = ? " +
         "AND x.expected_commit_sha = ? AND x.authorization_epoch = ? AND x.expires_at > ? " +
         "AND EXISTS (SELECT 1 FROM onboarding_sessions s WHERE s.id_hash = ? " +
         "AND s.authorization_epoch = x.authorization_epoch AND s.expires_at > ? " +
@@ -156,14 +175,14 @@ export function createD1OptionExecutionStore(env, current) {
         "AND j.expected_commit_sha = x.expected_commit_sha) RETURNING id"
       ).bind(lease, time, row.id, p.option_approval_id, row.jobId,
         row.githubUserId, row.cloudflareAccountId, row.kind, row.digest,
-        row.payloadJson, p.repository_id, p.pages_project_id, p.expected_commit_sha,
+        row.payloadJson, p.operator_grant_id, p.repository_id, p.pages_project_id, p.expected_commit_sha,
         p.authorization_epoch, time, current.hash, time, time).first();
       if (!acquired) return false;
-      claims.set(row.id, lease);
+      claims.set(row.id, {lease, operatorGrantId: p.operator_grant_id});
       return true;
     },
     async finish(row, receipt) {
-      const lease = claims.get(row.id);
+      const lease = claims.get(row.id)?.lease;
       if (!lease || !await checkSession()) return false;
       const text = JSON.stringify(receipt);
       if (text.length > 8192) return false;
@@ -175,7 +194,7 @@ export function createD1OptionExecutionStore(env, current) {
       return !!saved;
     },
     async fail(row, {reason}) {
-      const lease = claims.get(row.id);
+      const lease = claims.get(row.id)?.lease;
       if (!lease) return false;
       const saved = await env.DB.prepare(
         "UPDATE onboarding_option_executions SET status = 'needs_reconciliation', " +
@@ -224,14 +243,14 @@ export function createD1OptionExecutionStore(env, current) {
             live.repositoryId !== pending.raw.repository_id ||
             live.pagesProjectId !== pending.raw.pages_project_id))) return false;
     }
-    for (const [id, lease] of claims) {
+    for (const [id, {lease, operatorGrantId}] of claims) {
       // Re-evaluate the currently stored review even *after* acquiring the
       // lease. A re-reviewed/overwritten 0005 row revokes an in-flight write.
       const row = await env.DB.prepare(
         "SELECT x.id FROM onboarding_option_executions x " +
         "JOIN onboarding_option_approvals o ON o.id = x.option_approval_id " +
         "JOIN onboarding_launch_jobs j ON j.id = x.job_id " +
-        "WHERE x.id = ? AND x.lease_id = ? AND x.status = 'applying' " +
+        "WHERE x.id = ? AND x.lease_id = ? AND x.operator_grant_id = ? AND x.status = 'applying' " +
         "AND x.authorization_epoch = ? AND o.status = 'stored' " +
         "AND (x.kind != 'forms' OR x.expires_at > ?) " +
         "AND o.job_id = x.job_id AND o.github_user_id = x.github_user_id " +
@@ -240,7 +259,7 @@ export function createD1OptionExecutionStore(env, current) {
         "AND j.status = 'live' AND j.expires_at > ? " +
         "AND j.repository_id = x.repository_id AND j.pages_project_id = x.pages_project_id " +
         "AND j.expected_commit_sha = x.expected_commit_sha"
-      ).bind(id, lease, current.authorization_epoch, stamp(), stamp()).first();
+      ).bind(id, lease, operatorGrantId, current.authorization_epoch, stamp(), stamp()).first();
       if (!row) return false;
     }
     return true;
@@ -275,6 +294,8 @@ export function createD1OptionExecutionStore(env, current) {
             cloudflareAccountId: current.cloudflare_account_id},
           site, formsDigest: x.approval_digest});
       } catch { return false; }
+      if (formsReview && (gate.approvalId !== formsReview.gate.approvalId ||
+          gate.approvalDigest !== formsReview.gate.approvalDigest)) return false;
       // Read the receipt fresh: each write is bound to its own step and the recorded D1.
       const receipt = await provisioning()?.read();
       return isApprovedFormsMutation({method, path, requestBody, gate, receipt,

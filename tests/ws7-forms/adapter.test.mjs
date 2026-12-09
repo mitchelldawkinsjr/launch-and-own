@@ -134,7 +134,10 @@ test('a provider success followed by a receipt failure is recorded failed, not s
   assert.equal(provider.calls.filter(call => call.step === 'turnstile_widget').length, 1,
     'the existing widget is never created a second time');
 
-  const reconciled = await adapter.reconcileActivation({ review });
+  await assert.rejects(adapter.reconcileActivation({ review, authorizationId: AUTHORIZATION_ID }),
+    /forms_reconcile_evidence_required/, 'a same-name widget is not execution evidence');
+  harness.recordVerifiedProgress({ widgetSitekey: '0x4AAAAAAAtestkey' });
+  const reconciled = await adapter.reconcileActivation({ review, authorizationId: AUTHORIZATION_ID });
   assert.equal(reconciled.reconciled, true);
   assert.equal(reconciled.recovered.widgetSitekey, '0x4AAAAAAAtestkey');
   assert.equal(receipts.value.widgetSitekey, '0x4AAAAAAAtestkey');
@@ -155,11 +158,14 @@ test('a fresh approval resumes from reconciled receipts without recreating the w
   const first = setup({ provider, receipts, cloudflare });
   await assert.rejects(first.adapter.apply({ review: first.review, authorizationId: AUTHORIZATION_ID }),
     /receipt_write_failed/);
-  await first.adapter.reconcileActivation({ review: first.review });
+  const freshId = first.harness.reauthorize();
+  await assert.rejects(first.adapter.apply({ review: first.review, authorizationId: freshId }),
+    /forms_reconcile_required/);
+  first.harness.recordVerifiedProgress({ widgetSitekey: '0x4AAAAAAAtestkey' });
+  await first.adapter.reconcileActivation({ review: first.review, authorizationId: AUTHORIZATION_ID });
 
-  first.harness.reauthorize();
-  assert.equal(first.harness.state.status, 'approved');
-  const resumed = await first.adapter.apply({ review: first.review, authorizationId: AUTHORIZATION_ID });
+  assert.equal(first.harness.state.status, 'failed');
+  const resumed = await first.adapter.apply({ review: first.review, authorizationId: freshId });
   assert.equal(resumed.alreadyComplete, false);
   assert.equal(provider.calls.filter(call => call.step === 'turnstile_widget').length, 1,
     'the reconciled widget is reused');
@@ -170,6 +176,7 @@ test('a fresh approval resumes from reconciled receipts without recreating the w
 test('revocation requires an exact stored removal approval and retains customer data by default', async () => {
   const { review, harness, adapter, cloudflare } = setup();
   const activated = await adapter.apply({ review, authorizationId: AUTHORIZATION_ID });
+  cloudflare.state.widgetPage = 2;
 
   const removal = buildFormsRemovalAuthorization({
     review, receipt: activated.receipt, dataDeletion: false,
@@ -184,6 +191,7 @@ test('revocation requires an exact stored removal approval and retains customer 
   assert.equal(revoked.removalApprovalId, REMOVAL_ID);
   assert.equal(cloudflare.state.worker, false);
   assert.equal(cloudflare.state.widget, false);
+  assert.ok(cloudflare.calls.some(call => call.path.includes('/challenges/widgets?page=2')));
   assert.equal(cloudflare.state.database, true);
 
   const calls = cloudflare.calls.length;
@@ -249,4 +257,47 @@ test('a revoked activation cannot return a stale alreadyComplete result', async 
   await adapter.revoke({ review, removalAuthorizationId: REMOVAL_ID });
   await assert.rejects(adapter.apply({ review, authorizationId: AUTHORIZATION_ID }),
     /forms_activation_revoked_requires_new_approval/);
+});
+
+test('revocation revalidates current authority before every deletion and fences stale connections', async () => {
+  const cloudflare = createCloudflareRevocationHarness();
+  let harness;
+  const boundary = {
+    ...cloudflare,
+    provider: { ...cloudflare.provider, async deleteFormWorker(input) {
+      const result = await cloudflare.provider.deleteFormWorker(input);
+      harness.revokeRemoval();
+      return result;
+    } }
+  };
+  const fixture = setup({ cloudflare: boundary });
+  harness = fixture.harness;
+  const { review, adapter } = fixture;
+  const activated = await adapter.apply({ review, authorizationId: AUTHORIZATION_ID });
+  harness.storeRemoval(buildFormsRemovalAuthorization({
+    review, receipt: activated.receipt, dataDeletion: true,
+    approvalId: REMOVAL_ID, issuedAt: now(), expiresAt: now() + 600
+  }));
+  await assert.rejects(adapter.revoke({ review, removalAuthorizationId: REMOVAL_ID }),
+    /forms_removal_authorization_changed/);
+  assert.equal(fixture.revocations.value.workerDeleted, true);
+  assert.equal(cloudflare.state.widget, true);
+  assert.equal(cloudflare.state.database, true);
+  await assert.rejects(adapter.connect({ review, files: contactSiteFiles() }),
+    /forms_revocation_in_progress/);
+});
+
+test('a stored #89 approval with a different budget cannot authorize this review', async () => {
+  const input = reviewInput();
+  const different = buildFormsAdapterReview({
+    ...input, consent: { ...input.consent, budgetPlanDigest: 'a'.repeat(64) }
+  });
+  const provider = createFakeProvider();
+  const { review, adapter } = setup({ provider, authorization: {
+    costPrivacyRow: approvedCostPrivacyRow(different)
+  } });
+  assert.equal(different.gate.approvalId, review.gate.approvalId);
+  await assert.rejects(adapter.apply({ review, authorizationId: AUTHORIZATION_ID }),
+    /forms_consent_changed/);
+  assert.equal(provider.calls.length, 0);
 });

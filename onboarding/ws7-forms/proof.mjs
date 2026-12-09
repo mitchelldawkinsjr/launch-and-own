@@ -221,7 +221,9 @@ export async function proveFormsSubmissionAndReadback({
  * customer's own Worker/D1. The local contract proof above is deliberately not
  * accepted here; promotion stays gated until this passes.
  */
-export function verifyFormsLiveEvidence({ evidence, review, now = Math.floor(Date.now() / 1000) } = {}) {
+export function verifyFormsLiveEvidence({
+  evidence, review, receipt, publication, now = Math.floor(Date.now() / 1000)
+} = {}) {
   const problems = [];
   const fail = code => Object.freeze({ ok: false, code, problems: Object.freeze([...problems]) });
   if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence))
@@ -231,20 +233,23 @@ export function verifyFormsLiveEvidence({ evidence, review, now = Math.floor(Dat
     problems.push('source_not_live');
   if (!review || evidence.reviewDigest !== review.reviewDigest) problems.push('review_changed');
   if (evidence.consent?.approvalId !== review?.gate?.approvalId ||
+      evidence.consent?.approvalDigest !== review?.gate?.approvalDigest ||
       evidence.consent?.formsDigest !== review?.gate?.formsDigest)
     problems.push('consent_mismatch');
   if (!Number.isSafeInteger(evidence.consent?.approvedAt) ||
       evidence.consent.approvedAt < 1 || evidence.consent.approvedAt > now)
     problems.push('consent_time_invalid');
-  if (!/^https:\/\/[^\s/]+/.test(evidence.siteUrl || '') ||
-      !String(evidence.siteUrl).includes(review?.site?.hostname || '\0'))
-    problems.push('site_url_invalid');
+  try {
+    const site = new URL(evidence.siteUrl);
+    if (site.origin !== 'https://' + review?.site?.hostname || site.username || site.password)
+      problems.push('site_url_invalid');
+  } catch { problems.push('site_url_invalid'); }
   if (!/^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/.test(evidence.workerUrl || ''))
     problems.push('worker_url_invalid');
   if (!Number.isSafeInteger(evidence.submission?.status) ||
       ![200, 303].includes(evidence.submission.status) ||
       !Number.isSafeInteger(evidence.submission?.submittedAt) ||
-      evidence.submission.submittedAt > now ||
+      evidence.submission.submittedAt < evidence.consent?.approvedAt || evidence.submission.submittedAt > now ||
       typeof evidence.submission?.submissionId !== 'string' ||
       !evidence.submission.submissionId)
     problems.push('submission_invalid');
@@ -255,15 +260,29 @@ export function verifyFormsLiveEvidence({ evidence, review, now = Math.floor(Dat
       !isCustomerFormsDatabaseId(evidence.ownerReadback?.databaseId) ||
       !Number.isSafeInteger(evidence.ownerReadback?.count) || evidence.ownerReadback.count < 1 ||
       evidence.ownerReadback?.submissionId !== evidence.submission?.submissionId ||
-      !Number.isSafeInteger(evidence.ownerReadback?.readAt) || evidence.ownerReadback.readAt > now)
+      !Number.isSafeInteger(evidence.ownerReadback?.readAt) ||
+      evidence.ownerReadback.readAt < evidence.submission?.submittedAt || evidence.ownerReadback.readAt > now)
     problems.push('owner_readback_invalid');
   if (evidence.workerUrl && review?.worker?.scriptName &&
       !evidence.workerUrl.startsWith('https://' + review.worker.scriptName + '.'))
     problems.push('worker_review_mismatch');
+  if (!receipt || receipt.gateApprovalId !== review?.gate?.approvalId ||
+      receipt.workerUrl !== evidence.workerUrl ||
+      evidence.ownerReadback?.databaseId !== receipt.databaseId)
+    problems.push('activation_receipt_mismatch');
+  if (!publication || publication.reviewDigest !== review?.reviewDigest ||
+      publication.baseCommitSha !== review?.site?.baseCommitSha ||
+      !/^[a-f0-9]{40}$/.test(publication.approvedCommitSha || '') ||
+      publication.productionCommitSha !== publication.approvedCommitSha ||
+      evidence.deployedCommitSha !== publication.approvedCommitSha ||
+      publication.submissionEndpoint !== receipt?.workerUrl + '/submit')
+    problems.push('publication_mismatch');
   if (problems.length) return fail(problems[0]);
   return Object.freeze({
     ok: true,
-    promotion: 'eligible',
+    // This checks correlation. Only the owner acceptance workflow can attest
+    // to the underlying provider reads and approve service availability.
+    promotion: 'requires_owner_acceptance',
     reviewDigest: evidence.reviewDigest,
     submissionId: evidence.submission.submissionId
   });

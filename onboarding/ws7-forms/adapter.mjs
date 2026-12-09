@@ -15,6 +15,7 @@ import {
   formsResourceNames
 } from '../../pipeline/forms-provider-plan.mjs';
 import { consumeStoredToolkitApproval } from '../../pipeline/approved-extension-consumer.mjs';
+import { digestOf } from '../../src/ws2-provisioning/index.mjs';
 import { FormsAdapterError } from './errors.mjs';
 import { assertFormsReviewUnchanged } from './review.mjs';
 import { verifyFormsRemovalAuthorization } from './removal.mjs';
@@ -89,12 +90,13 @@ function exactSite(review, site) {
     site.status === 'live';
 }
 
-function sameReviewPayload(payload, review) {
-  return payload &&
-    payload.ws7ReviewDigest === review.reviewDigest &&
-    payload.ws7Version === review.v &&
-    payload.baseCommitSha === review.site.baseCommitSha &&
-    payload.pagesProjectId === review.site.pagesProjectId &&
+function sameReviewPayload(payload, binding, review) {
+  return payload && binding &&
+    binding.ws7ReviewDigest === review.reviewDigest &&
+    binding.ws7Version === review.v &&
+    binding.baseCommitSha === review.site.baseCommitSha &&
+    binding.costPrivacyApprovalDigest === review.gate.approvalDigest &&
+    binding.pagesProjectId === review.site.pagesProjectId &&
     payload.hostname === review.site.hostname &&
     payload.ownerEmail === review.site.ownerEmail &&
     payload.name === review.site.name;
@@ -114,7 +116,8 @@ function wrapAuthorization(authorizations, review) {
           refuse('forms_authorization_fence_mismatch');
         let payload;
         try { payload = JSON.parse(raw.payload_json); } catch { refuse('forms_authorization_payload_invalid'); }
-        if (!sameReviewPayload(payload, review)) refuse('forms_authorization_review_mismatch');
+        if (!sameReviewPayload(payload, raw.ws7_binding ?? payload, review))
+          refuse('forms_authorization_review_mismatch');
         return raw;
       },
       claimApproved: row => approvalStore.claimApproved(row),
@@ -136,6 +139,7 @@ function wrapAuthorization(authorizations, review) {
         refuse('forms_consent_changed');
       const gate = await authorizations.verifyFormsCostPrivacyGate({ jobId, owner, site, formsDigest });
       if (!gate || gate.authorized !== true || gate.approvalId !== review.gate.approvalId ||
+          gate.approvalDigest !== review.gate.approvalDigest ||
           gate.jobId !== review.jobId || gate.githubUserId !== review.owner.githubUserId ||
           gate.cloudflareAccountId !== review.owner.cloudflareAccountId ||
           gate.pagesProjectId !== review.site.pagesProjectId ||
@@ -153,7 +157,7 @@ function wrapAuthorization(authorizations, review) {
  * @param {object} options
  * @param {object} options.provider the existing Cloudflare extension provider
  * @param {{read: Function, record: Function}} options.receipts fenced forms receipt store
- * @param {{read?: Function, record?: Function}} [options.revocations] fenced revocation state
+ * @param {{read: Function, record: Function}} options.revocations fenced revocation state
  * @param {object} options.authorizations stored approval, live-site fence and #89 gate
  * @param {object} options.revocationProvider observe/delete boundary for removal
  */
@@ -163,6 +167,21 @@ export function createFormsAdapter({
   requireMethods(provider, APPLY_METHODS, 'forms_provider_unsupported');
   if (!receipts || typeof receipts.read !== 'function' || typeof receipts.record !== 'function')
     refuse('forms_receipt_store_required');
+  if (!revocations || typeof revocations.read !== 'function' || typeof revocations.record !== 'function')
+    refuse('forms_revoke_state_required');
+
+  async function readRevocation(review) {
+    const state = await revocations.read();
+    if (state && (state.jobId !== review.jobId || state.gateApprovalId !== review.gate.approvalId))
+      refuse('forms_revocation_fence_mismatch');
+    return state;
+  }
+
+  async function assertNotRevoking(review) {
+    const state = await readRevocation(review);
+    if (state?.revoked === true) refuse('forms_activation_revoked_requires_new_approval');
+    if (state) refuse('forms_revocation_in_progress');
+  }
 
   async function activationResult(review, receipt, { alreadyComplete, dispatched = [] } = {}) {
     const workerReview = await buildFormWorkerReview({
@@ -205,25 +224,20 @@ export function createFormsAdapter({
     if (typeof authorizationId !== 'string' || !UUID.test(authorizationId))
       refuse('forms_authorization_required');
 
-    if (revocations && typeof revocations.read === 'function') {
-      const revocation = await revocations.read();
-      if (revocation && (revocation.jobId !== review.jobId ||
-          revocation.gateApprovalId !== review.gate.approvalId))
-        refuse('forms_revocation_fence_mismatch');
-      if (revocation?.revoked === true) refuse('forms_activation_revoked_requires_new_approval');
-      if (revocation) refuse('forms_revocation_in_progress');
-    }
+    await assertNotRevoking(review);
 
-    if (typeof authority.readAuthorizationState === 'function') {
-      const state = await authority.readAuthorizationState({ authorizationId, review });
+    const state = await authority.readAuthorizationState?.({ authorizationId, review });
+    if (state) {
       if (state && (state.reviewDigest !== review.reviewDigest ||
           state.baseCommitSha !== review.site.baseCommitSha ||
+          state.costPrivacyApprovalDigest !== review.gate.approvalDigest ||
           state.gateApprovalId !== review.gate.approvalId))
         refuse('forms_authorization_review_mismatch');
       if (state?.status === 'applied') {
         const receipt = await receipts.read();
         if (!receiptComplete(receipt) || receipt.gateApprovalId !== review.gate.approvalId)
           refuse('forms_authorization_state_mismatch');
+        await assertNotRevoking(review);
         return activationResult(review, receipt, { alreadyComplete: true });
       }
       if (state?.status === 'applying') refuse('forms_activation_in_progress');
@@ -234,6 +248,17 @@ export function createFormsAdapter({
     const before = await receipts.read();
     if (before && before.gateApprovalId !== review.gate.approvalId)
       refuse('forms_gate_changed_reconcile');
+    if (before && !receiptComplete(before)) {
+      const previous = state?.resumesAuthorizationId;
+      if (!UUID.test(previous || '') || previous === authorizationId ||
+          typeof authority.readVerifiedActivationProgress !== 'function')
+        refuse('forms_reconcile_required');
+      const progress = await authority.readVerifiedActivationProgress({ authorizationId: previous, review });
+      if (!progress || progress.authorizationId !== previous ||
+          progress.reviewDigest !== review.reviewDigest || progress.unresolved !== false ||
+          !progress.fields || Object.entries(progress.fields).some(([key, value]) => before[key] !== value))
+        refuse('forms_reconcile_required');
+    }
 
     const wrapped = wrapAuthorization(authority, review);
     const result = await consumeStoredToolkitApproval({
@@ -246,13 +271,17 @@ export function createFormsAdapter({
       approvalStore: wrapped.approvalStore,
       siteStore: wrapped.siteStore,
       provider,
-      assertCurrentAuthorization: authority.assertCurrentAuthorization,
+      async assertCurrentAuthorization(input) {
+        await assertNotRevoking(review);
+        return authority.assertCurrentAuthorization(input);
+      },
       verifyFormsCostPrivacyGate: wrapped.verifyFormsCostPrivacyGate,
       formsReceipts: receipts
     });
     const after = await receipts.read();
     if (!receiptComplete(after) || after.gateApprovalId !== review.gate.approvalId)
       refuse('forms_receipt_incomplete');
+    await assertNotRevoking(review);
 
     const dispatched = ['turnstile_widget', 'customer_d1', 'customer_schema',
       'turnstile_secret', 'form_worker', 'worker_subdomain', 'worker_schedule']
@@ -276,48 +305,73 @@ export function createFormsAdapter({
   }
 
   /**
-   * Observe the exact resource names and adopt what the provider already has
-   * into the write-once receipt. This performs no provider write. A failed run
-   * must be reconciled this way before a fresh approval can resume without
-   * tripping the provider's existing-resource refusal.
+   * Restore completion facts only from the authoritative attempt ledger for a
+   * failed execution. A provider lookup by name cannot prove that the
+   * execution created the resource or applied the reviewed configuration.
    */
-  async function reconcileActivation({ review } = {}) {
+  async function reconcileActivation({ review, authorizationId } = {}) {
     assertFormsReviewUnchanged(review);
-    const observer = requireMethods(revocationProvider, REVOKE_METHODS, 'forms_revoke_provider_required');
-    let receipt = await receipts.read();
+    await assertNotRevoking(review);
+    const authority = requireAuthorizations(authorizations);
+    if (!UUID.test(authorizationId || '') ||
+        typeof authority.readAuthorizationState !== 'function' ||
+        typeof authority.readVerifiedActivationProgress !== 'function')
+      refuse('forms_reconcile_evidence_required');
+    const owner = {
+      ...review.owner, githubLogin: review.site.githubLogin
+    };
+    const site = await authority.siteStore.readLiveSite({ jobId: review.jobId, ...owner });
+    if (!exactSite(review, site) || await authority.assertCurrentAuthorization({ owner, site }) !== true)
+      refuse('forms_review_site_changed');
+    const failed = await authority.readAuthorizationState({ authorizationId, review });
+    if (failed?.status !== 'failed' || failed.reviewDigest !== review.reviewDigest ||
+        failed.baseCommitSha !== review.site.baseCommitSha ||
+        failed.costPrivacyApprovalDigest !== review.gate.approvalDigest ||
+        failed.gateApprovalId !== review.gate.approvalId)
+      refuse('forms_reconcile_evidence_required');
+
+    // Wiring must derive these fields from verified execution records. Any
+    // unknown provider effect stays blocked until its identity and settings
+    // are independently verified against that attempt.
+    const progress = await authority.readVerifiedActivationProgress({ authorizationId, review });
+    if (!progress || progress.authorizationId !== authorizationId ||
+        progress.reviewDigest !== review.reviewDigest || progress.unresolved !== false)
+      refuse('forms_reconcile_evidence_required');
+
+    const receipt = await receipts.read();
     if (!receipt || receipt.gateApprovalId !== review.gate.approvalId)
       refuse('forms_receipt_incomplete');
-
-    const names = formsResourceNames(review.site.pagesProjectName);
-    const observed = await observer.observeFormsResources({
-      scriptName: names.script,
-      sitekey: receipt.widgetSitekey,
-      databaseId: receipt.databaseId,
-      widgetName: names.widget,
-      databaseName: names.database
-    });
-    const recovered = {};
-    if (receipt.widgetSitekey && observed.widget?.sitekey &&
-        observed.widget.sitekey !== receipt.widgetSitekey)
-      refuse('forms_reconcile_mismatch');
-    if (receipt.databaseId && observed.database?.id && observed.database.id !== receipt.databaseId)
-      refuse('forms_reconcile_mismatch');
-    if (observed.widget?.sitekey && !receipt.widgetSitekey) recovered.widgetSitekey = observed.widget.sitekey;
-    if (observed.database?.id && !receipt.databaseId) recovered.databaseId = observed.database.id;
-    if (observed.schema === true && receipt.schemaApplied !== true) recovered.schemaApplied = true;
-    if (observed.worker === true && receipt.workerDeployed !== true) recovered.workerDeployed = true;
-    if (observed.subdomainEnabled === true && receipt.workerSubdomainEnabled !== true)
-      recovered.workerSubdomainEnabled = true;
-    if (observed.workerUrl && !receipt.workerUrl) recovered.workerUrl = observed.workerUrl;
-    if (Object.keys(recovered).length === 0) {
-      return Object.freeze({ reconciled: false, receipt, recovered: Object.freeze({}) });
-    }
+    const recovered = progress.fields;
+    const fields = {
+      widgetSitekey: value => typeof value === 'string' && SITEKEY.test(value),
+      databaseId: value => typeof value === 'string' && UUID.test(value),
+      schemaApplied: value => value === true,
+      workerDeployed: value => value === true,
+      workerSubdomainEnabled: value => value === true,
+      workerScheduleSet: value => value === true,
+      workerUrl: value => typeof value === 'string' && WORKER.test(value) &&
+        value.startsWith('https://' + review.worker.scriptName + '.')
+    };
+    if (!recovered || typeof recovered !== 'object' || Array.isArray(recovered) ||
+        Object.entries(recovered).some(([key, value]) =>
+          !Object.hasOwn(fields, key) || !fields[key](value) ||
+          (receipt[key] != null && receipt[key] !== false && receipt[key] !== value)))
+      refuse('forms_reconcile_receipt_mismatch');
+    const combined = { ...receipt, ...recovered };
+    if ((combined.schemaApplied && !combined.databaseId) ||
+        (combined.workerDeployed && (!combined.schemaApplied || !combined.widgetSitekey)) ||
+        (combined.workerSubdomainEnabled && (!combined.workerDeployed || !combined.workerUrl)) ||
+        (combined.workerScheduleSet && !combined.workerSubdomainEnabled))
+      refuse('forms_reconcile_receipt_mismatch');
+    await assertNotRevoking(review);
+    if (await authority.assertCurrentAuthorization({ owner, site }) !== true)
+      refuse('forms_review_site_changed');
     const saved = await receipts.record({ gateApprovalId: review.gate.approvalId, ...recovered });
     if (!saved) refuse('forms_reconcile_receipt_mismatch');
     return Object.freeze({
-      reconciled: true,
+      reconciled: Object.keys(recovered).length > 0,
       receipt: saved,
-      recovered: Object.freeze(recovered),
+      recovered: Object.freeze({ ...recovered }),
       completed: receiptComplete(saved)
     });
   }
@@ -328,9 +382,9 @@ export function createFormsAdapter({
    */
   async function connect({ review, files } = {}) {
     assertFormsReviewUnchanged(review);
+    await assertNotRevoking(review);
     const receipt = await receipts.read();
-    if (!receipt || receipt.gateApprovalId !== review.gate.approvalId ||
-        !WORKER.test(receipt.workerUrl || '') || !SITEKEY.test(receipt.widgetSitekey || ''))
+    if (!receiptComplete(receipt) || receipt.gateApprovalId !== review.gate.approvalId)
       refuse('forms_receipt_incomplete');
     const plan = await planFormConnection({
       files,
@@ -344,6 +398,7 @@ export function createFormsAdapter({
         reviewedPath: review.connection.path,
         observedPath: plan.target.path
       });
+    await assertNotRevoking(review);
     return plan;
   }
 
@@ -355,15 +410,11 @@ export function createFormsAdapter({
   async function revoke({ review, removalAuthorizationId } = {}) {
     assertFormsReviewUnchanged(review);
     const authority = requireAuthorizations(authorizations);
-    if (typeof authority.consumeRemoval !== 'function') refuse('forms_removal_authorization_required');
+    if (typeof authority.consumeRemoval !== 'function' ||
+        typeof authority.assertCurrentRemoval !== 'function') refuse('forms_removal_authorization_required');
     const observer = requireMethods(revocationProvider, REVOKE_METHODS, 'forms_revoke_provider_required');
-    if (!revocations || typeof revocations.read !== 'function' || typeof revocations.record !== 'function')
-      refuse('forms_revoke_state_required');
 
-    let state = await revocations.read();
-    if (state && (state.jobId !== review.jobId ||
-        state.gateApprovalId !== review.gate.approvalId))
-      refuse('forms_revocation_fence_mismatch');
+    let state = await readRevocation(review);
     if (state?.revoked === true) return Object.freeze({ ...state, alreadyRevoked: true });
 
     const receipt = await receipts.read();
@@ -374,6 +425,18 @@ export function createFormsAdapter({
     if (typeof removalAuthorizationId !== 'string' || !/^[a-f0-9]{32}$/.test(removalAuthorizationId))
       refuse('forms_removal_authorization_required');
 
+    const owner = {
+      githubUserId: review.owner.githubUserId,
+      githubLogin: review.site.githubLogin,
+      cloudflareAccountId: review.owner.cloudflareAccountId
+    };
+    const assertLiveOwner = async () => {
+      const site = await authority.siteStore.readLiveSite({ jobId: review.jobId, ...owner });
+      if (!exactSite(review, site) || await authority.assertCurrentAuthorization({ owner, site }) !== true)
+        refuse('forms_removal_authorization_changed');
+      return site;
+    };
+    await assertLiveOwner();
     const stored = await (async () => {
       try {
         return await authority.consumeRemoval({ authorizationId: removalAuthorizationId, review, receipt });
@@ -382,7 +445,17 @@ export function createFormsAdapter({
       }
     })();
     const verified = verifyFormsRemovalAuthorization({ authorization: stored, review, receipt });
-    if (!verified.ok) refuse(verified.code || 'forms_removal_authorization_invalid');
+    if (!verified.ok || verified.approvalId !== removalAuthorizationId)
+      refuse(verified.code || 'forms_removal_authorization_invalid');
+    const assertRemoval = async () => {
+      const site = await assertLiveOwner();
+      if (await authority.assertCurrentRemoval({
+        authorizationId: removalAuthorizationId, approvalDigest: stored.approvalDigest,
+        owner, site, review, receipt
+      }) !== true) refuse('forms_removal_authorization_changed');
+      const current = verifyFormsRemovalAuthorization({ authorization: stored, review, receipt });
+      if (!current.ok) refuse(current.code);
+    };
 
     const names = formsResourceNames(review.site.pagesProjectName);
     const observed = await observer.observeFormsResources({
@@ -419,8 +492,14 @@ export function createFormsAdapter({
         gateApprovalId: review.gate.approvalId,
         ...fields
       });
+      if (!state || state.jobId !== review.jobId || state.gateApprovalId !== review.gate.approvalId ||
+          Object.entries(fields).some(([key, value]) =>
+            !Object.hasOwn(state, key) || digestOf(state[key]) !== digestOf(value)))
+        refuse('forms_revocation_receipt_not_saved');
     };
 
+    await assertRemoval();
+    await record({ removalApprovalId: verified.approvalId });
     for (const key of ['worker', 'widget', 'database']) {
       if (state?.[key + 'Deleted'] === true || !present[key]) {
         alreadyAbsent.push(key);
@@ -437,7 +516,9 @@ export function createFormsAdapter({
         });
         continue;
       }
-      await deleters[key]();
+      await assertRemoval();
+      const result = await deleters[key]();
+      if (result?.deleted !== true) refuse('forms_removal_unconfirmed');
       deleted.push(key);
       await record({ [key + 'Deleted']: true });
     }
@@ -458,12 +539,8 @@ export function createFormsAdapter({
       siteConnectionReason: 'The site form change is owner code. Revert it with a new reviewed commit; this adapter never rewrites the site.',
       revoked: true
     };
-    state = await revocations.record({
-      ...(state || {}),
-      jobId: review.jobId,
-      gateApprovalId: review.gate.approvalId,
-      ...result
-    });
+    await assertRemoval();
+    await record(result);
     return Object.freeze({ ...result, ...(state || {}) });
   }
 

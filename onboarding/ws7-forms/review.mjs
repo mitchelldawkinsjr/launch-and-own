@@ -203,6 +203,7 @@ export function buildFormsAdapterReview({
       hostname: review.site.hostname,
       pagesProjectId: review.site.pagesProjectId,
       baseCommitSha: review.site.baseCommitSha,
+      costPrivacyApprovalDigest: review.gate.approvalDigest,
       ws7ReviewDigest: review.reviewDigest,
       ws7Version: FORMS_ADAPTER_REVIEW_VERSION
     })
@@ -227,4 +228,12 @@ export function assertFormsReviewUnchanged(review) {
   if (formsReviewDigest(review) !== review.reviewDigest) refuse('forms_review_changed');
   if (review.steps.length !== FORMS_STEP_KEYS.length) refuse('forms_review_changed');
   return review;
+}
+
+// The operator grant can carry the WS7 binding without altering the legacy
+// option payload that the shared D1 execution store verifies and claims.
+export function formsExecutionGrantId(executionId, review) {
+  assertFormsReviewUnchanged(review);
+  if (!UUID.test(executionId || '')) refuse('forms_authorization_required');
+  return ['ws7', executionId, review.reviewDigest, review.gate.approvalDigest].join(':');
 }

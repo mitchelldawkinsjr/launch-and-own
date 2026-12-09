@@ -36,9 +36,7 @@ export function createFormsRevocationProvider({ accountId, request } = {}) {
     } catch (error) {
       throw new FormsAdapterError(error?.code || 'provider_temporarily_unavailable');
     }
-    if (!data || typeof data !== 'object' || Array.isArray(data) ||
-        (method !== 'GET' && data.success !== true) ||
-        (method === 'GET' && data.success !== true))
+    if (!data || typeof data !== 'object' || Array.isArray(data) || data.success !== true)
       refuse('provider_malformed_response');
     return data;
   }
@@ -47,6 +45,27 @@ export function createFormsRevocationProvider({ accountId, request } = {}) {
     const data = await call('GET', path);
     if (!Array.isArray(data.result)) refuse('provider_malformed_response');
     return data.result;
+  }
+
+  async function findNamedResource(path, id, idKey, name) {
+    const separator = path.includes('?') ? '&' : '?';
+    for (let page = 1; page <= 100; page += 1) {
+      const data = await call('GET', path + separator + 'page=' + page + '&per_page=50');
+      if (!Array.isArray(data.result)) refuse('provider_malformed_response');
+      const found = data.result.find(item => id ? item?.[idKey] === id : item?.name === name);
+      if (found) {
+        if (found.name !== name) refuse('forms_resource_identity_changed');
+        return found;
+      }
+      const total = data.result_info?.total_pages;
+      if (total != null) {
+        if (!Number.isSafeInteger(total) || total < 0) refuse('provider_malformed_response');
+        if (page >= total) return null;
+      } else if (data.result.length < 50) {
+        return null;
+      }
+    }
+    refuse('forms_resource_observation_incomplete');
   }
 
   async function deletePath(path) {
@@ -68,18 +87,13 @@ export function createFormsRevocationProvider({ accountId, request } = {}) {
       refuse('forms_receipt_incomplete');
     if (!widgetName || !databaseName) refuse('forms_receipt_incomplete');
 
-    const [scripts, widgets, databases] = await Promise.all([
+    const [scripts, widget, database] = await Promise.all([
       list(root + '/workers/scripts'),
-      list(root + '/challenges/widgets?page=1&per_page=50'),
-      list(root + '/d1/database?name=' + encodeURIComponent(databaseName) + '&page=1&per_page=50')
+      findNamedResource(root + '/challenges/widgets', sitekey, 'sitekey', widgetName),
+      findNamedResource(root + '/d1/database?name=' + encodeURIComponent(databaseName),
+        databaseId, 'uuid', databaseName)
     ]);
     const worker = scripts.find(item => item?.id === scriptName) || null;
-    const widget = widgets.find(item =>
-      (sitekey ? item?.sitekey === sitekey : item?.name === widgetName) &&
-      (!widgetName || item?.name === widgetName)) || null;
-    const database = databases.find(item =>
-      (databaseId ? item?.uuid === databaseId : item?.name === databaseName) &&
-      (!databaseName || item?.name === databaseName)) || null;
 
     let schema = false;
     if (database) {

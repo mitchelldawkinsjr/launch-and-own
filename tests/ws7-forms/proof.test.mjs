@@ -102,6 +102,28 @@ test('the local proof is not accepted as live promotion evidence', async () => {
     };
     assert.equal(verifyFormsLiveEvidence({ evidence: missingConsent, review }).ok, false);
     assert.equal(verifyFormsLiveEvidence({ evidence: missingConsent, review }).code, 'consent_mismatch');
+
+    const { approvalId, approvalDigest, formsDigest } = review.gate;
+    const productionSha = 'b'.repeat(40);
+    const evidence = {
+      ...missingConsent, deployedCommitSha: productionSha,
+      consent: { approvalId, approvalDigest, formsDigest, approvedAt: missingConsent.submission.submittedAt }
+    };
+    const receipt = { gateApprovalId: approvalId, workerUrl: WORKER_URL, databaseId: DBID };
+    const publication = {
+      reviewDigest: review.reviewDigest, baseCommitSha: review.site.baseCommitSha,
+      approvedCommitSha: productionSha, productionCommitSha: productionSha,
+      submissionEndpoint: WORKER_URL + '/submit'
+    };
+    assert.equal(verifyFormsLiveEvidence({ evidence, review, receipt, publication }).promotion,
+      'requires_owner_acceptance');
+    assert.equal(verifyFormsLiveEvidence({ evidence, review }).ok, false);
+    assert.equal(verifyFormsLiveEvidence({ evidence, review, receipt,
+      publication: { ...publication, productionCommitSha: 'c'.repeat(40) }
+    }).code, 'publication_mismatch');
+    assert.equal(verifyFormsLiveEvidence({ evidence, review, publication,
+      receipt: { ...receipt, databaseId: '22222222-3333-4444-5555-666666666666' }
+    }).code, 'activation_receipt_mismatch');
   } finally {
     database.close();
   }

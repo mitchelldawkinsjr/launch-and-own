@@ -158,6 +158,7 @@ export function approvedCostPrivacyRow(review) {
  * the real `consumeStoredToolkitApproval`; this is only the storage boundary.
  */
 export function createAuthorizationHarness({ review, costPrivacyRow } = {}) {
+  const progressById = new Map();
   const state = { status: 'approved', result: null, reason: null };
   const removals = new Map();
   const usedRemovals = new Set();
@@ -171,6 +172,7 @@ export function createAuthorizationHarness({ review, costPrivacyRow } = {}) {
     payload_json: JSON.stringify(review.authorizationRequest.payload),
     status: 'approved'
   };
+  const executions = new Map([[AUTHORIZATION_ID, state]]);
   const liveSite = {
     jobId: review.jobId,
     githubUserId: review.owner.githubUserId,
@@ -186,48 +188,62 @@ export function createAuthorizationHarness({ review, costPrivacyRow } = {}) {
   };
   const approvalStore = {
     async readApproved({ id }) {
-      if (id !== AUTHORIZATION_ID || state.status !== 'approved') return null;
-      return { ...raw, status: state.status };
+      const execution = executions.get(id);
+      if (execution?.status !== 'approved') return null;
+      return { ...raw, id, status: execution.status };
     },
     async claimApproved(row) {
-      if (row?.id !== AUTHORIZATION_ID || state.status !== 'approved') return false;
-      state.status = 'applying';
+      const execution = executions.get(row.id);
+      if (execution?.status !== 'approved') return false;
+      execution.status = 'applying';
       return true;
     },
-    async finish(_row, result) {
-      state.status = 'applied';
-      state.result = result;
+    async finish(row, result) {
+      const execution = executions.get(row.id);
+      if (execution?.status !== 'applying') return false;
+      execution.status = 'applied';
+      execution.result = result;
       return true;
     },
-    async fail(_row, { reason } = {}) {
-      state.status = 'failed';
-      state.reason = reason || 'unknown';
+    async fail(row, { reason } = {}) {
+      const execution = executions.get(row.id);
+      execution.status = 'failed';
+      execution.reason = reason || 'unknown';
       return true;
     }
   };
+  let removalActive = true;
   const authorizations = {
     approvalStore,
     siteStore: { async readLiveSite() { return state.status === 'revoked' ? null : liveSite; } },
     assertCurrentAuthorization: async () => true,
     async verifyFormsCostPrivacyGate({ jobId, owner, site, formsDigest }) {
-      return verifyStoredFormsCostPrivacyApproval(costPrivacyRow, {
+      const gate = verifyStoredFormsCostPrivacyApproval(costPrivacyRow, {
         jobId,
         githubUserId: owner.githubUserId,
         cloudflareAccountId: owner.cloudflareAccountId,
         pagesProjectId: site.pagesProjectId,
         formsDigest
       });
+      return { ...gate, approvalDigest: costPrivacyRow.approval_digest };
     },
     async readAuthorizationState({ authorizationId }) {
-      if (authorizationId !== AUTHORIZATION_ID) return null;
+      const execution = executions.get(authorizationId);
+      if (!execution) return null;
       return {
-        status: state.status,
-        result: state.result,
-        reason: state.reason,
+        ...execution,
         reviewDigest: review.reviewDigest,
         baseCommitSha: review.site.baseCommitSha,
+        costPrivacyApprovalDigest: review.gate.approvalDigest,
         gateApprovalId: review.gate.approvalId
       };
+    },
+    async readVerifiedActivationProgress({ authorizationId }) {
+      return progressById.get(authorizationId) ?? null;
+    },
+    async assertCurrentRemoval({ authorizationId, approvalDigest }) {
+      return removalActive && usedRemovals.has(authorizationId) &&
+        removals.get(authorizationId)?.approvalDigest === approvalDigest;
     },
     async consumeRemoval({ authorizationId }) {
       const authorization = removals.get(authorizationId);
@@ -242,10 +258,15 @@ export function createAuthorizationHarness({ review, costPrivacyRow } = {}) {
     state,
     raw,
     liveSite,
+    revokeRemoval() { removalActive = false; },
+    recordVerifiedProgress(fields) {
+      progressById.set(AUTHORIZATION_ID, { authorizationId: AUTHORIZATION_ID,
+        reviewDigest: review.reviewDigest, unresolved: false, fields });
+    },
     reauthorize() {
-      state.status = 'approved';
-      state.result = null;
-      state.reason = null;
+      const id = 'f8b9b0ed-ca61-44b2-829b-33a3dc2fc23a';
+      executions.set(id, { status: 'approved', resumesAuthorizationId: AUTHORIZATION_ID });
+      return id;
     },
     storeRemoval(authorization) {
       removals.set(authorization.approvalId, authorization);
@@ -265,8 +286,12 @@ export function createCloudflareRevocationHarness({ live } = {}) {
     const names = formsResourceNames(PROJECT);
     if (method === 'GET' && path === '/accounts/' + ACCOUNT + '/workers/scripts')
       return json(state.worker ? [{ id: SCRIPT }] : []);
-    if (method === 'GET' && path === '/accounts/' + ACCOUNT + '/challenges/widgets?page=1&per_page=50')
-      return json(state.widget ? [{ sitekey: SITEKEY, name: names.widget }] : []);
+    if (method === 'GET' && path.startsWith('/accounts/' + ACCOUNT + '/challenges/widgets?')) {
+      const page = Number(new URL(path, 'https://cloudflare.test').searchParams.get('page'));
+      return { ...json(state.widget && page === (state.widgetPage ?? 1)
+        ? [{ sitekey: SITEKEY, name: names.widget }] : []),
+        result_info: { total_pages: state.widgetPage ?? 1 } };
+    }
     if (method === 'GET' && path.startsWith('/accounts/' + ACCOUNT + '/d1/database?name='))
       return json(state.database ? [{ uuid: DBID, name: names.database }] : []);
     if (method === 'POST' && path === '/accounts/' + ACCOUNT + '/d1/database/' + DBID + '/query') {
