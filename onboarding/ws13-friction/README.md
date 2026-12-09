@@ -23,8 +23,8 @@ does not import it. The wiring stream injects the recorded journeys.
 
 | Journey | How it is measured |
 | --- | --- |
-| Existing ZIP launch | The real onboarding Worker is re-run through `tests/fixtures/ws1-baseline/zip-trace.mjs` with simulated GitHub/Cloudflare providers. The measured counts are checked against the WS1 inventory's recorded ceiling, so a drift in either fails loudly. |
-| Service activation | The real WS6 activation shell drives the real WS4/WS5 engine and the WS10 fixture adapter: board → Add → (missing provider consent → re-check) → review → approve → run → verified live. The owner actions are read from the **rendered Add form**, not from the module that was supposed to render it. |
+| Existing ZIP launch | The real onboarding Worker is re-run through `tests/fixtures/ws1-baseline/zip-trace.mjs` with simulated GitHub/Cloudflare providers. The measured counts are checked against the WS1 inventory's recorded ceiling, so a drift in either fails loudly. The **comparison** baseline removes the connect, consent, install and account-selection steps from the same WS1 journey, because a service activation starts after the ordinary sign-in grant. The first-time journey is shown as context only; it is a looser ceiling, not a stricter one. |
+| Service activation | The real WS6 activation shell drives the real WS4/WS5 engine and the WS10 fixture adapter: board → Add → (missing provider consent → re-check) → review → approve → run → verified live. The owner actions are read from the **rendered Add form**, not from the module that was supposed to render it. Inputs, selects, textareas and every acknowledgement box are read; an undeclared control is refused. |
 
 Both journeys use the same WS1 counting method:
 
@@ -41,12 +41,12 @@ Both journeys use the same WS1 counting method:
 
 | Criterion | Passes when |
 | --- | --- |
-| `manual_actions_justified` | Every required manual input is consent or configuration, and there are no more than the ZIP baseline's five. |
+| `manual_actions_justified` | Every required manual input is consent or configuration, there are no unjustified inputs, and there are no more than the already-connected ZIP baseline's two. |
 | `no_manual_secrets_or_ids` | Zero secret inputs, zero copied identifiers, and the WS6 screen audit finds no command, credential or re-entry shape on any rendered screen. |
 | `no_duplicate_data_entry` | No fact is entered twice and no Add form asks again for a fact the session or discovery already knows. |
-| `effort_within_zip_baseline` | Effort, clicks and provider approvals are each at or below the measured ZIP launch. |
+| `effort_within_zip_baseline` | Owner effort is at or below the already-connected ZIP launch (2 clicks, 0 provider approvals, 2 manual inputs, effort 4), or the excess is entirely justified consent/configuration with no extra click. Extra clicks are reported as failures. |
 | `provider_steps_recorded` | Every expected provider step is recorded with provider, category and reason; none is marked avoidable. |
-| `five_minute_target` | Owner-active time is at or under 300000 ms **in a validated owner trace**. A rehearsal reports `not_measured`. |
+| `five_minute_target` | Owner-active time is at or under 300000 ms **in a validated owner trace that ends at an explicit verified-live marker**. A rehearsal reports `not_measured`. |
 
 ## Modules
 
@@ -55,8 +55,8 @@ Both journeys use the same WS1 counting method:
 | `method.mjs` | The vocabulary: event kinds, manual-input classes, provider-step categories, measurement sources, criteria, the five-minute target and the WS2 manual requirements that are provider-dashboard steps. |
 | `recorder.mjs` | The only way an event enters a measurement. Validates shape, enforces non-decreasing monotonic time, refuses duplicate ids, and refuses any typed value, credential, raw identifier or email **at record time**, so a report or trace cannot leak what the owner typed. |
 | `measure.mjs` | Arithmetic over validated events: counts, justified/unjustified manual actions, secrets, identifiers, repeated facts, known-fact re-entry, provider steps, completeness, and the timing block with its honest measurement status. |
-| `parity.mjs` | Reads the baseline from `src/ws1-baseline/inventory.mjs`, compares a measured journey criterion by criterion, and refuses a failed parity. `assertBaselineConsistency` proves the re-run ZIP trace still matches WS1. |
-| `live-trace.mjs` | The only accepted owner trace shape. Validates source, recorder, ISO time, strictly advancing timestamps and real elapsed time, then measures it. Provider page time is subtracted. |
+| `parity.mjs` | Reads the baseline from `src/ws1-baseline/inventory.mjs`, derives the already-connected journey from the same steps, reports the first-time journey as context, compares a measured journey criterion by criterion, and refuses a failed parity. `assertBaselineConsistency` proves the re-run ZIP trace still matches both WS1 journeys. |
+| `live-trace.mjs` | The only accepted owner trace shape. Validates source, recorder, ISO time, strictly advancing timestamps, one explicit last `verified_live` marker and real elapsed time, then measures it. Provider page time is subtracted only when each duration fits before the next event and the total is below elapsed time. |
 | `report.mjs` | One redacted Markdown/JSON report: baseline, service table, blocked services, per-criterion detail, provider steps and the disclosure of what a rehearsal cannot prove. |
 | `cli.mjs` | `--template` prints an empty trace; `--trace <file>` measures a real one and prints the report. |
 | `index.mjs` | Wiring entry point. |
@@ -116,7 +116,8 @@ node onboarding/ws13-friction/cli.mjs --trace owner-trace.json
 | `measure.test.mjs` | recorder validation and redaction, monotonic time, classification, duplicate facts, provider steps, rehearsal versus measured timing, empty journeys |
 | `parity.test.mjs` | WS1 baseline counts, a clean pass, a pending rehearsal, and a failing case for every criterion, plus baseline drift |
 | `live-trace.test.mjs` | trace validation and redaction, provider-time subtraction, over/under target, CLI end to end, template refusal |
-| `journeys.test.mjs` | the real ZIP re-measurement, every measured service, forms' one consent, email's single inbox input, domain's DNS/TLS provider step, blocked-service reporting, report honesty |
+| `journeys.test.mjs` | the real ZIP re-measurement, every measured service, forms' one consent, email's single inbox input, domain's DNS/TLS provider step, blocked-service reporting, report honesty, and the honest extra-click failures for forms/domain/email |
+| `controls.test.mjs` | rendered-control reading: textareas, selects, inputs and every acknowledgement box; undeclared controls are refused; known facts are re-entry, secrets are secret and copied ids are identifiers |
 
 `run.mjs` prints the whole report and exits non-zero on a measured parity failure.
 `--strict` also exits non-zero when a supported service is blocked.
@@ -127,6 +128,13 @@ wiring check reports the missing glob (and only that check).
 
 ## Findings
 
+- **Forms, custom domain and email forwarding exceed the already-connected ZIP launch by one
+  explicit run click** (forms also has the provider-consent re-check click). The connected ZIP
+  journey is 2 clicks + 2 manual inputs + 0 provider approvals (effort 4); these services are
+  effort 6, 5 and 5. WS13 reports them as `fail` on `effort_within_zip_baseline` and lists the
+  extra click with no consent/configuration basis instead of hiding it behind the looser
+  first-time ceiling. The fix belongs to the activation shell/lifecycle: the ZIP launch
+  auto-advances after approval, while a service activation renders a separate "Start the run".
 - **Update previews is blocked.** Its reviewed operation id
   `cloudflare.pages.preview_policy.verify` contains an underscore, while the WS4
   checkpoint validator (`onboarding/ws4-orchestration/checkpoints.mjs`) and the
@@ -148,9 +156,13 @@ wiring check reports the missing glob (and only that check).
 
 - Action counts are measured from the journeys the owner runs; they are not
   estimates.
+- The comparison ceiling is the already-connected WS1 ZIP journey. The
+  first-time journey is context only and is a looser ceiling; WS13 does not
+  call it stricter.
 - A rehearsal measures **platform time**. It cannot measure owner think time or
   provider page time, so the five-minute target stays `not_measured` until an
-  owner live trace is supplied. The report never upgrades a rehearsal.
+  owner live trace is supplied. The report never upgrades a rehearsal. A live
+  trace without the explicit verified-live end marker is refused.
 - `tests/ws13-friction/run.mjs` against mocked providers is contract evidence,
   not owner live evidence and not independent customer acceptance. WS15 runs the
   consented pilots.
@@ -166,6 +178,7 @@ wiring check reports the missing glob (and only that check).
 - [x] Justified consent/configuration is separated from unjustified manual actions.
 - [x] Zero secrets, copied identifiers and duplicate data entry is enforced and tested.
 - [x] Unavoidable provider steps are recorded separately and checked for completeness.
+- [x] Extra owner effort is compared with the already-connected ZIP journey and reported with its basis or as a failure.
 - [x] Platform time is measured; the five-minute target is never promised from a rehearsal.
-- [x] A redacted owner-trace path measures the target for WS15's pilots.
+- [x] A redacted owner-trace path requires an explicit verified-live end marker and measures the target for WS15's pilots.
 - [ ] Owner live five-minute measurement and independent customer acceptance (WS15).

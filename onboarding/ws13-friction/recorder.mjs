@@ -200,6 +200,16 @@ export function validateEvent(event, { atMs, index = 0, previousAtMs = null } = 
     refuse('invalid_provider_category',
       'A provider approval is a consent step', { id: event.id });
   }
+  if (kind === 'verified_live') {
+    if (event.durationMs !== undefined) {
+      refuse('invalid_verified_live',
+        'The verified-live end marker is an instant, not a duration', { id: event.id });
+    }
+    if (event.required === false) {
+      refuse('invalid_verified_live',
+        'The verified-live end marker is required; it cannot be optional', { id: event.id });
+    }
+  }
 
   scanRedacted(event, 'event', new Set());
 
@@ -265,6 +275,7 @@ export function createFrictionRecorder({ clock = defaultClock, startAt = 0 } = {
     manualInput: (event) => owner({ ...event, kind: 'manual_input' }),
     providerStep: (event) => owner({ ...event, kind: 'provider_step' }),
     system: (event) => record({ ...event, kind: 'system', required: false }),
+    verifiedLive: (event) => record({ ...event, kind: 'verified_live', required: true }),
     events: () => Object.freeze([...events]),
     size: () => events.length,
     elapsedMs: () => events.length < 2 ? 0 : events.at(-1).atMs - events[0].atMs,

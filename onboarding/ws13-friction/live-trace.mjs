@@ -11,7 +11,7 @@
 // page so that page time can be subtracted and reported separately.
 
 import { SERVICE_IDS } from '../../src/ws2-provisioning/index.mjs';
-import { FRICTION_TARGET_MS, TRACE_SOURCES } from './method.mjs';
+import { FRICTION_TARGET_MS, TRACE_SOURCES, VERIFIED_LIVE_KIND } from './method.mjs';
 import { assertRedacted, refuse, validateEvent } from './recorder.mjs';
 import { summarizeFriction } from './measure.mjs';
 
@@ -109,6 +109,23 @@ export function parseLiveTrace(input) {
     events.push(validated);
   }
 
+  // A live trace must end at the explicit verified-live state. Otherwise the
+  // run and verification time would silently fall outside the measurement and
+  // a journey that stopped at "Start the run" could look faster than it was.
+  const verified = events.filter(event => event.kind === VERIFIED_LIVE_KIND);
+  if (verified.length === 0) {
+    refuse('trace_missing_verified_live',
+      'A live trace needs one explicit verified-live end marker');
+  }
+  if (verified.length > 1) {
+    refuse('trace_multiple_verified_live',
+      'A live trace may carry only one verified-live end marker', { count: verified.length });
+  }
+  if (events.at(-1).kind !== VERIFIED_LIVE_KIND) {
+    refuse('trace_verified_not_last',
+      'The verified-live end marker must be the last event in the trace');
+  }
+
   const trace = {
     v: LIVE_TRACE_VERSION,
     kind: LIVE_TRACE_KIND,
@@ -153,6 +170,10 @@ export function measureLiveTrace(trace, {
     expectedProviderSteps,
     screenAudit
   });
+  if (!summary.timing.verifiedLive) {
+    refuse('trace_missing_verified_live',
+      'A live trace must reach the verified-live state; this trace does not record it');
+  }
   if (summary.timing.elapsedMs <= 0) {
     refuse('trace_not_measured',
       'A live trace must record elapsed owner time; this trace has none');
@@ -198,11 +219,20 @@ export function liveTraceTemplate({ service = 'analytics', label = 'Visitor insi
         required: true,
         atMs: 0,
         provenance: 'owner-reported'
+      }),
+      Object.freeze({
+        id: 'verified.live',
+        kind: VERIFIED_LIVE_KIND,
+        label: 'Verified live',
+        required: true,
+        atMs: 0,
+        provenance: 'owner-reported'
       })
     ]),
     note:
       'Record stable labels and monotonic atMs only. Never record a typed value, token, ' +
-      'email address or provider id. Provider steps carry durationMs for time spent on the ' +
-      'provider page.'
+      'email address or provider id. End the trace at the verified-live marker so run and ' +
+      'verification time are included. Provider steps carry durationMs for time spent on the ' +
+      'provider page; that duration must fit before the next recorded event.'
   });
 }

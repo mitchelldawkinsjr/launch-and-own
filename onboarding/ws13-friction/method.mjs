@@ -19,13 +19,21 @@ export const FRICTION_TARGET_MS = 5 * 60 * 1000;
 // are owner actions; `system` is background work with no owner effort;
 // `provider_step` is a required owner action that happens in a provider's own
 // surface and is recorded separately from platform friction.
+//
+// `verified_live` is the explicit end marker of an owner live trace. It is not
+// an owner action and never counts as effort: it only proves the journey was
+// traced all the way to the verified live state, so a trace that stops at
+// "Start the run" cannot be measured as if it had finished.
 export const EVENT_KINDS = Object.freeze([
   'click',
   'provider_approval',
   'manual_input',
   'system',
-  'provider_step'
+  'provider_step',
+  'verified_live'
 ]);
+
+export const VERIFIED_LIVE_KIND = 'verified_live';
 
 // Why an owner has to type or choose something.
 //
@@ -127,7 +135,7 @@ export const CRITERIA = Object.freeze([
     label: 'No extra non-provider manual actions',
     requirement:
       'Required manual inputs are only justified consent or configuration, and never more ' +
-      'than the ZIP launch baseline.'
+      'than the already-connected ZIP launch baseline.'
   }),
   Object.freeze({
     id: 'no_manual_secrets_or_ids',
@@ -147,8 +155,8 @@ export const CRITERIA = Object.freeze([
     id: 'effort_within_zip_baseline',
     label: 'Owner effort within the existing ZIP launch',
     requirement:
-      'Clicks, provider approvals and manual inputs stay at or below the measured WS1 ZIP ' +
-      'launch ceiling.'
+      'Owner effort stays at or below the already-connected WS1 ZIP launch. Extra effort ' +
+      'must be justified consent/configuration; an extra click is reported as a failure.'
   }),
   Object.freeze({
     id: 'provider_steps_recorded',
@@ -161,8 +169,8 @@ export const CRITERIA = Object.freeze([
     id: 'five_minute_target',
     label: 'Under five minutes for supported uncomplicated activation',
     requirement:
-      'Measured from an owner live trace, not promised from a rehearsal. Provider page time ' +
-      'is subtracted and reported separately.'
+      'Measured from an owner live trace that ends at an explicit verified-live marker, not ' +
+      'promised from a rehearsal. Provider page time is subtracted and reported separately.'
   })
 ]);
 
@@ -184,9 +192,10 @@ export const METHOD = Object.freeze({
     'required clicks + required provider approvals + required manual inputs. Matches the WS1 ' +
     'method so the numbers are comparable.',
   timing:
-    'Elapsed monotonic time from the first recorded owner action to the verified live state. ' +
-    'Provider page time is subtracted and reported separately. A rehearsal measures platform ' +
-    'time only; owner think time requires an owner live trace.',
+    'Elapsed monotonic time from the first recorded owner action to an explicit verified-live ' +
+    'end marker. A live trace without that marker is refused, so time spent in the run and in ' +
+    'verification cannot be omitted. Provider page time is subtracted and reported separately. ' +
+    'A rehearsal measures platform time only; owner think time requires an owner live trace.',
   target:
     'Under five minutes (300000 ms) of owner-active time for supported uncomplicated ' +
     'activation, measured, not promised.',

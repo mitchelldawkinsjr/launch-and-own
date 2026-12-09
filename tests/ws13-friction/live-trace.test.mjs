@@ -37,26 +37,43 @@ const TRACE = {
       id: 'analytics.ack', kind: 'manual_input', label: 'Acknowledge visitor data',
       inputClass: 'consent', required: true, atMs: 20_000
     },
-    {
-      id: 'provider.consent', kind: 'provider_approval', label: 'Allow in Cloudflare',
-      provider: 'cloudflare', required: true, atMs: 40_000, durationMs: 30_000
-    },
     { id: 'review.approve', kind: 'click', label: 'Approve and start', required: true, atMs: 80_000 },
-    { id: 'run.start', kind: 'click', label: 'Start the run', required: true, atMs: 110_000 }
+    { id: 'run.start', kind: 'click', label: 'Start the run', required: true, atMs: 110_000 },
+    { id: 'verified.live', kind: 'verified_live', label: 'Verified live', required: true, atMs: 120_000 }
   ]
 };
 
-test('a valid owner trace measures owner-active time with provider time excluded', () => {
+const PROVIDER_TRACE = {
+  ...TRACE,
+  service: 'forms',
+  label: 'Contact forms',
+  events: [
+    TRACE.events[0],
+    TRACE.events[1],
+    {
+      id: 'provider.consent', kind: 'provider_approval', label: 'Allow in Cloudflare',
+      provider: 'cloudflare', required: true, atMs: 30_000, durationMs: 20_000
+    },
+    { id: 'review.recheck', kind: 'click', label: 'I allowed it — check again', required: true, atMs: 60_000 },
+    { id: 'review.approve', kind: 'click', label: 'Approve and start', required: true, atMs: 80_000 },
+    { id: 'run.start', kind: 'click', label: 'Start the run', required: true, atMs: 110_000 },
+    { id: 'verified.live', kind: 'verified_live', label: 'Verified live', required: true, atMs: 130_000 }
+  ]
+};
+
+test('a valid owner trace runs to verified live and measures owner-active time', () => {
   const trace = parseLiveTrace(TRACE);
   assert.equal(trace.kind, LIVE_TRACE_KIND);
   assert.equal(trace.events.length, 5);
+  assert.equal(trace.events.at(-1).kind, 'verified_live');
   const summary = measureLiveTrace(trace);
   assert.equal(summary.source, 'owner_live');
-  assert.equal(summary.timing.elapsedMs, 110_000);
-  assert.equal(summary.timing.providerWaitMs, 30_000);
-  assert.equal(summary.timing.ownerActiveMs, 80_000);
+  assert.equal(summary.timing.elapsedMs, 120_000);
+  assert.equal(summary.timing.providerWaitMs, 0);
+  assert.equal(summary.timing.ownerActiveMs, 120_000);
+  assert.equal(summary.timing.verifiedLive, true);
   assert.equal(summary.timing.targetStatus, 'measured_pass');
-  assert.equal(summary.provider.all[0].provider, 'cloudflare');
+  assert.equal(summary.provider.all.length, 0);
   assert.equal(compareParity({
     baseline: zipBaseline(),
     candidate: summary
@@ -69,9 +86,26 @@ test('a valid owner trace measures owner-active time with provider time excluded
   assert.equal(parity.checks.find(check => check.id === 'provider_steps_recorded').status, 'pending');
 
   const expected = measureLiveTrace(trace, {
-    expectedProviderSteps: { steps: [], approvals: ['cloudflare'] }
+    expectedProviderSteps: { steps: [], approvals: [] }
   });
   assert.equal(compareParity({ baseline: zipBaseline(), candidate: expected }).verdict, 'pass');
+});
+
+test('a trace subtracts provider page time only when it fits the timeline', () => {
+  const summary = measureLiveTrace(parseLiveTrace(PROVIDER_TRACE));
+  assert.equal(summary.timing.elapsedMs, 130_000);
+  assert.equal(summary.timing.providerWaitMs, 20_000);
+  assert.equal(summary.timing.ownerActiveMs, 110_000);
+  assert.equal(summary.timing.targetStatus, 'measured_pass');
+  assert.equal(summary.provider.all[0].provider, 'cloudflare');
+  assert.equal(summary.provider.all[0].durationMs, 20_000);
+  // The forms journey has one extra click and an incremental consent, so its
+  // effort criterion fails even though the five-minute timing is measured.
+  assert.equal(compareParity({
+    baseline: zipBaseline(),
+    candidate: summary,
+    targetMs: 300_000
+  }).verdict, 'fail');
 });
 
 test('a trace over five minutes fails the target and parity', () => {
@@ -79,7 +113,8 @@ test('a trace over five minutes fails the target and parity', () => {
     ...TRACE,
     events: [
       TRACE.events[0],
-      { id: 'run.start', kind: 'click', label: 'Start the run', required: true, atMs: 360_000 }
+      { id: 'run.start', kind: 'click', label: 'Start the run', required: true, atMs: 360_000 },
+      { id: 'verified.live', kind: 'verified_live', label: 'Verified live', required: true, atMs: 361_000 }
     ]
   });
   const summary = measureLiveTrace(trace);
@@ -127,7 +162,7 @@ test('a trace cannot carry a typed value, credential or raw identifier', () => {
   }), error => error instanceof FrictionError && error.code === 'event_carries_value');
 });
 
-test('trace timestamps must advance and record real elapsed time', () => {
+test('trace timestamps must advance and the trace must reach verified live', () => {
   assert.throws(() => parseLiveTrace({
     ...TRACE,
     events: [
@@ -136,12 +171,28 @@ test('trace timestamps must advance and record real elapsed time', () => {
     ]
   }), error => error instanceof FrictionError && error.code === 'trace_timestamps_not_increasing');
 
-  const single = parseLiveTrace({
+  assert.throws(() => parseLiveTrace({
     ...TRACE,
     events: [{ id: 'add.click', kind: 'click', label: 'Add', required: true, atMs: 5 }]
-  });
-  assert.throws(() => measureLiveTrace(single),
-    error => error instanceof FrictionError && error.code === 'trace_not_measured');
+  }), error => error instanceof FrictionError && error.code === 'trace_missing_verified_live');
+
+  assert.throws(() => parseLiveTrace({
+    ...TRACE,
+    events: [
+      TRACE.events[0],
+      { id: 'verified.live', kind: 'verified_live', label: 'Verified live', required: true, atMs: 10_000 },
+      { id: 'run.start', kind: 'click', label: 'Start', required: true, atMs: 20_000 }
+    ]
+  }), error => error instanceof FrictionError && error.code === 'trace_verified_not_last');
+
+  assert.throws(() => parseLiveTrace({
+    ...TRACE,
+    events: [
+      TRACE.events[0],
+      { id: 'verified.one.live', kind: 'verified_live', label: 'Verified live', required: true, atMs: 10_000 },
+      { id: 'verified.two.live', kind: 'verified_live', label: 'Verified live again', required: true, atMs: 20_000 }
+    ]
+  }), error => error instanceof FrictionError && error.code === 'trace_multiple_verified_live');
 });
 
 test('a trace records owner actions, not background system work', () => {
@@ -176,7 +227,8 @@ test('the CLI prints a template and refuses an unedited one', () => {
   assert.equal(template.exitCode, 0);
   const parsed = JSON.parse(template.output);
   assert.equal(parsed.kind, LIVE_TRACE_KIND);
-  assert.equal(parsed.events.length, 3);
+  assert.equal(parsed.events.length, 4);
+  assert.equal(parsed.events.at(-1).kind, 'verified_live');
   assert.equal(parsed.recordedBy, '');
 
   const directory = mkdtempSync(join(tmpdir(), 'ws13-template-'));

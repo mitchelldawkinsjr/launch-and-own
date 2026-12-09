@@ -43,34 +43,64 @@ test('the measured account is the WS1 post-launch grant, not a widened one', () 
   assert.equal(session.connected.cloudflare, true);
 });
 
-test('the existing ZIP launch re-measures to the WS1 baseline counts', async () => {
+test('the existing ZIP launch re-measures to both WS1 baseline counts', async () => {
   const zip = await measureZipLaunchBaseline();
   assert.equal(zip.measurement.counts.requiredClicks, 6);
   assert.equal(zip.measurement.counts.providerApprovals, 3);
   assert.equal(zip.measurement.counts.manualInputs, 5);
   assert.equal(zip.measurement.counts.effort, 14);
+  assert.equal(zip.measurement.connectedCounts.requiredClicks, 2);
+  assert.equal(zip.measurement.connectedCounts.providerApprovals, 0);
+  assert.equal(zip.measurement.connectedCounts.manualInputs, 2);
+  assert.equal(zip.measurement.connectedCounts.effort, 4);
   assert.equal(zip.measurement.background.pendingWithoutProgression, true);
   assert.equal(zip.measurement.background.liveWithoutProgression, true);
   assert.equal(zip.measurement.providerCalls.fileCommitMutations, 1);
   assert.ok(zip.measurement.platformMs > 0);
   assert.equal(zip.baseline.counts.effort, zipBaseline().counts.effort);
+  assert.equal(zip.baseline.firstTime.counts.effort, 14);
 });
 
-test('every measured service passes the friction criteria', async () => {
+test('every measured service is judged against the already-connected baseline', async () => {
   const services = await measuredServices();
   const measured = services.filter(entry => !entry.blocked);
   assert.ok(measured.length >= 5, 'at least five services measured');
   for (const entry of measured) {
-    assert.notEqual(entry.parity.verdict, 'fail', entry.service);
+    // These criteria pass for every supported service.
     assert.equal(entry.summary.manual.unjustified, 0, entry.service + ' unjustified');
     assert.equal(entry.summary.manual.secrets, 0, entry.service + ' secrets');
     assert.equal(entry.summary.manual.identifiers, 0, entry.service + ' identifiers');
     assert.equal(entry.summary.manual.duplicateEntries, 0, entry.service + ' duplicates');
     assert.equal(entry.summary.screenAudit.violations.length, 0, entry.service + ' screen audit');
     assert.ok(entry.summary.screenAudit.screens > 0);
-    assert.ok(entry.summary.counts.effort <= zipBaseline().counts.effort);
     assert.equal(entry.summary.provider.completeness.missingSteps.length, 0, entry.service);
     assert.equal(entry.summary.provider.completeness.missingApprovals.length, 0, entry.service);
+    // The report may honestly fail the effort criterion, but it must say why.
+    if (entry.parity.verdict === 'fail') {
+      assert.ok(entry.parity.failed.includes('effort_within_zip_baseline'), entry.service);
+      assert.ok(entry.parity.summary.extraClicks > 0, entry.service + ' extra clicks');
+      assert.ok(entry.parity.summary.extraEffort > 0, entry.service + ' extra effort');
+    }
+  }
+});
+
+test('forms, domain and email report the explicit run click as extra effort', async () => {
+  const services = await measuredServices();
+  const byId = new Map(services.map(entry => [entry.service, entry]));
+  for (const serviceId of ['forms', 'domain', 'email_routing']) {
+    const entry = byId.get(serviceId);
+    assert.ok(entry && !entry.blocked, serviceId + ' measured');
+    assert.equal(entry.parity.verdict, 'fail', serviceId);
+    assert.ok(entry.parity.failed.includes('effort_within_zip_baseline'), serviceId);
+    assert.ok(entry.parity.summary.extraClicks > 0, serviceId);
+    assert.match(entry.parity.checks.find(check => check.id === 'effort_within_zip_baseline').detail,
+      /extra click/);
+  }
+  for (const serviceId of ['analytics', 'redirects']) {
+    const entry = byId.get(serviceId);
+    assert.ok(entry && !entry.blocked, serviceId + ' measured');
+    assert.notEqual(entry.parity.verdict, 'fail', serviceId);
+    assert.ok(entry.parity.summary.extraEffort <= 0, serviceId);
   }
 });
 
@@ -134,7 +164,9 @@ test('a service that cannot complete is reported as blocked, not silently droppe
       assert.ok(entry.blocked.message.length > 0);
       assert.equal(entry.parity, undefined);
     } else {
-      assert.notEqual(entry.parity.verdict, 'fail');
+      // A measured failure is allowed, but it must carry its checks.
+      assert.ok(Array.isArray(entry.parity.checks));
+      assert.ok(['pass', 'pending_measurement', 'fail'].includes(entry.parity.verdict));
     }
   }
 });
@@ -162,6 +194,10 @@ test('the report keeps the five-minute target unmeasured until an owner trace ex
 
   const markdown = formatFrictionReport(report);
   assert.match(markdown, /# WS13 friction parity report/);
+  assert.match(markdown, /Already connected \(comparison\)/);
+  assert.match(markdown, /First-time \(context\)/);
+  assert.match(markdown, /Extra owner effort versus the already-connected ZIP launch/);
+  assert.doesNotMatch(markdown, /compared against the stricter baseline/);
   assert.match(markdown, /not measured/);
   assert.match(markdown, /cannot stand in for owner time/);
   assert.match(markdown, /Unavoidable provider steps recorded separately/);

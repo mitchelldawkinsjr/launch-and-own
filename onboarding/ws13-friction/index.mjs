@@ -19,7 +19,8 @@ export {
   MEASUREMENT_SOURCES,
   METHOD,
   PROVIDER_STEP_CATEGORIES,
-  TRACE_SOURCES
+  TRACE_SOURCES,
+  VERIFIED_LIVE_KIND
 } from './method.mjs';
 
 export {
@@ -34,9 +35,11 @@ export {
 export { summarizeFriction } from './measure.mjs';
 
 export {
+  alreadyConnectedSteps,
   assertBaselineConsistency,
   assertParity,
   compareParity,
+  isAlreadyConnectedStep,
   zipBaseline
 } from './parity.mjs';
 

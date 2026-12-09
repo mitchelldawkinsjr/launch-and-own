@@ -16,6 +16,10 @@ const VERDICTS = ['pass', 'pending_measurement', 'fail'];
 
 const DISCLOSURES = Object.freeze([
   'Action counts are measured from the same journeys the owner runs; they are not estimates.',
+  'The comparison baseline is the already-connected WS1 ZIP journey. The first-time journey is ' +
+    'context only and is a looser ceiling, not a stricter one.',
+  'Extra owner effort is reported with its basis; an extra click with no consent or configuration ' +
+    'basis fails the effort criterion instead of passing silently.',
   'A rehearsal measures platform time only. Owner think time and provider page time require an owner live trace.',
   'The five-minute target is measured, not promised; an unmeasured rehearsal reports pending_measurement.',
   'Live availability is unchanged: the release matrix still governs every service.',
@@ -68,6 +72,16 @@ export function buildFrictionReport({
   isoOrRefuse(generatedAt, 'generatedAt');
 
   const measured = zip.measurement ?? null;
+  // Keep the report readable if a caller supplies a baseline without the
+  // already-connected split: show the same counts as both context columns
+  // rather than crashing on a missing first-time block.
+  const firstTime = zip.baseline.firstTime ?? {
+    journey: zip.baseline.journey ?? null,
+    label: zip.baseline.label,
+    counts: zip.baseline.counts,
+    providerSteps: zip.baseline.providerSteps ?? []
+  };
+  const excludedSteps = zip.baseline.excludedSteps ?? [];
   const measuredServices = services.filter(entry => !entry.blocked);
   const verdicts = {
     pass: measuredServices.filter(entry => entry.parity.verdict === 'pass').length,
@@ -96,11 +110,17 @@ export function buildFrictionReport({
       label: zip.baseline.label,
       source: zip.baseline.source,
       journey: zip.baseline.journey,
+      derivedFrom: zip.baseline.derivedFrom ?? null,
+      accountState: zip.baseline.accountState,
+      basis: zip.baseline.basis,
       counts: zip.baseline.counts,
+      firstTime,
+      excludedSteps,
       providerSteps: zip.baseline.providerSteps,
       measured: measured
         ? {
             counts: measured.counts,
+            connectedCounts: measured.connectedCounts ?? null,
             platformMs: measured.platformMs,
             provenance: measured.provenance ?? null,
             background: measured.background ?? null,
@@ -195,28 +215,45 @@ export function formatFrictionReport(report) {
   lines.push('');
   lines.push('## Baseline — existing ZIP launch (re-measured)');
   lines.push('');
-  lines.push('| Measure | ZIP launch |');
-  lines.push('| --- | ---: |');
-  lines.push('| Required clicks | ' + baseline.counts.requiredClicks + ' |');
-  lines.push('| Provider approvals | ' + baseline.counts.providerApprovals + ' |');
-  lines.push('| Manual inputs | ' + baseline.counts.manualInputs + ' |');
-  lines.push('| Owner effort | ' + baseline.counts.effort + ' |');
-  if (baseline.measured) {
-    lines.push('| Re-measured clicks | ' + baseline.measured.counts.requiredClicks + ' |');
-    lines.push('| Re-measured provider approvals | ' + baseline.measured.counts.providerApprovals + ' |');
-    lines.push('| Re-measured manual inputs | ' + baseline.measured.counts.manualInputs + ' |');
-    lines.push('| Re-measured platform time | ' + baseline.measured.platformMs + ' ms |');
-  }
-  lines.push('| Source | `' + baseline.source + '` |');
+  lines.push('The comparison baseline is the WS1 primary journey with the connect, consent, ' +
+    'install and account-selection steps removed, because a service activation starts after ' +
+    'the ordinary sign-in grant. The first-time journey is shown as context only: it is a ' +
+    'looser ceiling, not a stricter one.');
   lines.push('');
+  lines.push('| Measure | Already connected (comparison) | First-time (context) |');
+  lines.push('| --- | ---: | ---: |');
+  lines.push('| Required clicks | ' + baseline.counts.requiredClicks + ' | ' +
+    baseline.firstTime.counts.requiredClicks + ' |');
+  lines.push('| Provider approvals | ' + baseline.counts.providerApprovals + ' | ' +
+    baseline.firstTime.counts.providerApprovals + ' |');
+  lines.push('| Manual inputs | ' + baseline.counts.manualInputs + ' | ' +
+    baseline.firstTime.counts.manualInputs + ' |');
+  lines.push('| Owner effort | ' + baseline.counts.effort + ' | ' +
+    baseline.firstTime.counts.effort + ' |');
+  if (baseline.measured) {
+    const reMeasured = baseline.measured.connectedCounts ?? baseline.measured.counts;
+    lines.push('| Re-measured clicks | ' + reMeasured.requiredClicks + ' | ' +
+      baseline.measured.counts.requiredClicks + ' |');
+    lines.push('| Re-measured provider approvals | ' + reMeasured.providerApprovals + ' | ' +
+      baseline.measured.counts.providerApprovals + ' |');
+    lines.push('| Re-measured manual inputs | ' + reMeasured.manualInputs + ' | ' +
+      baseline.measured.counts.manualInputs + ' |');
+    lines.push('| Re-measured platform time | ' + baseline.measured.platformMs + ' ms | — |');
+  }
+  lines.push('| Source | `' + baseline.source + '` | `' + baseline.source + '` |');
+  lines.push('');
+  if (baseline.excludedSteps.length) {
+    lines.push('Steps removed for the already-connected comparison: ' + baseline.excludedSteps
+      .map(step => '`' + step.id + '`').join(', ') + '.');
+    lines.push('');
+  }
   if (baseline.providerSteps.length) {
-    lines.push('Unavoidable provider steps in the ZIP baseline: ' + baseline.providerSteps
+    lines.push('Unavoidable provider steps in the already-connected ZIP baseline: ' + baseline.providerSteps
       .map(step => step.provider + ' ' + step.category + ' (' + step.id + ')').join(', ') + '.');
     lines.push('');
   }
-  lines.push('The ZIP baseline is the recorded WS1 first-time owner journey. A returning owner ' +
-    'with existing provider grants can only be lower, so the service journeys below are ' +
-    'compared against the stricter baseline.');
+  lines.push('First-time provider steps (context only): ' + baseline.firstTime.providerSteps
+    .map(step => step.provider + ' ' + step.category + ' (' + step.id + ')').join(', ') + '.');
   lines.push('');
 
   lines.push('## Service activation versus ZIP launch');
@@ -245,6 +282,31 @@ export function formatFrictionReport(report) {
   lines.push('Rehearsal rows show measured platform time for the non-provider work; owner-trace rows ' +
     'show owner-active time with provider page time excluded. Neither is a promise.');
   lines.push('');
+
+  const withExtras = report.services.filter(entry => !entry.blocked &&
+    entry.parity?.summary?.extraEffort > 0);
+  if (withExtras.length) {
+    lines.push('## Extra owner effort versus the already-connected ZIP launch');
+    lines.push('');
+    lines.push('These actions exceed the already-connected baseline. Each is listed with its ' +
+      'basis: an extra click has no consent/configuration basis and fails the effort criterion; ' +
+      'an extra manual input or incremental provider approval is reported separately.');
+    lines.push('');
+    lines.push('| Service | Extra effort | Extra clicks | Extra manual inputs | Extra provider approvals | Basis |');
+    lines.push('| --- | ---: | ---: | ---: | ---: | --- |');
+    for (const entry of withExtras) {
+      const summary = entry.parity.summary;
+      const basis = summary.extraActions
+        .filter(action => action.count > 0)
+        .map(action => action.kind + ': ' + (action.justified ? 'justified — ' : 'UNJUSTIFIED — ') +
+          action.justification)
+        .join('; ');
+      lines.push('| ' + cell(entry.label) + ' | +' + summary.extraEffort + ' | ' +
+        summary.extraClicks + ' | ' + summary.extraManualInputs + ' | ' +
+        summary.extraProviderApprovals + ' | ' + cell(basis) + ' |');
+    }
+    lines.push('');
+  }
 
   const blocked = report.services.filter(entry => entry.blocked);
   if (blocked.length) {

@@ -141,24 +141,65 @@ test('an owner trace measures owner-active time with provider time subtracted', 
       id: 'svc.consent.cloudflare', kind: 'provider_approval', label: 'Allow', provider: 'cloudflare',
       category: 'consent', atMs: 10_000, index: 1, required: true, durationMs: 20_000
     },
-    { id: 'svc.approve', kind: 'click', label: 'Approve', atMs: 40_000, index: 2, required: true }
+    { id: 'svc.approve', kind: 'click', label: 'Approve', atMs: 40_000, index: 2, required: true },
+    { id: 'svc.verified', kind: 'verified_live', label: 'Verified live', atMs: 50_000, index: 3, required: true }
   ];
   const summary = summarizeFriction(events, {
     service: 'forms', label: 'Contact forms', source: 'owner_live'
   });
-  assert.equal(summary.timing.elapsedMs, 40_000);
+  assert.equal(summary.timing.elapsedMs, 50_000);
   assert.equal(summary.timing.providerWaitMs, 20_000);
-  assert.equal(summary.timing.ownerActiveMs, 20_000);
+  assert.equal(summary.timing.ownerActiveMs, 30_000);
+  assert.equal(summary.timing.verifiedLive, true);
   assert.equal(summary.timing.targetStatus, 'measured_pass');
   assert.equal(summary.provider.approvals, 1);
   assert.equal(summary.provider.all.length, 1);
   assert.equal(summary.provider.all[0].category, 'consent');
 });
 
+test('a live measurement without a verified-live end marker is refused', () => {
+  const events = [
+    { id: 'svc.add', kind: 'click', label: 'Add', atMs: 0, index: 0, required: true },
+    { id: 'svc.approve', kind: 'click', label: 'Approve', atMs: 10_000, index: 1, required: true }
+  ];
+  assert.throws(() => summarizeFriction(events, {
+    service: 'forms', label: 'Contact forms', source: 'owner_live'
+  }), error => error instanceof FrictionError && error.code === 'trace_missing_verified_live');
+});
+
+test('a provider duration must fit before the next event', () => {
+  const events = [
+    { id: 'svc.add', kind: 'click', label: 'Add', atMs: 0, index: 0, required: true },
+    {
+      id: 'svc.consent.cloudflare', kind: 'provider_approval', label: 'Allow', provider: 'cloudflare',
+      atMs: 10_000, index: 1, required: true, durationMs: 100_000
+    },
+    { id: 'svc.verified', kind: 'verified_live', label: 'Verified live', atMs: 20_000, index: 2, required: true }
+  ];
+  assert.throws(() => summarizeFriction(events, {
+    service: 'forms', label: 'Contact forms', source: 'owner_live'
+  }), error => error instanceof FrictionError && error.code === 'provider_duration_exceeds_interval');
+});
+
+test('provider time at or above the elapsed time is refused', () => {
+  const events = [
+    { id: 'svc.add', kind: 'click', label: 'Add', atMs: 0, index: 0, required: true },
+    {
+      id: 'svc.consent.cloudflare', kind: 'provider_approval', label: 'Allow', provider: 'cloudflare',
+      atMs: 0, index: 1, required: true, durationMs: 5_000
+    },
+    { id: 'svc.verified', kind: 'verified_live', label: 'Verified live', atMs: 5_000, index: 2, required: true }
+  ];
+  assert.throws(() => summarizeFriction(events, {
+    service: 'forms', label: 'Contact forms', source: 'owner_live'
+  }), error => error instanceof FrictionError && error.code === 'provider_time_exceeds_elapsed');
+});
+
 test('a measured journey over five minutes fails the target', () => {
   const events = [
     { id: 'svc.add', kind: 'click', label: 'Add', atMs: 0, index: 0, required: true },
-    { id: 'svc.approve', kind: 'click', label: 'Approve', atMs: 310_000, index: 1, required: true }
+    { id: 'svc.approve', kind: 'click', label: 'Approve', atMs: 310_000, index: 1, required: true },
+    { id: 'svc.verified', kind: 'verified_live', label: 'Verified live', atMs: 311_000, index: 2, required: true }
   ];
   const summary = summarizeFriction(events, {
     service: 'forms', label: 'Contact forms', source: 'owner_live'

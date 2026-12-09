@@ -12,7 +12,6 @@
 // No network, no credential, no secret material.
 
 import {
-  assertParity,
   buildFrictionReport,
   formatFrictionReport,
   reportToJson
@@ -28,10 +27,8 @@ async function main() {
   const zip = await measureZipLaunchBaseline();
   const services = await measureSupportedServices();
 
-  for (const entry of services) {
-    if (!entry.blocked) assertParity(entry.parity);
-  }
-
+  // The report is always printed, including measured failures: a service that
+  // exceeds the already-connected baseline is evidence, not a harness crash.
   const report = buildFrictionReport({
     zip,
     services,

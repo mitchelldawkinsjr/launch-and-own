@@ -10,7 +10,8 @@ import {
   FRICTION_TARGET_MS,
   JUSTIFIED_MANUAL_CLASSES,
   MANUAL_INPUT_CLASSES,
-  MEASUREMENT_SOURCES
+  MEASUREMENT_SOURCES,
+  VERIFIED_LIVE_KIND
 } from './method.mjs';
 import { refuse } from './recorder.mjs';
 
@@ -162,14 +163,68 @@ export function summarizeFriction(events, {
       }
     : { checked: false, missingSteps: Object.freeze([]), missingApprovals: Object.freeze([]) };
 
+  const verifiedEvents = ordered.filter(event => event.kind === VERIFIED_LIVE_KIND);
+  const verifiedAtMs = verifiedEvents.at(-1)?.atMs ?? null;
   const first = ordered[0];
   const last = ordered.at(-1);
   const round = value => Math.round(value * 1000) / 1000;
-  const elapsedMs = round(last.atMs - first.atMs);
+  // The journey ends at the explicit verified-live marker when one is present.
+  // A live trace without it is refused below; a rehearsal may omit it and is
+  // measured to its last recorded action.
+  const endAtMs = verifiedAtMs ?? last.atMs;
+  const elapsedMs = round(endAtMs - first.atMs);
   const providerWaitMs = round(allProviderSteps.reduce(
     (total, step) => total + (Number.isFinite(step.durationMs) ? step.durationMs : 0), 0));
-  const ownerActiveMs = round(Math.max(0, elapsedMs - providerWaitMs));
   const measured = source !== 'rehearsal';
+
+  if (measured && verifiedAtMs === null) {
+    refuse('trace_missing_verified_live',
+      'A live trace needs an explicit verified-live end marker; without it the run and ' +
+      'verification time would be left out of the measurement');
+  }
+  if (measured && verifiedEvents.length > 1) {
+    refuse('trace_multiple_verified_live',
+      'A live trace may carry only one verified-live end marker',
+      { count: verifiedEvents.length });
+  }
+  if (measured && last.kind !== VERIFIED_LIVE_KIND) {
+    refuse('trace_verified_not_last',
+      'The verified-live end marker must be the last event in the trace');
+  }
+
+  // Provider page time must fit inside the interval it claims to occupy. A
+  // duration cannot reach past the next recorded event, and the total provider
+  // time must leave some owner-active time inside the measured interval.
+  for (const [index, event] of ordered.entries()) {
+    if (event.kind !== 'provider_step' && event.kind !== 'provider_approval') continue;
+    const duration = Number.isFinite(event.durationMs) ? event.durationMs : 0;
+    if (duration <= 0) continue;
+    const next = ordered[index + 1];
+    if (!next) {
+      refuse('provider_duration_exceeds_interval',
+        'A provider duration cannot extend past the end of the journey', {
+          id: event.id, durationMs: duration
+        });
+    }
+    const intervalMs = round(next.atMs - event.atMs);
+    if (duration > intervalMs) {
+      refuse('provider_duration_exceeds_interval',
+        'A provider duration must fit between its own timestamp and the next event', {
+          id: event.id, durationMs: duration, intervalMs, nextId: next.id
+        });
+    }
+  }
+  if (measured && providerWaitMs >= elapsedMs) {
+    refuse('provider_time_exceeds_elapsed',
+      'Provider time must be less than the measured elapsed time', {
+        providerWaitMs, elapsedMs
+      });
+  }
+  if (measured && elapsedMs <= 0) {
+    refuse('trace_not_measured',
+      'A live trace must record elapsed time to the verified-live state');
+  }
+  const ownerActiveMs = round(Math.max(0, elapsedMs - providerWaitMs));
   const measuredPlatformMs = Number.isFinite(platformMs)
     ? round(platformMs)
     : (measured ? null : elapsedMs);
@@ -220,12 +275,14 @@ export function summarizeFriction(events, {
       elapsedMs,
       providerWaitMs,
       ownerActiveMs,
+      verifiedLive: verifiedAtMs !== null,
+      verifiedAtMs,
       platformMs: measuredPlatformMs,
       targetMs,
       targetStatus,
       platformWithinTarget: withinTarget,
       startedAtMs: first.atMs,
-      finishedAtMs: last.atMs
+      finishedAtMs: endAtMs
     }),
     screenAudit: normalizeScreenAudit(screenAudit),
     actions: Object.freeze(ordered.map(event => Object.freeze({ ...event })))

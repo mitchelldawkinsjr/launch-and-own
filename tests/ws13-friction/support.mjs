@@ -17,7 +17,7 @@ import {
   snapshotFor
 } from '../ws6-browser/scenario.mjs';
 import { runZipOwnerTrace } from '../fixtures/ws1-baseline/zip-trace.mjs';
-import { SCOPE_BASELINE } from '../../src/ws1-baseline/inventory.mjs';
+import { SCOPE_BASELINE, deriveJourneyCounts } from '../../src/ws1-baseline/inventory.mjs';
 import {
   SERVICE_IDS,
   getService,
@@ -30,7 +30,9 @@ import {
   serviceInputSpec
 } from '../../onboarding/activation-shell/index.mjs';
 import {
+  DERIVED_SITE_FACTS,
   MANUAL_PROVIDER_STEPS,
+  alreadyConnectedSteps,
   assertBaselineConsistency,
   compareParity,
   createFrictionRecorder,
@@ -56,8 +58,56 @@ export const EXTERNAL_SURFACES = Object.freeze(['zip_launch', 'assistant']);
 
 const SAMPLE_VALUES = Object.freeze({
   hostname: 'www.willow-studio.com',
-  email: 'owner@willow-studio.example'
+  email: 'owner@willow-studio.example',
+  selection: 'www.willow-studio.com',
+  text: 'sample value',
+  secret: 'not-a-real-secret',
+  identifier: 'sample-id'
 });
+
+// Form plumbing the shell always adds. These are not owner controls.
+const FORM_PLUMBING = new Set(['csrf', 'site', 'service']);
+
+// A rendered control that asks for one of these is not configuration, even if
+// its declared spec forgot to say so. The counters must not default to zero.
+const SECRET_HINTS = /(secret|token|passphrase|password|credential|api[\s_-]?key|private[\s_-]?key)/i;
+const IDENTIFIER_HINTS =
+  /(account[\s_-]?id|installation[\s_-]?id|repository[\s_-]?id|project[\s_-]?id|\baud\b|team[\s_-]?domain|zone[\s_-]?id)/i;
+
+// A rendered control can name a known fact in its own way even when the
+// declared spec used a generic resource key. These aliases map the common
+// names back to the exact DERIVED_SITE_FACTS entry, so a re-entry is detected
+// instead of being recorded as fresh configuration.
+const KNOWN_FACT_ALIASES = new Map([
+  ['site', 'site.id'],
+  ['site_id', 'site.id'],
+  ['site_name', 'site.name'],
+  ['website_name', 'site.name'],
+  ['site_slug', 'site.slug'],
+  ['account', 'account.id'],
+  ['account_id', 'account.id'],
+  ['account_name', 'account.name'],
+  ['repository', 'repository.name'],
+  ['repository_id', 'repository.id'],
+  ['repository_name', 'repository.name'],
+  ['repository_owner', 'repository.owner'],
+  ['project', 'project.name'],
+  ['project_id', 'project.id'],
+  ['project_name', 'project.name'],
+  ['branch', 'branch'],
+  ['preview_url', 'preview.url']
+]);
+
+function normalizeControlName(value) {
+  return String(value).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+}
+
+function knownFactFor({ name, key, label }) {
+  for (const candidate of [name, key, label].filter(Boolean).map(normalizeControlName)) {
+    if (KNOWN_FACT_ALIASES.has(candidate)) return KNOWN_FACT_ALIASES.get(candidate);
+  }
+  return null;
+}
 
 const VERIFIED_HOSTNAME = 'www.willow-studio.com';
 
@@ -77,9 +127,13 @@ function escapeRegExp(value) {
 }
 
 /**
- * Read the Add form the owner actually receives for one service. The
+ * Read every control the owner actually receives in one Add form. The
  * measurement uses the rendered fields, not the module that was supposed to
- * render them, so a missing or re-asking form is visible.
+ * render them, so a missing, undeclared or re-asking control is visible.
+ *
+ * Inputs, selects and textareas are all read. Checkboxes named `ack_*` are
+ * collected as acknowledgements. Only the shell's form plumbing and a declared
+ * derived hidden value are skipped, and `readAddForm` refuses anything else.
  */
 export function parseAddForm(html, serviceId) {
   const card = new RegExp('<article class="was-card" id="' + escapeRegExp(serviceId) +
@@ -95,63 +149,143 @@ export function parseAddForm(html, serviceId) {
     const name = /\bname="([^"]+)"/.exec(tag)?.[1];
     if (!name) continue;
     const type = (/\btype="([^"]+)"/.exec(tag)?.[1] ?? 'text').toLowerCase();
-    if (name === 'csrf' || name === 'site' || name === 'service') continue;
+    if (FORM_PLUMBING.has(name)) continue;
     if (type === 'hidden') {
       hidden.push({ name, value: /\bvalue="([^"]*)"/.exec(tag)?.[1] ?? '' });
     } else if (name.startsWith('ack_')) {
       // acknowledgements are collected separately
     } else {
-      visibleInputs.push({ name, type });
+      visibleInputs.push({ name, type, element: 'input' });
     }
+  }
+  for (const match of form.matchAll(/<textarea\b[^>]*>/g)) {
+    const name = /\bname="([^"]+)"/.exec(match[0])?.[1];
+    if (!name || FORM_PLUMBING.has(name)) continue;
+    visibleInputs.push({ name, type: 'textarea', element: 'textarea' });
   }
   const selects = [...form.matchAll(/<select\b[^>]*\bname="([^"]+)"[^>]*>([\s\S]*?)<\/select>/g)]
     .map(match => ({
       name: match[1],
       options: [...match[2].matchAll(/<option\b[^>]*\bvalue="([^"]*)"/g)].map(option => option[1])
     }));
-  const acknowledgements = [...form.matchAll(/\bname="(ack_[^"]+)"/g)].map(match => match[1]);
+  const acknowledgements = [...new Set(
+    [...form.matchAll(/\bname="(ack_[^"]+)"/g)].map(match => match[1])
+  )];
   const label = /<h3>([^<]+)<\/h3>/.exec(card)?.[1] ?? serviceId;
   return { card, form, label, hidden, visibleInputs, selects, acknowledgements };
 }
 
-function configFields(addForm, serviceId) {
+/**
+ * Classify one declared Add-form control. A known site/account fact is
+ * re-entry, a secret or copied identifier keeps its own class, and everything
+ * else is a genuine configuration decision. The fact name is the declared
+ * `resourceKey.key`, so it can match `DERIVED_SITE_FACTS` exactly.
+ */
+export function classifyAddFormField({ name, key, label, resourceKey, kind } = {}) {
+  const aliased = knownFactFor({ name, key, label });
+  const declaredFact = resourceKey && key ? resourceKey + '.' + key : null;
+  const fact = aliased ?? declaredFact;
+  const text = [name, key, label].filter(Boolean).join(' ');
+  if (kind === 'secret' || SECRET_HINTS.test(text)) return { inputClass: 'secret', fact };
+  if (kind === 'identifier' || IDENTIFIER_HINTS.test(text)) {
+    return { inputClass: 'identifier', fact };
+  }
+  if (fact && DERIVED_SITE_FACTS.includes(fact)) return { inputClass: 'reentry', fact };
+  return { inputClass: 'configuration', fact };
+}
+
+/**
+ * Validate the rendered form against the closed owner-input spec and the
+ * required acknowledgements. Every rendered control must be declared; nothing
+ * is ticked or classified on the owner's behalf.
+ */
+export function readAddForm(addForm, serviceId) {
   const spec = serviceInputSpec(serviceId);
   if (spec.error) throw new Error(spec.error);
   const byKey = new Map(spec.inputs.map(input => [input.key, input]));
   const fields = [];
+
   for (const input of addForm.visibleInputs) {
     const declared = byKey.get(input.name);
-    if (!declared) throw new Error('The Add form asks for an undeclared input: ' + input.name);
+    if (!declared) {
+      throw new Error('The Add form asks for an undeclared ' + input.element +
+        ' control: ' + input.name);
+    }
+    const classified = classifyAddFormField({ name: input.name, ...declared });
+    if (!classified.fact && classified.inputClass === 'configuration') {
+      throw new Error('The Add form input ' + input.name + ' has no fact label');
+    }
     fields.push({
       name: input.name,
       kind: declared.kind,
-      fact: declared.resourceKey + '.' + declared.key,
-      label: declared.label
+      fact: classified.fact,
+      inputClass: classified.inputClass,
+      label: declared.label,
+      element: input.element
     });
   }
+
   for (const select of addForm.selects) {
     const declared = SERVICE_HOSTNAME_SELECTIONS[serviceId];
     if (!declared || declared.key !== select.name) {
       throw new Error('The Add form asks for an undeclared selection: ' + select.name);
     }
+    const classified = classifyAddFormField({ name: select.name, ...declared });
     fields.push({
       name: select.name,
       kind: 'selection',
-      fact: declared.resourceKey + '.' + declared.key,
-      label: declared.label
+      fact: classified.fact,
+      inputClass: classified.inputClass,
+      label: declared.label,
+      element: 'select',
+      options: select.options
     });
   }
-  return fields;
+
+  // A hidden control is allowed only when it is a declared derived value (the
+  // verified hostname selection). It is not an owner input and is not counted.
+  const allowedHidden = new Set();
+  if (SERVICE_HOSTNAME_SELECTIONS[serviceId]) {
+    allowedHidden.add(SERVICE_HOSTNAME_SELECTIONS[serviceId].key);
+  }
+  for (const hidden of addForm.hidden) {
+    if (!allowedHidden.has(hidden.name)) {
+      throw new Error('The Add form carries an undeclared hidden control: ' + hidden.name);
+    }
+  }
+
+  const requiredAcks = new Map(
+    manualRequirements(serviceId).map(requirement => ['ack_' + requirement.id, requirement])
+  );
+  for (const name of addForm.acknowledgements) {
+    if (!requiredAcks.has(name)) {
+      throw new Error('The Add form asks for an undeclared acknowledgement: ' + name);
+    }
+  }
+  for (const name of requiredAcks.keys()) {
+    if (!addForm.acknowledgements.includes(name)) {
+      throw new Error('The Add form does not collect the required acknowledgement: ' + name);
+    }
+  }
+
+  return {
+    fields,
+    acknowledgements: addForm.acknowledgements.map(name => ({
+      name,
+      requirement: requiredAcks.get(name)
+    })),
+    hidden: addForm.hidden
+  };
 }
 
-function submittedValues(addForm, serviceId, fields) {
+function submittedValues(addForm, fields, acknowledgements) {
   const values = {};
   for (const field of fields) {
     if (field.kind === 'selection') {
       const select = addForm.selects.find(entry => entry.name === field.name);
       values[field.name] = select.options[0];
     } else {
-      values[field.name] = SAMPLE_VALUES[field.kind];
+      values[field.name] = SAMPLE_VALUES[field.kind] ?? SAMPLE_VALUES.text;
     }
   }
   for (const hidden of addForm.hidden) {
@@ -159,6 +293,7 @@ function submittedValues(addForm, serviceId, fields) {
     // derived evidence, not a manual input, and is never re-asked.
     values[hidden.name] = hidden.value;
   }
+  for (const ack of acknowledgements) values[ack.name] = 'yes';
   return values;
 }
 
@@ -235,28 +370,26 @@ export async function measureServiceActivation({
 
   const board = await h.shell.board();
   const addForm = parseAddForm(board.body, serviceId);
-  const fields = configFields(addForm, serviceId);
+  const { fields, acknowledgements } = readAddForm(addForm, serviceId);
 
-  // The owner fills the Add form: genuinely new configuration, then the
-  // acknowledgement checkboxes the WS2 review demands.
+  // The owner fills exactly the controls the rendered form shows, with the
+  // classification the fact deserves: a known fact is re-entry, a secret or
+  // copied id keeps its own class, everything else is configuration.
   for (const field of fields) {
     recorder.manualInput({
       id: serviceId + '.input.' + field.name,
       label: field.label,
-      inputClass: 'configuration',
-      fact: field.fact,
+      inputClass: field.inputClass,
+      ...(field.fact ? { fact: field.fact } : {}),
       provenance: 'recorded'
     });
   }
-  const acknowledgementIds = new Set(addForm.acknowledgements);
-  for (const requirement of manualRequirements(serviceId)) {
-    const key = 'ack_' + requirement.id;
-    if (!acknowledgementIds.has(key)) {
-      throw new Error('The Add form does not collect the required acknowledgement: ' + key);
-    }
+  // The acknowledgement checkboxes are read from the rendered form, not from
+  // the requirements module, so an extra box is counted or refused.
+  for (const ack of acknowledgements) {
     recorder.manualInput({
-      id: serviceId + '.ack.' + requirement.id,
-      label: requirement.description,
+      id: serviceId + '.ack.' + ack.requirement.id,
+      label: ack.requirement.description,
       inputClass: 'consent',
       notes: 'acknowledgement',
       provenance: 'recorded'
@@ -266,8 +399,7 @@ export async function measureServiceActivation({
   const addFields = {
     site: siteId,
     service: serviceId,
-    ...submittedValues(addForm, serviceId, fields),
-    ...Object.fromEntries([...acknowledgementIds].map(name => [name, 'yes']))
+    ...submittedValues(addForm, fields, acknowledgements)
   };
 
   recorder.click({
@@ -393,11 +525,19 @@ export async function measureZipLaunchBaseline() {
   const trace = await runZipOwnerTrace();
   const platformMs = Math.round((performance.now() - started) * 1000) / 1000;
   const baseline = zipBaseline();
-  assertBaselineConsistency({ recorded: baseline.counts, measured: trace.counts });
+  const connectedTrace = Object.freeze({
+    steps: alreadyConnectedSteps(trace.actions)
+  });
+  const connectedCounts = deriveJourneyCounts(connectedTrace);
+  assertBaselineConsistency({
+    recorded: { connected: baseline.counts, firstTime: baseline.firstTime.counts },
+    measured: { connected: connectedCounts, firstTime: trace.counts }
+  });
   return Object.freeze({
     baseline,
     measurement: Object.freeze({
       counts: trace.counts,
+      connectedCounts,
       platformMs,
       provenance: trace.provenance,
       background: trace.background,
