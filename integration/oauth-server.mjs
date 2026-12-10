@@ -135,18 +135,28 @@ async function authorizeParams(db, get) {
   }};
 }
 
+// Dynamically registered clients are open; only these known product names skip the unverified marker.
+const KNOWN_CLIENT_NAMES = new Set([
+  'Claude', 'Claude Code', 'ChatGPT', 'Cursor', 'Launch & Own', 'Launch and Own'
+]);
+
 function consentPage(client, params) {
   const hidden = Object.entries(params).map(([k, v]) =>
     `<input type="hidden" name="${k}" value="${escapeHtml(v)}">`).join('');
   const callback = new URL(params.redirect_uri);
+  const known = KNOWN_CLIENT_NAMES.has(client.name);
+  const nameLine = known
+    ? `<strong>${escapeHtml(client.name)}</strong>`
+    : `<strong>${escapeHtml(client.name)}</strong> <span class="warn">(unverified third-party client)</span>`;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Allow agent access — Launch &amp; Own</title>
 <style>body{font:16px/1.5 system-ui,sans-serif;max-width:34rem;margin:3rem auto;padding:0 1rem;color:#1a1a1a;background:#fff}
 button{font:inherit;padding:.6rem 1.2rem;border-radius:.4rem;border:1px solid #888;margin-right:.5rem;cursor:pointer}
-.allow{background:#1a56db;color:#fff;border-color:#1a56db}.muted{color:#555;font-size:.9rem}</style></head><body>
+.allow{background:#1a56db;color:#fff;border-color:#1a56db}.muted{color:#555;font-size:.9rem}
+.warn{color:#9a3412;font-weight:600;font-size:.9rem}</style></head><body>
 <h1>Allow an AI agent to use Launch &amp; Own?</h1>
-<p><strong>${escapeHtml(client.name)}</strong> (returns to <code>${escapeHtml(callback.host)}</code>) is asking to start a Launch &amp; Own agent session.</p>
+<p>${nameLine} (returns to <code>${escapeHtml(callback.host)}</code>) is asking to start a Launch &amp; Own agent session.</p>
 <p>This does <strong>not</strong> connect GitHub or Cloudflare. If the agent later needs your accounts, it will send you to <code>onboard.360web.cloud</code> to confirm. Publishing still needs your separate approval in the browser.</p>
 <form method="post" action="/authorize">${hidden}
 <button class="allow" name="decision" value="allow">Allow</button>

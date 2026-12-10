@@ -13,23 +13,27 @@ export const utcDay = nowMs => new Date(nowMs).toISOString().slice(0, 10);
 export const utcMonth = nowMs => new Date(nowMs).toISOString().slice(0, 7);
 export const minuteBucket = nowMs => Math.floor(nowMs / MINUTE_MS);
 
+function clockMs(now) {
+  return typeof now === 'function' ? now() : now;
+}
+
 export async function usedQuestions(db, { now = () => Date.now() } = {}) {
   const row = await db.prepare('SELECT questions FROM chatbot_usage WHERE day = ?')
-    .bind(utcDay(now()))
+    .bind(utcDay(clockMs(now)))
     .first();
   return row?.questions ?? 0;
 }
 
 export async function usedMonthQuestions(db, { now = () => Date.now() } = {}) {
   const row = await db.prepare('SELECT questions FROM chatbot_usage_month WHERE month = ?')
-    .bind(utcMonth(now()))
+    .bind(utcMonth(clockMs(now)))
     .first();
   return row?.questions ?? 0;
 }
 
 export async function usedNeurons(db, { now = () => Date.now() } = {}) {
   const row = await db.prepare('SELECT neurons FROM chatbot_usage WHERE day = ?')
-    .bind(utcDay(now()))
+    .bind(utcDay(clockMs(now)))
     .first();
   return row?.neurons ?? 0;
 }
@@ -39,16 +43,23 @@ export async function reserveQuestion(db, {
   limit, monthlyLimit = null, now = () => Date.now()
 } = {}) {
   if (!Number.isSafeInteger(limit) || limit < 1) return { ok: false, reason: 'daily_limit' };
+  // One clock read so midnight cannot split the day increment from a monthly rollback.
+  const nowMs = clockMs(now);
+  const dayKey = utcDay(nowMs);
+  const monthKey = utcMonth(nowMs);
+
   const day = await db.prepare(
     'INSERT INTO chatbot_usage(day, questions, neurons) VALUES (?, 1, 0) ' +
     'ON CONFLICT(day) DO UPDATE SET questions = questions + 1 ' +
     'WHERE chatbot_usage.questions + 1 <= ? ' +
     'RETURNING questions'
-  ).bind(utcDay(now()), limit).first();
+  ).bind(dayKey, limit).first();
   if (!day) return { ok: false, reason: 'daily_limit' };
 
   if (monthlyLimit === null) return { ok: true, reason: null };
   if (!Number.isSafeInteger(monthlyLimit) || monthlyLimit < 1) {
+    await db.prepare('UPDATE chatbot_usage SET questions = MAX(0, questions - 1) WHERE day = ?')
+      .bind(dayKey).run();
     return { ok: false, reason: 'monthly_limit' };
   }
   const month = await db.prepare(
@@ -56,12 +67,12 @@ export async function reserveQuestion(db, {
     'ON CONFLICT(month) DO UPDATE SET questions = questions + 1 ' +
     'WHERE chatbot_usage_month.questions + 1 <= ? ' +
     'RETURNING questions'
-  ).bind(utcMonth(now()), monthlyLimit).first();
+  ).bind(monthKey, monthlyLimit).first();
   if (month) return { ok: true, reason: null };
-  // Give the daily slot back: the question was never answered, so it must not
-  // consume the daily allowance as well as the monthly one.
+  // Give the daily slot back with the same day key. Do not swallow D1 errors:
+  // a failed rollback must surface so the request is not treated as a clean refusal.
   await db.prepare('UPDATE chatbot_usage SET questions = MAX(0, questions - 1) WHERE day = ?')
-    .bind(utcDay(now())).run().catch(() => null);
+    .bind(dayKey).run();
   return { ok: false, reason: 'monthly_limit' };
 }
 
@@ -73,7 +84,7 @@ export async function reserveNeurons(db, neurons, { limit, now = () => Date.now(
     'ON CONFLICT(day) DO UPDATE SET neurons = neurons + excluded.neurons ' +
     'WHERE chatbot_usage.neurons + excluded.neurons <= ? ' +
     'RETURNING neurons'
-  ).bind(utcDay(now()), neurons, limit).first();
+  ).bind(utcDay(clockMs(now)), neurons, limit).first();
   return Boolean(row);
 }
 
@@ -85,7 +96,7 @@ export async function consumeRate(db, keyHash, { perMinute, now = () => Date.now
     'ON CONFLICT(bucket, key_hash) DO UPDATE SET count = count + 1 ' +
     'WHERE chatbot_rate.count + 1 <= ? ' +
     'RETURNING count'
-  ).bind(minuteBucket(now()), keyHash, perMinute).first();
+  ).bind(minuteBucket(clockMs(now)), keyHash, perMinute).first();
   return Boolean(row);
 }
 
@@ -99,7 +110,7 @@ export async function saveTranscript(db, {
   await db.prepare(
     'INSERT INTO chatbot_transcripts(created_at, grounded, question, answer, citations, model) ' +
     'VALUES (?, ?, ?, ?, ?, ?)'
-  ).bind(now(), grounded ? 1 : 0, question, answer, JSON.stringify(citations), model).run();
+  ).bind(clockMs(now), grounded ? 1 : 0, question, answer, JSON.stringify(citations), model).run();
 }
 
 /**
@@ -108,7 +119,7 @@ export async function saveTranscript(db, {
  * deployment cannot quietly keep visitor data forever.
  */
 export async function purgeExpired(db, { retentionDays, now = () => Date.now() } = {}) {
-  const nowMs = now();
+  const nowMs = clockMs(now);
   let transcriptsDeleted = 0;
   if (Number.isSafeInteger(retentionDays) && retentionDays > 0) {
     const cutoff = nowMs - retentionDays * DAY_MS;

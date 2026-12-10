@@ -4,7 +4,7 @@
  * KEK is written only as a Worker secret and never returned or stored in onboarding D1.
  */
 import { ASSISTANT_BOOTSTRAP_WORKER_MODULE, ASSISTANT_BOOTSTRAP_WORKER_SOURCE } from './assistant-bootstrap-worker-source.mjs';
-import { SITE_EDITOR_ASSETS } from './site-editor-assets-source.mjs';
+import { loadSiteEditorAssets } from './site-editor-asset-paths.mjs';
 import { ASSETS_BINDING, uploadStaticAssets } from '../assistant/setup/static-assets.mjs';
 import {
   ASSISTANT_APP_COMPAT_DATE, ASSISTANT_APP_COMPAT_FLAGS,
@@ -550,7 +550,7 @@ export async function putGithubAppPrivateKey({
  */
 export async function upgradeAssistantApp({
   accountId, workerName, d1Id, cloudflareToken,
-  origin, upstreamSha = '', websiteRepo = 'x/y', fetchFn = fetch
+  origin, upstreamSha = '', websiteRepo = 'x/y', fetchFn = fetch, env = null
 } = {}) {
   if (!ACCOUNT.test(accountId || '') || typeof workerName !== 'string' || !workerName ||
       !UUID.test(d1Id || '') || typeof cloudflareToken !== 'string' || !cloudflareToken ||
@@ -586,7 +586,8 @@ export async function upgradeAssistantApp({
   for (const name of ['GH_APP_ID', 'GH_INSTALLATION_ID', 'WEBSITE_REPO_ID']) {
     if (priorByName[name]) plain.push({ type: 'plain_text', name, text: priorByName[name] });
   }
-  const assetsJwt = await uploadStaticAssets({ accountId, workerName, cloudflareToken, files: SITE_EDITOR_ASSETS, fetchFn });
+  const editorFiles = await loadSiteEditorAssets(env);
+  const assetsJwt = await uploadStaticAssets({ accountId, workerName, cloudflareToken, files: editorFiles, fetchFn });
   await redeployShell(fetchFn, cloudflareToken, accountRoot, workerName, plain, d1Id, {
     assetsJwt,
     moduleName: ASSISTANT_APP_WORKER_MODULE,
@@ -615,7 +616,7 @@ export async function manifestReleaseMatches({ source, bundleDigest, releaseSha,
 // mutation; the caller records an ambiguous outcome for reconciliation.
 export async function deployManifestAssistant({
   accountId, state, job, cloudflareToken, githubToken, releaseSha, bundleDigest,
-  claim, fetchFn=fetch
+  claim, fetchFn=fetch, env=null
 }={}) {
   const names=assistantResourceNames(job?.site_slug);
   const repoId=Number(job?.repository_id),ownerId=Number(job?.github_user_id);
@@ -673,7 +674,8 @@ export async function deployManifestAssistant({
     const migration=await cfJson(fetchFn,cloudflareToken,'POST',root+'/d1/database/'+state.d1Id+'/query',{sql:CUSTOMER_MANIFEST_SCHEMA});
     if(!Array.isArray(migration.result)||migration.result.length<1||migration.result.some(r=>r?.success!==true))
       throw Error('manifest_migration_unverified');
-    const assetsJwt=await uploadStaticAssets({accountId,workerName:names.worker,cloudflareToken,files:SITE_EDITOR_ASSETS,fetchFn});
+    const editorFiles=await loadSiteEditorAssets(env);
+    const assetsJwt=await uploadStaticAssets({accountId,workerName:names.worker,cloudflareToken,files:editorFiles,fetchFn});
     await redeployShell(fetchFn,cloudflareToken,root,names.worker,
       Object.entries(expected).map(([name,text])=>({type:'plain_text',name,text})),state.d1Id,{
         assetsJwt,privateSetup:true,moduleName:ASSISTANT_APP_WORKER_MODULE,source:ASSISTANT_APP_WORKER_SOURCE,

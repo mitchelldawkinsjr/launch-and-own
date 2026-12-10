@@ -47,6 +47,11 @@ test('refuses an unready service, a missing form or an untrusted address', () =>
   assert.equal(formConnectSummary({path: '/contact', workerUrl, hasPolicy: false}).length, 4);
 });
 
+test('refuses pages that already use form-sent or form-error ids', () => {
+  const collision = '<html><body><p id="form-sent">done</p><form><input name="email" type="email"><button>Send</button></form></body></html>';
+  assert.throws(() => connectContactForm(collision, {formIndex: 0, workerUrl, sitekey}), /page_id_collision/);
+});
+
 test('the inline-script check catches a page script but not an external one', () => {
   const inline = /<script\b(?![^>]*\bsrc\s*=)[^>]*>\s*\S[\s\S]*?<\/script>/i;
   assert.equal(inline.test('<script>document.getElementById("booking-form").onsubmit=e=>e.preventDefault()</script>'), true);

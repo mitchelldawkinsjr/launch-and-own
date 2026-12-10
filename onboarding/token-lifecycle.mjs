@@ -100,9 +100,11 @@ export async function getFreshAccessToken({
   }catch{
     // Only release our own lease. A different request or logout may have
     // updated/deleted the session; never resurrect or overwrite it.
-    await env.DB.prepare(
-      "UPDATE onboarding_sessions SET "+lockCol+"=NULL WHERE id_hash=? AND "+refreshCol+"=? AND "+lockCol+"=?"
-    ).bind(session.hash,refreshCt,until).run();
+    try{
+      await env.DB.prepare(
+        "UPDATE onboarding_sessions SET "+lockCol+"=NULL WHERE id_hash=? AND "+refreshCol+"=? AND "+lockCol+"=?"
+      ).bind(session.hash,refreshCt,until).run();
+    }catch{/* lock self-expires after REFRESH_LEASE */}
     throw Error("Provider authorization could not be renewed; reconnect or retry");
   }
 }

@@ -29,7 +29,7 @@ import {readOwnedStoredOptionApproval} from './stored-option-approvals.mjs';
 import {launchSchemaReady} from './launch-schema.mjs';
 import {runLaunchJob,runScheduledLaunches} from './run-launch-jobs.mjs';
 import {extractWebsiteZip,MAX_ZIP_BYTES,readBounded,WebsiteZipError} from './website-zip.mjs';
-import {loadZipFiles,readZipManifest,retainZip,stageZip} from './zip-artifacts.mjs';
+import {discardDraftZip,loadZipFiles,readZipManifest,retainZip,stageZip} from './zip-artifacts.mjs';
 import {inspectSite} from '../imported/intelligence.mjs';
 import {importReportMarkup} from './import-report.mjs';
 import {createZipPreview,zipPreviewConfigured} from './zip-preview-access.mjs';
@@ -124,8 +124,9 @@ function assertCsrf(request,form,current,origin){
 }
 async function formData(request){
   if(!/^application\/x-www-form-urlencoded(?:;|$)/i.test(request.headers.get('content-type')||''))throw Error('Unsupported form submission');
-  const len=Number(request.headers.get('content-length')||0);
-  if(len>4096)throw Error('Form submission is too large');
+  const rawLen=request.headers.get('content-length');
+  const len=rawLen==null||rawLen===''?0:Number(rawLen);
+  if(!Number.isFinite(len)||len<0||len>4096)throw Error('Form submission is too large');
   const bytes=await readBounded(request.body,4096);
   if(!bytes)throw Error('Form submission is too large');
   return new URLSearchParams(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
@@ -133,7 +134,8 @@ async function formData(request){
 async function saveFlow(env,{provider,binding,state,codeVerifier,purpose='sign_in'}){
   const key=await sha256(state);
   const bindingHash=await sha256(binding);
-  const ciphertext=await seal(env.TOKEN_ENCRYPTION_KEY,codeVerifier,'flow:'+key);
+  // Seal verifier + state together so the callback can pass a real expectedState.
+  const ciphertext=await seal(env.TOKEN_ENCRYPTION_KEY,JSON.stringify({codeVerifier,state}),'flow:'+key);
   await env.DB.prepare('INSERT INTO onboarding_flows(state_hash,provider,binding_hash,verifier_ct,expires_at,purpose) VALUES(?,?,?,?,?,?)')
     .bind(key,provider,bindingHash,ciphertext,now()+600,purpose).run();
 }
@@ -145,7 +147,14 @@ async function consumeFlow(env,{provider,binding,state}){
   const row=await env.DB.prepare('UPDATE onboarding_flows SET consumed_at=? WHERE state_hash=? AND provider=? AND binding_hash=? AND consumed_at IS NULL AND expires_at>? RETURNING verifier_ct, purpose')
     .bind(now(),key,provider,bindingHash,now()).first();
   if(!row)throw Error('Authorization expired or already used');
-  return {verifier:await unseal(env.TOKEN_ENCRYPTION_KEY,row.verifier_ct,'flow:'+key),purpose:row.purpose};
+  const sealed=await unseal(env.TOKEN_ENCRYPTION_KEY,row.verifier_ct,'flow:'+key);
+  let payload;
+  try{payload=JSON.parse(sealed);}catch{payload=null;}
+  // Legacy in-flight flows (pre-JSON seal) stored the bare verifier string.
+  if(payload&&typeof payload.codeVerifier==='string'&&typeof payload.state==='string'){
+    return {verifier:payload.codeVerifier,expectedState:payload.state,purpose:row.purpose};
+  }
+  return {verifier:sealed,expectedState:state,purpose:row.purpose};
 }
 async function apiGet(url,token){
   const resp=await fetch(url,{headers:{'authorization':'Bearer '+token,'accept':'application/json','x-github-api-version':'2022-11-28','user-agent':'launch-and-own'},redirect:'manual'});
@@ -169,8 +178,8 @@ async function gitHubCallback(request,env,current){
   const url=new URL(request.url);
   if(url.searchParams.has('error'))return fail('GitHub authorization was cancelled. You can try again.');
   const nonce=cookies(request)[COOKIE_LOGIN];
-  const {verifier}=await consumeFlow(env,{provider:'github',binding:nonce,state:url.searchParams.get('state')});
-  const token=await completeGitHubAppOAuth({clientId:env.GH_CLIENT_ID,clientSecret:env.GH_CLIENT_SECRET,redirectUri:baseUrl(env)+'/oauth/github/callback',code:url.searchParams.get('code'),receivedState:url.searchParams.get('state'),expectedState:url.searchParams.get('state'),codeVerifier:verifier});
+  const {verifier,expectedState}=await consumeFlow(env,{provider:'github',binding:nonce,state:url.searchParams.get('state')});
+  const token=await completeGitHubAppOAuth({clientId:env.GH_CLIENT_ID,clientSecret:env.GH_CLIENT_SECRET,redirectUri:baseUrl(env)+'/oauth/github/callback',code:url.searchParams.get('code'),receivedState:url.searchParams.get('state'),expectedState,codeVerifier:verifier});
   const user=await apiGet('https://api.github.com/user',token.access_token);
   if(typeof user.login!=='string'||!Number.isSafeInteger(user.id)||user.id<1)throw Error('Unable to verify the connected GitHub user');
   const raw=randomToken(),hash=await sha256(raw),csrf=randomToken();
@@ -246,8 +255,8 @@ async function cloudflareCallback(request,env,current){
     if(error==='access_denied')return fail('Cloudflare authorization was cancelled. You can try again.');
     return fail('Cloudflare could not complete authorization. Please try again.',400);
   }
-  const {verifier,purpose}=await consumeFlow(env,{provider:'cloudflare',binding:current.hash,state:url.searchParams.get('state')});
-  const token=await completeCloudflareOAuth({clientId:env.CF_CLIENT_ID,clientSecret:env.CF_CLIENT_SECRET,redirectUri:baseUrl(env)+'/oauth/cloudflare/callback',code:url.searchParams.get('code'),receivedState:url.searchParams.get('state'),expectedState:url.searchParams.get('state'),codeVerifier:verifier});
+  const {verifier,expectedState,purpose}=await consumeFlow(env,{provider:'cloudflare',binding:current.hash,state:url.searchParams.get('state')});
+  const token=await completeCloudflareOAuth({clientId:env.CF_CLIENT_ID,clientSecret:env.CF_CLIENT_SECRET,redirectUri:baseUrl(env)+'/oauth/cloudflare/callback',code:url.searchParams.get('code'),receivedState:url.searchParams.get('state'),expectedState,codeVerifier:verifier});
   const automatic=purpose==='assistant'&&automaticAccessEnabled(env);
   const accessUntil=automatic?automaticAccessGrantUntil(env,token,now()):0;
   // Never retain an elevated refresh credential for automatic Access setup.
@@ -526,11 +535,14 @@ async function preview(request,env,current){
   const config={name:site.name,accountId:current.cloudflare_account_id,githubOwner:current.github_login,forms:false};
   const plan=planCustomer(config);
   const id=crypto.randomUUID(),ts=now();
-  await env.DB.prepare(`INSERT INTO onboarding_launches
+  const staged=await env.DB.prepare(`INSERT INTO onboarding_launches
     (id,session_hash,customer_name,cloudflare_account_id,github_login,plan_json,status,created_at,updated_at,preview_html)
-    VALUES(?,?,?,?,?,?,'preview',?,?,?)`)
-    .bind(id,current.hash,site.name,current.cloudflare_account_id,current.github_login,
-      JSON.stringify({...plan,site,analytics:true}),ts,ts,renderSite(site)).run();
+    SELECT ?,id_hash,?,cloudflare_account_id,github_login,?,'preview',?,?,? FROM onboarding_sessions
+    WHERE id_hash=? AND authorization_epoch=? AND cloudflare_account_id=? AND cloudflare_token_ct IS NOT NULL
+      AND expires_at>? RETURNING id`)
+    .bind(id,site.name,JSON.stringify({...plan,site,analytics:true}),ts,ts,renderSite(site),
+      current.hash,current.authorization_epoch,current.cloudflare_account_id,ts).first();
+  if(!staged)return fail('Your connection changed. Review your account selection and try again.',409);
   recordFunnel(env,'preview',{country:countryFromRequest(request),path:'/preview'});
   return redirect('/review?id='+encodeURIComponent(id));
 }
@@ -557,6 +569,12 @@ async function uploadZip(request,env,current){
   const plan=planCustomer({name,accountId:current.cloudflare_account_id,githubOwner:current.github_login,forms:false});
   const files=await extractWebsiteZip(new Uint8Array(await archive.arrayBuffer()));
   const id=crypto.randomUUID();
+  // Refuse before writing R2 when the session epoch already moved.
+  const stillCurrent=await env.DB.prepare(`SELECT 1 AS ok FROM onboarding_sessions
+    WHERE id_hash=? AND authorization_epoch=? AND cloudflare_account_id=? AND cloudflare_token_ct IS NOT NULL
+      AND expires_at>?`)
+    .bind(current.hash,current.authorization_epoch,current.cloudflare_account_id,now()).first();
+  if(!stillCurrent)return fail('Your connection changed. Review your account selection and upload again.',409);
   const zip=await stageZip(env.ZIP_ARTIFACTS,id,files);
   const time=now();
   const staged=await env.DB.prepare(`INSERT INTO onboarding_launches
@@ -565,7 +583,10 @@ async function uploadZip(request,env,current){
     WHERE id_hash=? AND authorization_epoch=? AND cloudflare_account_id=? AND cloudflare_token_ct IS NOT NULL
       AND expires_at>? RETURNING id`)
     .bind(id,name,JSON.stringify({...plan,zip,analytics:true}),time,time,current.hash,current.authorization_epoch,current.cloudflare_account_id,time).first();
-  if(!staged)return fail('Your connection changed. Review your account selection and upload again.',409);
+  if(!staged){
+    await discardDraftZip(env.ZIP_ARTIFACTS,zip);
+    return fail('Your connection changed. Review your account selection and upload again.',409);
+  }
   recordFunnel(env,'zip_preview',{country:countryFromRequest(request),path:'/upload'});
   return redirect(reviewPath(id));
 }
@@ -974,15 +995,6 @@ function renderOptionExecutionResult(result){
   return view('Optional feature activation', '<p>'+escape(label)+'</p>'+
     '<p><a href="/toolkit">Back to toolkit</a></p>');
 }
-async function runStoredOptionExecution(env,current,executionId){
-  try {
-    return await executeOwnedStoredOption(env,current,executionId);
-  }catch(error){
-    if(error instanceof OptionExecutionDisabled)
-      throw error;
-    throw error;
-  }
-}
 async function applyApprovedOption(request,env,current){
   await limitAttempts(request,env);
   const data=await formData(request);
@@ -991,7 +1003,7 @@ async function applyApprovedOption(request,env,current){
     return fail('Open the approved option from your existing toolkit.',400);
   let result;
   try {
-    result=await runStoredOptionExecution(env,current,data.get('id'));
+    result=await executeOwnedStoredOption(env,current,data.get('id'));
   }catch(error){
     const page=failOptionActivation(error);
     if(page)return page;
@@ -1067,7 +1079,7 @@ async function finishOwnerOption(env,current,approvalId,formsChoices){
     return fail('This stored request cannot be activated right now. Reopen your site options.',403);
   let result;
   try {
-    result=await runStoredOptionExecution(env,current,execId);
+    result=await executeOwnedStoredOption(env,current,execId);
   }catch(error){
     const page=failOptionActivation(error);
     if(page)return page;

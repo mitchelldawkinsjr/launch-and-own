@@ -228,7 +228,11 @@ test("approved project that never deployed gets exactly one production build sta
  const h=approvedProjectMock();
  const r=await verifyWebsite(input,{...firstBuildOptions,fetchFn:h.fetchFn});
  assert.equal(r.status,"pending-deployment");assert.deepEqual(h.posts,["main"]);
- assert.match(h.requests.at(-2),/github\.com\/repos\/tester\/esp-test-client\/branches\/main$/);
+ assert.ok(h.requests.some(url=>/github\.com\/repos\/tester\/esp-test-client\/branches\/main$/.test(url)));
+ // Recheck the Pages project after GitHub so a concurrent waiter that already
+ // started the first build does not get a second POST.
+ assert.match(h.requests.at(-2),/\/pages\/projects\/esp-test-client-site$/);
+ assert.match(h.requests.at(-1),/\/deployments$/);
 });
 test("first build requires the same private GitHub repository and approved branch revision",async()=>{
  for(const [options,message] of [

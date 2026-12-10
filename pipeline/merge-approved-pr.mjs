@@ -21,8 +21,16 @@ export async function mergeVerifiedPullRequest({ owner, repoName, number, headCo
   const headers = { authorization: 'Bearer ' + githubToken, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'launch-and-own' };
   const main = await fetchFn(root + '/branches/main', { method: 'GET', redirect: 'manual', headers });
   if (main.status === 401 || main.status === 403 || main.status === 404) throw new MergeRefused('credentials_revoked');
-  const mainSha = main.ok ? (await main.json())?.commit?.sha : null;
+  // Transient provider errors must not look like a moved branch.
+  if (!main.ok) throw new MergeRefused('merge_blocked');
+  const mainSha = (await main.json())?.commit?.sha;
   if (typeof mainSha !== 'string' || mainSha.toLowerCase() !== baseCommitSha.toLowerCase()) throw new MergeRefused('stale_base');
+  // Re-check immediately before merge to shrink the stale_base race window.
+  const tip = await fetchFn(root + '/branches/main', { method: 'GET', redirect: 'manual', headers });
+  if (tip.status === 401 || tip.status === 403 || tip.status === 404) throw new MergeRefused('credentials_revoked');
+  if (!tip.ok) throw new MergeRefused('merge_blocked');
+  const tipSha = (await tip.json())?.commit?.sha;
+  if (typeof tipSha !== 'string' || tipSha.toLowerCase() !== baseCommitSha.toLowerCase()) throw new MergeRefused('stale_base');
   const response = await fetchFn(root + '/pulls/' + number + '/merge', {
     method: 'PUT', redirect: 'manual', headers: { ...headers, 'content-type': 'application/json' },
     body: JSON.stringify({ sha: headCommitSha.toLowerCase(), merge_method: 'squash', commit_title: 'Publish approved website change (#' + number + ')' })
