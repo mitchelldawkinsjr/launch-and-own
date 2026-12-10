@@ -284,6 +284,20 @@ test('a relative import that cannot be resolved fails the check', () => {
   assert.match(check.detail, /onboarding\/execute-option\.mjs/);
 });
 
+for (const modulePath of ['assistant/provisioning/run.mjs', 'assistant/chatbot/index.mjs']) {
+  test('the hosted Worker cannot reach ' + modulePath + ' through assistant setup', () => {
+    const files = clean().filter(file => file.path !== 'onboarding/worker.mjs');
+    files.push(
+      { path: 'onboarding/worker.mjs', text: 'import "../assistant/setup/check.mjs";' },
+      { path: 'assistant/setup/check.mjs', text: 'import "../' + modulePath.slice('assistant/'.length) + '";' },
+      { path: modulePath, text: 'export {};' }
+    );
+    const check = byId(scanIndependence({ files }), 'worker_has_no_provisioning_import');
+    assert.equal(check.ok, false, check.detail);
+    assert.ok(check.detail.includes(modulePath), check.detail);
+  });
+}
+
 test('an allowed module that is not supplied fails closed', () => {
   const files = clean();
   files.push({

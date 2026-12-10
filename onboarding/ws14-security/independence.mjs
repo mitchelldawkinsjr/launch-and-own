@@ -58,7 +58,9 @@ export const PROVISIONING_MODULE_FRAGMENTS = Object.freeze([
   'activation-shell',
   'ws7-forms',
   'ws8-existing',
+  'assistant/provisioning/',
   'ws10-catalog',
+  'assistant/chatbot/',
   'ws12-operational',
   'ws13-friction',
   'ws14-security'

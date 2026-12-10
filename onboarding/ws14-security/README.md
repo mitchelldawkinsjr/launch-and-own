@@ -28,7 +28,9 @@ exception set, an exact allowlist named in the check detail and in this README:
 the five `onboarding/ws7-forms/` modules the existing option-execution store
 already binds — `review.mjs` and, walked *through* it, `site-connection.mjs`,
 `standard-form.mjs`, `mutations.mjs` and `errors.mjs`. They perform no provider
-call, and any other reachable M1-M3 module fails the scan.
+call. Other reachable M1-M3 modules, including `assistant/provisioning/` and
+`assistant/chatbot/`, fail the scan. The Worker can still use existing shared
+code from `assistant/setup/` when its imports respect the same boundary.
 
 ## What is reviewed
 
@@ -60,7 +62,7 @@ call, and any other reachable M1-M3 module fails the scan.
 ## Evidence
 
 ```sh
-node --test tests/ws14-security/*.test.mjs     # 85 tests, no network, no credentials
+node --test tests/ws14-security/*.test.mjs     # offline unit and integration tests
 node tests/ws14-security/run.mjs               # full review report
 node tests/ws14-security/run.mjs --json        # release artifact
 node tests/ws14-security/run.mjs --category rollback_safety
@@ -71,12 +73,8 @@ node onboarding/ws14-security/cli.mjs --scan
 `run.mjs` exits `0` only for a `passed` verdict (`1` failed, `2` blocked). Today
 all 48 probes pass and all 11 categories are covered.
 
-The wiring stream adds the suite to product CI. `npm test` currently runs the
-M1-M3 suites listed in `AGENTS.md` and does not yet include
-`tests/ws14-security/*.test.mjs`; `tests/m3-wiring-check.mjs` therefore reports
-"every Node test directory under tests/ is wired into npm test" until that glob
-is added. This directory may not edit `package.json` — the link belongs to the
-wiring stream. Every other `npm test` suite passes.
+`npm test` runs `tests/ws14-security/*.test.mjs` in product CI. The full review
+report also runs separately through `tests/ws14-security/run.mjs`.
 
 ## Findings and residual risk
 
