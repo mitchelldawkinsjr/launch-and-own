@@ -43,6 +43,16 @@ The first new service is the [customer AI chatbot](../assistant/chatbot/README.m
 
 `npm test` runs `tests/ws10-catalog/*.test.mjs`, `tests/ws11-first/*.test.mjs` and `tests/ws12-operational/*.test.mjs`. Availability is unchanged; a green mocked suite is not live-service acceptance.
 
+## Independent acceptance and release (M4)
+
+The [M4 streams](https://github.com/mitchelldawkinsjr/launch-and-own/issues/237) turn measured QA into an evidence-backed release per service. None of them is imported by `worker.mjs`, binds a route or `wrangler.jsonc` key, adds a D1 migration, calls a provider or writes `distribution/release-matrix.json`, so the deployed Worker and availability are unchanged:
+
+- [ws13-friction/](ws13-friction/README.md) — one measurement method comparing the existing ZIP launch with service activation for equivalent already-connected accounts: required actions, justified consent/configuration, zero shell/manual secrets or copied identifiers, no duplicate data entry, provider steps recorded separately and a measured (not promised) five-minute target.
+- [ws14-security/](ws14-security/README.md) — an independent adversarial review of the shared provisioning path over production entry points and in-process mocks: wrong tenant/account, stale approval, revoked scopes, duplicate clicks, interrupted execution, partial success, quota exhaustion, rollback safety, publication SHA and runtime independence.
+- [ws15-release/](ws15-release/README.md) — consent-based owner-disposable then independent-customer pilots, redacted evidence, generated support/uninstall guides, staged rollout and rollback, and release-matrix proposals that stay in memory until an orchestration review accepts the exact digest.
+
+`npm test` runs `tests/ws13-friction/*.test.mjs`, `tests/ws14-security/*.test.mjs` and `tests/ws15-release/*.test.mjs`; [`tests/m4-wiring-check.mjs`](../tests/m4-wiring-check.mjs) guards the wiring. The runnable QA reports (`tests/ws13-friction/run.mjs`, `tests/ws14-security/run.mjs`, `tests/ws15-release/run.mjs`) stay manual because they print measured findings and exit non-zero while criteria are unmet. No route, binding, migration or release claim belongs to this Worker, and a green mocked suite is not live-service acceptance.
+
 ## Operator setup
 
 1. The dedicated **Launch & Own beta D1** (`launch-and-own-onboarding-beta`) is provisioned and has **migrations 0001–0004 applied** and recorded in the ordered ledger. Its nonsecret UUID is set in `wrangler.jsonc`. Do not reapply migrations from old setup notes; verify the actual ledger and required schema. Never reuse a customer's contact-form database or the older prototype D1.
