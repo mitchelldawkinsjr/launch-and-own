@@ -9,6 +9,7 @@ import {createD1FormsProvisioningStore} from './forms-provisioning-store.mjs';
 import { hasCurrentOwnerSession, isLaunchId } from './launch-jobs.mjs';
 import { readOwnedStoredOptionApproval } from './stored-option-approvals.mjs';
 import { assertFormsReviewUnchanged, formsExecutionGrantId } from './ws7-forms/review.mjs';
+import { isFormsAdapterError } from './ws7-forms/errors.mjs';
 
 const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 const SHA = /^[a-f0-9]{40}$/i;
@@ -93,6 +94,12 @@ export function createD1OptionExecutionStore(env, current, {formsReview} = {}) {
         current.authorization_epoch, time, time).first();
     if (!raw) return null;
     if (formsReview) {
+      let grantId;
+      try { grantId = formsExecutionGrantId(id, formsReview); }
+      catch (error) {
+        if (isFormsAdapterError(error)) return null;
+        throw error;
+      }
       if (raw.kind !== 'forms' || raw.job_id !== formsReview.jobId ||
           raw.repository_id !== formsReview.site.repositoryId ||
           raw.pages_project_id !== formsReview.site.pagesProjectId ||
@@ -100,7 +107,7 @@ export function createD1OptionExecutionStore(env, current, {formsReview} = {}) {
           raw.approval_digest !== formsReview.gate.formsDigest ||
           raw.github_user_id !== formsReview.owner.githubUserId ||
           raw.cloudflare_account_id !== formsReview.owner.cloudflareAccountId ||
-          raw.operator_grant_id !== formsExecutionGrantId(id, formsReview)) return null;
+          raw.operator_grant_id !== grantId) return null;
     } else if (raw.operator_grant_id?.startsWith('ws7:')) {
       return null;
     }

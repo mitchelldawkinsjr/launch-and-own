@@ -114,6 +114,17 @@ export async function verifyWebsite(input,{cloudflareToken,githubToken,expectedC
     // The Git-backed deployment API uses current branch HEAD. Its commit_hash field
     // describes a revision and does not offer an expected-head precondition.
     await assertApprovedGitHubHead(plan,{githubToken,expectedCommitSha,approved,fetchFn});
+    // Shrink the concurrent-poller race: another waiter may have started the first
+    // build while we checked GitHub. Recheck before POSTing a duplicate deployment.
+    const beforePost=await requestProject();
+    if(!beforePost.ok)throw await pagesRequestError(beforePost);
+    const fresh=await beforePost.json().catch(()=>{throw new ProviderRequestError()});
+    const seen=fresh?.result;
+    if(seen?.canonical_deployment||seen?.latest_deployment){
+      return {status:"pending-deployment",website,project:projectName,
+        latestStage:seen.latest_deployment?.latest_stage?.name||null,
+        latestStatus:seen.latest_deployment?.latest_stage?.status||"started"};
+    }
     const form=new FormData();form.set("branch",approved.branch);
     const start=await fetchFn(apiUrl+"/deployments",{method:"POST",headers:{authorization:"Bearer "+cloudflareToken,accept:"application/json"},
       body:form,redirect:"manual",signal:AbortSignal.timeout(15000)});

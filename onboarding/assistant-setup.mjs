@@ -573,6 +573,7 @@ export function createAssistantSetupRoutes({
           cloudflareToken: cfToken, githubToken: ghToken,
           releaseSha: env.ASSISTANT_MANIFEST_RELEASE_SHA,
           bundleDigest: env.ASSISTANT_MANIFEST_BUNDLE_SHA256,
+          env,
           claim: async () => {
             claimed = await store.claimManifestHandoff(loaded.job.id, state.runId);
             return claimed;
@@ -601,7 +602,8 @@ export function createAssistantSetupRoutes({
         cloudflareToken: cfToken,
         origin: state.workerOrigin,
         upstreamSha: state.upstreamSha,
-        websiteRepo: websiteRepoForJob(loaded.job)
+        websiteRepo: websiteRepoForJob(loaded.job),
+        env
       });
     } catch (error) {
       const code = String(error?.message || 'assistant_upgrade_failed').slice(0, 100);
@@ -652,7 +654,8 @@ export function createAssistantSetupRoutes({
           cloudflareToken: cfToken,
           origin: state.workerOrigin,
           upstreamSha: state.upstreamSha,
-          websiteRepo: websiteRepoForJob(loaded.job)
+          websiteRepo: websiteRepoForJob(loaded.job),
+          env
         })
       });
       if (result.status === 'deployment_retry_required')

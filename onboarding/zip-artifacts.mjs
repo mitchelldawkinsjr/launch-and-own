@@ -91,14 +91,25 @@ async function readZip(bucket, artifact, stage) {
   return { manifest, bytes, files };
 }
 
+/** Drop draft objects for one artifact (failed D1 bind, abandoned preview, or after retain). */
+export async function discardDraftZip(bucket, artifact) {
+  if (!bucket || !isZipArtifact(artifact) || typeof bucket.delete !== 'function') return;
+  await Promise.all([
+    bucket.delete(objectKey(artifact, 'draft', 'files')),
+    bucket.delete(objectKey(artifact, 'draft', 'manifest'))
+  ]);
+}
+
 export async function retainZip(bucket, artifact) {
   const key = objectKey(artifact, 'approved', 'manifest');
   if (await bucket.head(key)) {
     await readZip(bucket, artifact, 'approved');
+    await discardDraftZip(bucket, artifact);
     return;
   }
   const { manifest, bytes } = await readZip(bucket, artifact, 'draft');
   await putArtifact(bucket, artifact, 'approved', manifest, bytes);
+  await discardDraftZip(bucket, artifact);
 }
 
 export async function loadZipFiles(bucket, artifact, stage) {

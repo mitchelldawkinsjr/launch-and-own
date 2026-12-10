@@ -1,13 +1,13 @@
 // Customer-owned contact form Worker handler (#89).
 // Pure request handler for a future customer Worker. Never writes onboarding D1,
 // never logs Turnstile secrets/tokens, never activates from a client widget alone.
+// Keep behaviour aligned with customer-form-worker-source.mjs (the deployable copy).
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { verifyTurnstileToken } from './turnstile-siteverify.mjs';
 import {
   assertFormSubmissionLimits,
-  shouldDeleteSubmission,
   submissionRetentionCutoff
 } from './forms-abuse-limits.mjs';
 
@@ -34,6 +34,12 @@ function dayStart(nowSec) {
   return nowSec - (nowSec % 86400);
 }
 
+function runInsert(db, sql, params) {
+  const stmt = db.prepare(sql);
+  const result = typeof stmt.run === 'function' ? stmt.run(...params) : null;
+  return result && typeof result.then === 'function' ? result : Promise.resolve(result);
+}
+
 /**
  * Apply the customer forms schema to a dedicated DB binding.
  * Rejects anything that looks like the onboarding database.
@@ -50,20 +56,6 @@ export function applyCustomerFormSchema(db, {databaseName} = {}) {
       db.prepare(stmt).run();
   }
   return Object.freeze({ok: true, schema: 'contact_submissions_v1'});
-}
-
-async function markTokenUsed(db, hostname, token, nowSec) {
-  const hash = tokenHash(token);
-  try {
-    const result = db.prepare(
-      'INSERT INTO turnstile_token_uses (token_hash, hostname, used_at) VALUES (?, ?, ?)'
-    ).run(hash, hostname.toLowerCase(), nowSec);
-    if (result?.changes === 0) deny('turnstile_token_reuse', 403);
-  } catch (error) {
-    if (/UNIQUE|constraint/i.test(String(error?.message || error)))
-      deny('turnstile_token_reuse', 403);
-    throw error;
-  }
 }
 
 /**
@@ -86,14 +78,16 @@ export async function handleCustomerFormSubmission({
     deny('cost_privacy_gate_required', 403);
   if (!db) deny('customer_d1_required', 500);
 
-  const limits = assertFormSubmissionLimits({
+  const configLimits = assertFormSubmissionLimits({
     bodyBytes: 0,
     submissionsToday: 0,
     maxBodyBytes: config.maxBodyBytes,
     maxSubmissionsPerDay: config.maxSubmissionsPerDay
   });
-  if (!limits.ok && limits.reason !== 'body_bytes_invalid')
-    deny(limits.reason, 403);
+  if (!configLimits.ok) {
+    // Operator misconfiguration is a server fault, not a visitor denial.
+    deny(configLimits.reason, 500);
+  }
 
   let form;
   try {
@@ -119,21 +113,21 @@ export async function handleCustomerFormSubmission({
   const email = emailKey ? fields[emailKey] : null;
   if (email !== null && (!EMAIL.test(email) || email.length > 254)) deny('email_invalid');
   const token = String(form.get('cf-turnstile-response') || form.get('turnstileToken') || '');
+  if (token.length < 8 || token.length > 2048) deny('turnstile_token_required', 400);
   const fieldsJson = JSON.stringify(fields);
   const bodyBytes = Buffer.byteLength(fieldsJson, 'utf8');
+  const host = config.hostname.toLowerCase();
+  const since = dayStart(nowSec);
+  const maxDay = config.maxSubmissionsPerDay;
+  const maxBody = config.maxBodyBytes;
+  if (bodyBytes > maxBody) deny('body_too_large', 413);
+
+  // Cheap early refusal; the atomic write below is authoritative under concurrency.
   const today = db.prepare(
     'SELECT COUNT(*) AS n FROM contact_submissions WHERE hostname = ? AND created_at >= ?'
-  ).get(config.hostname.toLowerCase(), dayStart(nowSec));
-  const quota = assertFormSubmissionLimits({
-    bodyBytes,
-    submissionsToday: Number(today?.n || 0),
-    maxBodyBytes: config.maxBodyBytes,
-    maxSubmissionsPerDay: config.maxSubmissionsPerDay
-  });
-  if (!quota.ok) deny(quota.reason, 429);
+  ).get(host, since);
+  if (Number(today?.n || 0) >= maxDay) deny('daily_quota_exhausted', 429);
 
-  // Consume token before trusting Siteverify success (single-use).
-  await markTokenUsed(db, config.hostname, token, nowSec);
   const verified = await verifyTurnstileToken({
     secret: config.turnstileSecret,
     token,
@@ -146,19 +140,29 @@ export async function handleCustomerFormSubmission({
   });
 
   const id = randomUUID();
-  db.prepare(
-    'INSERT INTO contact_submissions ' +
-    '(id, hostname, gate_approval_id, fields_json, reply_email, body_bytes, turnstile_hostname, created_at) ' +
-    'VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-  ).run(
-    id, config.hostname.toLowerCase(), config.gateApprovalId,
-    fieldsJson, email, bodyBytes, verified.hostname, nowSec
-  );
+  const hash = tokenHash(token);
+  // Submission only lands while under today's cap; the token row lands only with it.
+  try {
+    const written = await runInsert(db,
+      'INSERT INTO contact_submissions (id, hostname, gate_approval_id, fields_json, reply_email, ' +
+      'body_bytes, turnstile_hostname, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ? ' +
+      'WHERE (SELECT COUNT(*) FROM contact_submissions WHERE hostname = ? AND created_at >= ?) < ?',
+      [id, host, config.gateApprovalId, fieldsJson, email, bodyBytes, verified.hostname, nowSec,
+        host, since, maxDay]);
+    if (!written || written.changes !== 1) deny('daily_quota_exhausted', 429);
+    await runInsert(db,
+      'INSERT INTO turnstile_token_uses (token_hash, hostname, used_at) VALUES (?, ?, ?)',
+      [hash, host, nowSec]);
+  } catch (error) {
+    if (/UNIQUE|constraint/i.test(String(error?.message || error)))
+      deny('turnstile_token_reuse', 403);
+    throw error;
+  }
 
   return Object.freeze({
     ok: true,
     submissionId: id,
-    hostname: config.hostname.toLowerCase(),
+    hostname: host,
     serverSiteverify: true,
     customerD1Bound: true,
     workingForm: true
@@ -170,18 +174,9 @@ export function purgeExpiredCustomerFormSubmissions(db, {
   retentionDays, nowSec = Math.floor(Date.now() / 1000)
 } = {}) {
   const cutoff = submissionRetentionCutoff({retentionDays, nowSec});
-  const expired = db.prepare(
-    'SELECT id, created_at FROM contact_submissions WHERE created_at < ?'
-  ).all(cutoff);
-  const deleted = [];
-  for (const row of expired) {
-    if (shouldDeleteSubmission({createdAt: row.created_at, retentionDays, nowSec})) {
-      db.prepare('DELETE FROM contact_submissions WHERE id = ?').run(row.id);
-      deleted.push(row.id);
-    }
-  }
+  const result = db.prepare('DELETE FROM contact_submissions WHERE created_at < ?').run(cutoff);
   db.prepare('DELETE FROM turnstile_token_uses WHERE used_at < ?').run(cutoff);
-  return Object.freeze({deleted: deleted.length, cutoff});
+  return Object.freeze({deleted: result?.changes ?? 0, cutoff});
 }
 
 /**

@@ -386,6 +386,10 @@ test('config clamps limits, monthly cap included, and refuses a non-chatbot scop
   const badOrigins = chatbotConfig({ ...env, CHATBOT_ALLOWED_ORIGINS: 'not a url, javascript:alert(1)' });
   assert.equal(badOrigins.configured, false);
   assert.ok(badOrigins.reasons.includes('allowed_origins'));
+
+  const noSalt = chatbotConfig({ ...env, RATE_SALT: 'short' });
+  assert.equal(noSalt.configured, false);
+  assert.ok(noSalt.reasons.includes('rate_salt'));
 });
 
 test('the guarded counters are atomic and cannot both pass the last slot', async () => {

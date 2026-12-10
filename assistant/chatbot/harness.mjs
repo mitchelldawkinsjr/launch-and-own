@@ -110,7 +110,7 @@ export function createChatbotEnv({
     PER_MINUTE_LIMIT: '6',
     DAILY_NEURON_BUDGET: '8000',
     RETENTION_DAYS: '7',
-    RATE_SALT: 'test-salt',
+    RATE_SALT: 'test-rate-salt-16',
     ...overrides
   };
   return { env, calls };

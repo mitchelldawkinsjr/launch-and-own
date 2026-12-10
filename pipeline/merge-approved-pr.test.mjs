@@ -42,6 +42,18 @@ test('GitHub refusals leave the PR open as merge_blocked; auth loss is credentia
   await assert.rejects(mergeVerifiedPullRequest(target, { githubToken: 't', fetchFn: gh({ mergeBody: { merged: false } }).fetchFn }), e => e.code === 'merge_blocked');
 });
 
+test('a 5xx on the main-branch GET is merge_blocked, not stale_base', async () => {
+  const calls = [];
+  const fetchFn = async (url, init) => {
+    calls.push({ url, method: init.method });
+    if (url.endsWith('/branches/main')) return new Response('nope', { status: 503 });
+    throw Error('unexpected ' + url);
+  };
+  await assert.rejects(mergeVerifiedPullRequest(target, { githubToken: 't', fetchFn }),
+    e => e instanceof MergeRefused && e.code === 'merge_blocked');
+  assert.equal(calls.some(c => c.method === 'PUT'), false);
+});
+
 test('malformed targets are refused before any request', async () => {
   const { calls, fetchFn } = gh();
   for (const bad of [{ number: 0 }, { headCommitSha: 'x' }, { owner: '../evil' }, { repoName: '' }]) {

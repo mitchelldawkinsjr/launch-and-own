@@ -108,8 +108,13 @@ export class D1SiteDraftStore {
   }
 
   async getSite(scope, siteId) {
+    if (!scope?.owner) deny('needs_reauthorization');
+    const owner = ownerFields(scope);
     const site = rowToSite(await d1First(this.db,
-      `SELECT * FROM bridge_sites WHERE id = ?`, siteId));
+      `SELECT * FROM bridge_sites WHERE id = ? AND subject = ? AND github_user_id = ?
+       AND cloudflare_account_id = ? AND authorization_epoch = ?`,
+      siteId, owner.subject, owner.githubUserId, owner.cloudflareAccountId,
+      owner.authorizationEpoch));
     assertOwnedRecord(site || {subject: ''}, scope);
     return Object.freeze({
       site_id: site.id,
@@ -195,8 +200,13 @@ export class D1SiteDraftStore {
   }
 
   async getExactPreview(scope, draftId, {nowSeconds}) {
+    if (!scope?.owner) deny('needs_reauthorization');
+    const owner = ownerFields(scope);
     const draft = rowToDraft(await d1First(this.db,
-      `SELECT * FROM bridge_drafts WHERE id = ?`, draftId));
+      `SELECT * FROM bridge_drafts WHERE id = ? AND subject = ? AND github_user_id = ?
+       AND cloudflare_account_id = ? AND authorization_epoch = ?`,
+      draftId, owner.subject, owner.githubUserId, owner.cloudflareAccountId,
+      owner.authorizationEpoch));
     assertOwnedRecord(draft || {subject: ''}, scope);
     const checked = assertPreparedDraft(draft, scope, {
       previewSha256: draft.previewSha256,

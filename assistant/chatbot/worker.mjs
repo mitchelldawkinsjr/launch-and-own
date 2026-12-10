@@ -140,6 +140,7 @@ export function chatbotConfig(env = {}) {
   if (typeof env.AI_SEARCH_INSTANCE !== 'string' || env.AI_SEARCH_INSTANCE.length < 1) reasons.push('ai_search_instance');
   if (!SITE_KEY.test(String(env.TURNSTILE_SITE_KEY ?? ''))) reasons.push('turnstile_site_key');
   if (typeof env.TURNSTILE_SECRET !== 'string' || env.TURNSTILE_SECRET.length < 8) reasons.push('turnstile_secret');
+  if (typeof env.RATE_SALT !== 'string' || env.RATE_SALT.length < 16) reasons.push('rate_salt');
   if (allowedOrigins.length === 0) reasons.push('allowed_origins');
   const model = typeof env.AI_MODEL === 'string' && env.AI_MODEL.length > 0 ? env.AI_MODEL : '@cf/openai/gpt-oss-120b';
   const scope = typeof env.CHATBOT_SCOPE === 'string' && env.CHATBOT_SCOPE.length > 0
@@ -177,10 +178,11 @@ async function hashClient(request, env) {
   const address = request.headers.get('cf-connecting-ip') ||
     (request.headers.get('x-forwarded-for') || '').split(',')[0].trim() ||
     'unknown';
-  const salt = typeof env.RATE_SALT === 'string' && env.RATE_SALT.length > 0
-    ? env.RATE_SALT
-    : 'launch-and-own-chatbot-rate';
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + address));
+  // configured() refuses to serve /chat without RATE_SALT; keep the same rule here.
+  if (typeof env.RATE_SALT !== 'string' || env.RATE_SALT.length < 16) {
+    throw Object.assign(new Error('RATE_SALT is required'), { code: 'rate_salt' });
+  }
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(env.RATE_SALT + ':' + address));
   return [...new Uint8Array(digest)].slice(0, 16).map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 

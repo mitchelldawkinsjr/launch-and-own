@@ -72,8 +72,10 @@ export async function draftPublicationRecord(host, scope, draftId) {
   let report;
   try { report = await host.onboardingStatus(ticket); }
   catch { deny('onboarding_status_unavailable'); }
-  if (report?.handoff_version !== BRIDGE_STATUS_VERSION || report.status === 'live')
+  if (report?.handoff_version !== BRIDGE_STATUS_VERSION || typeof report.status !== 'string')
     deny('onboarding_status_unavailable');
+  // Onboarding reports a verified launch as last_verified. Accept live when the
+  // report already carries production proof (or map last_verified fields through).
   return {
     id: draftId, subject: scope.subject, githubUserId: scope.owner.githubUserId,
     cloudflareAccountId: scope.owner.cloudflareAccountId,
@@ -82,6 +84,14 @@ export async function draftPublicationRecord(host, scope, draftId) {
     ...(report.status === 'last_verified' ? {
       lastVerifiedAt: report.last_verified_at, lastVerifiedCommitSha: report.last_verified_commit_sha,
       lastVerifiedHtmlSha256: report.last_verified_html_sha256
+    } : {}),
+    ...(report.status === 'live' ? {
+      canonicalProductionVerified: report.canonical_production_verified === true,
+      publicHtmlVerified: report.public_html_verified === true,
+      productionCommitSha: report.production_commit_sha,
+      publicHtmlSha256: report.public_html_sha256,
+      approvedHtmlSha256: report.approved_html_sha256,
+      verifiedCommitSha: report.verified_commit_sha
     } : {})
   };
 }

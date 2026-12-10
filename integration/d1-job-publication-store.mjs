@@ -135,8 +135,13 @@ export class D1JobPublicationStore {
   }
 
   async getJob(scope, jobId) {
+    if (!scope?.owner) deny('needs_reauthorization');
+    const owner = ownerFields(scope);
     const job = rowToJob(await d1First(this.db,
-      `SELECT * FROM bridge_jobs WHERE id = ?`, jobId));
+      `SELECT * FROM bridge_jobs WHERE id = ? AND subject = ? AND github_user_id = ?
+       AND cloudflare_account_id = ? AND authorization_epoch = ?`,
+      jobId, owner.subject, owner.githubUserId, owner.cloudflareAccountId,
+      owner.authorizationEpoch));
     assertOwnedRecord(job || {subject: ''}, scope);
     return publicationStatus(job, scope);
   }

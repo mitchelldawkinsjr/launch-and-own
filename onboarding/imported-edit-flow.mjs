@@ -19,7 +19,7 @@ import {verifyPublishedRevision} from '../imported/verify-published.mjs';
 import {MergeRefused,mergeVerifiedPullRequest} from '../pipeline/merge-approved-pr.mjs';
 import {getOwnedJob,hasCurrentOwnerSession,isLaunchId} from './launch-jobs.mjs';
 import {seal,unseal} from './crypto.mjs';
-import {isZipArtifact,loadZipFiles,stageZip} from './zip-artifacts.mjs';
+import {discardDraftZip,isZipArtifact,loadZipFiles,stageZip} from './zip-artifacts.mjs';
 import {createZipPreview,zipPreviewConfigured} from './zip-preview-access.mjs';
 import {readToolkitPreviewStatus} from './toolkit-preview.mjs';
 import {editReviewMarkup} from './edit-review.mjs';
@@ -165,12 +165,14 @@ export function createImportedEditRoutes({view,fail,button,escape,formData,asser
   function ticketAad(kind,current){
     return kind==='review'?'imported-edit-review:'+current.hash:'imported-edit-status';
   }
-  // shortcut: each preview leaves a draft object in ZIP_ARTIFACTS. Delete draft keys when a lifecycle rule exists.
   async function stageEditPreview(env,files){
     if(!zipPreviewConfigured(env))return null;
     const ordered=[...files].sort((left,right)=>left.path<right.path?-1:left.path>right.path?1:0);
     const artifact=await stageZip(env.ZIP_ARTIFACTS,crypto.randomUUID(),ordered);
-    if(artifact.digest!==await artifactDigest(ordered))throw new ImportedEditError('approval_mismatch');
+    if(artifact.digest!==await artifactDigest(ordered)){
+      await discardDraftZip(env.ZIP_ARTIFACTS,artifact);
+      throw new ImportedEditError('approval_mismatch');
+    }
     return artifact;
   }
   async function encodeTicket(env,kind,current,payload){
@@ -439,25 +441,30 @@ export function createImportedEditRoutes({view,fail,button,escape,formData,asser
       });
       const previewArtifact=await stageEditPreview(env,validated.files);
       if(!previewArtifact)return fail('Website ZIP previews are unavailable.',409);
-      const preview=await isolatePreview({
-        files:validated.files,baseCommitSha:revision.commitSha,githubUserId:revision.githubUserId,
-        repositoryId:revision.repositoryId,ownerLogin:revision.ownerLogin
-      });
-      const edits=validated.changed.map(row=>({
-        kind:'page_snapshot',path:row.path,
-        find:row.added?'New file':'Current page',
-        replace:row.added?'New image':'Updated in the visual editor'
-      }));
-      const ticket=await encodeTicket(env,'review',current,{
-        mode:'snapshot',jobId:item.job.id,repositoryId:item.job.repository_id,baseCommitSha:revision.commitSha,
-        previewDigest:preview.digest,proposalDigest:validated.proposalDigest,artifactDigest:validated.artifactDigest,
-        approvalId:newApprovalId(),requestId,summary,edits,changed:validated.changed,previewArtifact
-      });
-      if(ticket.length>6000)throw new ImportedEditError('limit_exceeded');
-      return new Response(null,{status:303,headers:{
-        location:'/imported-edit-review?ticket='+encodeURIComponent(ticket),
-        'cache-control':'no-store','referrer-policy':'same-origin'
-      }});
+      try{
+        const preview=await isolatePreview({
+          files:validated.files,baseCommitSha:revision.commitSha,githubUserId:revision.githubUserId,
+          repositoryId:revision.repositoryId,ownerLogin:revision.ownerLogin
+        });
+        const edits=validated.changed.map(row=>({
+          kind:'page_snapshot',path:row.path,
+          find:row.added?'New file':'Current page',
+          replace:row.added?'New image':'Updated in the visual editor'
+        }));
+        const ticket=await encodeTicket(env,'review',current,{
+          mode:'snapshot',jobId:item.job.id,repositoryId:item.job.repository_id,baseCommitSha:revision.commitSha,
+          previewDigest:preview.digest,proposalDigest:validated.proposalDigest,artifactDigest:validated.artifactDigest,
+          approvalId:newApprovalId(),requestId,summary,edits,changed:validated.changed,previewArtifact
+        });
+        if(ticket.length>6000)throw new ImportedEditError('limit_exceeded');
+        return new Response(null,{status:303,headers:{
+          location:'/imported-edit-review?ticket='+encodeURIComponent(ticket),
+          'cache-control':'no-store','referrer-policy':'same-origin'
+        }});
+      }catch(error){
+        await discardDraftZip(env.ZIP_ARTIFACTS,previewArtifact);
+        throw error;
+      }
     }catch(error){
       return safeFailure(error);
     }
@@ -503,20 +510,25 @@ export function createImportedEditRoutes({view,fail,button,escape,formData,asser
       const {contractEdits,validated}=located;
       if(validated.changed.length!==1)throw new ImportedEditError('context_not_allowed');
       const previewArtifact=await stageEditPreview(env,validated.files);
-      const preview=await isolatePreview({
-        files:validated.files,baseCommitSha:revision.commitSha,githubUserId:revision.githubUserId,
-        repositoryId:revision.repositoryId,ownerLogin:revision.ownerLogin
-      });
-      const ticket=await encodeTicket(env,'review',current,{
-        jobId:item.job.id,repositoryId:item.job.repository_id,baseCommitSha:revision.commitSha,
-        previewDigest:preview.digest,proposalDigest:validated.proposalDigest,artifactDigest:validated.artifactDigest,
-        approvalId:newApprovalId(),requestId,summary,edits:contractEdits,changed:validated.changed,
-        ...(previewArtifact?{previewArtifact}:{})
-      });
-      return new Response(null,{status:303,headers:{
-        location:'/imported-edit-review?ticket='+encodeURIComponent(ticket),
-        'cache-control':'no-store','referrer-policy':'same-origin'
-      }});
+      try{
+        const preview=await isolatePreview({
+          files:validated.files,baseCommitSha:revision.commitSha,githubUserId:revision.githubUserId,
+          repositoryId:revision.repositoryId,ownerLogin:revision.ownerLogin
+        });
+        const ticket=await encodeTicket(env,'review',current,{
+          jobId:item.job.id,repositoryId:item.job.repository_id,baseCommitSha:revision.commitSha,
+          previewDigest:preview.digest,proposalDigest:validated.proposalDigest,artifactDigest:validated.artifactDigest,
+          approvalId:newApprovalId(),requestId,summary,edits:contractEdits,changed:validated.changed,
+          ...(previewArtifact?{previewArtifact}:{})
+        });
+        return new Response(null,{status:303,headers:{
+          location:'/imported-edit-review?ticket='+encodeURIComponent(ticket),
+          'cache-control':'no-store','referrer-policy':'same-origin'
+        }});
+      }catch(error){
+        if(previewArtifact)await discardDraftZip(env.ZIP_ARTIFACTS,previewArtifact);
+        throw error;
+      }
     }catch(error){
       return safeFailure(error);
     }

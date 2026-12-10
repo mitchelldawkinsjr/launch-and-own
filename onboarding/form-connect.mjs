@@ -59,6 +59,7 @@ export function connectContactForm(html, {formIndex, workerUrl, sitekey}) {
   const target = forms[formIndex];
   if (!target) refuse('form_not_found');
   if (target[2].includes('cf-turnstile')) refuse('form_already_connected');
+  if (/\bid=["']?form-(?:sent|error)["']?/i.test(html)) refuse('page_id_collision');
   const [whole, attrs, inner] = target;
   const opening = '<form' + attrs.replace(DROP_ATTRS, '') + ' action="' + workerUrl + '/submit" method="post">';
   const connected = opening + enableSubmit(inner) +
