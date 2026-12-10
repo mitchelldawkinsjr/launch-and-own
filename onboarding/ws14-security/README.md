@@ -18,7 +18,11 @@ fixture; it builds its own manifests, mocks, live evidence and clock.
 
 It adds **no** route, **no** Worker binding, **no** D1 migration, **no** provider
 call and **no** second publishing or provisioning path. `onboarding/worker.mjs`
-does not import it, and the static scan proves that.
+does not import it, and the static scan proves that by walking the Worker's whole
+import graph. The graph has exactly one reviewed exception, named in the check
+detail and in this README: `onboarding/ws7-forms/review.mjs`, which the existing
+option-execution store already binds, performs no provider call, and is the
+boundary where the walk stops. Any other reachable M1-M3 module fails the scan.
 
 ## What is reviewed
 
@@ -33,7 +37,7 @@ does not import it, and the static scan proves that.
 | `quota_exhaustion` | `quota.plan-limit-blocked`, `quota.provider-failure-honest` | An over-limit plan blocks authorization (`cost_review_not_ready`, `over_limit`) with zero writes; a provider quota failure is an honest failed run for the owner. |
 | `rollback_safety` | `rollback.deletes-only-created`, `rollback.retains-customer-modified`, `rollback.retains-pre-existing`, `rollback.refuses-replaced-target`, `rollback.uninstall-data-gate`, `rollback.ambiguous-run-not-planned` | Rollback deletes only the failed run's own unmodified resources, retains customer-modified ones (`modified_after_run`), refuses a replaced target (`delete_target_changed`), gates destructive uninstall data (`export_or_acknowledgement_required`) and annotates the failed job `rolled_back` without rewriting it as a success; a resource that pre-existed the run is retained (`pre_existing`). |
 | `publication_sha` | `publication.verified-match`, `publication.github-revision-changed`, `publication.pages-revision-stale`, `publication.existing-toolkit-evidence`, `publication.operational-status-truth` | Verification requires the approved GitHub commit and the Pages deployed SHA; a stale revision fails (`verification_mismatch`). WS8 evidence refuses a stale published head, a stale deployed commit and foreign-tenant evidence. WS12 reports `pending_deployment` as pending verification, never live. |
-| `runtime_independence` | `independence.static-scan`, `independence.no-network-trap`, `independence.manifest-cannot-name-provider-call`, `independence.provider-allowlist`, `independence.no-uploaded-manifest` | The shared path makes no network call (a throwing `fetch` trap survives a full verified journey), reads no credential environment variable, binds no route, allows only `github`/`cloudflare` adapters, refuses a manifest that names a URL or secret, and refuses an uploaded service manifest. |
+| `runtime_independence` | `independence.static-scan`, `independence.no-network-trap`, `independence.manifest-cannot-name-provider-call`, `independence.provider-allowlist`, `independence.no-uploaded-manifest`, `independence.customer-runtimes-no-central-dependency`, `independence.customer-forms-worker-customer-only`, `independence.customer-chatbot-worker-customer-only` | The shared path makes no network call (a throwing `fetch` trap survives a full verified journey), reads no credential environment variable, binds no route, allows only `github`/`cloudflare` adapters, refuses a manifest that names a URL or secret, and refuses an uploaded service manifest. The shipped customer runtimes (deployable form Worker, chatbot Worker modules, private assistant sources) contain no Launch & Own host, central binding or onboarding import — proven by a negative control that plants each one. The form and chatbot Workers are then exercised with customer bindings only (a real customer D1 / SQLite schema) behind a fetch trap that refuses every central host and records zero such calls. |
 | `independent_review` | `review.harness-independence`, `review.rejects-uncovered-category`, `review.rejects-evidence-free-pass`, `review.rejects-leaking-evidence`, `review.refuses-incomplete-record` | The harness uses production entry points and no implementer fixture; the review refuses an uncovered category, an evidence-free pass, leaking evidence and an incomplete record. |
 
 ## Modules
@@ -41,8 +45,8 @@ does not import it, and the static scan proves that.
 | Module | Guarantee |
 | --- | --- |
 | `criteria.mjs` | The eleven categories, their requirement, minimum passing probes and the closed evidence vocabulary. |
-| `independence.mjs` | Six static checks over supplied source: no network I/O, no credential env reads, no route binding, worker imports no M1-M3 module, harness uses production entry points, no second publishing stack. A check with no source fails closed. |
-| `review.mjs` | Validates every probe result (exact keys, closed evidence shapes, no credential/contact/URL/opaque-id shapes), requires category coverage, refuses duplicate ids, and derives `passed` / `failed` / `blocked` with findings. |
+| `independence.mjs` | Six static checks over supplied source: no network I/O, no credential env reads, no route binding, no M1-M3 module reachable from the onboarding Worker's import graph (the reviewed `onboarding/ws7-forms/review.mjs` import is allowed and named), harness uses production entry points with every relative specifier resolved against its importing file and no implementer fixture, no second publishing stack. A check with no source fails closed. |
+| `review.mjs` | Validates every probe result (exact keys, closed evidence shapes, no credential/contact/URL/opaque-id shapes), requires category coverage, refuses duplicate ids, and derives `passed` / `failed` / `blocked` with findings from the independence *checks* themselves (a scan whose `problems` array is empty but whose checks fail cannot certify). |
 | `report.mjs` | One redacted Markdown/JSON report and the exit-code mapping. |
 | `cli.mjs` | `--list`, `--scan [--json]`, `--report <review.json>`. |
 | `index.mjs` | Wiring entry point. |
@@ -50,7 +54,7 @@ does not import it, and the static scan proves that.
 ## Evidence
 
 ```sh
-node --test tests/ws14-security/*.test.mjs     # 61 tests, no network, no credentials
+node --test tests/ws14-security/*.test.mjs     # 75 tests, no network, no credentials
 node tests/ws14-security/run.mjs               # full review report
 node tests/ws14-security/run.mjs --json        # release artifact
 node tests/ws14-security/run.mjs --category rollback_safety
@@ -59,7 +63,7 @@ node onboarding/ws14-security/cli.mjs --scan
 ```
 
 `run.mjs` exits `0` only for a `passed` verdict (`1` failed, `2` blocked). Today
-all 45 probes pass and all 11 categories are covered.
+all 48 probes pass and all 11 categories are covered.
 
 The wiring stream adds the suite to product CI. `npm test` currently runs the
 M1-M3 suites listed in `AGENTS.md` and does not yet include
@@ -74,6 +78,15 @@ wiring stream. Every other `npm test` suite passes.
   stale-approval, revoked-scope, duplicate, interruption, partial-success,
   quota and rollback probe produced the documented refusal or honest recovery
   code, with the expected write count.
+- **The onboarding Worker already reaches one M1-M3 module.**
+  `onboarding/worker.mjs` → `post-launch-options.mjs` →
+  `option-execution-store.mjs` → `onboarding/ws7-forms/review.mjs`. It is the
+  reviewed forms review (pure, no provider call), it predates WS14, and it is
+  recorded as the scan's one allowed import rather than hidden. Every other
+  reachable M1-M3 module fails the scan.
+- **Customer-runtime independence is proven offline.** The form and chatbot
+  Workers run against a customer D1 (SQLite with the shipped schemas) with a
+  fetch trap that refuses every Launch & Own host; no live deployment is claimed.
 - **The lifecycle version pin is in-process.** A restarted *lifecycle manager*
   over the same durable store refuses `resumeJob` with `pin_missing`; it fails
   closed and needs a re-authorization. The engine-level restart probe
@@ -116,5 +129,6 @@ wiring stream. Every other `npm test` suite passes.
 - [x] Rollback safety: only the run's own unmodified resources, data gate, replaced target refused.
 - [x] Publication SHA: GitHub commit and Pages deployment must match the approved revision.
 - [x] Runtime independence: no network, no credential env reads, no route, allowlisted providers only.
+- [x] Shipped customer runtimes (form Worker, chatbot Worker, assistant) run on customer bindings with no Launch & Own origin, central binding or onboarding import.
 - [x] Independent harness and review with negative controls for every certification rule.
 - [ ] Independent customer acceptance and consented live pilots (WS15).

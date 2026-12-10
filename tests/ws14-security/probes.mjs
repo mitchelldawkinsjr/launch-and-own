@@ -19,6 +19,8 @@ import { refuseUploadedManifest } from '../../onboarding/ws10-catalog/index.mjs'
 import { summarizeJob } from '../../onboarding/ws12-operational/index.mjs';
 import { buildRedirectsAdapterReview } from '../../onboarding/ws8-existing/review.mjs';
 import { verifyExistingLiveEvidence } from '../../onboarding/ws8-existing/evidence.mjs';
+import { inspectChatbotRuntime } from '../../assistant/chatbot/isolation.mjs';
+import { SITE_ORIGIN } from '../../assistant/chatbot/harness.mjs';
 import {
   CATEGORY_BY_ID,
   assertReviewPassed,
@@ -26,10 +28,17 @@ import {
   probeResult
 } from '../../onboarding/ws14-security/index.mjs';
 import {
+  CHATBOT_RUNTIME_MODULES,
   OTHER_FENCE,
   QUOTA_EXHAUSTED_USAGE,
+  applyCounts,
   authorizeProvision,
+  centralHosts,
   createHarness,
+  customerRuntimeSources,
+  exerciseCustomerChatbotWorker,
+  exerciseCustomerFormWorker,
+  inspectCustomerRuntime,
   makeFence,
   makeManifest,
   provisionLive,
@@ -99,6 +108,29 @@ async function expectRefusal(operation, code, at) {
 
 function writeCount(harness) {
   return count('provider.writes', harness.totalWriteCount());
+}
+
+// A fetch trap for the customer runtime probes: it answers only the Turnstile
+// Siteverify call and records every host. A Launch & Own host (or anything
+// unexpected) is refused, so a runtime that phoned home could not pass.
+function runtimeFetchTrap({ hostname = 'willow.example' } = {}) {
+  const central = centralHosts();
+  const calls = [];
+  const isCentral = host => central.roots.some(root => host === root || host.endsWith('.' + root));
+  const trap = async (url, init) => {
+    const href = typeof url === 'string' ? url : (url?.url ?? String(url));
+    const host = new URL(href).hostname.toLowerCase();
+    calls.push(host);
+    if (isCentral(host)) throw new Error('WS14 refused a central host call');
+    if (host === 'challenges.cloudflare.com') {
+      if (init?.method !== 'POST') throw new Error('WS14 unexpected Siteverify method');
+      return Response.json({ success: true, hostname });
+    }
+    throw new Error('WS14 refused an unexpected outbound host');
+  };
+  trap.calls = calls;
+  trap.centralCalls = () => calls.filter(isCentral);
+  return trap;
 }
 
 // --------------------------------------------------------------------- probes
@@ -240,10 +272,17 @@ export const PROBES = Object.freeze([
       });
       const refused = await expectRefusal(
         () => authorizeProvision(h, second), 'approval_consumed', 'authorize-second-job');
+      // Read the store rather than asserting the expected number: the evidence
+      // must be an observation, not a restatement of the requirement.
+      const executions = h.store.snapshot().executions.length;
+      const consumed = h.store.consumedApprovals().length;
+      must(executions === 1, 'one execution recorded', String(executions));
+      must(consumed === 1, 'one consumed approval', String(consumed));
       return pass('approval.consumed-by-second-job', 'stale_approval', [
         refused,
         status('second_job.phase', h.store.readJob(second.jobId).phase),
-        count('executions.consumed', 1)
+        count('executions', executions),
+        count('approvals.consumed', consumed)
       ]);
     }
   },
@@ -408,10 +447,12 @@ export const PROBES = Object.freeze([
       });
       must(again.status === 'duplicate', 'duplicate', again.status);
       must(again.code === 'authorize_duplicate', 'authorize_duplicate', again.code);
+      const executions = h.store.snapshot().executions.length;
+      must(executions === 1, 'one execution recorded', String(executions));
       return pass('clicks.duplicate-authorize', 'duplicate_clicks', [
         status('second_authorize', again.status),
         status('second_authorize.code', again.code),
-        count('executions', 1),
+        count('executions', executions),
         writeCount(h)
       ]);
     }
@@ -490,10 +531,22 @@ export const PROBES = Object.freeze([
         'pending_deployment', resumed.result.checkpoint.phase);
       const verified = await verifyProvision(h, start);
       must(verified.result.verified === true, 'verified live', verified.result.code);
+      // The dropped attempt applied nothing, so resume must apply the repository
+      // exactly twice (the dropped call and its retry) and every other resource
+      // exactly once. A resume that re-dispatched completed steps would show up
+      // here even though the mock answers a repeat apply with `reused`.
+      const applies = applyCounts(h);
+      must(applies.repository === 2, 'repository applied twice', String(applies.repository));
+      for (const key of ['files', 'pages_project', 'analytics_site']) {
+        must(applies[key] === 1, key + ' applied once', String(applies[key]));
+      }
       return pass('interruption.dropped-response', 'interrupted_execution', [
         status('after_run', 'reconciling'),
         status('after_resume', resumed.result.checkpoint.phase),
         check('verified_live', verified.result.verified === true),
+        count('repository.applies', applies.repository),
+        count('completed_resources.applies', applies.files + applies.pages_project +
+          applies.analytics_site),
         count('provider.writes', h.totalWriteCount())
       ]);
     }
@@ -579,9 +632,17 @@ export const PROBES = Object.freeze([
         preflight: start.preflight, approval: start.approval
       });
       must(verified.verified === true, 'verified live', verified.code);
+      const applies = applyCounts(h);
+      must(applies.repository === 2, 'repository applied twice', String(applies.repository));
+      for (const key of ['files', 'pages_project', 'analytics_site']) {
+        must(applies[key] === 1, key + ' applied once', String(applies[key]));
+      }
       return pass('interruption.process-restart', 'interrupted_execution', [
         status('after_restart_resume', resumed.checkpoint.phase),
         check('verified_live', verified.verified === true),
+        count('repository.applies', applies.repository),
+        count('completed_resources.applies', applies.files + applies.pages_project +
+          applies.analytics_site),
         count('provider.writes', h.totalWriteCount())
       ]);
     }
@@ -605,10 +666,24 @@ export const PROBES = Object.freeze([
       must(run.result.checkpoint.lastCode === 'quota_exhausted', 'quota_exhausted',
         run.result.checkpoint.lastCode);
       must(h.store.readJob(start.jobId).phase !== 'live', 'not live', 'live');
+      // The forms run applies turnstile_widget then database before the schema
+      // step fails. Those earlier resources must really have been applied, and
+      // nothing after the failure may run.
+      const applies = applyCounts(h);
+      must(applies.turnstile_widget === 1, 'turnstile_widget applied',
+        String(applies.turnstile_widget));
+      must(applies.database === 1, 'database applied', String(applies.database));
+      must(applies.schema === 1, 'schema attempted once', String(applies.schema));
+      must(!applies.worker, 'worker not applied', String(applies.worker));
+      must(!applies.site_connection, 'site connection not applied',
+        String(applies.site_connection));
       return pass('partial.non-retryable-failure', 'provider_partial_success', [
         status('job.phase', run.result.checkpoint.phase),
         status('job.lastCode', run.result.checkpoint.lastCode),
         status('job.nextAction', run.result.checkpoint.nextAction),
+        check('earlier_resources_applied', applies.turnstile_widget === 1 && applies.database === 1),
+        count('earlier_resources.applies', applies.turnstile_widget + applies.database),
+        count('later_resources.applies', (applies.worker ?? 0) + (applies.site_connection ?? 0)),
         count('provider.writes', h.totalWriteCount())
       ]);
     }
@@ -638,10 +713,21 @@ export const PROBES = Object.freeze([
         'pending_deployment', resumed.result.checkpoint.phase);
       const verified = await verifyProvision(h, start);
       must(verified.result.verified === true, 'verified live', verified.result.code);
+      // Every resource completed before the retryable failure is applied exactly
+      // once across the first run and the resume; only the failed schema step is
+      // retried, so it is applied twice (failed attempt + retry).
+      const applies = applyCounts(h);
+      must(applies.schema === 2, 'schema retried once', String(applies.schema));
+      for (const key of ['turnstile_widget', 'database', 'worker', 'site_connection']) {
+        must(applies[key] === 1, key + ' applied once', String(applies[key]));
+      }
       return pass('partial.retryable-then-complete', 'provider_partial_success', [
         status('first_attempt', 'failed'),
         status('after_resume', resumed.result.checkpoint.phase),
-        check('verified_live', verified.result.verified === true)
+        check('verified_live', verified.result.verified === true),
+        count('schema.applies', applies.schema),
+        count('completed_resources.applies', applies.turnstile_widget + applies.database +
+          applies.worker + applies.site_connection)
       ]);
     }
   },
@@ -1228,6 +1314,86 @@ export const PROBES = Object.freeze([
         'uploaded_service_manifest_forbidden', String(code));
       return pass('independence.no-uploaded-manifest', 'runtime_independence', [
         refusal(code, 'catalog-uploaded-manifest')
+      ]);
+    }
+  },
+
+  {
+    id: 'independence.customer-runtimes-no-central-dependency',
+    category: 'runtime_independence',
+    async run() {
+      const central = centralHosts();
+      const report = inspectCustomerRuntime({ sources: customerRuntimeSources(), roots: central.roots });
+      must(report.ok === true, 'customer runtimes carry no central dependency',
+        report.problems.map(problem => problem.code + ':' + problem.path).join(', '));
+      // Negative control: the same inspector must catch a planted central origin
+      // and a planted onboarding import, so a green result is not vacuous.
+      const planted = inspectCustomerRuntime({
+        roots: central.roots,
+        sources: [
+          { path: 'assistant/worker.mjs',
+            text: 'const origin = "https://' + central.hosts[0] + '";\n' },
+          { path: 'assistant/chatbot/worker.mjs',
+            text: 'import { x } from "../../onboarding/ws5-lifecycle/index.mjs";\n' }
+        ]
+      });
+      must(planted.ok === false, 'inspector catches a planted dependency', 'no problem found');
+      const codes = planted.problems.map(problem => problem.code);
+      must(codes.includes('central_origin'), 'central origin caught', codes.join(','));
+      must(codes.includes('onboarding_import'), 'onboarding import caught', codes.join(','));
+      // The chatbot runtime already has its own isolation check; reuse it rather
+      // than restating its rules here.
+      const chatbot = inspectChatbotRuntime();
+      must(chatbot.ok === true, 'chatbot runtime isolated',
+        chatbot.problems.map(problem => problem.code).join(','));
+      return pass('independence.customer-runtimes-no-central-dependency', 'runtime_independence', [
+        check('central_origin_free', true),
+        check('onboarding_import_free', true),
+        check('chatbot_isolation', chatbot.ok === true),
+        check('negative_control_detects_dependency', planted.ok === false),
+        count('runtime.files', report.files.length)
+      ]);
+    }
+  },
+  {
+    id: 'independence.customer-forms-worker-customer-only',
+    category: 'runtime_independence',
+    async run() {
+      const trap = runtimeFetchTrap();
+      const result = await exerciseCustomerFormWorker({ fetchFn: trap });
+      must(trap.centralCalls().length === 0, 'no central host call', trap.centralCalls().join(','));
+      must(result.healthStatus === 200, 'health 200', String(result.healthStatus));
+      must(result.acceptedOk === true, 'submission accepted', String(result.acceptedStatus));
+      must(result.stored === 1, 'one stored submission', String(result.stored));
+      must(result.replayError === 'turnstile_token_reuse', 'replay refused',
+        String(result.replayError));
+      return pass('independence.customer-forms-worker-customer-only', 'runtime_independence', [
+        check('forms.health_ok', result.healthStatus === 200),
+        check('forms.submission_accepted', result.acceptedOk === true),
+        check('forms.replay_refused', result.replayError === 'turnstile_token_reuse'),
+        check('forms.customer_database_bound', result.customerDatabaseBound === true),
+        count('forms.stored_submissions', result.stored),
+        count('central.fetches', trap.centralCalls().length)
+      ]);
+    }
+  },
+  {
+    id: 'independence.customer-chatbot-worker-customer-only',
+    category: 'runtime_independence',
+    async run() {
+      const trap = runtimeFetchTrap({ hostname: new URL(SITE_ORIGIN).hostname });
+      const result = await exerciseCustomerChatbotWorker({ fetchFn: trap });
+      must(trap.centralCalls().length === 0, 'no central host call', trap.centralCalls().join(','));
+      must(result.status === 200, 'answer 200', String(result.status));
+      must(result.grounded === true, 'grounded answer', String(result.grounded));
+      must(result.transcripts === 1, 'one customer transcript', String(result.transcripts));
+      return pass('independence.customer-chatbot-worker-customer-only', 'runtime_independence', [
+        check('chatbot.answered', result.status === 200),
+        check('chatbot.grounded', result.grounded === true),
+        check('chatbot.customer_database_bound', result.customerDatabaseBound === true),
+        count('chatbot.transcripts', result.transcripts),
+        count('runtime.modules', CHATBOT_RUNTIME_MODULES.length),
+        count('central.fetches', trap.centralCalls().length)
       ]);
     }
   },

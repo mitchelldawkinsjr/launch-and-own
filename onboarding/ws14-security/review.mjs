@@ -273,19 +273,35 @@ export function buildSecurityReview({ probes = [], independence, generatedAt } =
       }));
     }
   }
-  for (const problem of scan.problems) {
-    findings.push(Object.freeze({
-      code: problem.code,
+  // The verdict follows the checks themselves, not a cached problems array: a
+  // scan record whose checks are failing is failing even if `problems` is empty.
+  const independenceFindings = (scan.checks ?? [])
+    .filter(item => item.ok === false)
+    .map(item => Object.freeze({
+      code: 'independence_check_failed',
       category: 'independent_review',
       probe: null,
-      detail: problem.check + ': ' + problem.detail
+      detail: item.id + ': ' + item.detail
+    }));
+  findings.push(...independenceFindings);
+  const scanClaimsOk = scan.ok === true;
+  if (scanClaimsOk !== (independenceFindings.length === 0)) {
+    findings.push(Object.freeze({
+      code: 'independence_scan_inconsistent',
+      category: 'independent_review',
+      probe: null,
+      detail: scanClaimsOk
+        ? 'scan.ok is true but ' + independenceFindings.length + ' check(s) failed'
+        : 'scan.ok is false but every check reports ok'
     }));
   }
 
   const failed = findings.some(finding => finding.code === 'probe_failed' ||
-    finding.code === 'independence_check_failed');
+    finding.code === 'independence_check_failed' ||
+    finding.code === 'independence_scan_inconsistent');
   const blocked = findings.some(finding => finding.code !== 'probe_failed' &&
-    finding.code !== 'independence_check_failed');
+    finding.code !== 'independence_check_failed' &&
+    finding.code !== 'independence_scan_inconsistent');
   const verdict = failed ? 'failed' : (blocked ? 'blocked' : 'passed');
 
   const review = {

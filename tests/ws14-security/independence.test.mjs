@@ -6,6 +6,7 @@ import test from 'node:test';
 import {
   INDEPENDENCE_KIND,
   REQUIRED_CHECK_IDS,
+  resolveSpecifier,
   scanIndependence
 } from '../../onboarding/ws14-security/index.mjs';
 import { scan } from './assert-probes.mjs';
@@ -33,6 +34,24 @@ const clean = () => [
 function byId(result, id) {
   return result.checks.find(check => check.id === id);
 }
+
+// The negative fixture source is assembled so this test file does not itself
+// contain an import statement the scan would (correctly) flag. The scanned text
+// is a complete `import ... from "<specifier>"` declaration.
+function fixtureImport(specifier) {
+  return 'import { createScenario } from "' + specifier + '";\n';
+}
+
+const IMPLEMENTER_FIXTURES = Object.freeze([
+  '../ws4-orchestration/scenario.mjs',
+  '../ws5-lifecycle/scenario.mjs',
+  '../ws6-browser/scenario.mjs',
+  '../ws7-forms/support.mjs',
+  '../ws8-existing/support.mjs',
+  '../ws9-assistant/scenario.mjs',
+  '../ws11-first/support.mjs',
+  '../ws13-friction/support.mjs'
+]);
 
 test('a clean source set passes every independence check', () => {
   const result = scanIndependence({ files: clean() });
@@ -85,13 +104,105 @@ test('the onboarding Worker must not import a provisioning module', () => {
 });
 
 test('the harness must not import an implementer scenario fixture', () => {
+  // Two production imports keep the production-entry-point requirement
+  // satisfied, so only the resolved fixture import can fail this check.
+  const production = 'import { digestOf } from "../../src/ws2-provisioning/index.mjs";\n' +
+    'import { createProvisioningEngine } from "../../onboarding/ws4-orchestration/index.mjs";\n';
   const files = clean().map(file => file.path === 'tests/ws14-security/support.mjs'
-    ? { path: file.path,
-        text: 'import { createShellHarness } from "../ws6-browser/scenario.mjs";\n' +
-          'import { x } from "../../src/ws2-provisioning/index.mjs";\n' }
+    ? { path: file.path, text: fixtureImport('../ws6-browser/scenario.mjs') + production }
     : file);
   const result = scanIndependence({ files });
   assert.equal(byId(result, 'harness_independence').ok, false);
+  assert.match(byId(result, 'harness_independence').detail,
+    /tests\/ws6-browser\/scenario\.mjs/);
+});
+
+test('every implementer harness is caught after resolving a relative specifier', () => {
+  const production = 'import { digestOf } from "../../src/ws2-provisioning/index.mjs";\n' +
+    'import { createProvisioningEngine } from "../../onboarding/ws4-orchestration/index.mjs";\n';
+  for (const specifier of IMPLEMENTER_FIXTURES) {
+    const files = clean().map(file => file.path === 'tests/ws14-security/support.mjs'
+      ? { path: file.path, text: fixtureImport(specifier) + production }
+      : file);
+    const result = scanIndependence({ files });
+    const check = byId(result, 'harness_independence');
+    assert.equal(check.ok, false, 'accepted ' + specifier);
+    // The check fails on the fixture, not on a missing production import.
+    assert.match(check.detail, /implementer fixture import/);
+  }
+});
+
+test('a relative specifier is resolved against the importing file path', () => {
+  assert.equal(resolveSpecifier('tests/ws14-security/support.mjs', '../ws4-orchestration/scenario.mjs'),
+    'tests/ws4-orchestration/scenario.mjs');
+  assert.equal(resolveSpecifier('tests/ws14-security/support.mjs', '../../src/ws2-provisioning/index.mjs'),
+    'src/ws2-provisioning/index.mjs');
+  assert.equal(resolveSpecifier('onboarding/worker.mjs', './ws5-lifecycle/index.mjs'),
+    'onboarding/ws5-lifecycle/index.mjs');
+  assert.equal(resolveSpecifier('onboarding/worker.mjs', 'node:async_hooks'), 'node:async_hooks');
+});
+
+test('an implementer fixture reached indirectly through the worker graph is caught', () => {
+  const files = clean();
+  files.push({
+    path: 'onboarding/post-launch-options.mjs',
+    text: 'import { createLifecycleManager } from "./ws5-lifecycle/index.mjs";\n'
+  });
+  const worker = files.findIndex(file => file.path === 'onboarding/worker.mjs');
+  files[worker] = {
+    path: 'onboarding/worker.mjs',
+    text: 'import { createSiteOptionsRoutes } from "./post-launch-options.mjs";\n' +
+      'export default { fetch() {} };\n'
+  };
+  const result = scanIndependence({ files });
+  assert.equal(byId(result, 'worker_has_no_provisioning_import').ok, false);
+  assert.match(byId(result, 'worker_has_no_provisioning_import').detail,
+    /onboarding\/ws5-lifecycle\/index\.mjs/);
+});
+
+test('the known forms review import is allowed and named in the check detail', () => {
+  const files = clean();
+  files.push({
+    path: 'onboarding/option-execution-store.mjs',
+    text: 'import { assertFormsReviewUnchanged } from "./ws7-forms/review.mjs";\n'
+  });
+  const worker = files.findIndex(file => file.path === 'onboarding/worker.mjs');
+  files[worker] = {
+    path: 'onboarding/worker.mjs',
+    text: 'import { executeOwnedStoredOption } from "./execute-option.mjs";\n' +
+      'export default { fetch() {} };\n'
+  };
+  files.push({
+    path: 'onboarding/execute-option.mjs',
+    text: 'import { createD1OptionExecutionStore } from "./option-execution-store.mjs";\n'
+  });
+  const result = scanIndependence({ files });
+  const check = byId(result, 'worker_has_no_provisioning_import');
+  assert.equal(check.ok, true, check.detail);
+  assert.match(check.detail, /allowed onboarding\/ws7-forms\/review\.mjs \(imported\)/);
+});
+
+test('any other M1-M3 module reachable from the worker still fails', () => {
+  const files = clean();
+  files.push({
+    path: 'onboarding/option-execution-store.mjs',
+    text: 'import { assertFormsReviewUnchanged } from "./ws7-forms/review.mjs";\n' +
+      'import { createLifecycleManager } from "./ws5-lifecycle/index.mjs";\n'
+  });
+  const worker = files.findIndex(file => file.path === 'onboarding/worker.mjs');
+  files[worker] = {
+    path: 'onboarding/worker.mjs',
+    text: 'import { executeOwnedStoredOption } from "./execute-option.mjs";\n' +
+      'export default { fetch() {} };\n'
+  };
+  files.push({
+    path: 'onboarding/execute-option.mjs',
+    text: 'import { createD1OptionExecutionStore } from "./option-execution-store.mjs";\n'
+  });
+  const result = scanIndependence({ files });
+  const check = byId(result, 'worker_has_no_provisioning_import');
+  assert.equal(check.ok, false, check.detail);
+  assert.match(check.detail, /onboarding\/ws5-lifecycle\/index\.mjs/);
 });
 
 test('a provider API endpoint or git client in the shared path is a second stack', () => {

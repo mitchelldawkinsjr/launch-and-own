@@ -29,7 +29,9 @@ export {
   INDEPENDENCE_KIND,
   INDEPENDENCE_VERSION,
   REQUIRED_CHECK_IDS,
+  WORKER_ALLOWED_PROVISIONING_IMPORT,
   assertIndependenceScan,
+  resolveSpecifier,
   scanIndependence
 } from './independence.mjs';
 

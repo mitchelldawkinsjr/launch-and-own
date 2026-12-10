@@ -10,10 +10,17 @@
 //   no_env_credentials       it reads no credential environment variable;
 //   no_route_binding         it binds no worker route (`fetch` handler);
 //   worker_has_no_provisioning_import
-//                            the onboarding Worker does not import any M1-M3
-//                            module, so none of this is live;
+//                            nothing reachable from the onboarding Worker's
+//                            import graph is an M1-M3 module, so none of this is
+//                            live. The one reviewed exception is the forms
+//                            review module the existing option-execution store
+//                            already binds (`onboarding/ws7-forms/review.mjs`);
+//                            it is named in the check detail and the scan stops
+//                            there instead of walking its children;
 //   harness_independence     the WS14 harness imports production entry points
-//                            and none of the implementer's scenario fixtures;
+//                            and none of the implementer's scenario fixtures,
+//                            with every relative specifier resolved against the
+//                            importing file's own path;
 //   no_second_publishing_stack
 //                            no provider API endpoint or git client in the
 //                            shared path: publication still belongs to the
@@ -53,20 +60,41 @@ export const PROVISIONING_MODULE_FRAGMENTS = Object.freeze([
 
 // Implementer-owned scenario/test harnesses the independent QA stream must not
 // build on. Contract fixtures under `tests/fixtures/` are shared inputs, but
-// these scenario builders are the implementation's own happy path.
+// these scenario builders are the implementation's own happy path. Fragments are
+// matched against a specifier *resolved* against the importing file's path, so
+// `../ws4-orchestration/scenario.mjs` from `tests/ws14-security/` is
+// `tests/ws4-orchestration/scenario.mjs` here.
 export const IMPLEMENTER_HARNESS_FRAGMENTS = Object.freeze([
   'tests/ws4-orchestration/scenario',
+  'tests/ws4-orchestration/demo-run',
   'tests/ws5-lifecycle/scenario',
+  'tests/ws5-lifecycle/demo-run',
   'tests/ws6-browser/scenario',
+  'tests/ws7-forms/support',
+  'tests/ws7-forms/demo-run',
+  'tests/ws8-existing/support',
+  'tests/ws8-existing/demo-run',
+  'tests/ws9-assistant/scenario',
+  'tests/ws11-first/support',
+  'tests/ws11-first/preview-lifecycle',
   'tests/ws13-friction/support',
   'onboarding/ws13-friction'
 ]);
+
+// The one M1-M3 module the shipped onboarding Worker already binds through the
+// existing option-execution store. It is reviewed, it performs no provider call,
+// and it is the explicit boundary of the worker graph walk.
+export const WORKER_ALLOWED_PROVISIONING_IMPORT = 'onboarding/ws7-forms/review.mjs';
 
 export const INDEPENDENCE_CHECKS = Object.freeze([
   { id: 'no_network_io', label: 'No network I/O in the shared provisioning path' },
   { id: 'no_env_credentials', label: 'No credential environment reads in the shared path' },
   { id: 'no_route_binding', label: 'No worker route bound by the shared path' },
-  { id: 'worker_has_no_provisioning_import', label: 'Onboarding Worker imports no M1-M3 module' },
+  {
+    id: 'worker_has_no_provisioning_import',
+    label: 'Onboarding Worker reaches no M1-M3 module (allowed: ' +
+      WORKER_ALLOWED_PROVISIONING_IMPORT + ')'
+  },
   { id: 'harness_independence', label: 'WS14 harness uses production entry points only' },
   { id: 'no_second_publishing_stack', label: 'No second publishing stack in the shared path' }
 ]);
@@ -100,6 +128,78 @@ function specifiersOf(text) {
   return [...found];
 }
 
+// A pure POSIX path normaliser, so matching never depends on the host platform.
+function normalisePath(path) {
+  const parts = [];
+  for (const part of String(path).split('/')) {
+    if (part === '' || part === '.') continue;
+    if (part === '..') {
+      parts.pop();
+      continue;
+    }
+    parts.push(part);
+  }
+  return parts.join('/');
+}
+
+/**
+ * Resolve a relative specifier against the file that wrote it. A bare or
+ * absolute specifier is returned normalised and otherwise untouched.
+ */
+export function resolveSpecifier(fromPath, specifier) {
+  if (typeof fromPath !== 'string' || typeof specifier !== 'string') {
+    throw new TypeError('resolveSpecifier needs a path and a specifier');
+  }
+  if (!specifier.startsWith('.')) return normalisePath(specifier);
+  const directory = fromPath.split('/').slice(0, -1).join('/');
+  return normalisePath(directory + '/' + specifier);
+}
+
+// Walk the import graph from the onboarding Worker over the supplied sources.
+// The graph stops at the reviewed forms review module; a module outside the
+// scanned roots is recorded as unresolved rather than silently ignored, but it
+// still fails the check when its path names an M1-M3 module.
+function workerGraph(workerPath, byPath) {
+  const visited = new Set();
+  const queue = [workerPath];
+  const offending = [];
+  const allowed = [];
+  const unresolved = [];
+  while (queue.length > 0) {
+    const current = queue.shift();
+    if (visited.has(current)) continue;
+    visited.add(current);
+    const file = byPath.get(current);
+    if (!file) {
+      unresolved.push(current);
+      continue;
+    }
+    for (const specifier of specifiersOf(file.text)) {
+      const resolved = resolveSpecifier(current, specifier);
+      if (resolved === WORKER_ALLOWED_PROVISIONING_IMPORT) {
+        allowed.push(resolved);
+        continue;
+      }
+      if (PROVISIONING_MODULE_FRAGMENTS.some(fragment => resolved.includes(fragment))) {
+        offending.push(resolved);
+        continue;
+      }
+      if (!specifier.startsWith('.')) continue;
+      if (byPath.has(resolved)) {
+        if (!visited.has(resolved)) queue.push(resolved);
+      } else {
+        unresolved.push(resolved);
+      }
+    }
+  }
+  return Object.freeze({
+    visited: Object.freeze([...visited]),
+    offending: Object.freeze([...new Set(offending)].sort()),
+    allowed: Object.freeze([...new Set(allowed)].sort()),
+    unresolved: Object.freeze([...new Set(unresolved)].sort())
+  });
+}
+
 function check(id, label, files, test) {
   const hits = [];
   for (const file of files) {
@@ -129,7 +229,8 @@ export function scanIndependence({ files = [] } = {}) {
     throw new TypeError('scanIndependence needs { path, text } records');
   }
   const shared = fileList(files, SHARED_PATH_PREFIXES);
-  const worker = files.find(file => file.path === 'onboarding/worker.mjs') ?? null;
+  const byPath = new Map(files.map(file => [normalisePath(file.path), file]));
+  const worker = byPath.get('onboarding/worker.mjs') ?? null;
   const harness = files.filter(file => file.path.startsWith('tests/ws14-security/') &&
     /\.mjs$/.test(file.path));
   const checks = [];
@@ -155,21 +256,28 @@ export function scanIndependence({ files = [] } = {}) {
   if (!worker) {
     checks.push(Object.freeze({
       id: 'worker_has_no_provisioning_import',
-      label: 'Onboarding Worker imports no M1-M3 module',
+      label: 'Onboarding Worker reaches no M1-M3 module (allowed: ' +
+        WORKER_ALLOWED_PROVISIONING_IMPORT + ')',
       ok: false,
       detail: 'onboarding/worker.mjs was not supplied to the scan'
     }));
   } else {
-    const imports = specifiersOf(worker.text);
-    const offending = imports.filter(specifier =>
-      PROVISIONING_MODULE_FRAGMENTS.some(fragment => specifier.includes(fragment)));
+    const graph = workerGraph('onboarding/worker.mjs', byPath);
+    const ok = graph.offending.length === 0;
     checks.push(Object.freeze({
       id: 'worker_has_no_provisioning_import',
-      label: 'Onboarding Worker imports no M1-M3 module',
-      ok: offending.length === 0,
-      detail: offending.length === 0
-        ? 'checked ' + imports.length + ' worker import(s)'
-        : offending.join(', ')
+      label: 'Onboarding Worker reaches no M1-M3 module (allowed: ' +
+        WORKER_ALLOWED_PROVISIONING_IMPORT + ')',
+      ok,
+      detail: ok
+        ? 'walked ' + graph.visited.length + ' module(s) from onboarding/worker.mjs; ' +
+          'allowed ' + WORKER_ALLOWED_PROVISIONING_IMPORT +
+          (graph.allowed.length > 0 ? ' (imported)' : ' (not imported)') +
+          '; ' + graph.unresolved.length + ' module(s) outside the scanned roots'
+        : 'M1-M3 module reachable from onboarding/worker.mjs: ' + graph.offending.join(', ') +
+          (graph.allowed.length > 0
+            ? ' (only ' + WORKER_ALLOWED_PROVISIONING_IMPORT + ' is allowed)'
+            : '')
     }));
   }
 
@@ -181,12 +289,16 @@ export function scanIndependence({ files = [] } = {}) {
       detail: 'no tests/ws14-security sources were supplied to the scan'
     }));
   } else {
-    const imports = harness.flatMap(file => specifiersOf(file.text).map(specifier => ({ file: file.path, specifier })));
-    const implementer = imports.filter(({ specifier }) =>
-      IMPLEMENTER_HARNESS_FRAGMENTS.some(fragment => specifier.includes(fragment)));
+    const imports = harness.flatMap(file => specifiersOf(file.text).map(specifier => ({
+      file: file.path,
+      specifier,
+      resolved: resolveSpecifier(file.path, specifier)
+    })));
+    const implementer = imports.filter(({ resolved }) =>
+      IMPLEMENTER_HARNESS_FRAGMENTS.some(fragment => resolved.includes(fragment)));
     const production = new Set(imports
-      .filter(({ specifier }) => /(?:src\/ws2-provisioning|src\/ws3-security|onboarding\/ws4-orchestration|onboarding\/ws5-lifecycle|onboarding\/ws8-existing|onboarding\/ws10-catalog|onboarding\/ws12-operational)/.test(specifier))
-      .map(({ specifier }) => specifier));
+      .filter(({ resolved }) => /(?:^|\/)(?:src\/ws2-provisioning\/|src\/ws3-security\/|onboarding\/ws4-orchestration\/|onboarding\/ws5-lifecycle\/|onboarding\/ws8-existing\/|onboarding\/ws10-catalog\/|onboarding\/ws12-operational\/)/.test(resolved))
+      .map(({ resolved }) => resolved));
     const ok = implementer.length === 0 && production.size >= 2;
     checks.push(Object.freeze({
       id: 'harness_independence',
@@ -196,7 +308,8 @@ export function scanIndependence({ files = [] } = {}) {
         ? production.size + ' production entry point(s), 0 implementer fixtures'
         : (implementer.length
             ? 'implementer fixture import: ' + implementer.slice(0, 5)
-              .map(item => item.file + ' -> ' + item.specifier).join(', ')
+              .map(item => item.file + ' -> ' + item.specifier + ' (resolved: ' + item.resolved + ')')
+              .join(', ')
             : 'no production entry point imports found')
     }));
   }

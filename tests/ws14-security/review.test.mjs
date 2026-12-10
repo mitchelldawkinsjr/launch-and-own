@@ -126,6 +126,36 @@ test('a failed independence scan fails the verdict', () => {
   assert.ok(review.findings.some(finding => finding.code === 'independence_check_failed'));
 });
 
+test('a failing check fails the verdict even when the scan problems array is empty', () => {
+  const green = greenScan();
+  const tampered = {
+    ...green,
+    ok: true,
+    problems: [],
+    checks: green.checks.map(check => check.id === 'no_network_io'
+      ? { ...check, ok: false, detail: 'the scan hid this failure' }
+      : check)
+  };
+  const review = buildSecurityReview({
+    probes: completeProbes(), independence: tampered, generatedAt: GENERATED
+  });
+  assert.equal(review.verdict, 'failed');
+  assert.ok(review.findings.some(finding => finding.code === 'independence_check_failed' &&
+    finding.detail.startsWith('no_network_io:')));
+  assert.ok(review.findings.some(finding => finding.code === 'independence_scan_inconsistent'));
+  assert.equal(reviewExitCode(review), 1);
+});
+
+test('a scan that reports failed while every check is ok cannot certify', () => {
+  const green = greenScan();
+  const tampered = { ...green, ok: false, problems: [] };
+  const review = buildSecurityReview({
+    probes: completeProbes(), independence: tampered, generatedAt: GENERATED
+  });
+  assert.equal(review.verdict, 'failed');
+  assert.ok(review.findings.some(finding => finding.code === 'independence_scan_inconsistent'));
+});
+
 test('a blocked probe makes the review blocked, not passed', () => {
   const probes = completeProbes().filter(probe => probe.id !== 'synthetic.rollback-safety-0');
   probes.push(probeResult({
@@ -278,4 +308,26 @@ test('the CLI lists categories, scans the repository and formats a stored review
     ['onboarding/ws14-security/cli.mjs', '--report', path], { encoding: 'utf8' });
   assert.equal(reported.status, 0, reported.stderr);
   assert.match(reported.stdout, /Verdict: \*\*PASSED\*\*/);
+});
+
+test('the CLI cannot certify a stored review whose scan hid a failing check', async () => {
+  const green = greenScan();
+  const tampered = {
+    ...green,
+    ok: true,
+    problems: [],
+    checks: green.checks.map(check => check.id === 'harness_independence'
+      ? { ...check, ok: false, detail: 'a fixture import was hidden' }
+      : check)
+  };
+  const review = buildSecurityReview({
+    probes: completeProbes(), independence: tampered, generatedAt: GENERATED
+  });
+  const path = join(tmpdir(), 'ws14-review-tampered-' + process.pid + '.json');
+  await writeFile(path, reviewToJson(review), 'utf8');
+  const reported = spawnSync(process.execPath,
+    ['onboarding/ws14-security/cli.mjs', '--report', path], { encoding: 'utf8' });
+  assert.equal(reported.status, 1, reported.stdout + reported.stderr);
+  assert.match(reported.stdout, /Verdict: \*\*FAILED\*\*/);
+  assert.match(reported.stdout, /harness_independence/);
 });

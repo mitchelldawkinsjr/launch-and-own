@@ -98,10 +98,11 @@ export const THREAT_CATEGORIES = Object.freeze([
     id: 'runtime_independence',
     label: 'Runtime independence',
     requirement:
-      'The shared provisioning path performs no network call, reads no credential environment ' +
-      'variable, binds no route, permits only allowlisted providers and accepts no arbitrary ' +
-      'provider call in a manifest.',
-    minimumProbes: 3
+      'The shared path calls no network, reads no credential environment variable, binds no route, ' +
+      'allows only reviewed providers and refuses an arbitrary manifest provider call; and shipped ' +
+      'customer runtimes work on customer bindings with no Launch & Own origin, central binding or ' +
+      'onboarding import.',
+    minimumProbes: 5
   },
   {
     id: 'independent_review',
@@ -128,7 +129,8 @@ export const DISCLOSURE = Object.freeze({
     'Live availability is unchanged. The release matrix still governs every service and requires orchestration review.',
   independence:
     'The harness imports only production entry points and builds its own manifests, mocks, evidence and clock; ' +
-    'it does not reuse the M1-M3 authors\' scenario fixtures.'
+    'it does not reuse the M1-M3 authors\' scenario fixtures. Customer-runtime probes run the shipped form and ' +
+    'chatbot Workers with customer bindings behind a fetch trap that refuses every Launch & Own host.'
 });
 
 export function categoryFor(id) {

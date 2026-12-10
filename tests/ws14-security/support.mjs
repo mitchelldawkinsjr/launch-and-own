@@ -11,6 +11,13 @@
 // only write surface, and every invocation is counted so a scenario can prove
 // what reached the adapter boundary.
 
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+
+import { createD1, createChatbotEnv, SITE_ORIGIN } from '../../assistant/chatbot/harness.mjs';
+import { handle as chatbotHandle } from '../../assistant/chatbot/worker.mjs';
+import { CUSTOMER_FORM_WORKER_SOURCE } from '../../pipeline/customer-form-worker-source.mjs';
+import { CUSTOMER_FORM_SCHEMA_SQL } from '../../pipeline/forms-provider-plan.mjs';
 import {
   OPERATIONS,
   OPERATION_IDS,
@@ -740,6 +747,285 @@ export function defaultExportData({ manifest, resourceKeys } = {}) {
     digest: digestOf({ manifest: manifest.manifestDigest ?? '', resourceKey }),
     count: 1
   }));
+}
+
+/**
+ * Per-resource provider apply counts. A resume that re-dispatched a completed
+ * step would still look successful to the mock (a repeat apply reports
+ * `reused`), so a probe that certifies "no duplicate write" has to count the
+ * calls, not the outcomes.
+ */
+export function applyCounts(harness) {
+  const counts = {};
+  for (const providerId of ['github', 'cloudflare']) {
+    for (const call of harness[providerId].calls) {
+      if (call.method !== 'apply') continue;
+      counts[call.resourceKey] = (counts[call.resourceKey] ?? 0) + 1;
+    }
+  }
+  return counts;
+}
+
+// ------------------------------------------------- customer-owned runtimes
+//
+// The ownership promise is that a customer's deployed Worker keeps working
+// without Launch & Own's hosted Worker, origin, credentials or onboarding
+// modules. These helpers read the *shipped* customer runtime sources (the
+// deployable form Worker string, the chatbot Worker modules and the private
+// assistant) and exercise the form and chatbot Workers with customer bindings
+// only, behind a fetch trap that refuses any central host.
+
+const RUNTIME = {
+  form: new URL('../../pipeline/customer-form-worker-source.mjs', import.meta.url),
+  chatbot: new URL('../../assistant/chatbot/', import.meta.url),
+  assistant: new URL('../../assistant/', import.meta.url)
+};
+
+export const CHATBOT_RUNTIME_MODULES = Object.freeze([
+  'worker.mjs', 'store.mjs', 'prompt.mjs', 'usage.mjs', 'widget.mjs', 'limits.mjs'
+]);
+export const ASSISTANT_RUNTIME_MODULES = Object.freeze(['worker.mjs', 'access.mjs']);
+
+function readRuntimeText(url) {
+  return readFileSync(url, 'utf8').replace(/\r\n/g, '\n');
+}
+
+export function readRuntimeFile(path) {
+  return readRuntimeText(new URL(path, RUNTIME.assistant));
+}
+
+/** The shipped customer runtime sources the independence probe inspects. */
+export function customerRuntimeSources() {
+  const sources = [{
+    path: 'pipeline/customer-form-worker-source.mjs#deployed',
+    text: readRuntimeText(RUNTIME.form)
+  }];
+  for (const name of CHATBOT_RUNTIME_MODULES) {
+    sources.push({ path: 'assistant/chatbot/' + name, text: readRuntimeText(new URL(name, RUNTIME.chatbot)) });
+  }
+  for (const name of ASSISTANT_RUNTIME_MODULES) {
+    sources.push({ path: 'assistant/' + name, text: readRuntimeText(new URL(name, RUNTIME.assistant)) });
+  }
+  return sources;
+}
+
+/**
+ * The hosted onboarding and bridge hosts, read from the shipped Worker config
+ * rather than hard-coded, plus their registrable root so a customer runtime
+ * cannot depend on any `*.360web.cloud` surface.
+ */
+export function centralHosts() {
+  const config = readRuntimeText(new URL('../../onboarding/wrangler.jsonc', import.meta.url));
+  const urls = new Set();
+  for (const match of config.matchAll(/"(?:ONBOARDING_ORIGIN|BRIDGE_ORIGIN)"\s*:\s*"(https?:\/\/[^"]+)"/g)) {
+    urls.add(new URL(match[1]).hostname.toLowerCase());
+  }
+  if (urls.size < 2) {
+    throw new Error('centralHosts: the onboarding config does not name both central origins');
+  }
+  const roots = new Set();
+  for (const host of urls) {
+    const labels = host.split('.');
+    roots.add(labels.length >= 2 ? labels.slice(-2).join('.') : host);
+  }
+  return Object.freeze({ hosts: Object.freeze([...urls].sort()), roots: Object.freeze([...roots].sort()) });
+}
+
+/** Bindings that only exist in the hosted Worker and never in a customer deployment. */
+export const CENTRAL_BINDINGS = Object.freeze([
+  'ONBOARDING_ORIGIN',
+  'BRIDGE_ORIGIN',
+  'ONBOARDING_LIMITER',
+  'ONBOARDING_DB'
+]);
+
+function isCentralHost(hostname, roots) {
+  const host = String(hostname).toLowerCase();
+  return roots.some(root => host === root || host.endsWith('.' + root));
+}
+
+/**
+ * Inspect customer runtime source text for a dependency on Launch & Own's
+ * hosted product: a central host, a central binding or an onboarding import.
+ * `sources` is `[{ path, text }]`, so a negative control can plant a dependency
+ * and prove the inspector is not vacuous.
+ */
+export function inspectCustomerRuntime({ sources = readSources(), roots } = {}) {
+  const central = roots ?? centralHosts().roots;
+  const problems = [];
+  for (const source of sources) {
+    if (!source || typeof source.path !== 'string' || typeof source.text !== 'string') {
+      throw new TypeError('inspectCustomerRuntime needs { path, text } records');
+    }
+    for (const root of central) {
+      if (source.text.toLowerCase().includes(root)) {
+        problems.push(Object.freeze({ code: 'central_origin', path: source.path, root }));
+      }
+    }
+    for (const binding of CENTRAL_BINDINGS) {
+      if (source.text.includes(binding)) {
+        problems.push(Object.freeze({ code: 'central_binding', path: source.path, binding }));
+      }
+    }
+    for (const specifier of customerImportSpecifiers(source.text)) {
+      const resolved = resolveRelative(source.path, specifier);
+      if (resolved.includes('onboarding/') || resolved.includes('src/ws')) {
+        problems.push(Object.freeze({ code: 'onboarding_import', path: source.path, specifier }));
+      }
+    }
+  }
+  return Object.freeze({
+    ok: problems.length === 0,
+    files: Object.freeze(sources.map(source => source.path)),
+    problems: Object.freeze(problems)
+  });
+}
+
+function readSources() {
+  return customerRuntimeSources();
+}
+
+function customerImportSpecifiers(text) {
+  const found = new Set();
+  for (const match of text.matchAll(/^[ \t]*import\s+(?:[^'"\n]*?\s+from\s+)?['"]([^'"]+)['"]/gm)) {
+    found.add(match[1]);
+  }
+  for (const match of text.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)) found.add(match[1]);
+  return [...found];
+}
+
+function resolveRelative(fromPath, specifier) {
+  if (!specifier.startsWith('.')) return specifier;
+  const directory = fromPath.split('#')[0].split('/').slice(0, -1).join('/');
+  const parts = [];
+  for (const part of (directory + '/' + specifier).split('/')) {
+    if (part === '' || part === '.') continue;
+    if (part === '..') {
+      parts.pop();
+      continue;
+    }
+    parts.push(part);
+  }
+  return parts.join('/');
+}
+
+/** A real in-memory D1 shape over the customer's reviewed schema. */
+export function createCustomerFormDatabase() {
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec(CUSTOMER_FORM_SCHEMA_SQL);
+  const statement = (sql, bound = []) => ({
+    bind: (...next) => statement(sql, next),
+    first: async () => sqlite.prepare(sql).get(...bound) ?? null,
+    run: async () => ({ success: true, meta: { changes: Number(sqlite.prepare(sql).run(...bound).changes) } }),
+    all: async () => ({ results: sqlite.prepare(sql).all(...bound) }),
+    execute: () => ({ success: true, meta: { changes: Number(sqlite.prepare(sql).run(...bound).changes) } })
+  });
+  return Object.freeze({
+    sqlite,
+    db: {
+      prepare: sql => statement(sql),
+      async batch(statements) {
+        sqlite.exec('BEGIN');
+        try {
+          const results = statements.map(item => item.execute());
+          sqlite.exec('COMMIT');
+          return results;
+        } catch (error) {
+          sqlite.exec('ROLLBACK');
+          throw error;
+        }
+      }
+    },
+    close: () => sqlite.close()
+  });
+}
+
+let formWorkerPromise;
+/** Load the deployable customer form Worker exactly as the provider uploads it. */
+export function loadCustomerFormWorker() {
+  formWorkerPromise ??= import('data:text/javascript;base64,' +
+    Buffer.from(CUSTOMER_FORM_WORKER_SOURCE).toString('base64')).then(module => module.default);
+  return formWorkerPromise;
+}
+
+/**
+ * Exercise the deployed form Worker with only customer bindings. The caller
+ * supplies the fetch trap, so the probe decides what a rejected host means.
+ */
+export async function exerciseCustomerFormWorker({
+  fetchFn,
+  hostname = 'willow.example',
+  token = 'ws14-turnstile-token-0001'
+} = {}) {
+  if (typeof fetchFn !== 'function') throw new TypeError('exerciseCustomerFormWorker needs a fetch trap');
+  const database = createCustomerFormDatabase();
+  const env = {
+    DB: database.db,
+    TURNSTILE_SECRET: 'ws14-customer-turnstile-secret',
+    SITE_HOSTNAME: hostname,
+    MAX_BODY_BYTES: '8192',
+    MAX_SUBMISSIONS_PER_DAY: '5',
+    RETENTION_DAYS: '7',
+    GATE_APPROVAL_ID: 'ws14-gate-approval-0001'
+  };
+  const origin = 'https://' + hostname;
+  const worker = await loadCustomerFormWorker();
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = fetchFn;
+  try {
+    const health = await worker.fetch(new Request('https://' + hostname + '/health'), env);
+    const submit = () => new Request(origin + '/submit', {
+      method: 'POST',
+      headers: { origin, referer: origin + '/contact', 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ name: 'Ada Example', email: 'ada@example.net', message: 'Hello', 'cf-turnstile-response': token })
+    });
+    const accepted = await worker.fetch(submit(), env);
+    const acceptedBody = await accepted.clone().json().catch(() => null);
+    const replay = await worker.fetch(submit(), env);
+    const replayBody = await replay.clone().json().catch(() => null);
+    const stored = Number(database.sqlite.prepare('SELECT COUNT(*) AS n FROM contact_submissions').get().n);
+    return Object.freeze({
+      healthStatus: health.status,
+      acceptedStatus: accepted.status,
+      acceptedOk: acceptedBody?.ok === true,
+      replayStatus: replay.status,
+      replayError: typeof replayBody?.error === 'string' ? replayBody.error : null,
+      stored,
+      customerDatabaseBound: true
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+    database.close();
+  }
+}
+
+/**
+ * Exercise the shipped chatbot Worker with only customer bindings. `handle` is
+ * called directly, so no HTTP surface of ours sits in front of it.
+ */
+export async function exerciseCustomerChatbotWorker({
+  fetchFn,
+  answer = 'Willow Studio opens at 9am on weekdays.',
+  chunks = [{ text: 'Willow Studio opens at 9am on weekdays.', score: 0.9, url: SITE_ORIGIN + '/hours' }]
+} = {}) {
+  if (typeof fetchFn !== 'function') throw new TypeError('exerciseCustomerChatbotWorker needs a fetch trap');
+  const db = createD1();
+  const { env } = createChatbotEnv({ db, chunks, answer });
+  const request = new Request('https://' + env.CHATBOT_SITE_ORIGIN.replace(/^https?:\/\//, '') + '/chat', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: SITE_ORIGIN },
+    body: JSON.stringify({ message: 'When do you open?', turnstileToken: 'ws14-token' })
+  });
+  const response = await chatbotHandle(request, env, { fetchFn, now: () => 1_760_000_000_000 });
+  const body = await response.json().catch(() => null);
+  const transcripts = Number(db.raw.prepare('SELECT COUNT(*) AS n FROM chatbot_transcripts').get().n);
+  return Object.freeze({
+    status: response.status,
+    grounded: body?.grounded === true,
+    answer: body?.answer ?? null,
+    transcripts,
+    customerDatabaseBound: true
+  });
 }
 
 // Run a promise and return the refusal code instead of throwing, so scenarios

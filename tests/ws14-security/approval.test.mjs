@@ -27,7 +27,8 @@ test('a consumed approval id cannot authorize a second job', async () => {
   const result = await runProbe('approval.consumed-by-second-job');
   assert.equal(result.status, 'pass');
   assert.deepEqual(refusalCodes(result), ['approval_consumed']);
-  assert.equal(countValue(result, 'executions.consumed'), 1);
+  assert.equal(countValue(result, 'executions'), 1);
+  assert.equal(countValue(result, 'approvals.consumed'), 1);
 });
 
 test('re-authorizing an executed job at the engine layer is refused', async () => {

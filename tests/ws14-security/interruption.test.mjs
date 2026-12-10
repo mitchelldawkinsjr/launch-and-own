@@ -13,6 +13,10 @@ test('a dropped response blocks writes until reconciliation, then resume verifie
   assert.equal(statusValue(result, 'after_run'), 'reconciling');
   assert.equal(statusValue(result, 'after_resume'), 'pending_deployment');
   assert.equal(checkValue(result, 'verified_live'), true);
+  // The dropped repository attempt plus its retry, and one apply each for the
+  // resources that completed: a re-dispatch of completed steps would show here.
+  assert.equal(countValue(result, 'repository.applies'), 2);
+  assert.equal(countValue(result, 'completed_resources.applies'), 3);
 });
 
 test('a committed write with a lost response is reconciled without a duplicate', async () => {
@@ -28,4 +32,6 @@ test('a process restart resumes from the durable store and verifies', async () =
   assert.equal(result.status, 'pass');
   assert.equal(statusValue(result, 'after_restart_resume'), 'pending_deployment');
   assert.equal(checkValue(result, 'verified_live'), true);
+  assert.equal(countValue(result, 'repository.applies'), 2);
+  assert.equal(countValue(result, 'completed_resources.applies'), 3);
 });
