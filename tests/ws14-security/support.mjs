@@ -4,8 +4,11 @@
 // imports only the production contract entry points (`src/ws2-provisioning`,
 // `src/ws3-security`, `onboarding/ws4-orchestration`,
 // `onboarding/ws5-lifecycle`) and builds its own manifests, mock providers,
-// live-tenant evidence and clock. If a scenario passes here it passed against
-// the shipped modules, not against a fixture tuned to the implementation.
+// live-tenant evidence, clock and customer-runtime environments (a form D1 and
+// a chatbot D1 over the shipped schemas, plus the chatbot Worker bindings). If
+// a scenario passes here it passed against the shipped modules, not against a
+// fixture tuned to the implementation — including the WS11 author's offline
+// demo harness, which is named on the independence scan's implementer list.
 //
 // No network, no credential, no secret material. The mock providers are the
 // only write surface, and every invocation is counted so a scenario can prove
@@ -14,7 +17,6 @@
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
-import { createD1, createChatbotEnv, SITE_ORIGIN } from '../../assistant/chatbot/harness.mjs';
 import { handle as chatbotHandle } from '../../assistant/chatbot/worker.mjs';
 import { CUSTOMER_FORM_WORKER_SOURCE } from '../../pipeline/customer-form-worker-source.mjs';
 import { CUSTOMER_FORM_SCHEMA_SQL } from '../../pipeline/forms-provider-plan.mjs';
@@ -770,43 +772,230 @@ export function applyCounts(harness) {
 //
 // The ownership promise is that a customer's deployed Worker keeps working
 // without Launch & Own's hosted Worker, origin, credentials or onboarding
-// modules. These helpers read the *shipped* customer runtime sources (the
-// deployable form Worker string, the chatbot Worker modules and the private
-// assistant) and exercise the form and chatbot Workers with customer bindings
-// only, behind a fetch trap that refuses any central host.
+// provisioning modules. These helpers walk the *transitive import closure* of
+// each shipped customer runtime entry point — the deployable form Worker
+// source, the public chatbot Worker and the private assistant Worker — and
+// then exercise the form and chatbot Workers with customer bindings only,
+// behind a fetch trap that refuses any central host. The chatbot's database
+// and environment are built here over the shipped schema.sql; the WS11
+// author's demo harness is not used.
 
-const RUNTIME = {
-  form: new URL('../../pipeline/customer-form-worker-source.mjs', import.meta.url),
-  chatbot: new URL('../../assistant/chatbot/', import.meta.url),
-  assistant: new URL('../../assistant/', import.meta.url)
-};
+const RUNTIME_ROOT = new URL('../../', import.meta.url);
 
-export const CHATBOT_RUNTIME_MODULES = Object.freeze([
-  'worker.mjs', 'store.mjs', 'prompt.mjs', 'usage.mjs', 'widget.mjs', 'limits.mjs'
+// The entry points of the shipped customer runtimes. The form Worker ships as
+// a self-contained deployable string; scanning its whole module file is
+// strictly conservative (the deployed string is a subset of the file).
+export const CUSTOMER_RUNTIME_ENTRIES = Object.freeze([
+  'pipeline/customer-form-worker-source.mjs',
+  'assistant/chatbot/worker.mjs',
+  'assistant/worker.mjs'
 ]);
-export const ASSISTANT_RUNTIME_MODULES = Object.freeze(['worker.mjs', 'access.mjs']);
+
+// The shared onboarding libraries the private assistant bundles into the
+// customer's own deployment. They are bundled code shipped *with* the
+// assistant into the customer's account, not a dependency on anything
+// Launch & Own hosts. They are allowlisted by exact path — any other
+// onboarding or M1-M3 module imported by a customer runtime fails the
+// inspection.
+export const BUNDLED_ONBOARDING_LIBRARIES = Object.freeze([
+  'onboarding/ui.mjs',
+  'onboarding/edit-review.mjs',
+  'onboarding/visual-editor.mjs',
+  'onboarding/website-zip.mjs',
+  'onboarding/design/stitch-tokens.css.mjs'
+]);
+
+// Import and re-export specifiers, including the multi-line
+// `import {\n  a,\n  b\n} from '...'` and `export ... from '...'` forms a
+// single-line, import-only parser would miss.
+const IMPORT_SPECIFIER_PATTERNS = Object.freeze([
+  /\bimport\s+(?:type\s+)?['"]([^'"]+)['"]/g,
+  /\bimport\s+(?:type\s+)?[\w$*{},\s]+?\s+from\s+['"]([^'"]+)['"]/g,
+  /\bexport\s+(?:type\s+)?\{[^{}]*\}\s*from\s+['"]([^'"]+)['"]/g,
+  /\bexport\s+(?:type\s+)?\*(?:\s+as\s+[\w$]+)?\s*from\s+['"]([^'"]+)['"]/g,
+  /\bimport\(\s*['"]([^'"]+)['"]\s*\)/g,
+  /\brequire\(\s*['"]([^'"]+)['"]\s*\)/g
+]);
+
+export function runtimeImportSpecifiers(text) {
+  const found = new Set();
+  for (const pattern of IMPORT_SPECIFIER_PATTERNS) {
+    for (const match of String(text).matchAll(pattern)) found.add(match[1]);
+  }
+  return [...found];
+}
+
+/**
+ * Remove JS comments while preserving string, template and regex literals, so
+ * a comment that merely *mentions* a central host is not mistaken for a
+ * dependency on it: a comment cannot make a call. A `/` is treated as the
+ * start of a regex literal (with character classes and escapes) exactly when
+ * the last significant token allows one — a keyword or operator — and as
+ * division when it follows an identifier, a closing bracket or a literal. The
+ * shipped sources do contain regex literals with embedded quotes (e.g.
+ * onboarding/ui.mjs's provider-link matcher), and a lexer that ignored them
+ * would misread everything after the first such literal.
+ */
+export function stripJsComments(text) {
+  let out = '';
+  let state = 'code';
+  let i = 0;
+  // The last significant token, used to tell a regex literal from a division.
+  // `kind` is 'none' (start of file or after a comment), 'word' or 'char'.
+  let lastKind = 'none';
+  let lastValue = '';
+  let inWord = false;
+  const REGEX_MAY_FOLLOW_CHARS = new Set(['(', '{', '[', '}', ',', ';', ':', '=', '<', '>',
+    '!', '?', '&', '|', '+', '-', '*', '%', '~', '^', '=>']);
+  const REGEX_MAY_FOLLOW_WORDS = new Set(['return', 'typeof', 'instanceof', 'in', 'of',
+    'new', 'delete', 'void', 'case', 'do', 'else', 'yield', 'await', 'throw']);
+  const resetToken = () => { lastKind = 'none'; lastValue = ''; inWord = false; };
+  const regexAllowed = () =>
+    lastKind === 'none' ||
+    (lastKind === 'word' && REGEX_MAY_FOLLOW_WORDS.has(lastValue)) ||
+    (lastKind === 'char' && REGEX_MAY_FOLLOW_CHARS.has(lastValue));
+  while (i < text.length) {
+    const char = text[i];
+    const next = text[i + 1] ?? '';
+    if (state === 'code') {
+      if (/\s/.test(char)) { out += char; inWord = false; i += 1; continue; }
+      if (/[\w$]/.test(char)) {
+        if (!inWord) { lastKind = 'word'; lastValue = ''; inWord = true; }
+        lastValue += char;
+        out += char;
+        i += 1;
+        continue;
+      }
+      if (char === '/' && next === '/') { state = 'line'; out += '  '; resetToken(); i += 2; continue; }
+      if (char === '/' && next === '*') { state = 'block'; out += '  '; resetToken(); i += 2; continue; }
+      if (char === '/' && regexAllowed()) {
+        state = 'regex';
+        out += char;
+        resetToken();
+        i += 1;
+        continue;
+      }
+      if (char === "'") { state = 'squote'; out += char; resetToken(); i += 1; continue; }
+      if (char === '"') { state = 'dquote'; out += char; resetToken(); i += 1; continue; }
+      if (char === '`') { state = 'template'; out += char; resetToken(); i += 1; continue; }
+      lastKind = 'char';
+      lastValue = char === '=' && next === '>' ? '=>' : char;
+      inWord = false;
+      out += lastValue === '=>' ? char + next : char;
+      i += lastValue === '=>' ? 2 : 1;
+      continue;
+    }
+    if (state === 'line') {
+      out += char === '\n' ? '\n' : ' ';
+      if (char === '\n') state = 'code';
+      i += 1;
+      continue;
+    }
+    if (state === 'block') {
+      if (char === '*' && next === '/') { state = 'code'; out += '  '; i += 2; continue; }
+      out += char === '\n' ? '\n' : ' ';
+      i += 1;
+      continue;
+    }
+    if (state === 'regex') {
+      // Copy the literal verbatim; track escapes and character classes so the
+      // closing `/` is the real one.
+      if (char === '\\') { out += char + next; i += 2; continue; }
+      if (char === '[') { state = 'regexClass'; out += char; i += 1; continue; }
+      if (char === '/') {
+        state = 'code';
+        lastKind = 'char';
+        lastValue = '/';
+        inWord = false;
+        out += char;
+        i += 1;
+        continue;
+      }
+      out += char;
+      i += 1;
+      continue;
+    }
+    if (state === 'regexClass') {
+      if (char === '\\') { out += char + next; i += 2; continue; }
+      if (char === ']') { state = 'regex'; out += char; i += 1; continue; }
+      out += char;
+      i += 1;
+      continue;
+    }
+    // Inside a string or template literal: copy verbatim (an escaped
+    // character never closes the literal).
+    if (char === '\\') { out += char + next; i += 2; continue; }
+    const closing = state === 'squote' ? "'" : state === 'dquote' ? '"' : '`';
+    if (char === closing) {
+      state = 'code';
+      lastKind = 'char';
+      lastValue = closing;
+      inWord = false;
+    }
+    out += char;
+    i += 1;
+  }
+  return out;
+}
+
+function resolveRelative(fromPath, specifier) {
+  if (!specifier.startsWith('.')) return specifier;
+  const directory = fromPath.split('/').slice(0, -1).join('/');
+  const parts = [];
+  for (const part of (directory + '/' + specifier).split('/')) {
+    if (part === '' || part === '.') continue;
+    if (part === '..') {
+      parts.pop();
+      continue;
+    }
+    parts.push(part);
+  }
+  return parts.join('/');
+}
 
 function readRuntimeText(url) {
   return readFileSync(url, 'utf8').replace(/\r\n/g, '\n');
 }
 
-export function readRuntimeFile(path) {
-  return readRuntimeText(new URL(path, RUNTIME.assistant));
+/**
+ * The transitive import closure of the shipped customer runtime entry points.
+ * A relative import that cannot be read from the repository is a hard error:
+ * a runtime whose graph cannot be walked cannot be certified.
+ */
+export function customerRuntimeClosure({ read = null } = {}) {
+  const readSource = read ?? (path => readRuntimeText(new URL(path, RUNTIME_ROOT)));
+  const byPath = new Map();
+  const queue = [...CUSTOMER_RUNTIME_ENTRIES];
+  const unresolved = [];
+  while (queue.length > 0) {
+    const current = queue.shift();
+    if (byPath.has(current)) continue;
+    let text;
+    try {
+      text = readSource(current);
+    } catch {
+      unresolved.push(current);
+      continue;
+    }
+    byPath.set(current, text);
+    for (const specifier of runtimeImportSpecifiers(text)) {
+      if (!specifier.startsWith('.')) continue;
+      const resolved = resolveRelative(current, specifier);
+      if (!byPath.has(resolved) && !queue.includes(resolved)) queue.push(resolved);
+    }
+  }
+  if (unresolved.length > 0) {
+    const error = new Error(
+      'customer runtime import(s) could not be read: ' + unresolved.sort().join(', '));
+    error.code = 'runtime_import_unresolved';
+    throw error;
+  }
+  return [...byPath.entries()].map(([path, text]) => Object.freeze({ path, text }));
 }
 
 /** The shipped customer runtime sources the independence probe inspects. */
 export function customerRuntimeSources() {
-  const sources = [{
-    path: 'pipeline/customer-form-worker-source.mjs#deployed',
-    text: readRuntimeText(RUNTIME.form)
-  }];
-  for (const name of CHATBOT_RUNTIME_MODULES) {
-    sources.push({ path: 'assistant/chatbot/' + name, text: readRuntimeText(new URL(name, RUNTIME.chatbot)) });
-  }
-  for (const name of ASSISTANT_RUNTIME_MODULES) {
-    sources.push({ path: 'assistant/' + name, text: readRuntimeText(new URL(name, RUNTIME.assistant)) });
-  }
-  return sources;
+  return customerRuntimeClosure();
 }
 
 /**
@@ -839,36 +1028,39 @@ export const CENTRAL_BINDINGS = Object.freeze([
   'ONBOARDING_DB'
 ]);
 
-function isCentralHost(hostname, roots) {
-  const host = String(hostname).toLowerCase();
-  return roots.some(root => host === root || host.endsWith('.' + root));
-}
-
 /**
  * Inspect customer runtime source text for a dependency on Launch & Own's
- * hosted product: a central host, a central binding or an onboarding import.
- * `sources` is `[{ path, text }]`, so a negative control can plant a dependency
- * and prove the inspector is not vacuous.
+ * hosted product: a central host or central binding in *code* (comments are
+ * not dependencies and are stripped first), or an import of any onboarding or
+ * M1-M3 module beyond the named shared bundled libraries. `sources` is
+ * `[{ path, text }]`, so a negative control can plant a dependency and prove
+ * the inspector is not vacuous.
  */
-export function inspectCustomerRuntime({ sources = readSources(), roots } = {}) {
+export function inspectCustomerRuntime({ sources = customerRuntimeSources(), roots } = {}) {
   const central = roots ?? centralHosts().roots;
   const problems = [];
+  const bundled = new Set();
   for (const source of sources) {
     if (!source || typeof source.path !== 'string' || typeof source.text !== 'string') {
       throw new TypeError('inspectCustomerRuntime needs { path, text } records');
     }
+    const code = stripJsComments(source.text);
     for (const root of central) {
-      if (source.text.toLowerCase().includes(root)) {
+      if (code.toLowerCase().includes(root)) {
         problems.push(Object.freeze({ code: 'central_origin', path: source.path, root }));
       }
     }
     for (const binding of CENTRAL_BINDINGS) {
-      if (source.text.includes(binding)) {
+      if (code.includes(binding)) {
         problems.push(Object.freeze({ code: 'central_binding', path: source.path, binding }));
       }
     }
-    for (const specifier of customerImportSpecifiers(source.text)) {
+    for (const specifier of runtimeImportSpecifiers(source.text)) {
       const resolved = resolveRelative(source.path, specifier);
+      if (BUNDLED_ONBOARDING_LIBRARIES.includes(resolved)) {
+        bundled.add(resolved);
+        continue;
+      }
       if (resolved.includes('onboarding/') || resolved.includes('src/ws')) {
         problems.push(Object.freeze({ code: 'onboarding_import', path: source.path, specifier }));
       }
@@ -877,36 +1069,9 @@ export function inspectCustomerRuntime({ sources = readSources(), roots } = {}) 
   return Object.freeze({
     ok: problems.length === 0,
     files: Object.freeze(sources.map(source => source.path)),
-    problems: Object.freeze(problems)
+    problems: Object.freeze(problems),
+    bundledLibraries: Object.freeze([...bundled].sort())
   });
-}
-
-function readSources() {
-  return customerRuntimeSources();
-}
-
-function customerImportSpecifiers(text) {
-  const found = new Set();
-  for (const match of text.matchAll(/^[ \t]*import\s+(?:[^'"\n]*?\s+from\s+)?['"]([^'"]+)['"]/gm)) {
-    found.add(match[1]);
-  }
-  for (const match of text.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)) found.add(match[1]);
-  return [...found];
-}
-
-function resolveRelative(fromPath, specifier) {
-  if (!specifier.startsWith('.')) return specifier;
-  const directory = fromPath.split('#')[0].split('/').slice(0, -1).join('/');
-  const parts = [];
-  for (const part of (directory + '/' + specifier).split('/')) {
-    if (part === '' || part === '.') continue;
-    if (part === '..') {
-      parts.pop();
-      continue;
-    }
-    parts.push(part);
-  }
-  return parts.join('/');
 }
 
 /** A real in-memory D1 shape over the customer's reviewed schema. */
@@ -999,33 +1164,122 @@ export async function exerciseCustomerFormWorker({
   }
 }
 
+// The customer site the chatbot exercise runs on: a customer-owned origin,
+// not a Launch & Own host.
+export const CHATBOT_CUSTOMER_ORIGIN = 'https://chat.willow.example';
+
+/**
+ * A real D1 shape over the *shipped* chatbot schema
+ * (`assistant/chatbot/schema.sql`), built here rather than borrowed from the
+ * WS11 author's demo harness. Only the schema file is read; every binding,
+ * statement and transcript count belongs to this harness.
+ */
+export function createCustomerChatbotD1() {
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec(readRuntimeText(new URL('assistant/chatbot/schema.sql', RUNTIME_ROOT)));
+  const statement = (sql, bound = []) => ({
+    bind: (...next) => statement(sql, next),
+    first: async () => sqlite.prepare(sql).get(...bound) ?? null,
+    run: async () => ({ meta: { changes: Number(sqlite.prepare(sql).run(...bound).changes) } }),
+    all: async () => ({ results: sqlite.prepare(sql).all(...bound) })
+  });
+  return Object.freeze({
+    sqlite,
+    db: { prepare: sql => statement(sql) },
+    close: () => sqlite.close()
+  });
+}
+
+/**
+ * Customer-deployment bindings for the chatbot Worker: a D1 database, a
+ * Workers AI binding, an AI Search binding, Turnstile keys and the public
+ * limits — the bindings a customer's own `wrangler` config would provide.
+ */
+export function createCustomerChatbotEnv({
+  db,
+  chunks = [],
+  answer = 'Willow Studio opens at 9am on weekdays.'
+} = {}) {
+  const calls = { search: [], generate: [] };
+  const env = {
+    DB: db,
+    AI: {
+      async run(modelId, options) {
+        calls.generate.push({ model: modelId, options });
+        return { response: answer };
+      }
+    },
+    AI_SEARCH: {
+      get(instanceId) {
+        return {
+          async search(args) {
+            calls.search.push({ instanceId, args });
+            return { chunks, instanceId };
+          }
+        };
+      }
+    },
+    CHATBOT_VERSION: '0.2.0',
+    CHATBOT_SCOPE: 'grounded_chat_worker',
+    CHATBOT_SOURCE_SHA256: 'a'.repeat(64),
+    CHATBOT_PLAN_DIGEST: 'c'.repeat(64),
+    CHATBOT_SITE_ORIGIN: CHATBOT_CUSTOMER_ORIGIN,
+    CHATBOT_ALLOWED_ORIGINS: CHATBOT_CUSTOMER_ORIGIN,
+    AI_SEARCH_INSTANCE: 'ws14-chatbot-willow-studio',
+    AI_MODEL: '@cf/openai/gpt-oss-120b',
+    TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
+    TURNSTILE_SECRET: 'ws14-customer-turnstile-secret',
+    DAILY_QUESTION_LIMIT: '300',
+    MONTHLY_QUESTION_LIMIT: '5000',
+    PER_MINUTE_LIMIT: '6',
+    DAILY_NEURON_BUDGET: '8000',
+    RETENTION_DAYS: '7',
+    RATE_SALT: 'ws14-customer-rate-salt'
+  };
+  return Object.freeze({ env, calls });
+}
+
 /**
  * Exercise the shipped chatbot Worker with only customer bindings. `handle` is
- * called directly, so no HTTP surface of ours sits in front of it.
+ * called directly, so no HTTP surface of ours sits in front of it, and
+ * `globalThis.fetch` is replaced with the caller's trap for the duration —
+ * like the forms exercise — so even a direct `fetch()` to a central host is
+ * recorded and refused instead of escaping the probe.
  */
 export async function exerciseCustomerChatbotWorker({
   fetchFn,
   answer = 'Willow Studio opens at 9am on weekdays.',
-  chunks = [{ text: 'Willow Studio opens at 9am on weekdays.', score: 0.9, url: SITE_ORIGIN + '/hours' }]
+  chunks = [{ text: 'Willow Studio opens at 9am on weekdays.', score: 0.9,
+    url: CHATBOT_CUSTOMER_ORIGIN + '/hours' }]
 } = {}) {
   if (typeof fetchFn !== 'function') throw new TypeError('exerciseCustomerChatbotWorker needs a fetch trap');
-  const db = createD1();
-  const { env } = createChatbotEnv({ db, chunks, answer });
-  const request = new Request('https://' + env.CHATBOT_SITE_ORIGIN.replace(/^https?:\/\//, '') + '/chat', {
+  const database = createCustomerChatbotD1();
+  const { env, calls } = createCustomerChatbotEnv({ db: database.db, chunks, answer });
+  const request = new Request(CHATBOT_CUSTOMER_ORIGIN + '/chat', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', origin: SITE_ORIGIN },
+    headers: { 'content-type': 'application/json', origin: CHATBOT_CUSTOMER_ORIGIN },
     body: JSON.stringify({ message: 'When do you open?', turnstileToken: 'ws14-token' })
   });
-  const response = await chatbotHandle(request, env, { fetchFn, now: () => 1_760_000_000_000 });
-  const body = await response.json().catch(() => null);
-  const transcripts = Number(db.raw.prepare('SELECT COUNT(*) AS n FROM chatbot_transcripts').get().n);
-  return Object.freeze({
-    status: response.status,
-    grounded: body?.grounded === true,
-    answer: body?.answer ?? null,
-    transcripts,
-    customerDatabaseBound: true
-  });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = fetchFn;
+  try {
+    const response = await chatbotHandle(request, env, { fetchFn, now: () => 1_760_000_000_000 });
+    const body = await response.json().catch(() => null);
+    const transcripts = Number(
+      database.sqlite.prepare('SELECT COUNT(*) AS n FROM chatbot_transcripts').get().n);
+    return Object.freeze({
+      status: response.status,
+      grounded: body?.grounded === true,
+      answer: body?.answer ?? null,
+      transcripts,
+      generateCalls: calls.generate.length,
+      searchCalls: calls.search.length,
+      customerDatabaseBound: true
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+    database.close();
+  }
 }
 
 // Run a promise and return the refusal code instead of throwing, so scenarios

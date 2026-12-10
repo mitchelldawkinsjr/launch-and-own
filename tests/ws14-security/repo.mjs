@@ -1,7 +1,8 @@
 // WS14 — repository source reader for the independence scan.
 //
-// The QA library is pure; this harness file is the only place that touches the
-// filesystem, and it reads source only (never runtime state).
+// The QA library is pure; the harness files that touch the filesystem (this
+// reader and the customer-runtime reader in support.mjs) read source only,
+// never runtime state.
 
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -9,8 +10,23 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SKIP = new Set(['node_modules', '.git', 'vendor', '.wrangler', 'dist', 'coverage', '.seos']);
-const DIRS = Object.freeze(['src', 'onboarding', join('tests', 'ws14-security')]);
-const MAX_BYTES = 2 * 1024 * 1024;
+// Every directory the onboarding Worker's import graph can reach, so the
+// worker walk resolves every relative import instead of stopping at a root
+// boundary (the check itself fails on anything unresolved).
+const DIRS = Object.freeze([
+  'src',
+  'onboarding',
+  'pipeline',
+  'imported',
+  'assistant',
+  'site',
+  'integration',
+  join('tests', 'ws14-security')
+]);
+// Large enough for the generated asset sources the onboarding Worker really
+// imports (site-editor-assets-source.mjs is ~2.3MB): a cap below the largest
+// real file would silently hide a Worker-reachable module from the walk.
+const MAX_BYTES = 4 * 1024 * 1024;
 
 export function repoRoot() {
   return ROOT;

@@ -12,15 +12,21 @@
 //   worker_has_no_provisioning_import
 //                            nothing reachable from the onboarding Worker's
 //                            import graph is an M1-M3 module, so none of this is
-//                            live. The one reviewed exception is the forms
-//                            review module the existing option-execution store
-//                            already binds (`onboarding/ws7-forms/review.mjs`);
-//                            it is named in the check detail and the scan stops
-//                            there instead of walking its children;
+//                            live. The walk is transitive over *every* supplied
+//                            source directory, resolves every relative import
+//                            (an import that cannot be resolved fails the check)
+//                            and names the reviewed exception exactly: the five
+//                            `onboarding/ws7-forms/` modules the existing
+//                            option-execution store already binds (`review`,
+//                            `site-connection`, `standard-form`, `mutations`,
+//                            `errors`). The walk continues *through* them, so a
+//                            sixth ws7-forms module is caught like any other
+//                            M1-M3 module;
 //   harness_independence     the WS14 harness imports production entry points
-//                            and none of the implementer's scenario fixtures,
-//                            with every relative specifier resolved against the
-//                            importing file's own path;
+//                            and none of the implementer's scenario fixtures —
+//                            including the WS11 author's offline chatbot demo
+//                            harness — with every relative specifier resolved
+//                            against the importing file's own path;
 //   no_second_publishing_stack
 //                            no provider API endpoint or git client in the
 //                            shared path: publication still belongs to the
@@ -60,7 +66,9 @@ export const PROVISIONING_MODULE_FRAGMENTS = Object.freeze([
 
 // Implementer-owned scenario/test harnesses the independent QA stream must not
 // build on. Contract fixtures under `tests/fixtures/` are shared inputs, but
-// these scenario builders are the implementation's own happy path. Fragments are
+// these scenario builders are the implementation's own happy path — including
+// the WS11 author's offline chatbot demo harness, whose D1 and environment
+// builders the WS14 chatbot probe deliberately does not reuse. Fragments are
 // matched against a specifier *resolved* against the importing file's path, so
 // `../ws4-orchestration/scenario.mjs` from `tests/ws14-security/` is
 // `tests/ws4-orchestration/scenario.mjs` here.
@@ -78,13 +86,25 @@ export const IMPLEMENTER_HARNESS_FRAGMENTS = Object.freeze([
   'tests/ws11-first/support',
   'tests/ws11-first/preview-lifecycle',
   'tests/ws13-friction/support',
-  'onboarding/ws13-friction'
+  'onboarding/ws13-friction',
+  'assistant/chatbot/harness'
 ]);
 
-// The one M1-M3 module the shipped onboarding Worker already binds through the
-// existing option-execution store. It is reviewed, it performs no provider call,
-// and it is the explicit boundary of the worker graph walk.
-export const WORKER_ALLOWED_PROVISIONING_IMPORT = 'onboarding/ws7-forms/review.mjs';
+// The M1-M3 modules the shipped onboarding Worker already binds through the
+// existing option-execution store:
+//   onboarding/worker.mjs → execute-option.mjs → option-execution-store.mjs
+//     → ws7-forms/review.mjs → site-connection.mjs → standard-form.mjs
+//     and review.mjs → mutations.mjs, errors.mjs
+// They are reviewed, they perform no provider call, and they are an exact
+// allowlist: the walk continues *through* them, so any other ws7-forms module
+// (or any other M1-M3 module) reachable from the Worker fails the check.
+export const WORKER_ALLOWED_PROVISIONING_IMPORTS = Object.freeze([
+  'onboarding/ws7-forms/review.mjs',
+  'onboarding/ws7-forms/site-connection.mjs',
+  'onboarding/ws7-forms/standard-form.mjs',
+  'onboarding/ws7-forms/mutations.mjs',
+  'onboarding/ws7-forms/errors.mjs'
+]);
 
 export const INDEPENDENCE_CHECKS = Object.freeze([
   { id: 'no_network_io', label: 'No network I/O in the shared provisioning path' },
@@ -92,8 +112,8 @@ export const INDEPENDENCE_CHECKS = Object.freeze([
   { id: 'no_route_binding', label: 'No worker route bound by the shared path' },
   {
     id: 'worker_has_no_provisioning_import',
-    label: 'Onboarding Worker reaches no M1-M3 module (allowed: ' +
-      WORKER_ALLOWED_PROVISIONING_IMPORT + ')'
+    label: 'Onboarding Worker reaches no M1-M3 module (allowed: the 5 reviewed ' +
+      'ws7-forms modules named in the check detail)'
   },
   { id: 'harness_independence', label: 'WS14 harness uses production entry points only' },
   { id: 'no_second_publishing_stack', label: 'No second publishing stack in the shared path' }
@@ -156,9 +176,10 @@ export function resolveSpecifier(fromPath, specifier) {
 }
 
 // Walk the import graph from the onboarding Worker over the supplied sources.
-// The graph stops at the reviewed forms review module; a module outside the
-// scanned roots is recorded as unresolved rather than silently ignored, but it
-// still fails the check when its path names an M1-M3 module.
+// The walk is transitive through the reviewed ws7-forms allowlist (it does not
+// stop at its boundary), records every relative import it cannot resolve, and
+// fails the check on either condition: an M1-M3 module outside the allowlist, or
+// an unresolved import that could be hiding one.
 function workerGraph(workerPath, byPath) {
   const visited = new Set();
   const queue = [workerPath];
@@ -176,8 +197,15 @@ function workerGraph(workerPath, byPath) {
     }
     for (const specifier of specifiersOf(file.text)) {
       const resolved = resolveSpecifier(current, specifier);
-      if (resolved === WORKER_ALLOWED_PROVISIONING_IMPORT) {
+      if (WORKER_ALLOWED_PROVISIONING_IMPORTS.includes(resolved)) {
         allowed.push(resolved);
+        if (byPath.has(resolved)) {
+          if (!visited.has(resolved)) queue.push(resolved);
+        } else {
+          // An allowed module that was not supplied cannot be walked past, so
+          // the graph would silently stop at its boundary. Fail closed.
+          unresolved.push(resolved);
+        }
         continue;
       }
       if (PROVISIONING_MODULE_FRAGMENTS.some(fragment => resolved.includes(fragment))) {
@@ -253,31 +281,40 @@ export function scanIndependence({ files = [] } = {}) {
       file => PROVIDER_ENDPOINT.test(file.text) || GIT_CLIENT.test(file.text)));
   }
 
+  const WORKER_CHECK_LABEL = 'Onboarding Worker reaches no M1-M3 module (allowed: the 5 reviewed ' +
+    'ws7-forms modules named in the check detail)';
+
   if (!worker) {
     checks.push(Object.freeze({
       id: 'worker_has_no_provisioning_import',
-      label: 'Onboarding Worker reaches no M1-M3 module (allowed: ' +
-        WORKER_ALLOWED_PROVISIONING_IMPORT + ')',
+      label: WORKER_CHECK_LABEL,
       ok: false,
       detail: 'onboarding/worker.mjs was not supplied to the scan'
     }));
   } else {
     const graph = workerGraph('onboarding/worker.mjs', byPath);
-    const ok = graph.offending.length === 0;
+    const allowedNamed = graph.allowed.length > 0
+      ? graph.allowed.join(', ')
+      : 'none imported';
+    const ok = graph.offending.length === 0 && graph.unresolved.length === 0;
+    const detailParts = [];
+    if (graph.offending.length > 0) {
+      detailParts.push('M1-M3 module reachable from onboarding/worker.mjs: ' +
+        graph.offending.join(', ') + ' (only the reviewed ws7-forms allowlist is allowed)');
+    }
+    if (graph.unresolved.length > 0) {
+      detailParts.push(graph.unresolved.length + ' relative import(s) could not be resolved ' +
+        'from the supplied sources: ' + graph.unresolved.slice(0, 5).join(', ') +
+        (graph.unresolved.length > 5 ? ', …' : ''));
+    }
     checks.push(Object.freeze({
       id: 'worker_has_no_provisioning_import',
-      label: 'Onboarding Worker reaches no M1-M3 module (allowed: ' +
-        WORKER_ALLOWED_PROVISIONING_IMPORT + ')',
+      label: WORKER_CHECK_LABEL,
       ok,
       detail: ok
-        ? 'walked ' + graph.visited.length + ' module(s) from onboarding/worker.mjs; ' +
-          'allowed ' + WORKER_ALLOWED_PROVISIONING_IMPORT +
-          (graph.allowed.length > 0 ? ' (imported)' : ' (not imported)') +
-          '; ' + graph.unresolved.length + ' module(s) outside the scanned roots'
-        : 'M1-M3 module reachable from onboarding/worker.mjs: ' + graph.offending.join(', ') +
-          (graph.allowed.length > 0
-            ? ' (only ' + WORKER_ALLOWED_PROVISIONING_IMPORT + ' is allowed)'
-            : '')
+        ? 'walked ' + graph.visited.length + ' module(s) from onboarding/worker.mjs; every ' +
+          'relative import resolved; allowed ws7-forms modules: ' + allowedNamed
+        : detailParts.join('; ')
     }));
   }
 

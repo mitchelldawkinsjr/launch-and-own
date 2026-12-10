@@ -18,11 +18,17 @@ fixture; it builds its own manifests, mocks, live evidence and clock.
 
 It adds **no** route, **no** Worker binding, **no** D1 migration, **no** provider
 call and **no** second publishing or provisioning path. `onboarding/worker.mjs`
-does not import it, and the static scan proves that by walking the Worker's whole
-import graph. The graph has exactly one reviewed exception, named in the check
-detail and in this README: `onboarding/ws7-forms/review.mjs`, which the existing
-option-execution store already binds, performs no provider call, and is the
-boundary where the walk stops. Any other reachable M1-M3 module fails the scan.
+does not import it, and the static scan proves that by walking the Worker's
+*whole* import graph — transitively through every supplied source directory
+(`src/`, `onboarding/`, `pipeline/`, `imported/`, `assistant/`, `site/`,
+`integration/`), resolving every relative import and failing on one it cannot
+resolve, so a provisioning module hidden behind an intermediate file is caught
+rather than recorded as "unresolved". The graph has exactly one reviewed
+exception set, an exact allowlist named in the check detail and in this README:
+the five `onboarding/ws7-forms/` modules the existing option-execution store
+already binds — `review.mjs` and, walked *through* it, `site-connection.mjs`,
+`standard-form.mjs`, `mutations.mjs` and `errors.mjs`. They perform no provider
+call, and any other reachable M1-M3 module fails the scan.
 
 ## What is reviewed
 
@@ -37,7 +43,7 @@ boundary where the walk stops. Any other reachable M1-M3 module fails the scan.
 | `quota_exhaustion` | `quota.plan-limit-blocked`, `quota.provider-failure-honest` | An over-limit plan blocks authorization (`cost_review_not_ready`, `over_limit`) with zero writes; a provider quota failure is an honest failed run for the owner. |
 | `rollback_safety` | `rollback.deletes-only-created`, `rollback.retains-customer-modified`, `rollback.retains-pre-existing`, `rollback.refuses-replaced-target`, `rollback.uninstall-data-gate`, `rollback.ambiguous-run-not-planned` | Rollback deletes only the failed run's own unmodified resources, retains customer-modified ones (`modified_after_run`), refuses a replaced target (`delete_target_changed`), gates destructive uninstall data (`export_or_acknowledgement_required`) and annotates the failed job `rolled_back` without rewriting it as a success; a resource that pre-existed the run is retained (`pre_existing`). |
 | `publication_sha` | `publication.verified-match`, `publication.github-revision-changed`, `publication.pages-revision-stale`, `publication.existing-toolkit-evidence`, `publication.operational-status-truth` | Verification requires the approved GitHub commit and the Pages deployed SHA; a stale revision fails (`verification_mismatch`). WS8 evidence refuses a stale published head, a stale deployed commit and foreign-tenant evidence. WS12 reports `pending_deployment` as pending verification, never live. |
-| `runtime_independence` | `independence.static-scan`, `independence.no-network-trap`, `independence.manifest-cannot-name-provider-call`, `independence.provider-allowlist`, `independence.no-uploaded-manifest`, `independence.customer-runtimes-no-central-dependency`, `independence.customer-forms-worker-customer-only`, `independence.customer-chatbot-worker-customer-only` | The shared path makes no network call (a throwing `fetch` trap survives a full verified journey), reads no credential environment variable, binds no route, allows only `github`/`cloudflare` adapters, refuses a manifest that names a URL or secret, and refuses an uploaded service manifest. The shipped customer runtimes (deployable form Worker, chatbot Worker modules, private assistant sources) contain no Launch & Own host, central binding or onboarding import — proven by a negative control that plants each one. The form and chatbot Workers are then exercised with customer bindings only (a real customer D1 / SQLite schema) behind a fetch trap that refuses every central host and records zero such calls. |
+| `runtime_independence` | `independence.static-scan`, `independence.no-network-trap`, `independence.manifest-cannot-name-provider-call`, `independence.provider-allowlist`, `independence.no-uploaded-manifest`, `independence.customer-runtimes-no-central-dependency`, `independence.customer-forms-worker-customer-only`, `independence.customer-chatbot-worker-customer-only` | The shared path makes no network call (a throwing `fetch` trap survives a full verified journey), reads no credential environment variable, binds no route, allows only `github`/`cloudflare` adapters, refuses a manifest that names a URL or secret, and refuses an uploaded service manifest. The shipped customer runtimes (deployable form Worker, chatbot Worker, private assistant) are inspected over the **transitive import closure** of each entry point with a specifier parser that reads multi-line imports and re-exports: no central host in code (comments are stripped first — a mention is not a call), no central binding, and no onboarding or M1-M3 module beyond the named shared bundled libraries (`ui`, `edit-review`, `visual-editor`, `website-zip`, the design tokens — bundled code shipped into the customer's own deployment, not a hosted dependency). The form and chatbot Workers are then exercised with customer bindings only (real customer D1 / SQLite schemas) behind a global fetch trap that refuses every central host and records zero such calls. |
 | `independent_review` | `review.harness-independence`, `review.rejects-uncovered-category`, `review.rejects-evidence-free-pass`, `review.rejects-leaking-evidence`, `review.refuses-incomplete-record` | The harness uses production entry points and no implementer fixture; the review refuses an uncovered category, an evidence-free pass, leaking evidence and an incomplete record. |
 
 ## Modules
@@ -45,7 +51,7 @@ boundary where the walk stops. Any other reachable M1-M3 module fails the scan.
 | Module | Guarantee |
 | --- | --- |
 | `criteria.mjs` | The eleven categories, their requirement, minimum passing probes and the closed evidence vocabulary. |
-| `independence.mjs` | Six static checks over supplied source: no network I/O, no credential env reads, no route binding, no M1-M3 module reachable from the onboarding Worker's import graph (the reviewed `onboarding/ws7-forms/review.mjs` import is allowed and named), harness uses production entry points with every relative specifier resolved against its importing file and no implementer fixture, no second publishing stack. A check with no source fails closed. |
+| `independence.mjs` | Six static checks over supplied source: no network I/O, no credential env reads, no route binding, no M1-M3 module reachable from the onboarding Worker's import graph (the walk is transitive over every supplied directory, resolves every relative import, fails on one it cannot resolve, and names the five reviewed `ws7-forms` modules the option-execution store binds — walking *through* them, so a sixth is caught), harness uses production entry points with every relative specifier resolved against its importing file and no implementer fixture (including the WS11 author's chatbot demo harness), no second publishing stack. A check with no source fails closed. |
 | `review.mjs` | Validates every probe result (exact keys, closed evidence shapes, no credential/contact/URL/opaque-id shapes), requires category coverage, refuses duplicate ids, and derives `passed` / `failed` / `blocked` with findings from the independence *checks* themselves (a scan whose `problems` array is empty but whose checks fail cannot certify). |
 | `report.mjs` | One redacted Markdown/JSON report and the exit-code mapping. |
 | `cli.mjs` | `--list`, `--scan [--json]`, `--report <review.json>`. |
@@ -54,7 +60,7 @@ boundary where the walk stops. Any other reachable M1-M3 module fails the scan.
 ## Evidence
 
 ```sh
-node --test tests/ws14-security/*.test.mjs     # 75 tests, no network, no credentials
+node --test tests/ws14-security/*.test.mjs     # 85 tests, no network, no credentials
 node tests/ws14-security/run.mjs               # full review report
 node tests/ws14-security/run.mjs --json        # release artifact
 node tests/ws14-security/run.mjs --category rollback_safety
@@ -78,15 +84,37 @@ wiring stream. Every other `npm test` suite passes.
   stale-approval, revoked-scope, duplicate, interruption, partial-success,
   quota and rollback probe produced the documented refusal or honest recovery
   code, with the expected write count.
-- **The onboarding Worker already reaches one M1-M3 module.**
+- **The onboarding Worker already reaches one reviewed set of M1-M3 modules.**
   `onboarding/worker.mjs` → `post-launch-options.mjs` →
-  `option-execution-store.mjs` → `onboarding/ws7-forms/review.mjs`. It is the
-  reviewed forms review (pure, no provider call), it predates WS14, and it is
-  recorded as the scan's one allowed import rather than hidden. Every other
-  reachable M1-M3 module fails the scan.
-- **Customer-runtime independence is proven offline.** The form and chatbot
-  Workers run against a customer D1 (SQLite with the shipped schemas) with a
-  fetch trap that refuses every Launch & Own host; no live deployment is claimed.
+  `option-execution-store.mjs` → `onboarding/ws7-forms/review.mjs`, and
+  walked *through* it: `site-connection.mjs` → `standard-form.mjs`, plus
+  `mutations.mjs` and `errors.mjs`. They are the pure forms review modules
+  (no provider call), they predate WS14, and they are recorded as the scan's
+  exact allowlist rather than hidden; the walk continues through them, so any
+  other ws7-forms module (or any other M1-M3 module) reachable from the Worker
+  fails the scan. The walk resolves every relative import across
+  `src/`, `onboarding/`, `pipeline/`, `imported/`, `assistant/`, `site/` and
+  `integration/` (131 modules today) and fails on an import it cannot resolve
+  — the 2.3MB `site-editor-assets-source.mjs` had been silently dropped by the
+  old file-size cap and is now supplied.
+- **Customer-runtime independence is proven offline over the full closure.**
+  Each shipped runtime entry point (deployable form Worker, chatbot Worker,
+  private assistant) is inspected over its transitive import closure — 39
+  modules today, including the assistant's `edit-flow.mjs` and its imports.
+  The private assistant does import shared onboarding *libraries*
+  (`ui.mjs`, `edit-review.mjs`, `visual-editor.mjs`, `website-zip.mjs`, the
+  design tokens): they are bundled code shipped into the customer's own
+  deployment, not a dependency on anything Launch & Own hosts, and they are
+  named as an exact allowlist — any other onboarding or M1-M3 module fails the
+  inspection. The one central-host mention in that code is a comment in
+  `onboarding/ui.mjs`; comments are stripped before the host scan because a
+  comment cannot make a call, and a negative control proves a host in a
+  comment is not flagged while one in a string is. The form and chatbot
+  Workers then run against customer D1 (SQLite with the shipped schemas)
+  behind a global fetch trap that refuses every Launch & Own host; the
+  chatbot's database and bindings are built in `tests/ws14-security` over the
+  shipped `schema.sql`, not in the WS11 author's demo harness (which is on the
+  scan's implementer list). No live deployment is claimed.
 - **The lifecycle version pin is in-process.** A restarted *lifecycle manager*
   over the same durable store refuses `resumeJob` with `pin_missing`; it fails
   closed and needs a re-authorization. The engine-level restart probe

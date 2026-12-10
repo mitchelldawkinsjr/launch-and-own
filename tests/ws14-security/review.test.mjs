@@ -40,6 +40,10 @@ function greenScan() {
         text: 'import { a } from "./launch-jobs.mjs";\nexport default { fetch() {} };\n'
       },
       {
+        path: 'onboarding/launch-jobs.mjs',
+        text: 'export const a = 1;\n'
+      },
+      {
         path: 'tests/ws14-security/support.mjs',
         text: 'import { digestOf } from "../../src/ws2-provisioning/index.mjs";\n' +
           'import { createProvisioningEngine } from "../../onboarding/ws4-orchestration/index.mjs";\n'

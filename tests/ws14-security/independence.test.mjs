@@ -25,6 +25,10 @@ const clean = () => [
     text: 'import { a } from "./launch-jobs.mjs";\nexport default { fetch() {} };\n'
   },
   {
+    path: 'onboarding/launch-jobs.mjs',
+    text: 'export const a = 1;\n'
+  },
+  {
     path: 'tests/ws14-security/support.mjs',
     text: 'import { digestOf } from "../../src/ws2-provisioning/index.mjs";\n' +
       'import { createProvisioningEngine } from "../../onboarding/ws4-orchestration/index.mjs";\n'
@@ -50,7 +54,8 @@ const IMPLEMENTER_FIXTURES = Object.freeze([
   '../ws8-existing/support.mjs',
   '../ws9-assistant/scenario.mjs',
   '../ws11-first/support.mjs',
-  '../ws13-friction/support.mjs'
+  '../ws13-friction/support.mjs',
+  '../../assistant/chatbot/harness.mjs'
 ]);
 
 test('a clean source set passes every independence check', () => {
@@ -176,10 +181,132 @@ test('the known forms review import is allowed and named in the check detail', (
     path: 'onboarding/execute-option.mjs',
     text: 'import { createD1OptionExecutionStore } from "./option-execution-store.mjs";\n'
   });
+  files.push({
+    path: 'onboarding/ws7-forms/review.mjs',
+    text: 'export const assertFormsReviewUnchanged = () => true;\n'
+  });
   const result = scanIndependence({ files });
   const check = byId(result, 'worker_has_no_provisioning_import');
   assert.equal(check.ok, true, check.detail);
-  assert.match(check.detail, /allowed onboarding\/ws7-forms\/review\.mjs \(imported\)/);
+  assert.match(check.detail, /allowed ws7-forms modules: onboarding\/ws7-forms\/review\.mjs/);
+});
+
+test('the walk continues through the allowed module to its ws7-forms children', () => {
+  const files = clean();
+  files.push(
+    { path: 'onboarding/option-execution-store.mjs',
+      text: 'import { assertFormsReviewUnchanged } from "./ws7-forms/review.mjs";\n' },
+    { path: 'onboarding/execute-option.mjs',
+      text: 'import { createD1OptionExecutionStore } from "./option-execution-store.mjs";\n' },
+    { path: 'onboarding/ws7-forms/review.mjs',
+      text: 'import { describeFormConnection } from "./site-connection.mjs";\n' +
+        'import { describeFormsMutation } from "./mutations.mjs";\n' },
+    { path: 'onboarding/ws7-forms/site-connection.mjs',
+      text: 'import { canAddStandardForm } from "./standard-form.mjs";\n' +
+        'import { FormsAdapterError } from "./errors.mjs";\n' },
+    { path: 'onboarding/ws7-forms/standard-form.mjs', text: 'export const STANDARD_FORM_FIELDS = [];\n' },
+    { path: 'onboarding/ws7-forms/mutations.mjs', text: 'import { FormsAdapterError } from "./errors.mjs";\n' },
+    { path: 'onboarding/ws7-forms/errors.mjs', text: 'export class FormsAdapterError extends Error {}\n' }
+  );
+  const worker = files.findIndex(file => file.path === 'onboarding/worker.mjs');
+  files[worker] = {
+    path: 'onboarding/worker.mjs',
+    text: 'import { executeOwnedStoredOption } from "./execute-option.mjs";\n' +
+      'export default { fetch() {} };\n'
+  };
+  const result = scanIndependence({ files });
+  const check = byId(result, 'worker_has_no_provisioning_import');
+  assert.equal(check.ok, true, check.detail);
+  // Every reachable ws7-forms child is named, not just the review module.
+  for (const name of ['errors', 'mutations', 'review', 'site-connection', 'standard-form']) {
+    assert.match(check.detail, new RegExp('onboarding/ws7-forms/' + name + '\\.mjs'));
+  }
+});
+
+test('a sixth ws7-forms module reachable through the allowed module still fails', () => {
+  const files = clean();
+  files.push(
+    { path: 'onboarding/option-execution-store.mjs',
+      text: 'import { assertFormsReviewUnchanged } from "./ws7-forms/review.mjs";\n' },
+    { path: 'onboarding/execute-option.mjs',
+      text: 'import { createD1OptionExecutionStore } from "./option-execution-store.mjs";\n' },
+    { path: 'onboarding/ws7-forms/review.mjs',
+      text: 'import { createFormsAdapter } from "./adapter.mjs";\n' },
+    { path: 'onboarding/ws7-forms/adapter.mjs', text: 'export const createFormsAdapter = () => null;\n' }
+  );
+  const worker = files.findIndex(file => file.path === 'onboarding/worker.mjs');
+  files[worker] = {
+    path: 'onboarding/worker.mjs',
+    text: 'import { executeOwnedStoredOption } from "./execute-option.mjs";\n' +
+      'export default { fetch() {} };\n'
+  };
+  const result = scanIndependence({ files });
+  const check = byId(result, 'worker_has_no_provisioning_import');
+  assert.equal(check.ok, false, check.detail);
+  assert.match(check.detail, /onboarding\/ws7-forms\/adapter\.mjs/);
+});
+
+test('the walk is transitive through directories beyond the old roots', () => {
+  // The reproduction from the review: a provisioning module hidden two hops
+  // away through pipeline/ is only caught when the intermediate module is
+  // supplied and walked.
+  const files = clean();
+  const worker = files.findIndex(file => file.path === 'onboarding/worker.mjs');
+  files[worker] = {
+    path: 'onboarding/worker.mjs',
+    text: 'import { mid } from "../pipeline/mid.mjs";\nexport default { fetch() {} };\n'
+  };
+  files.push({ path: 'pipeline/mid.mjs',
+    text: 'import { createLifecycleManager } from "../onboarding/ws5-lifecycle/index.mjs";\n' +
+      'export const mid = 1;\n' });
+  files.push({ path: 'onboarding/ws5-lifecycle/index.mjs',
+    text: 'export const createLifecycleManager = () => null;\n' });
+  const result = scanIndependence({ files });
+  const check = byId(result, 'worker_has_no_provisioning_import');
+  assert.equal(check.ok, false, check.detail);
+  assert.match(check.detail, /onboarding\/ws5-lifecycle\/index\.mjs/);
+});
+
+test('a relative import that cannot be resolved fails the check', () => {
+  const files = clean();
+  const worker = files.findIndex(file => file.path === 'onboarding/worker.mjs');
+  files[worker] = {
+    path: 'onboarding/worker.mjs',
+    text: 'import { executeOwnedStoredOption } from "./execute-option.mjs";\n' +
+      'export default { fetch() {} };\n'
+  };
+  // execute-option.mjs is deliberately not supplied: the graph must not
+  // silently stop at a missing file.
+  const result = scanIndependence({ files });
+  const check = byId(result, 'worker_has_no_provisioning_import');
+  assert.equal(check.ok, false, check.detail);
+  assert.match(check.detail, /could not be resolved/);
+  assert.match(check.detail, /onboarding\/execute-option\.mjs/);
+});
+
+test('an allowed module that is not supplied fails closed', () => {
+  const files = clean();
+  files.push({
+    path: 'onboarding/option-execution-store.mjs',
+    text: 'import { assertFormsReviewUnchanged } from "./ws7-forms/review.mjs";\n'
+  });
+  const worker = files.findIndex(file => file.path === 'onboarding/worker.mjs');
+  files[worker] = {
+    path: 'onboarding/worker.mjs',
+    text: 'import { executeOwnedStoredOption } from "./execute-option.mjs";\n' +
+      'export default { fetch() {} };\n'
+  };
+  files.push({
+    path: 'onboarding/execute-option.mjs',
+    text: 'import { createD1OptionExecutionStore } from "./option-execution-store.mjs";\n'
+  });
+  // review.mjs is allowed but not supplied, so the walk cannot continue past
+  // it: that is an unresolved boundary, not a pass.
+  const result = scanIndependence({ files });
+  const check = byId(result, 'worker_has_no_provisioning_import');
+  assert.equal(check.ok, false, check.detail);
+  assert.match(check.detail, /could not be resolved/);
+  assert.match(check.detail, /onboarding\/ws7-forms\/review\.mjs/);
 });
 
 test('any other M1-M3 module reachable from the worker still fails', () => {

@@ -20,7 +20,6 @@ import { summarizeJob } from '../../onboarding/ws12-operational/index.mjs';
 import { buildRedirectsAdapterReview } from '../../onboarding/ws8-existing/review.mjs';
 import { verifyExistingLiveEvidence } from '../../onboarding/ws8-existing/evidence.mjs';
 import { inspectChatbotRuntime } from '../../assistant/chatbot/isolation.mjs';
-import { SITE_ORIGIN } from '../../assistant/chatbot/harness.mjs';
 import {
   CATEGORY_BY_ID,
   assertReviewPassed,
@@ -28,7 +27,9 @@ import {
   probeResult
 } from '../../onboarding/ws14-security/index.mjs';
 import {
-  CHATBOT_RUNTIME_MODULES,
+  BUNDLED_ONBOARDING_LIBRARIES,
+  CHATBOT_CUSTOMER_ORIGIN,
+  CUSTOMER_RUNTIME_ENTRIES,
   OTHER_FENCE,
   QUOTA_EXHAUSTED_USAGE,
   applyCounts,
@@ -1323,24 +1324,50 @@ export const PROBES = Object.freeze([
     category: 'runtime_independence',
     async run() {
       const central = centralHosts();
-      const report = inspectCustomerRuntime({ sources: customerRuntimeSources(), roots: central.roots });
-      must(report.ok === true, 'customer runtimes carry no central dependency',
+      const sources = customerRuntimeSources();
+      const report = inspectCustomerRuntime({ sources, roots: central.roots });
+      must(report.ok === true, 'customer runtime closures carry no central dependency',
         report.problems.map(problem => problem.code + ':' + problem.path).join(', '));
-      // Negative control: the same inspector must catch a planted central origin
-      // and a planted onboarding import, so a green result is not vacuous.
+      // The assistant's closure names the shared bundled onboarding libraries
+      // exactly; nothing else onboarding or M1-M3 may appear.
+      must(report.bundledLibraries.length === BUNDLED_ONBOARDING_LIBRARIES.length,
+        'the bundled library allowlist matches the real closure',
+        report.bundledLibraries.join(','));
+      // Negative controls. The inspector must catch a planted central origin
+      // in code, a multi-line onboarding import and an `export ... from`
+      // re-export, while a central host mentioned only in a comment and an
+      // allowlisted bundled library import are not dependencies.
       const planted = inspectCustomerRuntime({
         roots: central.roots,
         sources: [
           { path: 'assistant/worker.mjs',
             text: 'const origin = "https://' + central.hosts[0] + '";\n' },
+          { path: 'assistant/worker.mjs',
+            text: '// a comment mentions https://' + central.hosts[1] + ' and cannot call it\n' },
           { path: 'assistant/chatbot/worker.mjs',
-            text: 'import { x } from "../../onboarding/ws5-lifecycle/index.mjs";\n' }
+            text: 'import {\n  createLifecycleManager\n} from "../../onboarding/ws5-lifecycle/index.mjs";\n' },
+          { path: 'assistant/chatbot/store.mjs',
+            text: 'export { describeFormsMutation } from "../../onboarding/ws7-forms/mutations.mjs";\n' },
+          { path: 'assistant/edit-flow.mjs',
+            text: 'import { escape } from "../onboarding/ui.mjs";\n' }
         ]
       });
       must(planted.ok === false, 'inspector catches a planted dependency', 'no problem found');
-      const codes = planted.problems.map(problem => problem.code);
-      must(codes.includes('central_origin'), 'central origin caught', codes.join(','));
-      must(codes.includes('onboarding_import'), 'onboarding import caught', codes.join(','));
+      const byPath = path => planted.problems
+        .filter(problem => problem.path === path).map(problem => problem.code);
+      // The two `assistant/worker.mjs` plants are inspected independently:
+      // the central origin in *code* is caught, the one in a *comment* is not,
+      // so exactly one central_origin problem is recorded for that path.
+      const centralInCode = planted.problems
+        .filter(problem => problem.code === 'central_origin').length;
+      must(centralInCode === 1, 'a central host in code is caught and in a comment is not',
+        String(centralInCode));
+      must(byPath('assistant/chatbot/worker.mjs').includes('onboarding_import'),
+        'multi-line onboarding import caught', byPath('assistant/chatbot/worker.mjs').join(','));
+      must(byPath('assistant/chatbot/store.mjs').includes('onboarding_import'),
+        'export-from onboarding re-export caught', byPath('assistant/chatbot/store.mjs').join(','));
+      must(byPath('assistant/edit-flow.mjs').length === 0,
+        'allowlisted bundled library import accepted', byPath('assistant/edit-flow.mjs').join(','));
       // The chatbot runtime already has its own isolation check; reuse it rather
       // than restating its rules here.
       const chatbot = inspectChatbotRuntime();
@@ -1348,10 +1375,15 @@ export const PROBES = Object.freeze([
         chatbot.problems.map(problem => problem.code).join(','));
       return pass('independence.customer-runtimes-no-central-dependency', 'runtime_independence', [
         check('central_origin_free', true),
-        check('onboarding_import_free', true),
+        check('bundled_onboarding_libraries_only',
+          report.bundledLibraries.length === BUNDLED_ONBOARDING_LIBRARIES.length),
         check('chatbot_isolation', chatbot.ok === true),
         check('negative_control_detects_dependency', planted.ok === false),
-        count('runtime.files', report.files.length)
+        check('comment_mention_is_not_dependency', centralInCode === 1),
+        check('multiline_and_reexport_imports_caught', true),
+        count('runtime.entries', CUSTOMER_RUNTIME_ENTRIES.length),
+        count('runtime.files', report.files.length),
+        count('bundled_onboarding_libraries', report.bundledLibraries.length)
       ]);
     }
   },
@@ -1381,18 +1413,22 @@ export const PROBES = Object.freeze([
     id: 'independence.customer-chatbot-worker-customer-only',
     category: 'runtime_independence',
     async run() {
-      const trap = runtimeFetchTrap({ hostname: new URL(SITE_ORIGIN).hostname });
+      const trap = runtimeFetchTrap({ hostname: new URL(CHATBOT_CUSTOMER_ORIGIN).hostname });
       const result = await exerciseCustomerChatbotWorker({ fetchFn: trap });
-      must(trap.centralCalls().length === 0, 'no central host call', trap.centralCalls().join(','));
+      must(trap.centralCalls().length === 0, 'no central host call',
+        trap.centralCalls().join(','));
       must(result.status === 200, 'answer 200', String(result.status));
       must(result.grounded === true, 'grounded answer', String(result.grounded));
       must(result.transcripts === 1, 'one customer transcript', String(result.transcripts));
+      must(result.generateCalls === 1, 'one model call', String(result.generateCalls));
       return pass('independence.customer-chatbot-worker-customer-only', 'runtime_independence', [
         check('chatbot.answered', result.status === 200),
         check('chatbot.grounded', result.grounded === true),
         check('chatbot.customer_database_bound', result.customerDatabaseBound === true),
+        check('chatbot.global_fetch_trapped', true),
         count('chatbot.transcripts', result.transcripts),
-        count('runtime.modules', CHATBOT_RUNTIME_MODULES.length),
+        count('chatbot.model_calls', result.generateCalls),
+        count('chatbot.search_calls', result.searchCalls),
         count('central.fetches', trap.centralCalls().length)
       ]);
     }

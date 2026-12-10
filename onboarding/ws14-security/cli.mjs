@@ -21,7 +21,20 @@ import { buildSecurityReview, isSecurityReviewError } from './review.mjs';
 import { formatReview, reviewExitCode } from './report.mjs';
 
 const SKIP_DIRS = new Set(['node_modules', '.git', 'vendor', '.wrangler', 'dist', 'coverage']);
-const SOURCE_DIRS = Object.freeze(['src', 'onboarding', join('tests', 'ws14-security')]);
+// Every directory the onboarding Worker's import graph can reach. The walk
+// resolves every relative import and fails on one it cannot resolve, so
+// supplying fewer roots than the graph can leave through would fail closed —
+// which is the point — but a release scan must see the whole real graph.
+const SOURCE_DIRS = Object.freeze([
+  'src',
+  'onboarding',
+  'pipeline',
+  'imported',
+  'assistant',
+  'site',
+  'integration',
+  join('tests', 'ws14-security')
+]);
 
 async function collectSourceFiles(root) {
   const files = [];
@@ -41,7 +54,9 @@ async function collectSourceFiles(root) {
       }
       if (!/\.(?:mjs|js|jsonc|json)$/.test(entry.name)) continue;
       const info = await stat(path);
-      if (info.size > 2 * 1024 * 1024) continue;
+      // Large enough for the generated asset sources the onboarding Worker
+      // really imports; a smaller cap would silently hide a reachable module.
+      if (info.size > 4 * 1024 * 1024) continue;
       files.push({
         path: path.slice(root.length + 1),
         text: await readFile(path, 'utf8')

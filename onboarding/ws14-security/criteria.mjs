@@ -98,10 +98,10 @@ export const THREAT_CATEGORIES = Object.freeze([
     id: 'runtime_independence',
     label: 'Runtime independence',
     requirement:
-      'The shared path calls no network, reads no credential environment variable, binds no route, ' +
-      'allows only reviewed providers and refuses an arbitrary manifest provider call; and shipped ' +
-      'customer runtimes work on customer bindings with no Launch & Own origin, central binding or ' +
-      'onboarding import.',
+      'The shared path calls no network, reads no credential environment variable, binds no route ' +
+      'and allows only reviewed providers; shipped customer runtimes work on customer bindings with ' +
+      'no Launch & Own origin, central binding, or onboarding/M1-M3 module beyond the named bundled ' +
+      'libraries.',
     minimumProbes: 5
   },
   {
@@ -128,9 +128,12 @@ export const DISCLOSURE = Object.freeze({
   availability:
     'Live availability is unchanged. The release matrix still governs every service and requires orchestration review.',
   independence:
-    'The harness imports only production entry points and builds its own manifests, mocks, evidence and clock; ' +
-    'it does not reuse the M1-M3 authors\' scenario fixtures. Customer-runtime probes run the shipped form and ' +
-    'chatbot Workers with customer bindings behind a fetch trap that refuses every Launch & Own host.'
+    'The harness imports only production entry points and builds its own manifests, mocks, evidence, ' +
+    'clock and customer-runtime environments (the chatbot D1 and bindings run over the shipped schema ' +
+    'here, not in the WS11 author\'s demo harness); it does not reuse the M1-M3 authors\' scenario ' +
+    'fixtures. Customer-runtime probes inspect the full transitive import closure of every shipped ' +
+    'entry point and run the form and chatbot Workers with customer bindings behind a global fetch ' +
+    'trap that refuses every Launch & Own host.'
 });
 
 export function categoryFor(id) {
