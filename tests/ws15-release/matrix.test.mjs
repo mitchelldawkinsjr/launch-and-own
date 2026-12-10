@@ -151,6 +151,39 @@ test('a rejected, mismatched or stale review cannot apply', async () => {
     'matrix_base_stale');
 });
 
+test('a public promotion is refused without a separate owner release approval', async () => {
+  const { matrix } = await realInputs();
+  const built = proposal(matrix, {
+    surface: 'browser_zip',
+    target: { implementation: 'deployed', access: 'public', verification: 'independent_live' },
+    rationale: 'Independent evidence and explicit owner approval support public access.'
+  });
+  const review = matrixReview(built);
+  // The orchestration review's public evidence is not owner release approval.
+  refuses(() => applyMatrixProposal({ proposal: built, review, matrix }),
+    'owner_release_approval_missing');
+  refuses(() => applyMatrixProposal({
+    proposal: built,
+    review,
+    matrix,
+    ownerReleaseApproval: {
+      evidence: PUBLIC_EVIDENCE[0],
+      approvedAt: NOW,
+      proposalDigest: 'a'.repeat(64)
+    }
+  }), 'owner_release_approval_binding_mismatch');
+  refuses(() => applyMatrixProposal({
+    proposal: built,
+    review,
+    matrix,
+    ownerReleaseApproval: {
+      evidence: 'https://example.test/not-the-product-repo',
+      approvedAt: NOW,
+      proposalDigest: built.digest
+    }
+  }), 'invalid_owner_release_approval');
+});
+
 test('a public promotion records the explicit owner release approval', async () => {
   const { matrix } = await realInputs();
   const built = proposal(matrix, {
@@ -159,10 +192,35 @@ test('a public promotion records the explicit owner release approval', async () 
     rationale: 'Independent evidence and explicit owner approval support public access.'
   });
   const review = matrixReview(built);
-  const application = applyMatrixProposal({ proposal: built, review, matrix });
+  const approval = {
+    evidence: PUBLIC_EVIDENCE[0],
+    approvedAt: NOW,
+    proposalDigest: built.digest
+  };
+  const application = applyMatrixProposal({
+    proposal: built,
+    review,
+    matrix,
+    ownerReleaseApproval: approval
+  });
   assert.equal(application.matrix.surfaces.browser_zip.access, 'public');
   assert.equal(application.matrix.surfaces.browser_zip.releaseApproval.status, 'approved');
   assert.equal(application.matrix.surfaces.browser_zip.releaseApproval.evidence,
-    PUBLIC_EVIDENCE[0]);
+    approval.evidence);
   assert.deepEqual(validateDistributionMatrix(application.matrix), []);
+});
+
+test('a non-public promotion does not accept an owner release approval', async () => {
+  const { matrix } = await realInputs();
+  const built = proposal(matrix);
+  refuses(() => applyMatrixProposal({
+    proposal: built,
+    review: matrixReview(built),
+    matrix,
+    ownerReleaseApproval: {
+      evidence: PUBLIC_EVIDENCE[0],
+      approvedAt: NOW,
+      proposalDigest: built.digest
+    }
+  }), 'unexpected_owner_release_approval');
 });

@@ -41,6 +41,7 @@ import {
 const SURFACE_ID = /^[a-z][a-z0-9_]{2,40}$/;
 const EVIDENCE_REF = /^[a-z0-9][a-z0-9._:/-]{2,120}$/i;
 const DIGEST_PATTERN = /^[a-f0-9]{64}$/;
+const OWNER_APPROVAL_KEYS = Object.freeze(['evidence', 'approvedAt', 'proposalDigest']);
 
 const ACCESS_ORDER = Object.freeze(MATRIX_ACCESS);
 const IMPLEMENTATION_ORDER = Object.freeze(MATRIX_IMPLEMENTATION);
@@ -335,12 +336,50 @@ export function validateMatrixReview(review) {
 }
 
 /**
- * Apply an approved proposal in memory. It refuses a stale base matrix, a
- * digest mismatch, a rejected review, a non-orchestration reviewer and any
- * resulting matrix the distribution gate would reject. It returns the new
- * matrix value and the patch; it never writes a file.
+ * A public promotion needs a separate, explicit owner release approval. It is
+ * bound to the exact proposal digest and carries its own public product-repo
+ * link. The orchestration review cannot stand in for it.
  */
-export function applyMatrixProposal({ proposal, review, matrix } = {}) {
+function normalizeOwnerReleaseApproval(approval, proposalDigest) {
+  if (approval === null || approval === undefined) return null;
+  if (!isPlainObject(approval) || !exactKeys(approval, OWNER_APPROVAL_KEYS)) {
+    refuse('invalid_owner_release_approval',
+      'An owner release approval names its evidence link, date and the exact proposal digest');
+  }
+  if (!isPublicEvidenceUrl(approval.evidence)) {
+    refuse('invalid_owner_release_approval',
+      'The owner approval evidence is a public product-repo issue or pull-request link');
+  }
+  isoOrRefuse(approval.approvedAt, 'ownerReleaseApproval.approvedAt');
+  if (typeof approval.proposalDigest !== 'string' ||
+      !DIGEST_PATTERN.test(approval.proposalDigest)) {
+    refuse('invalid_owner_release_approval',
+      'The owner approval is bound to a proposal digest');
+  }
+  if (approval.proposalDigest !== proposalDigest) {
+    refuse('owner_release_approval_binding_mismatch',
+      'The owner approved a different matrix proposal');
+  }
+  return Object.freeze({
+    evidence: approval.evidence,
+    approvedAt: approval.approvedAt,
+    proposalDigest: approval.proposalDigest
+  });
+}
+
+/**
+ * Apply an approved proposal in memory. It refuses a stale base matrix, a
+ * digest mismatch, a rejected review, a non-orchestration reviewer, a public
+ * promotion without an explicit owner release approval, and any resulting
+ * matrix the distribution gate would reject. It returns the new matrix value
+ * and the patch; it never writes a file.
+ */
+export function applyMatrixProposal({
+  proposal,
+  review,
+  matrix,
+  ownerReleaseApproval = null
+} = {}) {
   const normalized = validateMatrixProposal(proposal);
   const acceptance = validateMatrixReview(review);
   if (acceptance.decision !== 'approved') {
@@ -356,6 +395,16 @@ export function applyMatrixProposal({ proposal, review, matrix } = {}) {
   }
   if (!isPlainObject(matrix) || !isPlainObject(matrix.surfaces)) {
     refuse('invalid_release_matrix', 'A release matrix has a schema and surfaces');
+  }
+  const isPublic = normalized.after.access === 'public';
+  const approval = normalizeOwnerReleaseApproval(ownerReleaseApproval, normalized.digest);
+  if (isPublic && approval === null) {
+    refuse('owner_release_approval_missing',
+      'Public access requires a separate, explicit owner release approval bound to this proposal');
+  }
+  if (!isPublic && approval !== null) {
+    refuse('unexpected_owner_release_approval',
+      'Only a public promotion records an owner release approval');
   }
   const next = structuredClone(matrix);
   const existing = Object.hasOwn(next.surfaces, normalized.surface)
@@ -373,10 +422,10 @@ export function applyMatrixProposal({ proposal, review, matrix } = {}) {
       ? [...normalized.blockers]
       : [...(existing?.blockers ?? [])]
   };
-  if (normalized.after.access === 'public') {
+  if (isPublic) {
     surface.releaseApproval = {
       status: 'approved',
-      evidence: acceptance.publicEvidence[0]
+      evidence: approval.evidence
     };
   }
   next.surfaces[normalized.surface] = surface;

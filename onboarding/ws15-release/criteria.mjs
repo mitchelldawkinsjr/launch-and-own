@@ -35,6 +35,28 @@ export const RELEASE_SCOPE_SERVICES = Object.freeze([
 ]);
 export const CONTEXT_SERVICES = Object.freeze(['zip_launch', 'assistant']);
 
+// The release-matrix surface each catalogue service is actually released on.
+// A proposal for an unrelated surface never counts as that service's release,
+// and a context service keeps its own long-standing matrix surface.
+export const SERVICE_RELEASE_SURFACE = Object.freeze({
+  zip_launch: 'browser_zip',
+  assistant: 'customer_owned_assistant',
+  forms: 'service_activation',
+  domain: 'service_activation',
+  redirects: 'service_activation',
+  email_routing: 'service_activation',
+  analytics: 'service_activation',
+  previews: 'service_activation'
+});
+
+// Matrix access values that actually grant a customer access. `not_available`
+// and `instructions_only` are not releases of an activation service.
+export const GRANTING_MATRIX_ACCESS = Object.freeze([
+  'hosted_beta',
+  'external_beta',
+  'public'
+]);
+
 // A pilot is either the owner's disposable run (throwaway resources the owner
 // consents to delete) or an independent customer's own run. The second one is
 // the only one that can evidence independent acceptance.
@@ -217,7 +239,8 @@ export const DISCLOSURE = Object.freeze({
     'matrix update needs the orchestration review recorded here.',
   redaction:
     'Pilot and review records carry stable labels, counts, codes and digests only. A credential, ' +
-    'contact address, provider URL or copied identifier is refused at record time.',
+    'contact address, phone number, bare domain, provider URL or copied identifier is refused at ' +
+    'record time.',
   independence:
     'WS15 consumes the measured WS13 friction report and the WS14 security review. It does not ' +
     're-measure or re-certify them, and a green offline suite is not live provider evidence.'

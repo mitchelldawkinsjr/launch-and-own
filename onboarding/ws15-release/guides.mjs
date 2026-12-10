@@ -222,6 +222,56 @@ function costMessage(policy) {
 }
 
 function ownerFlowFor(service) {
+  if (service.id === 'zip_launch') return zipLaunchFlow();
+  if (service.id === 'assistant') return assistantFlow();
+  return activationFlow(service);
+}
+
+// ZIP launch is the step that creates the site. It is not an installed service
+// the owner adds to a site that already exists.
+function zipLaunchFlow() {
+  return Object.freeze({
+    add: Object.freeze([
+      'Open Launch & Own and start a new launch. ZIP launch is what creates the site, so there is no existing site to add it to.',
+      'Upload the ZIP you want to publish and review the repository, Pages project and optional Web Analytics it will create.',
+      'Approve that review once; approval is the only step that lets a provider write start.',
+      'Finish any GitHub or Cloudflare sign-in the page asks for, then return to the review. Nothing is typed into a terminal.',
+      'Wait for the run to report its result and the live site address.'
+    ]),
+    verify: Object.freeze([
+      'Open the live site address the run reports and confirm your pages load.',
+      'Open the installed services list and find ZIP launch for this site.',
+      'Check that it reads Live verified, not Provisioned, Connected, In progress or Failed.',
+      'Open the owner repository the review named and confirm the approved commit is the published one.'
+    ]),
+    ifItIsNotListed:
+      'Do not start a second launch for the same site. Copy the redacted status code from the launch row and use the support steps below.'
+  });
+}
+
+// The assistant runs in its own setup wizard, not the activation shell, and its
+// Access application and private GitHub App stay owner-created.
+function assistantFlow() {
+  return Object.freeze({
+    add: Object.freeze([
+      'Open the installed services list and choose the customer-owned assistant setup wizard. The assistant is not added through the activation shell.',
+      'Follow the wizard to review the private assistant repository, your own database and Worker, and the provider costs it shows.',
+      'Create the Cloudflare Access application and the private GitHub App yourself when the wizard asks; keep their keys in your own accounts.',
+      'Approve that exact review once; approval is the only step that lets a provider write start.',
+      'Wait for the wizard to report its result. Nothing is typed into a terminal and no key is pasted into Launch & Own.'
+    ]),
+    verify: Object.freeze([
+      'Open the installed services list and find Customer-owned assistant for this site.',
+      'Check that it reads Live verified, not Provisioned, Connected, In progress or Failed.',
+      'Open the assistant address the wizard reports; your Access policy should ask you to sign in first.',
+      'Ask the assistant one question and confirm the answer comes from your own Worker and database.'
+    ]),
+    ifItIsNotListed:
+      'Do not run the setup wizard again. Copy the redacted status code from the assistant row and use the support steps below.'
+  });
+}
+
+function activationFlow(service) {
   const label = service.label;
   return Object.freeze({
     add: Object.freeze([
@@ -242,8 +292,11 @@ function ownerFlowFor(service) {
   });
 }
 
-function supportFor(service, risk, policy) {  const beforeYouStart = [
-    'Confirm the site is already live and its own verification still matches the publication you approved.',
+function supportFor(service, risk, policy) {
+  const beforeYouStart = [
+    service.id === 'zip_launch'
+      ? 'Have the ZIP you want to publish ready and within the size limits this guide names.'
+      : 'Confirm the site is already live and its own verification still matches the publication you approved.',
     'Sign in to the provider account you own; this flow never asks for a password or a token.',
     'Read the provider costs and limits below before you approve the change.'
   ];
@@ -267,16 +320,40 @@ function supportFor(service, risk, policy) {  const beforeYouStart = [
     ]),
     whatToHaveReady: Object.freeze([
       'The provider account you own, already signed in',
-      'The exact site you want to activate',
+      service.id === 'zip_launch'
+        ? 'The ZIP you want to publish'
+        : 'The exact site you want to activate',
       'The redacted status code, if you are asking for help',
       ...manualRequirements(service.id).map(item => item.description)
     ])
   });
 }
 
-function uninstallFor(service, risk) {
-  const destructive = risk.destructive;
-  const dataAtRisk = [...risk.dataAtRisk];
+function uninstallFlowFor(service, destructive) {
+  if (service.id === 'zip_launch') {
+    return Object.freeze([
+      Object.freeze({
+        id: 'open-site-settings',
+        action: 'Open the settings for the site this launch created. ZIP launch is the site itself; it has no installed-service Uninstall action.',
+        safety: 'no_data_loss'
+      }),
+      Object.freeze({
+        id: 'review-resources',
+        action: 'Review the Pages project and any Web Analytics site the removal lists. The GitHub repository and its commit history are not removed.',
+        safety: 'no_data_loss'
+      }),
+      Object.freeze({
+        id: 'confirm-removal',
+        action: 'Confirm the removal. Removing the Pages project is optional and explicit, so declining it leaves the live site up.',
+        safety: 'no_data_loss'
+      }),
+      Object.freeze({
+        id: 'verify-result',
+        action: 'Check your Cloudflare account and confirm only the listed resources changed. Your repository is untouched.',
+        safety: 'no_data_loss'
+      })
+    ]);
+  }
   const steps = [
     Object.freeze({
       id: 'open-uninstall',
@@ -302,6 +379,13 @@ function uninstallFor(service, risk) {
     action: 'Review every resource the uninstall lists. Only resources this installation created are removed.',
     safety: 'no_data_loss'
   }));
+  if (service.id === 'assistant') {
+    steps.push(Object.freeze({
+      id: 'owner-dashboard-actions',
+      action: 'Remove the Cloudflare Access application and the private GitHub App yourself in your own dashboards; Launch & Own never reads their keys.',
+      safety: 'owner_acknowledgement'
+    }));
+  }
   steps.push(Object.freeze({
     id: 'confirm',
     action: 'Confirm the uninstall. Resources you created or changed yourself are kept.',
@@ -312,6 +396,13 @@ function uninstallFor(service, risk) {
     action: 'Check the result in your provider account. Published files are history, not a rewrite.',
     safety: 'no_data_loss'
   }));
+  return Object.freeze(steps);
+}
+
+function uninstallFor(service, risk) {
+  const destructive = risk.destructive;
+  const dataAtRisk = [...risk.dataAtRisk];
+  const steps = uninstallFlowFor(service, destructive);
 
   const retained = risk.dispositions
     .filter(item => item.disposition === 'retain')

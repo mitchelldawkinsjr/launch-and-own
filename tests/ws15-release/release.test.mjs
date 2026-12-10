@@ -194,6 +194,108 @@ test('release needs the approved orchestration matrix review', async () => {
   assert.equal(releaseExitCode(released), 0);
 });
 
+test('an approved proposal on an unrelated surface or with non-granting access never releases', async () => {
+  const inputs = await realInputs();
+  const pilot = independentPilot();
+
+  const unrelated = proposal(inputs.matrix, { surface: 'unrelated_thing' });
+  const unrelatedRecord = buildReleaseRecord(await measuredInputs({
+    pilots: [disposablePilot(), pilot],
+    pilotReviews: [acceptance(pilot)],
+    proposals: [unrelated],
+    matrixReviews: [matrixReview(unrelated)]
+  }));
+  const unrelatedCriterion = unrelatedRecord.services[0].criteria
+    .find(entry => entry.id === 'matrix_review');
+  assert.equal(unrelatedCriterion.status, 'fail');
+  assert.equal(unrelatedCriterion.code, 'matrix_surface_mismatch');
+  assert.notEqual(unrelatedRecord.services[0].state, 'released');
+  assert.notEqual(unrelatedRecord.verdict, 'released');
+
+  const nonGranting = proposal(inputs.matrix, {
+    target: { implementation: 'in_pr', access: 'not_available', verification: 'not_tested' }
+  });
+  const nonGrantingRecord = buildReleaseRecord(await measuredInputs({
+    pilots: [disposablePilot(), pilot],
+    pilotReviews: [acceptance(pilot)],
+    proposals: [nonGranting],
+    matrixReviews: [matrixReview(nonGranting)]
+  }));
+  const nonGrantingCriterion = nonGrantingRecord.services[0].criteria
+    .find(entry => entry.id === 'matrix_review');
+  assert.equal(nonGrantingCriterion.status, 'fail');
+  assert.equal(nonGrantingCriterion.code, 'matrix_access_not_granted');
+  assert.notEqual(nonGrantingRecord.services[0].state, 'released');
+});
+
+test('an external beta proposal is not released until the rollout ladder and rehearsal are ready', async () => {
+  const inputs = await realInputs();
+  const pilot = independentPilot();
+  const external = proposal(inputs.matrix, {
+    target: { implementation: 'deployed', access: 'external_beta', verification: 'independent_live' }
+  });
+
+  const withoutRehearsal = buildReleaseRecord(await measuredInputs({
+    pilots: [disposablePilot(), pilot],
+    pilotReviews: [acceptance(pilot)],
+    proposals: [external],
+    matrixReviews: [matrixReview(external)]
+  }));
+  const rollout = withoutRehearsal.services[0].criteria
+    .find(entry => entry.id === 'rollout_and_rollback');
+  assert.equal(rollout.status, 'pending');
+  assert.match(rollout.detail, /rollback_rehearsed/);
+  assert.equal(withoutRehearsal.services[0].criteria
+    .find(entry => entry.id === 'matrix_review').code, 'matrix_ladder_not_ready');
+  assert.notEqual(withoutRehearsal.services[0].state, 'released');
+
+  const withRehearsal = buildReleaseRecord(await measuredInputs({
+    pilots: [disposablePilot(), pilot],
+    pilotReviews: [acceptance(pilot)],
+    proposals: [external],
+    matrixReviews: [matrixReview(external)],
+    rollbackRehearsal: { status: 'rehearsed', evidenceRef: 'rehearsal:domain/2026-12-03' }
+  }));
+  assert.equal(withRehearsal.services[0].state, 'released');
+});
+
+test('public access is not released without the separate owner release approval', async () => {
+  const inputs = await realInputs();
+  const pilot = independentPilot();
+  const publicProposal = proposal(inputs.matrix, {
+    target: { implementation: 'deployed', access: 'public', verification: 'independent_live' }
+  });
+  const rehearsal = { status: 'rehearsed', evidenceRef: 'rehearsal:domain/2026-12-03' };
+  const approval = {
+    evidence: PUBLIC_EVIDENCE[0],
+    approvedAt: NOW,
+    proposalDigest: publicProposal.digest
+  };
+
+  const withoutApproval = buildReleaseRecord(await measuredInputs({
+    pilots: [disposablePilot(), pilot],
+    pilotReviews: [acceptance(pilot)],
+    proposals: [publicProposal],
+    matrixReviews: [matrixReview(publicProposal)],
+    rollbackRehearsal: rehearsal
+  }));
+  assert.equal(withoutApproval.services[0].criteria
+    .find(entry => entry.id === 'matrix_review').code, 'owner_release_approval_missing');
+  assert.notEqual(withoutApproval.services[0].state, 'released');
+
+  const withApproval = buildReleaseRecord(await measuredInputs({
+    pilots: [disposablePilot(), pilot],
+    pilotReviews: [acceptance(pilot)],
+    proposals: [publicProposal],
+    matrixReviews: [matrixReview(publicProposal)],
+    rollbackRehearsal: rehearsal,
+    ownerReleaseApproval: approval
+  }));
+  assert.equal(withApproval.services[0].state, 'released');
+  assert.equal(withApproval.services[0].criteria
+    .find(entry => entry.id === 'rollout_and_rollback').status, 'pass');
+});
+
 test('a rejected matrix review blocks the service instead of releasing it', async () => {
   const inputs = await realInputs();
   const pilot = independentPilot();

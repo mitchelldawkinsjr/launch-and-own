@@ -44,6 +44,7 @@ import {
   DISCLOSURE,
   FIVE_MINUTE_TARGET_MS,
   FRICTION_REPORT_KIND,
+  GRANTING_MATRIX_ACCESS,
   MATRIX_PROPOSAL_KIND,
   PILOT_REGISTRY_KIND,
   RELEASE_CRITERIA,
@@ -53,12 +54,20 @@ import {
   RELEASE_STATES,
   RELEASE_VERSION,
   RELEASE_VERDICTS,
-  SECURITY_REVIEW_KIND
+  ROLLOUT_STAGES,
+  SECURITY_REVIEW_KIND,
+  SERVICE_RELEASE_SURFACE
 } from './criteria.mjs';
 
 const CRITERION_STATUSES = Object.freeze(['pass', 'pending', 'fail', 'not_applicable']);
 const CONTEXT_SET = new Set(CONTEXT_SERVICES);
 const SCOPE_SET = new Set(RELEASE_SCOPE_SERVICES);
+const GRANTING_ACCESS = new Set(GRANTING_MATRIX_ACCESS);
+const OWNER_APPROVAL_KEYS = Object.freeze([
+  'evidenceRef', 'evidence', 'approvedAt', 'proposalDigest'
+]);
+const EVIDENCE_REF = /^[a-z0-9][a-z0-9._:/-]{2,120}$/i;
+const DIGEST_PATTERN = /^[a-f0-9]{64}$/;
 
 function criterion(id, status, code, detail) {
   if (!RELEASE_CRITERIA_IDS.includes(id)) {
@@ -228,7 +237,94 @@ function ownerTimeCriterion(summary, independent) {
     'The accepted pilot measured ' + ms + ' ms of owner-active time.');
 }
 
-function matrixCriterion(service, proposals, reviews, matrix) {
+function ladderStageFor(access) {
+  return ROLLOUT_STAGES.includes(access) ? access : 'not_available';
+}
+
+/** The exact owner release approval input, with its public link kept apart. */
+function normalizeOwnerReleaseApprovalInput(approval) {
+  if (approval === null || approval === undefined) return null;
+  if (!isPlainObject(approval)) {
+    refuse('invalid_owner_release_approval',
+      'An owner release approval names its public evidence link, a date and the exact proposal digest');
+  }
+  const keys = Object.hasOwn(approval, 'evidenceRef')
+    ? OWNER_APPROVAL_KEYS
+    : OWNER_APPROVAL_KEYS.filter(key => key !== 'evidenceRef');
+  if (!exactKeys(approval, keys)) {
+    refuse('invalid_owner_release_approval',
+      'An owner release approval needs its public evidence link, a date and the exact proposal digest');
+  }
+  if (typeof approval.evidence !== 'string' ||
+      !/^https:\/\/github\.com\/mitchelldawkinsjr\/launch-and-own\/(?:issues|pull)\/\d+(?:#issuecomment-\d+)?$/
+        .test(approval.evidence)) {
+    refuse('invalid_owner_release_approval',
+      'The owner approval names its public product-repo issue or pull-request link');
+  }
+  isoOrRefuse(approval.approvedAt, 'ownerReleaseApproval.approvedAt');
+  if (typeof approval.proposalDigest !== 'string' ||
+      !DIGEST_PATTERN.test(approval.proposalDigest)) {
+    refuse('invalid_owner_release_approval',
+      'The owner approval is bound to the exact proposal digest');
+  }
+  const evidenceRef = Object.hasOwn(approval, 'evidenceRef')
+    ? approval.evidenceRef
+    : 'owner-approval:' + approval.proposalDigest.slice(0, 12);
+  if (typeof evidenceRef !== 'string' || !EVIDENCE_REF.test(evidenceRef)) {
+    refuse('invalid_owner_release_approval', 'The owner approval reference is malformed');
+  }
+  return Object.freeze({
+    evidenceRef,
+    evidence: approval.evidence,
+    approvedAt: approval.approvedAt,
+    proposalDigest: approval.proposalDigest
+  });
+}
+
+function normalizeRollbackRehearsalInput(rehearsal) {
+  if (rehearsal === null || rehearsal === undefined) return null;
+  if (!isPlainObject(rehearsal) || !exactKeys(rehearsal, ['status', 'evidenceRef']) ||
+      rehearsal.status !== 'rehearsed' ||
+      typeof rehearsal.evidenceRef !== 'string' || !EVIDENCE_REF.test(rehearsal.evidenceRef)) {
+    refuse('invalid_rollback_rehearsal',
+      'A rollback rehearsal names its redacted evidence, or stays not rehearsed');
+  }
+  return Object.freeze({ status: 'rehearsed', evidenceRef: rehearsal.evidenceRef });
+}
+
+function approvalForPlan(approval) {
+  return approval === null
+    ? null
+    : Object.freeze({ evidenceRef: approval.evidenceRef, approvedAt: approval.approvedAt });
+}
+
+function approvalForMatrix(approval) {
+  return approval === null
+    ? null
+    : Object.freeze({
+        evidence: approval.evidence,
+        approvedAt: approval.approvedAt,
+        proposalDigest: approval.proposalDigest
+      });
+}
+
+/**
+ * The matrix criterion is only a release action when the approved proposal is
+ * for this service's own surface, actually grants customer access, and the
+ * evidence held the release record supports the stage it claims. A public
+ * promotion also needs the separate owner release approval copied by
+ * `applyMatrixProposal`, never the orchestration review's evidence.
+ */
+function matrixCriterion({
+  service,
+  proposals,
+  reviews,
+  matrix,
+  guide,
+  planCriteria,
+  rollbackRehearsal,
+  ownerReleaseApproval
+}) {
   const matching = proposals.filter(proposal => proposal.service === service);
   if (matching.length === 0) {
     return criterion('matrix_review', 'pending', 'matrix_update_not_proposed',
@@ -248,14 +344,71 @@ function matrixCriterion(service, proposals, reviews, matrix) {
     return criterion('matrix_review', 'fail', 'matrix_review_rejected',
       'The orchestration review rejected this matrix change.');
   }
+  const expectedSurface = SERVICE_RELEASE_SURFACE[service] ?? null;
+  if (expectedSurface === null || proposal.surface !== expectedSurface) {
+    return criterion('matrix_review', 'fail', 'matrix_surface_mismatch',
+      'The proposal is for ' + proposal.surface + ', not this service\'s release surface ' +
+      String(expectedSurface) + '.');
+  }
+  if (!GRANTING_ACCESS.has(proposal.after.access)) {
+    return criterion('matrix_review', 'fail', 'matrix_access_not_granted',
+      'The proposal keeps access at ' + proposal.after.access + '; it does not release the service.');
+  }
+  if (proposal.after.implementation !== 'deployed') {
+    return criterion('matrix_review', 'fail', 'matrix_access_before_deployment',
+      'The proposal does not name a deployed implementation.');
+  }
+  if (proposal.after.access === 'hosted_beta' &&
+      !['owner_live', 'independent_live'].includes(proposal.after.verification)) {
+    return criterion('matrix_review', 'fail', 'matrix_verification_too_weak',
+      'Hosted beta needs owner-live or independent-live evidence.');
+  }
+  if (['external_beta', 'public'].includes(proposal.after.access) &&
+      proposal.after.verification !== 'independent_live') {
+    return criterion('matrix_review', 'fail', 'matrix_verification_too_weak',
+      'External beta and public need independent-live evidence.');
+  }
+  const matrixApproval = proposal.after.access === 'public' ? ownerReleaseApproval : null;
+  if (proposal.after.access === 'public' && matrixApproval === null) {
+    return criterion('matrix_review', 'pending', 'owner_release_approval_missing',
+      'Public access awaits the separate, explicit owner release approval.');
+  }
+  // Evaluate the whole ladder from the bottom, not only from the recorded
+  // availability. Otherwise a status input that already claims the target stage
+  // could skip the evidence the stage requires.
+  let plan;
   try {
-    applyMatrixProposal({ proposal, review, matrix });
+    plan = planRollout({
+      service,
+      criteria: planCriteria,
+      current: { access: 'not_available', verification: 'ci_only' },
+      target: proposal.after.access,
+      guide,
+      surface: proposal.surface,
+      rollbackRehearsal,
+      ownerReleaseApproval: approvalForPlan(matrixApproval)
+    });
+  } catch (error) {
+    return criterion('matrix_review', 'fail', error.code ?? 'rollout_plan_invalid',
+      'The release ladder for this proposal could not be validated.');
+  }
+  if (!plan.ready) {
+    return criterion('matrix_review', 'pending', 'matrix_ladder_not_ready',
+      'The proposal needs a ready release ladder first: ' + plan.unmet.join(', ') + '.');
+  }
+  try {
+    applyMatrixProposal({
+      proposal,
+      review,
+      matrix,
+      ownerReleaseApproval: approvalForMatrix(matrixApproval)
+    });
   } catch (error) {
     return criterion('matrix_review', 'fail', error.code ?? 'matrix_proposal_invalid',
       'The approved proposal cannot be applied to the current release matrix.');
   }
   return criterion('matrix_review', 'pass', 'matrix_review_approved',
-    'The orchestration review approved the exact matrix change.');
+    'The orchestration review approved the exact matrix change for this service\'s surface.');
 }
 
 function availabilityFor(service, availabilityByService) {
@@ -305,6 +458,8 @@ export function buildReleaseRecord({
   availabilityByService = {},
   proposals = [],
   matrixReviews = [],
+  rollbackRehearsal = null,
+  ownerReleaseApproval = null,
   services = SERVICE_IDS
 } = {}) {
   isoOrRefuse(generatedAt, 'generatedAt');
@@ -328,6 +483,8 @@ export function buildReleaseRecord({
   const validatedGuides = guides.map(validateGuide);
   const validatedProposals = proposals.map(validateMatrixProposal);
   const validatedReviews = matrixReviews.map(validateMatrixReview);
+  const validatedRehearsal = normalizeRollbackRehearsalInput(rollbackRehearsal);
+  const validatedOwnerApproval = normalizeOwnerReleaseApprovalInput(ownerReleaseApproval);
   const baseMatrixDigest = matrixDigest(matrix);
 
   const records = services.map(serviceId => {
@@ -352,32 +509,62 @@ export function buildReleaseRecord({
     const planCriteria = Object.fromEntries(criteria
       .filter(entry => entry.id !== 'rollout_and_rollback')
       .map(entry => [entry.id, entry.status]));
+    const currentStage = ladderStageFor(availability.access);
+    const currentIndex = ROLLOUT_STAGES.indexOf(currentStage);
+    const serviceProposals = validatedProposals.filter(proposal =>
+      proposal.service === serviceId);
+    const proposedTarget = serviceProposals.length === 1 &&
+        GRANTING_ACCESS.has(serviceProposals[0].after.access)
+      ? serviceProposals[0].after.access
+      : null;
+    // Promote to the proposed access stage when the proposal asks for one;
+    // otherwise plan the next rung. The ladder is evaluated cumulatively, so a
+    // proposal cannot skip the disposable pilot, independent acceptance or the
+    // public owner approval.
+    const ladderTarget = proposedTarget !== null &&
+        ROLLOUT_STAGES.indexOf(proposedTarget) > currentIndex
+      ? proposedTarget
+      : (currentStage === 'public' ? null : ROLLOUT_STAGES[currentIndex + 1] ?? null);
     let plan = null;
     let rolloutCriterion;
     try {
-      plan = availability.access === 'public'
+      plan = ladderTarget === null
         ? null
         : planRollout({
             service: serviceId,
             criteria: planCriteria,
-            current: availability,
-            target: null,
+            current: { access: currentStage, verification: availability.verification },
+            target: ladderTarget,
             guide,
-            surface: null
+            surface: serviceProposals.length === 1 ? serviceProposals[0].surface : null,
+            rollbackRehearsal: validatedRehearsal,
+            ownerReleaseApproval: approvalForPlan(validatedOwnerApproval)
           });
-      rolloutCriterion = plan
-        ? criterion('rollout_and_rollback', 'pass', 'rollout_plan_ready',
-            plan.ready
-              ? 'The next promotion is ready for orchestration review.'
-              : 'The plan validates; promotion is blocked by: ' + plan.unmet.join(', ') + '.')
-        : criterion('rollout_and_rollback', 'pass', 'already_public',
-            'No promotion remains; rollback is still available.');
+      if (plan === null) {
+        rolloutCriterion = criterion('rollout_and_rollback', 'pass', 'already_public',
+          'No promotion remains; rollback is still available.');
+      } else if (plan.ready) {
+        rolloutCriterion = criterion('rollout_and_rollback', 'pass', 'rollout_plan_ready',
+          'The ' + plan.to.stage + ' promotion is ready for orchestration review.');
+      } else {
+        rolloutCriterion = criterion('rollout_and_rollback', 'pending', 'rollout_plan_blocked',
+          'The ' + plan.to.stage + ' promotion is blocked by: ' + plan.unmet.join(', ') + '.');
+      }
     } catch (error) {
       rolloutCriterion = criterion('rollout_and_rollback', 'fail',
         error.code ?? 'rollout_plan_invalid', 'The rollout plan could not be validated.');
     }
     criteria.push(rolloutCriterion);
-    criteria.push(matrixCriterion(serviceId, validatedProposals, validatedReviews, matrix));
+    criteria.push(matrixCriterion({
+      service: serviceId,
+      proposals: validatedProposals,
+      reviews: validatedReviews,
+      matrix,
+      guide,
+      planCriteria,
+      rollbackRehearsal: validatedRehearsal,
+      ownerReleaseApproval: validatedOwnerApproval
+    }));
 
     const state = releaseState(criteria);
     if (!RELEASE_STATES.includes(state)) {

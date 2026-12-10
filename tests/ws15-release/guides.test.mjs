@@ -35,13 +35,33 @@ test('every guide explains how to add and verify the service without a terminal'
     const guide = buildServiceGuide({ serviceId });
     assert.ok(guide.ownerFlow.add.length >= 3, serviceId + ' needs add steps');
     assert.ok(guide.ownerFlow.verify.length >= 3, serviceId + ' needs verification steps');
-    assert.match(guide.ownerFlow.ifItIsNotListed, /do not add it again/i);
+    assert.match(guide.ownerFlow.ifItIsNotListed,
+      /do not (?:add it again|start a second launch|run the setup wizard again)/i);
     const markdown = formatGuideMarkdown(guide);
     assert.match(markdown, /## Add and verify this service/);
     assert.match(markdown, /### Add it/);
     assert.match(markdown, /### Check that it worked/);
     assert.match(markdown, /Live verified/);
   }
+});
+
+test('ZIP launch and the assistant describe their real journeys, not an install into an existing site', () => {
+  const zip = buildServiceGuide({ serviceId: 'zip_launch' });
+  const zipSteps = [...zip.ownerFlow.add, ...zip.ownerFlow.verify].join(' ');
+  assert.match(zipSteps, /ZIP launch is what creates the site/i);
+  assert.doesNotMatch(zip.ownerFlow.add[0], /site you already launched/i);
+  assert.match(zip.uninstall.steps.map(step => step.action).join(' '),
+    /ZIP launch is the site itself/i);
+  assert.doesNotMatch(zip.uninstall.steps.map(step => step.action).join(' '),
+    /Open the installed service and choose Uninstall/i);
+
+  const assistant = buildServiceGuide({ serviceId: 'assistant' });
+  const assistantSteps = [...assistant.ownerFlow.add, ...assistant.ownerFlow.verify].join(' ');
+  assert.match(assistantSteps, /setup wizard/i);
+  assert.match(assistantSteps, /not added through the activation shell/i);
+  assert.match(assistantSteps, /Access application and the private GitHub App/i);
+  assert.match(assistant.uninstall.steps.map(step => step.action).join(' '),
+    /Remove the Cloudflare Access application and the private GitHub App yourself/i);
 });
 
 test('a guide without add and verify guidance is refused', () => {

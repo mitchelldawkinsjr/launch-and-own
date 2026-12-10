@@ -15,6 +15,8 @@
 
 import * as release from '../../onboarding/ws15-release/index.mjs';
 import {
+  NOW,
+  PUBLIC_EVIDENCE,
   acceptance,
   buildInputs,
   disposablePilot,
@@ -93,6 +95,45 @@ async function gateSelfCheck() {
       });
       if (application.wrote !== false) throw new Error('the gate wrote the shared matrix');
       if (application.verification.valid !== true) throw new Error('the resulting matrix is invalid');
+    }),
+    check('public access needs the owner release approval, not the orchestration review', () => {
+      const publicProposal = proposal(inputs.matrix, {
+        target: {
+          implementation: 'deployed',
+          access: 'public',
+          verification: 'independent_live'
+        }
+      });
+      const publicReview = matrixReview(publicProposal);
+      expectRefusal(() => release.applyMatrixProposal({
+        proposal: publicProposal,
+        review: publicReview,
+        matrix: inputs.matrix
+      }));
+      const application = release.applyMatrixProposal({
+        proposal: publicProposal,
+        review: publicReview,
+        matrix: inputs.matrix,
+        ownerReleaseApproval: {
+          evidence: PUBLIC_EVIDENCE[0],
+          approvedAt: NOW,
+          proposalDigest: publicProposal.digest
+        }
+      });
+      const approval = application.matrix.surfaces.service_activation.releaseApproval;
+      if (!approval || approval.evidence !== PUBLIC_EVIDENCE[0]) {
+        throw new Error('the owner approval was not copied into the public surface');
+      }
+    }),
+    check('copied ids, bare domains and phone numbers are refused at record time', () => {
+      for (const note of [
+        'Account 0123456789abcdef0123456789abcdef',
+        'Database 123e4567-e89b-12d3-a456-426614174000',
+        'Visit acme-plumbing.com',
+        'Call me on 555-123-4567'
+      ]) {
+        expectRefusal(() => release.assertRedacted({ note }));
+      }
     }),
     check('a rollback plan gates destructive data on an owner export', () => {
       const plan = release.planRollback({

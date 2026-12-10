@@ -1,9 +1,9 @@
 // WS15 — redaction for pilot, review, proposal and report records.
 //
 // A release artefact is shared and stored, so it must never carry what a pilot
-// participant typed: a credential, an email address, a provider URL, a copied
-// identifier or an arbitrary blob. Every record is checked at build time and
-// again before it is rendered.
+// participant typed: a credential, an email address, a phone number, a bare
+// domain, a provider URL, a copied identifier or an arbitrary blob. Every
+// record is checked at build time and again before it is rendered.
 //
 // Deliberate binding digests (`pilotDigest`, `baseDigest`, …) are 64 lowercase
 // hex characters and are allowed only under a key whose name ends in `digest`:
@@ -18,6 +18,9 @@ import {
   PILOT_EVIDENCE_KINDS
 } from './criteria.mjs';
 
+// 32-hex Cloudflare account/zone ids and UUID D1 database ids are the shapes a
+// support note most often copies. A long token can be alphanumeric with `_` or
+// `-`; the generic base64 rule alone misses those.
 const ALWAYS_PATTERNS = Object.freeze([
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
   /\bBearer\s+[A-Za-z0-9._-]+/i,
@@ -27,7 +30,21 @@ const ALWAYS_PATTERNS = Object.freeze([
   /\bxox[baprs]-[A-Za-z0-9-]{8,}/,
   /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/,
   /\bhttps?:\/\//i,
-  /\b(?:password|passphrase|client[_-]?secret|refresh[_-]?token|access[_-]?token)\b\s*[:=]/i
+  /\b(?:password|passphrase|client[_-]?secret|refresh[_-]?token|access[_-]?token)\b\s*[:=]/i,
+  /\b[a-f0-9]{32}\b/i,
+  /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i,
+  /\b[A-Za-z0-9_-]{40,}\b/,
+  // A bare customer domain is a contact detail too. The registry is deliberately
+  // short so ordinary file extensions and prose do not trip it.
+  /\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|net|org|io|dev|cloud|app|co|us|uk|xyz|site|online|store|ai|me|info|biz|shop|blog|page|website)\b/i,
+  // Phone shapes: a leading plus, a US 3-3-4 form, or ten to fifteen unbroken
+  // digits. ISO timestamps keep their separators, so they do not match.
+  /\+\d{6,15}\b/,
+  /\+\d{1,3}[\s.-]\d{2,4}[\s.-]\d{3,4}[\s.-]\d{3,4}\b/,
+  /\b\(\d{3}\)\s*\d{3}[-\s.]\d{4}\b/,
+  /\b\d{3}[-.]\d{3}[-.]\d{4}\b/,
+  /\b\d{3}\s\d{3}\s\d{4}\b/,
+  /\b\d{10,15}\b/
 ]);
 
 const OPAQUE_PATTERNS = Object.freeze([
@@ -36,15 +53,19 @@ const OPAQUE_PATTERNS = Object.freeze([
 ]);
 
 const DIGEST_KEY = /digest$/i;
+const DIGEST_VALUE = /^[a-f0-9]{64}$/;
 
 function checkString(text, path, digestField) {
+  // The only exemption is a deliberate, exact 64-hex binding digest under a
+  // `…digest` key. Anything else in that field is still checked.
+  if (digestField && DIGEST_VALUE.test(text)) return;
   for (const pattern of ALWAYS_PATTERNS) {
     if (pattern.test(text)) {
       refuse('record_not_redacted',
-        'Release text at ' + path + ' carries a credential, contact, URL or opaque identifier shape');
+        'Release text at ' + path +
+        ' carries a credential, contact, phone number, bare domain, URL or opaque identifier shape');
     }
   }
-  if (digestField) return;
   for (const pattern of OPAQUE_PATTERNS) {
     if (pattern.test(text)) {
       refuse('record_not_redacted',

@@ -66,7 +66,8 @@ node onboarding/ws15-release/cli.mjs --pilot pilot.json
 ```
 
 The record shape is closed: a missing consent scope, an unknown field, a
-credential, a contact address or an opaque identifier is refused. The CLI prints
+credential, a contact address, a phone number, a bare domain or an opaque
+identifier is refused. The CLI prints
 the record digest; a review binds to that digest. The shape below is illustrative,
 not a recorded pilot:
 
@@ -145,6 +146,13 @@ public. A downgrade is refused: rollback returns availability to
 through the export/acknowledgement gate, and records redacted evidence. An
 untested rollback is reported as `not_rehearsed`.
 
+`buildReleaseRecord` takes `rollbackRehearsal` and `ownerReleaseApproval`
+evidence and evaluates the ladder up to the access stage the service's proposal
+asks for. `rollout_and_rollback` passes only when that whole plan is ready; a
+valid plan with unmet requirements is reported as `pending`. So a service
+cannot reach `released` without the rehearsal an external beta needs or the
+separate owner approval public access needs.
+
 ## Release matrix proposals
 
 `proposeMatrixUpdate` builds an exact proposal from the current matrix: before,
@@ -159,18 +167,31 @@ mismatched review and a stale base matrix, returns the new matrix **in memory**
 with `wrote: false`, and validates the result. WS15 never writes the shared
 matrix; the orchestration owner lands the reviewed change.
 
+A **public** target additionally requires its own
+`ownerReleaseApproval: {evidence, approvedAt, proposalDigest}` input. It is not
+the orchestration review's evidence: the approval must carry a public
+product-repo link and name the exact proposal digest. Without it the call is
+refused, and `releaseApproval` is copied only from that explicit input. The
+release record takes the same approval, optionally with a safe
+`evidenceRef` for the redacted plan (otherwise one is derived from the proposal
+digest). A
+service is released only when its approved proposal is on the service's own
+release surface (`SERVICE_RELEASE_SURFACE`), actually grants access
+(`hosted_beta`, `external_beta` or `public`, never `not_available` or
+`instructions_only`), and the ladder supports the verification stage it claims.
+
 ## Modules
 
 | Module | Guarantee |
 | --- | --- |
-| `criteria.mjs` | Closed vocabulary: pilot sources and consent scopes, evidence expectations, release criteria/states, the rollout ladder, matrix stages, disclosures and the five-minute target. |
+| `criteria.mjs` | Closed vocabulary: pilot sources and consent scopes, evidence expectations, release criteria/states, the service-to-release-surface map, granting access stages, the rollout ladder, matrix stages, disclosures and the five-minute target. |
 | `guards.mjs` | Exact-key shape checks, ISO timestamps, unique lists and deep freezing. |
-| `redaction.mjs` | Refuses credentials, contact addresses, provider URLs and opaque blobs in every record; allows a deliberate 64-hex digest only under a `…digest` key; validates the one place public evidence URLs are expected. |
+| `redaction.mjs` | Refuses credentials, contact addresses, phone numbers, bare domains, provider URLs, 32-hex account/zone ids, UUIDs and long underscore/hyphen token shapes in every record; allows a deliberate 64-hex digest only under a `…digest` key; validates the one place public evidence URLs are expected. |
 | `pilots.mjs` | Validated pilot records, digest-bound orchestration acceptance, the independent-acceptance gate and a duplicate-refusing ledger. A rehearsal never counts. |
 | `guides.mjs` | Support and uninstall guides generated from the WS2 catalogue, WS3 cost policy and WS5 data gate; a guide without costs, an add/verify path, an export step or plain language is refused. |
 | `rollout.mjs` | Cumulative ladder evaluation, owner release approval, and a rollback plan that returns availability and preserves the destructive-data gate. |
-| `matrix.mjs` | Digest-bound matrix proposal, orchestration review, in-memory application validated by `distribution/release-gates.mjs`, and a rendered patch. `wrote` is always false. |
-| `release.mjs` | The per-service release record: criteria, findings, pilots, rollout and matrix state, honest blocked/partial/released verdict. |
+| `matrix.mjs` | Digest-bound matrix proposal, orchestration review, a separate digest-bound public owner approval, in-memory application validated by `distribution/release-gates.mjs`, and a rendered patch. `wrote` is always false. |
+| `release.mjs` | The per-service release record: criteria, findings, pilots, rehearsal and owner-approval evidence, the ladder to the proposed access stage, surface/access/verification checks on the matrix proposal, and an honest blocked/partial/released verdict. |
 | `report.mjs` | Redacted Markdown and JSON reports. |
 | `cli.mjs` | `--list`, `--guides [--service <id>]`, `--pilot`, `--plan`, `--proposal`, `--report`. |
 | `index.mjs` | Wiring entry point. |
@@ -200,11 +221,11 @@ then.
 
 | Suite | Covers |
 | --- | --- |
-| `pilots.test.mjs` | consent scopes, attestation, disposable vs independent, rehearsal refusal, redaction, evidence completeness, digest binding, duplicate ledger |
-| `guides.test.mjs` | all eight catalogue services, owner add/verify steps, provider costs/limits, destructive uninstall gates, support codes, no terminal step, drift refusal |
+| `pilots.test.mjs` | consent scopes, attestation, disposable vs independent, rehearsal refusal, redaction (including 32-hex ids, UUIDs, underscore/hyphen tokens, bare domains and phone numbers), evidence completeness, digest binding, duplicate ledger |
+| `guides.test.mjs` | all eight catalogue services, service-specific ZIP launch and assistant add/verify/uninstall journeys, provider costs/limits, destructive uninstall gates, support codes, no terminal step, drift refusal |
 | `rollout.test.mjs` | hosted/external/public gates, cumulative ladder, downgrade refusal, rollback data gate and rehearsal honesty |
-| `matrix.test.mjs` | proposal digest and tamper refusal, orchestration role, public evidence, in-memory apply, stale base, rejected/mismatched review, public release approval |
-| `release.test.mjs` | today's blocked verdict, missing or availability-lagged guides, no release without the disposable pilot or the matrix review, stale matrix, rejected review, over-target time, redacted report |
+| `matrix.test.mjs` | proposal digest and tamper refusal, orchestration role, public evidence, in-memory apply, stale base, rejected/mismatched review, explicit public owner approval and digest binding |
+| `release.test.mjs` | today's blocked verdict, missing or availability-lagged guides, no release without the disposable pilot or the matrix review, unrelated surface and non-granting access refusal, external-beta rehearsal and public owner-approval gates, stale matrix, rejected review, over-target time, redacted report |
 
 ## Findings and residual risk
 

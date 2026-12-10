@@ -6,6 +6,7 @@ import {
   CONSENT_SCOPES,
   PILOT_KIND,
   assertPilotAccepted,
+  assertRedacted,
   createPilotRegistry,
   pilotDigest,
   pilotSummary,
@@ -82,6 +83,32 @@ test('redaction refuses contact details, URLs, credentials and opaque identifier
   refuses(() => disposablePilot({
     evidence: [{ kind: 'note', text: 'a'.repeat(60) + 'Zz9' }]
   }), 'record_not_redacted');
+});
+
+test('redaction refuses copied account ids, UUIDs, token shapes, domains and phone numbers', () => {
+  // A 32-hex Cloudflare account or zone id is shorter than the old 40-hex rule.
+  refuses(() => disposablePilot({
+    notes: 'Account 0123456789abcdef0123456789abcdef'
+  }), 'record_not_redacted');
+  // A UUID is a D1 database id shape.
+  refuses(() => disposablePilot({
+    notes: 'Database 123e4567-e89b-12d3-a456-426614174000'
+  }), 'record_not_redacted');
+  // A long token may use underscores and hyphens, not only base64 characters.
+  refuses(() => disposablePilot({
+    notes: 'Token abcdEFGH_ijkl-MNOP_qrst-UVWXyz01_2345678901'
+  }), 'record_not_redacted');
+  // A bare owner domain is a contact detail even without a scheme.
+  refuses(() => disposablePilot({ notes: 'Visit acme-plumbing.com' }),
+    'record_not_redacted');
+  refuses(() => disposablePilot({ notes: 'Call me on 555-123-4567' }),
+    'record_not_redacted');
+  refuses(() => disposablePilot({ notes: 'Call +1 555 123 4567' }),
+    'record_not_redacted');
+
+  // The only exemption is the deliberate binding digest under a digest key.
+  assert.doesNotThrow(() => assertRedacted({ pilotDigest: 'a'.repeat(64) }));
+  refuses(() => assertRedacted({ note: 'a'.repeat(64) }), 'record_not_redacted');
 });
 
 test('evidence is a closed vocabulary with no duplicate observation', () => {
