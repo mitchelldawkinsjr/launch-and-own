@@ -1,0 +1,115 @@
+// WS14 — runtime independence and harness independence.
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import {
+  INDEPENDENCE_KIND,
+  REQUIRED_CHECK_IDS,
+  scanIndependence
+} from '../../onboarding/ws14-security/index.mjs';
+import { scan } from './assert-probes.mjs';
+
+const clean = () => [
+  {
+    path: 'src/ws2-provisioning/engine.mjs',
+    text: 'export const x = 1;\n'
+  },
+  {
+    path: 'onboarding/ws5-lifecycle/lifecycle.mjs',
+    text: 'import { x } from "../../src/ws2-provisioning/index.mjs";\nexport const y = x;\n'
+  },
+  {
+    path: 'onboarding/worker.mjs',
+    text: 'import { a } from "./launch-jobs.mjs";\nexport default { fetch() {} };\n'
+  },
+  {
+    path: 'tests/ws14-security/support.mjs',
+    text: 'import { digestOf } from "../../src/ws2-provisioning/index.mjs";\n' +
+      'import { createProvisioningEngine } from "../../onboarding/ws4-orchestration/index.mjs";\n'
+  }
+];
+
+function byId(result, id) {
+  return result.checks.find(check => check.id === id);
+}
+
+test('a clean source set passes every independence check', () => {
+  const result = scanIndependence({ files: clean() });
+  assert.equal(result.kind, INDEPENDENCE_KIND);
+  assert.equal(result.ok, true, JSON.stringify(result.problems));
+  assert.deepEqual(result.checks.map(check => check.id).sort(),
+    [...REQUIRED_CHECK_IDS].sort());
+});
+
+test('the scan fails closed when no source is supplied', () => {
+  const result = scanIndependence({ files: [] });
+  assert.equal(result.ok, false);
+  assert.ok(byId(result, 'no_network_io').ok === false);
+  assert.ok(byId(result, 'worker_has_no_provisioning_import').ok === false);
+  assert.ok(byId(result, 'harness_independence').ok === false);
+});
+
+test('network I/O in the shared path fails the scan', () => {
+  const files = clean();
+  files.push({ path: 'onboarding/ws4-orchestration/bad.mjs', text: 'await fetch("x");\n' });
+  const result = scanIndependence({ files });
+  assert.equal(result.ok, false);
+  assert.equal(byId(result, 'no_network_io').ok, false);
+});
+
+test('credential environment reads fail the scan', () => {
+  const files = clean();
+  files.push({ path: 'src/ws3-security/bad.mjs', text: 'const token = process.env.TOKEN;\n' });
+  const result = scanIndependence({ files });
+  assert.equal(byId(result, 'no_env_credentials').ok, false);
+});
+
+test('a worker route in the shared path fails the scan', () => {
+  const files = clean();
+  files.push({
+    path: 'onboarding/ws10-catalog/bad.mjs',
+    text: 'addEventListener("fetch", event => event.respondWith(new Response("x")));\n'
+  });
+  const result = scanIndependence({ files });
+  assert.equal(byId(result, 'no_route_binding').ok, false);
+});
+
+test('the onboarding Worker must not import a provisioning module', () => {
+  const files = clean().map(file => file.path === 'onboarding/worker.mjs'
+    ? { path: file.path,
+        text: 'import { createLifecycleManager } from "./ws5-lifecycle/index.mjs";\n' }
+    : file);
+  const result = scanIndependence({ files });
+  assert.equal(byId(result, 'worker_has_no_provisioning_import').ok, false);
+});
+
+test('the harness must not import an implementer scenario fixture', () => {
+  const files = clean().map(file => file.path === 'tests/ws14-security/support.mjs'
+    ? { path: file.path,
+        text: 'import { createShellHarness } from "../ws6-browser/scenario.mjs";\n' +
+          'import { x } from "../../src/ws2-provisioning/index.mjs";\n' }
+    : file);
+  const result = scanIndependence({ files });
+  assert.equal(byId(result, 'harness_independence').ok, false);
+});
+
+test('a provider API endpoint or git client in the shared path is a second stack', () => {
+  const files = clean();
+  files.push({
+    path: 'onboarding/ws4-orchestration/bad.mjs',
+    text: 'const endpoint = "https://api.github.com/repos";\n'
+  });
+  const result = scanIndependence({ files });
+  assert.equal(byId(result, 'no_second_publishing_stack').ok, false);
+});
+
+test('the real repository passes the independence scan', async () => {
+  const result = await scan();
+  assert.equal(result.ok, true, JSON.stringify(result.problems));
+  const harness = byId(result, 'harness_independence');
+  assert.equal(harness.ok, true);
+  assert.match(harness.detail, /0 implementer fixtures/);
+  const worker = byId(result, 'worker_has_no_provisioning_import');
+  assert.equal(worker.ok, true);
+});
