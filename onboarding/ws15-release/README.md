@@ -146,12 +146,11 @@ public. A downgrade is refused: rollback returns availability to
 through the export/acknowledgement gate, and records redacted evidence. An
 untested rollback is reported as `not_rehearsed`.
 
-`buildReleaseRecord` takes `rollbackRehearsal` and `ownerReleaseApproval`
-evidence and evaluates the ladder up to the access stage the service's proposal
-asks for. `rollout_and_rollback` passes only when that whole plan is ready; a
-valid plan with unmet requirements is reported as `pending`. So a service
-cannot reach `released` without the rehearsal an external beta needs or the
-separate owner approval public access needs.
+`buildReleaseRecord` takes service-bound rollback evidence as `rollbackRehearsals`
+or a single `rollbackRehearsal`. Each record contains `{service, status: 'rehearsed', evidenceRef}`.
+An external beta stays pending until the same service has a rehearsal. Public
+access also requires a separate `ownerReleaseApproval`. The release record
+evaluates every gate up to the proposal's target stage.
 
 ## Release matrix proposals
 
@@ -215,9 +214,9 @@ data gate, and no release without a matrix review). Today it exits `2`
 (blocked), because the measured friction fails every release-scope service and
 no live pilot exists.
 
-`npm test` runs this suite once the wiring stream adds
-`tests/ws15-release/*.test.mjs` to the test script; run the command above until
-then.
+`npm test` runs `tests/ws15-release/*.test.mjs` in product CI. The readiness
+report runs separately and preserves its blocked verdict until release evidence
+is available.
 
 | Suite | Covers |
 | --- | --- |

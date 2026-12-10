@@ -32,7 +32,7 @@ import {
   validatePilotAcceptance
 } from './pilots.mjs';
 import { validateGuide } from './guides.mjs';
-import { planRollout, validateRolloutPlan } from './rollout.mjs';
+import { planRollout, validateRollbackRehearsal, validateRolloutPlan } from './rollout.mjs';
 import {
   applyMatrixProposal,
   matrixDigest,
@@ -281,17 +281,6 @@ function normalizeOwnerReleaseApprovalInput(approval) {
   });
 }
 
-function normalizeRollbackRehearsalInput(rehearsal) {
-  if (rehearsal === null || rehearsal === undefined) return null;
-  if (!isPlainObject(rehearsal) || !exactKeys(rehearsal, ['status', 'evidenceRef']) ||
-      rehearsal.status !== 'rehearsed' ||
-      typeof rehearsal.evidenceRef !== 'string' || !EVIDENCE_REF.test(rehearsal.evidenceRef)) {
-    refuse('invalid_rollback_rehearsal',
-      'A rollback rehearsal names its redacted evidence, or stays not rehearsed');
-  }
-  return Object.freeze({ status: 'rehearsed', evidenceRef: rehearsal.evidenceRef });
-}
-
 function approvalForPlan(approval) {
   return approval === null
     ? null
@@ -459,6 +448,7 @@ export function buildReleaseRecord({
   proposals = [],
   matrixReviews = [],
   rollbackRehearsal = null,
+  rollbackRehearsals = [],
   ownerReleaseApproval = null,
   services = SERVICE_IDS
 } = {}) {
@@ -483,12 +473,25 @@ export function buildReleaseRecord({
   const validatedGuides = guides.map(validateGuide);
   const validatedProposals = proposals.map(validateMatrixProposal);
   const validatedReviews = matrixReviews.map(validateMatrixReview);
-  const validatedRehearsal = normalizeRollbackRehearsalInput(rollbackRehearsal);
+  if (!Array.isArray(rollbackRehearsals)) {
+    refuse('invalid_rollback_rehearsal', 'Rollback rehearsals must be a list of service evidence records');
+  }
+  const rehearsalsByService = new Map();
+  const rehearsals = rollbackRehearsal === null
+    ? rollbackRehearsals : [...rollbackRehearsals, rollbackRehearsal];
+  for (const rehearsal of rehearsals) {
+    const validated = validateRollbackRehearsal(rehearsal);
+    if (rehearsalsByService.has(validated.service)) {
+      refuse('duplicate_rollback_rehearsal', 'Provide one rollback rehearsal for ' + validated.service);
+    }
+    rehearsalsByService.set(validated.service, validated);
+  }
   const validatedOwnerApproval = normalizeOwnerReleaseApprovalInput(ownerReleaseApproval);
   const baseMatrixDigest = matrixDigest(matrix);
 
   const records = services.map(serviceId => {
     const catalogue = getService(serviceId);
+    const serviceRehearsal = rehearsalsByService.get(serviceId) ?? null;
     const availability = availabilityFor(serviceId, availabilityByService);
     const guide = validatedGuides.find(item => item.service === serviceId) ?? null;
     const summary = registry.summary(serviceId, reviews);
@@ -537,7 +540,7 @@ export function buildReleaseRecord({
             target: ladderTarget,
             guide,
             surface: serviceProposals.length === 1 ? serviceProposals[0].surface : null,
-            rollbackRehearsal: validatedRehearsal,
+            rollbackRehearsal: serviceRehearsal,
             ownerReleaseApproval: approvalForPlan(validatedOwnerApproval)
           });
       if (plan === null) {
@@ -562,7 +565,7 @@ export function buildReleaseRecord({
       matrix,
       guide,
       planCriteria,
-      rollbackRehearsal: validatedRehearsal,
+      rollbackRehearsal: serviceRehearsal,
       ownerReleaseApproval: validatedOwnerApproval
     }));
 

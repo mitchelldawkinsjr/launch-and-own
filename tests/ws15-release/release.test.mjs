@@ -254,9 +254,40 @@ test('an external beta proposal is not released until the rollout ladder and reh
     pilotReviews: [acceptance(pilot)],
     proposals: [external],
     matrixReviews: [matrixReview(external)],
-    rollbackRehearsal: { status: 'rehearsed', evidenceRef: 'rehearsal:domain/2026-12-03' }
+    rollbackRehearsal: { service: 'domain', status: 'rehearsed', evidenceRef: 'rehearsal:domain/2026-12-03' }
   }));
   assert.equal(withRehearsal.services[0].state, 'released');
+});
+
+test('one service cannot use another service’s rollback rehearsal', async () => {
+  const services = ['domain', 'forms'];
+  const { matrix } = await realInputs();
+  const independentPilots = services.map(service => independentPilot({ service }));
+  const proposals = services.map(service => proposal(matrix, {
+    service,
+    target: { implementation: 'deployed', access: 'external_beta', verification: 'independent_live' }
+  }));
+  const inputs = await measuredInputs({
+    services,
+    friction: syntheticFriction({ passing: services }),
+    pilots: [...services.map(service => disposablePilot({ service })), ...independentPilots],
+    pilotReviews: independentPilots.map(pilot => acceptance(pilot)),
+    proposals,
+    matrixReviews: proposals.map(change => matrixReview(change))
+  });
+  const domainRehearsal = { service: 'domain', status: 'rehearsed', evidenceRef: 'rehearsal:domain/2026-12-03' };
+  const oneRehearsal = buildReleaseRecord({ ...inputs, rollbackRehearsal: domainRehearsal });
+  assert.equal(oneRehearsal.services[0].state, 'released');
+  const forms = oneRehearsal.services[1];
+  assert.notEqual(forms.state, 'released');
+  assert.deepEqual(forms.rollout.unmet, ['rollback_rehearsed']);
+  assert.equal(forms.criteria.find(entry => entry.id === 'matrix_review').code, 'matrix_ladder_not_ready');
+
+  const bothRehearsals = buildReleaseRecord({
+    ...inputs,
+    rollbackRehearsals: [domainRehearsal, { service: 'forms', status: 'rehearsed', evidenceRef: 'rehearsal:forms/2026-12-03' }]
+  });
+  assert.equal(bothRehearsals.counts.released, 2);
 });
 
 test('public access is not released without the separate owner release approval', async () => {
@@ -265,7 +296,7 @@ test('public access is not released without the separate owner release approval'
   const publicProposal = proposal(inputs.matrix, {
     target: { implementation: 'deployed', access: 'public', verification: 'independent_live' }
   });
-  const rehearsal = { status: 'rehearsed', evidenceRef: 'rehearsal:domain/2026-12-03' };
+  const rehearsal = { service: 'domain', status: 'rehearsed', evidenceRef: 'rehearsal:domain/2026-12-03' };
   const approval = {
     evidence: PUBLIC_EVIDENCE[0],
     approvedAt: NOW,

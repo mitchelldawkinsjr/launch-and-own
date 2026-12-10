@@ -24,6 +24,9 @@ const PASSING = Object.freeze({
 });
 
 const CURRENT = Object.freeze({ access: 'not_available', verification: 'ci_only' });
+const DOMAIN_REHEARSAL = Object.freeze({
+  service: 'domain', status: 'rehearsed', evidenceRef: 'rehearsal:domain/2026-12-03'
+});
 
 test('hosted beta needs the security review, friction measurement, guide and disposable pilot', () => {
   const plan = planRollout({
@@ -45,7 +48,7 @@ test('the ladder blocks a promotion until every earlier stage is ready', () => {
     current: CURRENT,
     target: 'external_beta',
     guide: buildServiceGuide({ serviceId: 'domain' }),
-    rollbackRehearsal: { status: 'rehearsed', evidenceRef: 'rehearsal:domain/2026-12-03' }
+    rollbackRehearsal: DOMAIN_REHEARSAL
   });
   assert.equal(plan.to.stage, 'external_beta');
   assert.deepEqual(plan.stages.map(stage => stage.stage), ['hosted_beta', 'external_beta']);
@@ -66,6 +69,17 @@ test('external beta needs a rehearsed rollback', () => {
   assert.deepEqual(plan.unmet, ['rollback_rehearsed']);
 });
 
+test('the rollout planner requires rehearsal evidence for the service being promoted', () => {
+  const inputs = { service: 'forms', criteria: PASSING, current: CURRENT, target: 'external_beta' };
+  const foreign = planRollout({ ...inputs, rollbackRehearsal: DOMAIN_REHEARSAL });
+  assert.deepEqual(foreign.unmet, ['rollback_rehearsed']);
+  assert.equal(foreign.ready, false);
+  assert.throws(() => planRollout({
+    ...inputs,
+    rollbackRehearsal: { status: 'rehearsed', evidenceRef: 'rehearsal:unscoped' }
+  }), error => error.code === 'invalid_rollback_rehearsal');
+});
+
 test('public needs an explicit owner release approval on top of independent evidence', () => {
   const withoutApproval = planRollout({
     service: 'domain',
@@ -73,7 +87,7 @@ test('public needs an explicit owner release approval on top of independent evid
     current: CURRENT,
     target: 'public',
     guide: buildServiceGuide({ serviceId: 'domain' }),
-    rollbackRehearsal: { status: 'rehearsed', evidenceRef: 'rehearsal:domain/2026-12-03' }
+    rollbackRehearsal: DOMAIN_REHEARSAL
   });
   assert.deepEqual(withoutApproval.unmet, ['owner_release_approval']);
 
@@ -83,7 +97,7 @@ test('public needs an explicit owner release approval on top of independent evid
     current: CURRENT,
     target: 'public',
     guide: buildServiceGuide({ serviceId: 'domain' }),
-    rollbackRehearsal: { status: 'rehearsed', evidenceRef: 'rehearsal:domain/2026-12-03' },
+    rollbackRehearsal: DOMAIN_REHEARSAL,
     ownerReleaseApproval: {
       evidenceRef: 'owner-approval:release/2026-12-04',
       approvedAt: NOW

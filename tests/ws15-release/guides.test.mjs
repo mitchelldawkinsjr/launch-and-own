@@ -50,10 +50,11 @@ test('ZIP launch and the assistant describe their real journeys, not an install 
   const zipSteps = [...zip.ownerFlow.add, ...zip.ownerFlow.verify].join(' ');
   assert.match(zipSteps, /ZIP launch is what creates the site/i);
   assert.doesNotMatch(zip.ownerFlow.add[0], /site you already launched/i);
-  assert.match(zip.uninstall.steps.map(step => step.action).join(' '),
-    /ZIP launch is the site itself/i);
-  assert.doesNotMatch(zip.uninstall.steps.map(step => step.action).join(' '),
-    /Open the installed service and choose Uninstall/i);
+  const zipRemoval = zip.uninstall.steps.map(step => step.action).join(' ');
+  assert.match(zipRemoval, /Launch & Own has no removal action for a launched site/i);
+  assert.match(zipRemoval, /Workers & Pages.*Delete project/i);
+  assert.match(zipRemoval, /If Web Analytics was enabled.*remove the matching site/i);
+  assert.match(zipRemoval, /Keep the GitHub repository/i);
 
   const assistant = buildServiceGuide({ serviceId: 'assistant' });
   const assistantSteps = [...assistant.ownerFlow.add, ...assistant.ownerFlow.verify].join(' ');

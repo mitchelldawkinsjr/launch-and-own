@@ -333,23 +333,28 @@ function uninstallFlowFor(service, destructive) {
   if (service.id === 'zip_launch') {
     return Object.freeze([
       Object.freeze({
-        id: 'open-site-settings',
-        action: 'Open the settings for the site this launch created. ZIP launch is the site itself; it has no installed-service Uninstall action.',
+        id: 'open-cloudflare-dashboard',
+        action: 'Launch & Own has no removal action for a launched site. Sign in to the Cloudflare account that owns it and open Workers & Pages.',
         safety: 'no_data_loss'
       }),
       Object.freeze({
         id: 'review-resources',
-        action: 'Review the Pages project and any Web Analytics site the removal lists. The GitHub repository and its commit history are not removed.',
+        action: 'Confirm that the Pages project matches the published site. If Web Analytics is enabled, identify its matching site in the Cloudflare dashboard.',
         safety: 'no_data_loss'
       }),
       Object.freeze({
-        id: 'confirm-removal',
-        action: 'Confirm the removal. Removing the Pages project is optional and explicit, so declining it leaves the live site up.',
-        safety: 'no_data_loss'
+        id: 'remove-pages-project',
+        action: 'To take the site offline, open that Pages project’s Settings in Cloudflare and choose Delete project. Confirm only the project you intend to remove.',
+        safety: 'owner_acknowledgement'
+      }),
+      Object.freeze({
+        id: 'remove-analytics-site',
+        action: 'If Web Analytics was enabled and you no longer want those reports, remove the matching site in Cloudflare Web Analytics.',
+        safety: 'owner_acknowledgement'
       }),
       Object.freeze({
         id: 'verify-result',
-        action: 'Check your Cloudflare account and confirm only the listed resources changed. Your repository is untouched.',
+        action: 'Check that the published URL is offline. Keep the GitHub repository and its commit history so you still have your source.',
         safety: 'no_data_loss'
       })
     ]);

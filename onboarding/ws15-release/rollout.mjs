@@ -96,18 +96,17 @@ function normalizeOwnerApproval(approval) {
   });
 }
 
-function normalizeRehearsal(rehearsal) {
-  if (rehearsal === null || rehearsal === undefined) {
-    return Object.freeze({ status: 'not_rehearsed', evidenceRef: null });
-  }
-  if (!isPlainObject(rehearsal) || !exactKeys(rehearsal, ['status', 'evidenceRef']) ||
+export function validateRollbackRehearsal(rehearsal) {
+  if (!isPlainObject(rehearsal) || !exactKeys(rehearsal, ['service', 'status', 'evidenceRef']) ||
+      !oneOf(rehearsal.service, SERVICE_IDS) ||
       rehearsal.status !== 'rehearsed' ||
       typeof rehearsal.evidenceRef !== 'string' ||
       !EVIDENCE_REF.test(rehearsal.evidenceRef)) {
     refuse('invalid_rollback_rehearsal',
-      'A rollback rehearsal names its redacted evidence, or stays not rehearsed');
+      'A rollback rehearsal needs a catalogue service and a redacted evidence reference');
   }
-  return Object.freeze({ status: 'rehearsed', evidenceRef: rehearsal.evidenceRef });
+  assertRedacted(rehearsal, '$rollbackRehearsal');
+  return Object.freeze({ service: rehearsal.service, status: 'rehearsed', evidenceRef: rehearsal.evidenceRef });
 }
 
 function uninstallGate(service, guide) {
@@ -267,9 +266,13 @@ export function planRollout({
       'A downgrade is a rollback plan, not a promotion');
   }
   const approval = normalizeOwnerApproval(ownerReleaseApproval);
-  const rehearsal = normalizeRehearsal(rollbackRehearsal);
+  const rehearsal = rollbackRehearsal === null ? null : validateRollbackRehearsal(rollbackRehearsal);
   const rollback = planRollback({ service, stage: from.stage, surface, guide });
-  const context = { criteria, rehearsal, ownerReleaseApproval: approval };
+  const context = {
+    criteria,
+    rehearsal: rehearsal?.service === service ? rehearsal : null,
+    ownerReleaseApproval: approval
+  };
 
   const stages = [];
   let cumulativeUnmet = [];
