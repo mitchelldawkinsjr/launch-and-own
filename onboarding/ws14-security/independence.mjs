@@ -11,7 +11,7 @@
 //   no_route_binding         it binds no worker route (`fetch` handler);
 //   worker_has_no_provisioning_import
 //                            nothing reachable from the onboarding Worker's
-//                            import graph is an M1-M3 module, so none of this is
+//                            import graph is an M1-M4 module, so none of this is
 //                            live. The walk is transitive over *every* supplied
 //                            source directory, resolves every relative import
 //                            (an import that cannot be resolved fails the check)
@@ -21,7 +21,7 @@
 //                            `site-connection`, `standard-form`, `mutations`,
 //                            `errors`). The walk continues *through* them, so a
 //                            sixth ws7-forms module is caught like any other
-//                            M1-M3 module;
+//                            M1-M4 module;
 //   harness_independence     the WS14 harness imports production entry points
 //                            and none of the implementer's scenario fixtures —
 //                            including the WS11 author's offline chatbot demo
@@ -50,8 +50,10 @@ export const SHARED_PATH_PREFIXES = Object.freeze([
   'onboarding/ws14-security/'
 ]);
 
-// The M1-M3 modules that must not be bound into the hosted Worker until a
-// separate release approval.
+// The M1-M4 modules that must not be bound into the hosted Worker until a
+// separate release approval. The fragments are matched against the resolved
+// import path, so they catch relative imports from inside `onboarding/`
+// (`./ws15-release/redaction.mjs`) as well as from any other directory.
 export const PROVISIONING_MODULE_FRAGMENTS = Object.freeze([
   'ws4-orchestration',
   'ws5-lifecycle',
@@ -63,7 +65,8 @@ export const PROVISIONING_MODULE_FRAGMENTS = Object.freeze([
   'assistant/chatbot/',
   'ws12-operational',
   'ws13-friction',
-  'ws14-security'
+  'ws14-security',
+  'ws15-release'
 ]);
 
 // Implementer-owned scenario/test harnesses the independent QA stream must not
@@ -92,14 +95,14 @@ export const IMPLEMENTER_HARNESS_FRAGMENTS = Object.freeze([
   'assistant/chatbot/harness'
 ]);
 
-// The M1-M3 modules the shipped onboarding Worker already binds through the
+// The M1-M4 modules the shipped onboarding Worker already binds through the
 // existing option-execution store:
 //   onboarding/worker.mjs → execute-option.mjs → option-execution-store.mjs
 //     → ws7-forms/review.mjs → site-connection.mjs → standard-form.mjs
 //     and review.mjs → mutations.mjs, errors.mjs
 // They are reviewed, they perform no provider call, and they are an exact
 // allowlist: the walk continues *through* them, so any other ws7-forms module
-// (or any other M1-M3 module) reachable from the Worker fails the check.
+// (or any other M1-M4 module) reachable from the Worker fails the check.
 export const WORKER_ALLOWED_PROVISIONING_IMPORTS = Object.freeze([
   'onboarding/ws7-forms/review.mjs',
   'onboarding/ws7-forms/site-connection.mjs',
@@ -114,7 +117,7 @@ export const INDEPENDENCE_CHECKS = Object.freeze([
   { id: 'no_route_binding', label: 'No worker route bound by the shared path' },
   {
     id: 'worker_has_no_provisioning_import',
-    label: 'Onboarding Worker reaches no M1-M3 module (allowed: the 5 reviewed ' +
+    label: 'Onboarding Worker reaches no M1-M4 module (allowed: the 5 reviewed ' +
       'ws7-forms modules named in the check detail)'
   },
   { id: 'harness_independence', label: 'WS14 harness uses production entry points only' },
@@ -180,7 +183,7 @@ export function resolveSpecifier(fromPath, specifier) {
 // Walk the import graph from the onboarding Worker over the supplied sources.
 // The walk is transitive through the reviewed ws7-forms allowlist (it does not
 // stop at its boundary), records every relative import it cannot resolve, and
-// fails the check on either condition: an M1-M3 module outside the allowlist, or
+// fails the check on either condition: an M1-M4 module outside the allowlist, or
 // an unresolved import that could be hiding one.
 function workerGraph(workerPath, byPath) {
   const visited = new Set();
@@ -283,7 +286,7 @@ export function scanIndependence({ files = [] } = {}) {
       file => PROVIDER_ENDPOINT.test(file.text) || GIT_CLIENT.test(file.text)));
   }
 
-  const WORKER_CHECK_LABEL = 'Onboarding Worker reaches no M1-M3 module (allowed: the 5 reviewed ' +
+  const WORKER_CHECK_LABEL = 'Onboarding Worker reaches no M1-M4 module (allowed: the 5 reviewed ' +
     'ws7-forms modules named in the check detail)';
 
   if (!worker) {
@@ -301,7 +304,7 @@ export function scanIndependence({ files = [] } = {}) {
     const ok = graph.offending.length === 0 && graph.unresolved.length === 0;
     const detailParts = [];
     if (graph.offending.length > 0) {
-      detailParts.push('M1-M3 module reachable from onboarding/worker.mjs: ' +
+      detailParts.push('M1-M4 module reachable from onboarding/worker.mjs: ' +
         graph.offending.join(', ') + ' (only the reviewed ws7-forms allowlist is allowed)');
     }
     if (graph.unresolved.length > 0) {

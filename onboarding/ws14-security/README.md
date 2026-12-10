@@ -28,8 +28,8 @@ exception set, an exact allowlist named in the check detail and in this README:
 the five `onboarding/ws7-forms/` modules the existing option-execution store
 already binds — `review.mjs` and, walked *through* it, `site-connection.mjs`,
 `standard-form.mjs`, `mutations.mjs` and `errors.mjs`. They perform no provider
-call. Other reachable M1-M3 modules, including `assistant/provisioning/` and
-`assistant/chatbot/`, fail the scan. The Worker can still use existing shared
+call. Other reachable M1-M4 modules, including `assistant/provisioning/`,
+`assistant/chatbot/` and `onboarding/ws15-release/`, fail the scan. The Worker can still use existing shared
 code from `assistant/setup/` when its imports respect the same boundary.
 
 ## What is reviewed
@@ -53,7 +53,7 @@ code from `assistant/setup/` when its imports respect the same boundary.
 | Module | Guarantee |
 | --- | --- |
 | `criteria.mjs` | The eleven categories, their requirement, minimum passing probes and the closed evidence vocabulary. |
-| `independence.mjs` | Six static checks over supplied source: no network I/O, no credential env reads, no route binding, no M1-M3 module reachable from the onboarding Worker's import graph (the walk is transitive over every supplied directory, resolves every relative import, fails on one it cannot resolve, and names the five reviewed `ws7-forms` modules the option-execution store binds — walking *through* them, so a sixth is caught), harness uses production entry points with every relative specifier resolved against its importing file and no implementer fixture (including the WS11 author's chatbot demo harness), no second publishing stack. A check with no source fails closed. |
+| `independence.mjs` | Six static checks over supplied source: no network I/O, no credential env reads, no route binding, no M1-M4 module reachable from the onboarding Worker's import graph (the walk is transitive over every supplied directory, resolves every relative import, fails on one it cannot resolve, and names the five reviewed `ws7-forms` modules the option-execution store binds — walking *through* them, so a sixth is caught), harness uses production entry points with every relative specifier resolved against its importing file and no implementer fixture (including the WS11 author's chatbot demo harness), no second publishing stack. A check with no source fails closed. |
 | `review.mjs` | Validates every probe result (exact keys, closed evidence shapes, no credential/contact/URL/opaque-id shapes), requires category coverage, refuses duplicate ids, and derives `passed` / `failed` / `blocked` with findings from the independence *checks* themselves (a scan whose `problems` array is empty but whose checks fail cannot certify). |
 | `report.mjs` | One redacted Markdown/JSON report and the exit-code mapping. |
 | `cli.mjs` | `--list`, `--scan [--json]`, `--report <review.json>`. |
@@ -82,14 +82,14 @@ report also runs separately through `tests/ws14-security/run.mjs`.
   stale-approval, revoked-scope, duplicate, interruption, partial-success,
   quota and rollback probe produced the documented refusal or honest recovery
   code, with the expected write count.
-- **The onboarding Worker already reaches one reviewed set of M1-M3 modules.**
+- **The onboarding Worker already reaches one reviewed set of M1-M4 modules.**
   `onboarding/worker.mjs` → `post-launch-options.mjs` →
   `option-execution-store.mjs` → `onboarding/ws7-forms/review.mjs`, and
   walked *through* it: `site-connection.mjs` → `standard-form.mjs`, plus
   `mutations.mjs` and `errors.mjs`. They are the pure forms review modules
   (no provider call), they predate WS14, and they are recorded as the scan's
   exact allowlist rather than hidden; the walk continues through them, so any
-  other ws7-forms module (or any other M1-M3 module) reachable from the Worker
+  other ws7-forms module (or any other M1-M4 module) reachable from the Worker
   fails the scan. The walk resolves every relative import across
   `src/`, `onboarding/`, `pipeline/`, `imported/`, `assistant/`, `site/` and
   `integration/` (131 modules today) and fails on an import it cannot resolve

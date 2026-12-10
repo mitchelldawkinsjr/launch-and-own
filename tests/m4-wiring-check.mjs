@@ -110,6 +110,100 @@ const migrations = readdirSync(join(ROOT, 'onboarding/migrations'));
 const testWorkflow = read('.github/workflows/test.yml');
 const matrix = json('distribution/release-matrix.json');
 
+// M4 module directories, matched against a *resolved* import path. The Worker
+// lives inside `onboarding/`, so a relative `./ws15-release/...` import resolves
+// to `onboarding/ws15-release/...` — matching the module path in the Worker
+// text would never catch it.
+const M4_DIRECTORIES = STREAMS.map(stream => stream.module + '/');
+const WORKER_GRAPH_ROOTS = ['src', 'onboarding', 'pipeline', 'imported', 'assistant', 'site', 'integration'];
+const SKIP_DIRS = new Set(['node_modules', '.git', 'vendor', '.wrangler', 'dist', 'coverage', '.seos']);
+
+function sourceIndex() {
+  const byPath = new Map();
+  function walk(directory) {
+    let entries;
+    try {
+      entries = readdirSync(join(ROOT, directory), { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (SKIP_DIRS.has(entry.name)) continue;
+      const relative = directory + '/' + entry.name;
+      if (entry.isDirectory()) {
+        walk(relative);
+        continue;
+      }
+      if (!/\.(?:mjs|js|jsonc|json)$/.test(entry.name)) continue;
+      byPath.set(relative, read(relative));
+    }
+  }
+  for (const directory of WORKER_GRAPH_ROOTS) walk(directory);
+  return byPath;
+}
+
+function specifiersOf(text) {
+  const found = new Set();
+  for (const match of text.matchAll(/\bfrom\s+['"]([^'"]+)['"]/g)) found.add(match[1]);
+  for (const match of text.matchAll(/\bimport\s+['"]([^'"]+)['"]/g)) found.add(match[1]);
+  for (const match of text.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)) found.add(match[1]);
+  return [...found];
+}
+
+function resolveFrom(fromPath, specifier) {
+  const parts = fromPath.split('/').slice(0, -1);
+  for (const part of specifier.split('/')) {
+    if (part === '' || part === '.') continue;
+    if (part === '..') parts.pop();
+    else parts.push(part);
+  }
+  return parts.join('/');
+}
+
+// Walk the onboarding Worker's import graph transitively, exactly as the WS14
+// independence check does, so an M4 module hidden behind an intermediate file
+// is caught rather than passing on a direct-import string match. `overrides`
+// lets a test inject an import without touching the working tree.
+function walkWorkerGraph({ byPath = sourceIndex(), overrides = new Map() } = {}) {
+  const visited = new Set();
+  const queue = ['onboarding/worker.mjs'];
+  const offending = [];
+  const unresolved = [];
+
+  while (queue.length > 0) {
+    const current = queue.shift();
+    if (visited.has(current)) continue;
+    visited.add(current);
+
+    const text = overrides.get(current) ?? byPath.get(current);
+    if (text === undefined) {
+      unresolved.push(current);
+      continue;
+    }
+
+    for (const specifier of specifiersOf(text)) {
+      if (!specifier.startsWith('.')) continue;
+      const resolved = resolveFrom(current, specifier);
+      if (M4_DIRECTORIES.some(directory =>
+        resolved === directory.slice(0, -1) || resolved.startsWith(directory))) {
+        offending.push(resolved);
+        continue;
+      }
+      if (byPath.has(resolved)) {
+        if (!visited.has(resolved)) queue.push(resolved);
+      } else {
+        unresolved.push(resolved);
+      }
+    }
+  }
+
+  return {
+    visited: [...visited],
+    offending: [...new Set(offending)].sort(),
+    unresolved: [...new Set(unresolved)].sort()
+  };
+}
+
 test('npm test runs every M4 suite and product CI runs the shared checks', () => {
   assert.match(testWorkflow, /-\s*run:\s*npm test\b/, 'product CI must run npm test');
   assert.match(testWorkflow, /-\s*run:\s*npm run qa:distribution\b/,
@@ -236,10 +330,14 @@ test('M4 adds no hosted app-config key and no onboarding migration', () => {
 });
 
 test('the hosted onboarding Worker gains no M4 route or import', () => {
-  for (const stream of STREAMS) {
-    assert.ok(!worker.includes(stream.module),
-      `onboarding/worker.mjs must not import ${stream.module}`);
-  }
+  // Match the import graph, not the module path: the Worker is inside
+  // onboarding/, so its M4 imports are relative (`./ws15-release/...`).
+  const graph = walkWorkerGraph();
+  assert.deepEqual(graph.unresolved, [],
+    'every relative Worker import must resolve so the walk cannot stop at an unknown boundary');
+  assert.deepEqual(graph.offending, [],
+    'onboarding/worker.mjs must not reach any M4 module');
+
   for (const route of [
     "'/friction'", '"/friction"',
     "'/security-review'", '"/security-review"',
@@ -251,6 +349,63 @@ test('the hosted onboarding Worker gains no M4 route or import', () => {
   }
   assert.ok(worker.includes("from './post-launch-options.mjs'"),
     'the onboarding Worker must keep the shipped post-launch options route');
+});
+
+test('the Worker guard fails closed on a direct or transitive M4 import', () => {
+  const byPath = sourceIndex();
+  const workerText = byPath.get('onboarding/worker.mjs');
+  assert.equal(typeof workerText, 'string', 'the real Worker source must be indexed');
+
+  const direct = walkWorkerGraph({
+    byPath,
+    overrides: new Map([['onboarding/worker.mjs',
+      workerText + "\nimport './ws15-release/redaction.mjs';\n"]])
+  });
+  assert.deepEqual(direct.offending, ['onboarding/ws15-release/redaction.mjs'],
+    'a direct relative M4 import must be caught');
+
+  const intermediatePath = 'onboarding/ui.mjs';
+  const intermediateText = byPath.get(intermediatePath);
+  assert.equal(typeof intermediateText, 'string', 'the Worker reaches onboarding/ui.mjs');
+  const transitive = walkWorkerGraph({
+    byPath,
+    overrides: new Map([[intermediatePath,
+      intermediateText + "\nimport './ws15-release/redaction.mjs';\n"]])
+  });
+  assert.deepEqual(transitive.offending, ['onboarding/ws15-release/redaction.mjs'],
+    'an M4 import behind an intermediate Worker module must be caught');
+});
+
+test('the WS14 independence scan covers every M4 module', async () => {
+  const ws14 = await import('../onboarding/ws14-security/independence.mjs');
+
+  for (const stream of STREAMS) {
+    const fragment = stream.module.slice('onboarding/'.length);
+    assert.ok(ws14.PROVISIONING_MODULE_FRAGMENTS.includes(fragment),
+      `the WS14 independence scan must list ${fragment} as a provisioning module`);
+  }
+  for (const allowed of ws14.WORKER_ALLOWED_PROVISIONING_IMPORTS) {
+    assert.ok(!M4_DIRECTORIES.some(directory => allowed.startsWith(directory)),
+      `the Worker allowlist must not admit the M4 module ${allowed}`);
+  }
+
+  // The real scan — not only this guard — fails on a direct relative M4 import.
+  const result = ws14.scanIndependence({
+    files: [
+      {
+        path: 'onboarding/worker.mjs',
+        text: "import './ws15-release/redaction.mjs';\nexport default { fetch() {} };\n"
+      },
+      {
+        path: 'onboarding/ws15-release/redaction.mjs',
+        text: 'export const redact = value => value;\n'
+      }
+    ]
+  });
+  const check = result.checks.find(entry => entry.id === 'worker_has_no_provisioning_import');
+  assert.equal(check.ok, false,
+    'the WS14 independence scan must fail when the Worker imports an M4 module');
+  assert.match(check.detail, /ws15-release/);
 });
 
 test('M4 writes no release matrix and claims no independent acceptance', async () => {
