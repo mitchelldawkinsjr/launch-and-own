@@ -186,6 +186,19 @@ test('an extra click beyond the connected baseline fails effort instead of passi
   assert.match(check.detail, /extra click/);
 });
 
+test('a required click fails the effort check even with a lower total than ZIP launch', () => {
+  const events = [
+    ...cleanEvents().filter(event => ['click', 'verified_live'].includes(event.kind)),
+    { id: 'svc.extra', kind: 'click', label: 'Start run', atMs: 30_000, index: 5, required: true }
+  ];
+  const parity = compareParity({ baseline, candidate: measuredCandidate({ events }) });
+  const check = parity.checks.find(entry => entry.id === 'effort_within_zip_baseline');
+  assert.equal(check.evidence.extraEffort, -1);
+  assert.equal(check.status, 'fail');
+  assert.deepEqual(check.evidence.extraActions.map(({ kind, count, justified }) => ({ kind, count, justified })),
+    [{ kind: 'click', count: 1, justified: false }]);
+});
+
 test('extra effort that is only justified consent is reported, not treated as a click', () => {
   const events = [
     ...cleanEvents(),

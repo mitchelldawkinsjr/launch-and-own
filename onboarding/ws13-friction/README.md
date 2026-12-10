@@ -116,29 +116,24 @@ node onboarding/ws13-friction/cli.mjs --trace owner-trace.json
 | `measure.test.mjs` | recorder validation and redaction, monotonic time, classification, duplicate facts, provider steps, rehearsal versus measured timing, empty journeys |
 | `parity.test.mjs` | WS1 baseline counts, a clean pass, a pending rehearsal, and a failing case for every criterion, plus baseline drift |
 | `live-trace.test.mjs` | trace validation and redaction, provider-time subtraction, over/under target, CLI end to end, template refusal |
-| `journeys.test.mjs` | the real ZIP re-measurement, every measured service, forms' one consent, email's single inbox input, domain's DNS/TLS provider step, blocked-service reporting, report honesty, and the honest extra-click failures for forms/domain/email |
+| `journeys.test.mjs` | the real ZIP re-measurement, extra-click failures across measured services, incremental consent, and blocked-service reporting |
 | `controls.test.mjs` | rendered-control reading: textareas, selects, inputs and every acknowledgement box; undeclared controls are refused; known facts are re-entry, secrets are secret and copied ids are identifiers |
 
 `run.mjs` prints the whole report and exits non-zero on a measured parity failure.
-`--strict` also exits non-zero when a supported service is blocked. Until the
-findings below are fixed, that means exit 1 today: forms, custom domain and
-email forwarding fail the effort criterion, and `--strict` adds the blocked
-update-previews service. The exit code returns to zero only when a fixed
-activation path re-measures at or under the already-connected baseline.
+All five measured services currently fail the effort criterion.
+`--strict` also treats the blocked update-previews service as a failure.
 
-The wiring stream adds `tests/ws13-friction/*.test.mjs` to the repository test
-set; WS13 does not edit `package.json`. Until that wiring lands, the repository
-wiring check reports the missing glob (and only that check).
+`npm test` runs `tests/ws13-friction/*.test.mjs` in product CI. The report command
+runs separately so measured friction stays visible as a finding.
 
 ## Findings
 
-- **Forms, custom domain and email forwarding exceed the already-connected ZIP launch by one
-  explicit run click** (forms also has the provider-consent re-check click). The connected ZIP
-  journey is 2 clicks + 2 manual inputs + 0 provider approvals (effort 4); these services are
-  effort 6, 5 and 5. WS13 reports them as `fail` on `effort_within_zip_baseline` and lists the
-  extra click with no consent/configuration basis instead of hiding it behind the looser
-  first-time ceiling. The fix belongs to the activation shell/lifecycle: the ZIP launch
-  auto-advances after approval, while a service activation renders a separate "Start the run".
+- **All five measured services require a separate “Start the run” click.** Forms also has a
+  provider-consent re-check click. The already-connected ZIP journey is 2 clicks and 2 manual
+  inputs with zero provider approvals. Analytics has 3 clicks and 1 manual input. Redirects has
+  3 clicks and zero manual inputs. Each added click fails the effort criterion and appears in
+  the report. The ZIP launch advances after approval and the service activation shell renders a
+  separate run control.
 - **Update previews is blocked.** Its reviewed operation id
   `cloudflare.pages.preview_policy.verify` contains an underscore, while the WS4
   checkpoint validator (`onboarding/ws4-orchestration/checkpoints.mjs`) and the

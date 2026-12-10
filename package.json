@@ -8,7 +8,7 @@
     "node": ">=22.5.0"
   },
   "scripts": {
-    "test": "node --test pipeline/*.test.mjs onboarding/*.test.mjs site/*.test.mjs scripts/*.test.mjs skills/**/*.test.mjs clients/**/*.test.mjs integration/*.test.mjs imported/*.test.mjs assistant/*.test.mjs assistant/setup/*.test.mjs tests/ws4-orchestration/*.test.mjs tests/ws5-lifecycle/*.test.mjs tests/ws7-forms/*.test.mjs tests/ws8-existing/*.test.mjs tests/ws9-assistant/*.test.mjs tests/ws10-catalog/*.test.mjs tests/ws11-first/*.test.mjs tests/ws12-operational/*.test.mjs tests/*-check.mjs",
+    "test": "node --test pipeline/*.test.mjs onboarding/*.test.mjs site/*.test.mjs scripts/*.test.mjs skills/**/*.test.mjs clients/**/*.test.mjs integration/*.test.mjs imported/*.test.mjs assistant/*.test.mjs assistant/setup/*.test.mjs tests/ws4-orchestration/*.test.mjs tests/ws5-lifecycle/*.test.mjs tests/ws7-forms/*.test.mjs tests/ws8-existing/*.test.mjs tests/ws9-assistant/*.test.mjs tests/ws10-catalog/*.test.mjs tests/ws11-first/*.test.mjs tests/ws12-operational/*.test.mjs tests/ws13-friction/*.test.mjs tests/*-check.mjs",
     "preflight:onboarding": "node onboarding/validate-config.mjs",
     "demo:export": "node scripts/export-preview.mjs --input examples/willow-studio.json --out ./site-preview",
     "demo:serve": "node scripts/serve-preview.mjs --dir ./site-preview --port 4173",

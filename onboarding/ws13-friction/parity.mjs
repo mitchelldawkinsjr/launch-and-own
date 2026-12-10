@@ -172,39 +172,30 @@ export function compareParity({ baseline, candidate, targetMs = FRICTION_TARGET_
   const extraClicks = Math.max(0, c.requiredClicks - b.requiredClicks);
   const extraManualInputs = Math.max(0, c.manualInputs - b.manualInputs);
   const extraProviderApprovals = Math.max(0, c.providerApprovals - b.providerApprovals);
-  const extraActions = extraEffort > 0
-    ? [
-        Object.freeze({
-          kind: 'click',
-          count: extraClicks,
-          justified: extraClicks === 0,
-          justification: extraClicks === 0
-            ? 'No extra click.'
-            : 'A click has no consent or configuration basis unless the journey declares one.'
-        }),
-        Object.freeze({
-          kind: 'manual_input',
-          count: extraManualInputs,
-          justified: extraManualInputs === 0 || manual.unjustified === 0,
-          justification: extraManualInputs === 0
-            ? 'No extra manual input.'
-            : (manual.unjustified === 0
-                ? 'Consent or configuration the owner must decide.'
-                : 'A manual input is a secret, identifier or known fact.')
-        }),
-        Object.freeze({
-          kind: 'provider_approval',
-          count: extraProviderApprovals,
-          justified: extraProviderApprovals === 0 ||
-            candidate.provider.avoidable.length === 0,
-          justification: extraProviderApprovals === 0
-            ? 'No extra provider approval.'
-            : (candidate.provider.avoidable.length === 0
-                ? 'Incremental provider consent, recorded separately as a provider step.'
-                : 'A provider step is marked avoidable.')
-        })
-      ]
-    : [];
+  const extraActions = Object.freeze([
+    {
+      kind: 'click',
+      count: extraClicks,
+      justified: false,
+      justification: 'The journey has no consent or configuration basis for the extra click'
+    },
+    {
+      kind: 'manual_input',
+      count: extraManualInputs,
+      justified: manual.unjustified === 0,
+      justification: manual.unjustified === 0
+        ? 'Consent or configuration the owner must decide'
+        : 'A manual input is a secret, identifier or known fact'
+    },
+    {
+      kind: 'provider_approval',
+      count: extraProviderApprovals,
+      justified: candidate.provider.avoidable.length === 0,
+      justification: candidate.provider.avoidable.length === 0
+        ? 'Incremental provider consent, recorded separately as a provider step'
+        : 'A provider step is marked avoidable'
+    }
+  ].filter(action => action.count > 0).map(action => Object.freeze(action)));
 
   const manualOk = manual.unjustified === 0 && c.manualInputs <= b.manualInputs;
   checks.push(check(
@@ -256,25 +247,25 @@ export function compareParity({ baseline, candidate, targetMs = FRICTION_TARGET_
     }
   ));
 
-  // Extra effort is allowed only when it is justified consent/configuration
-  // (an extra manual input or an incremental provider approval). An extra
-  // platform click has no such basis, so exceeding the connected baseline with
-  // extra clicks is a failure rather than a silent pass.
-  const unjustifiedExtra = extraEffort > 0 &&
-    (extraClicks > 0 || manual.unjustified > 0 ||
-      candidate.provider.avoidable.length > 0);
-  const effortOk = extraEffort <= 0 || !unjustifiedExtra;
+  // Judge required clicks separately so fewer inputs can't mask an extra click.
+  const unjustifiedEffort = extraEffort > 0 &&
+    (manual.unjustified > 0 || candidate.provider.avoidable.length > 0);
+  const effortOk = extraClicks === 0 && !unjustifiedEffort;
+  let effortDetail = 'effort ' + c.effort + ' vs ' + b.effort;
+  if (extraClicks > 0) {
+    effortDetail += '. ' + extraClicks + ' extra click(s) with no consent or configuration basis';
+  } else if (unjustifiedEffort) {
+    effortDetail += '. The added effort includes an unjustified input or avoidable provider step';
+  } else if (extraEffort > 0) {
+    effortDetail += '. +' + extraEffort + ' is justified consent or configuration';
+  } else {
+    effortDetail += '. No net increase in owner effort';
+  }
   checks.push(check(
     'effort_within_zip_baseline',
     'Owner effort within the already-connected ZIP launch',
     effortOk ? 'pass' : 'fail',
-    effortOk
-      ? (extraEffort <= 0
-          ? 'effort ' + c.effort + ' vs ' + b.effort + '; no extra owner effort'
-          : 'effort ' + c.effort + ' vs ' + b.effort + '; +' + extraEffort +
-            ' is justified consent/configuration with no extra click')
-      : 'effort ' + c.effort + ' vs ' + b.effort + '; +' + extraEffort +
-        ' with ' + extraClicks + ' extra click(s) that have no consent or configuration basis',
+    effortDetail,
     {
       effort: c.effort,
       baselineEffort: b.effort,
@@ -287,7 +278,7 @@ export function compareParity({ baseline, candidate, targetMs = FRICTION_TARGET_
       extraClicks,
       extraManualInputs,
       extraProviderApprovals,
-      extraActions: Object.freeze(extraActions)
+      extraActions
     }
   ));
 
@@ -377,7 +368,7 @@ export function compareParity({ baseline, candidate, targetMs = FRICTION_TARGET_
       extraClicks,
       extraManualInputs,
       extraProviderApprovals,
-      extraActions: Object.freeze(extraActions),
+      extraActions,
       platformMs: timing.platformMs,
       targetStatus: timing.targetStatus
     })

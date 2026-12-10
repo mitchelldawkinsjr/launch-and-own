@@ -79,15 +79,16 @@ test('every measured service is judged against the already-connected baseline', 
     if (entry.parity.verdict === 'fail') {
       assert.ok(entry.parity.failed.includes('effort_within_zip_baseline'), entry.service);
       assert.ok(entry.parity.summary.extraClicks > 0, entry.service + ' extra clicks');
-      assert.ok(entry.parity.summary.extraEffort > 0, entry.service + ' extra effort');
+      assert.ok(entry.parity.summary.extraActions.some(action => action.kind === 'click' &&
+        !action.justified), entry.service + ' unjustified click disclosed');
     }
   }
 });
 
-test('forms, domain and email report the explicit run click as extra effort', async () => {
+test('every extra run click fails even when fewer inputs offset it in total effort', async () => {
   const services = await measuredServices();
   const byId = new Map(services.map(entry => [entry.service, entry]));
-  for (const serviceId of ['forms', 'domain', 'email_routing']) {
+  for (const serviceId of ['forms', 'domain', 'email_routing', 'analytics', 'redirects']) {
     const entry = byId.get(serviceId);
     assert.ok(entry && !entry.blocked, serviceId + ' measured');
     assert.equal(entry.parity.verdict, 'fail', serviceId);
@@ -99,7 +100,7 @@ test('forms, domain and email report the explicit run click as extra effort', as
   for (const serviceId of ['analytics', 'redirects']) {
     const entry = byId.get(serviceId);
     assert.ok(entry && !entry.blocked, serviceId + ' measured');
-    assert.notEqual(entry.parity.verdict, 'fail', serviceId);
+    assert.equal(entry.parity.summary.extraClicks, 1, serviceId);
     assert.ok(entry.parity.summary.extraEffort <= 0, serviceId);
   }
 });
@@ -197,6 +198,14 @@ test('the report keeps the five-minute target unmeasured until an owner trace ex
   assert.match(markdown, /Already connected \(comparison\)/);
   assert.match(markdown, /First-time \(context\)/);
   assert.match(markdown, /Extra owner effort versus the already-connected ZIP launch/);
+  const extrasTable = markdown.split('## Extra owner effort versus the already-connected ZIP launch')[1]
+    .split('## ')[0];
+  for (const service of ['analytics', 'redirects']) {
+    const entry = measured.find(candidate => candidate.service === service);
+    const row = extrasTable.split('\n').find(line => line.startsWith('| ' + entry.label + ' |'));
+    assert.ok(row, service + ' appears in the extra actions table');
+    assert.match(row, /\| -?\d+ \| 1 \| 0 \| 0 \| click: UNJUSTIFIED/);
+  }
   assert.doesNotMatch(markdown, /compared against the stricter baseline/);
   assert.match(markdown, /not measured/);
   assert.match(markdown, /cannot stand in for owner time/);

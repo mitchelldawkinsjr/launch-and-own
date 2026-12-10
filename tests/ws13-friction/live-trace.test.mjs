@@ -38,7 +38,6 @@ const TRACE = {
       inputClass: 'consent', required: true, atMs: 20_000
     },
     { id: 'review.approve', kind: 'click', label: 'Approve and start', required: true, atMs: 80_000 },
-    { id: 'run.start', kind: 'click', label: 'Start the run', required: true, atMs: 110_000 },
     { id: 'verified.live', kind: 'verified_live', label: 'Verified live', required: true, atMs: 120_000 }
   ]
 };
@@ -64,7 +63,7 @@ const PROVIDER_TRACE = {
 test('a valid owner trace runs to verified live and measures owner-active time', () => {
   const trace = parseLiveTrace(TRACE);
   assert.equal(trace.kind, LIVE_TRACE_KIND);
-  assert.equal(trace.events.length, 5);
+  assert.equal(trace.events.length, 4);
   assert.equal(trace.events.at(-1).kind, 'verified_live');
   const summary = measureLiveTrace(trace);
   assert.equal(summary.source, 'owner_live');
@@ -238,15 +237,23 @@ test('the CLI prints a template and refuses an unedited one', () => {
     error => error instanceof FrictionError && error.code === 'invalid_trace');
 });
 
-test('the CLI prints a JSON report as well as Markdown', () => {
+test('the CLI reports an extra start click in JSON even when the five-minute target passes', () => {
   const directory = mkdtempSync(join(tmpdir(), 'ws13-json-'));
   const path = join(directory, 'owner-trace.json');
-  writeFileSync(path, JSON.stringify(TRACE));
+  const events = [
+    ...TRACE.events.slice(0, -1),
+    { id: 'run.start', kind: 'click', label: 'Start the run', required: true, atMs: 110_000 },
+    TRACE.events.at(-1)
+  ];
+  writeFileSync(path, JSON.stringify({ ...TRACE, events }));
   const result = runFrictionQa(['--trace', path, '--json']);
   const report = JSON.parse(result.output);
   assert.equal(report.kind, 'launch-and-own-friction-parity-report');
-  assert.equal(report.verdicts.pass, 1);
+  assert.equal(result.exitCode, 1);
+  assert.equal(report.verdicts.fail, 1);
   assert.equal(report.services[0].timing.targetStatus, 'measured_pass');
+  assert.equal(report.services[0].parity.summary.extraEffort, 0);
+  assert.equal(report.services[0].parity.summary.extraClicks, 1);
 });
 
 test('the CLI explains itself when no trace is supplied', () => {

@@ -284,7 +284,7 @@ export function formatFrictionReport(report) {
   lines.push('');
 
   const withExtras = report.services.filter(entry => !entry.blocked &&
-    entry.parity?.summary?.extraEffort > 0);
+    entry.parity.summary.extraActions.length > 0);
   if (withExtras.length) {
     lines.push('## Extra owner effort versus the already-connected ZIP launch');
     lines.push('');
@@ -292,16 +292,16 @@ export function formatFrictionReport(report) {
       'basis: an extra click has no consent/configuration basis and fails the effort criterion; ' +
       'an extra manual input or incremental provider approval is reported separately.');
     lines.push('');
-    lines.push('| Service | Extra effort | Extra clicks | Extra manual inputs | Extra provider approvals | Basis |');
+    lines.push('| Service | Net effort change | Extra clicks | Extra manual inputs | Extra provider approvals | Basis |');
     lines.push('| --- | ---: | ---: | ---: | ---: | --- |');
     for (const entry of withExtras) {
       const summary = entry.parity.summary;
+      const netEffort = (summary.extraEffort > 0 ? '+' : '') + summary.extraEffort;
       const basis = summary.extraActions
-        .filter(action => action.count > 0)
         .map(action => action.kind + ': ' + (action.justified ? 'justified — ' : 'UNJUSTIFIED — ') +
           action.justification)
         .join('; ');
-      lines.push('| ' + cell(entry.label) + ' | +' + summary.extraEffort + ' | ' +
+      lines.push('| ' + cell(entry.label) + ' | ' + netEffort + ' | ' +
         summary.extraClicks + ' | ' + summary.extraManualInputs + ' | ' +
         summary.extraProviderApprovals + ' | ' + cell(basis) + ' |');
     }
