@@ -49,6 +49,18 @@ The three M3 streams of the [universal service provisioning engine](https://gith
 
 `npm test` covers all three suites and [`tests/m3-wiring-check.mjs`](../tests/m3-wiring-check.mjs) guards the wiring. The stream READMEs document their `demo-run.mjs` / `demo.mjs` / `preview-lifecycle.mjs` walkthroughs (not part of CI). M3 adds no hosted onboarding route, Wrangler key, D1 migration or release-matrix surface: availability is unchanged, and WS11's `/chat`, `/widget.js`, `/chatbot/healthz` and `/chatbot/provenance` routes live in the customer-owned Worker, not `onboard`. Mocked coverage is not live-service acceptance.
 
+## M4 — independent acceptance and release — `onboarding/`
+
+The three M4 streams of the [universal service provisioning engine](https://github.com/mitchelldawkinsjr/launch-and-own/issues/237) turn measured QA into an evidence-backed release per service. All three are offline and route-less: nothing in the onboarding Worker imports them, they add no route, Wrangler key or D1 migration, they call no provider and they write no release matrix. A green mocked suite is contract evidence, not live provider evidence or customer acceptance.
+
+| Stream | Module README | Implements | Verification |
+| --- | --- | --- | --- |
+| WS13 — friction parity QA | [ws13-friction/README.md](../onboarding/ws13-friction/README.md) | One measurement method comparing the existing ZIP launch with service activation for equivalent already-connected accounts: required actions, justified consent/configuration, zero shell/manual secrets or copied identifiers, no duplicate data entry, provider steps recorded separately and a measured (not promised) five-minute target | `node --test tests/ws13-friction/*.test.mjs` |
+| WS14 — security and resilience QA | [ws14-security/README.md](../onboarding/ws14-security/README.md) | Independent adversarial review over production entry points and in-process mocks: wrong tenant/account, stale approval, revoked scopes, duplicate clicks, interrupted execution, provider partial success, quota exhaustion, rollback safety, publication SHA and runtime independence, with negative controls on the review itself | `node --test tests/ws14-security/*.test.mjs` |
+| WS15 — release and documentation | [ws15-release/README.md](../onboarding/ws15-release/README.md) | Consent-based owner-disposable then independent-customer pilots, redacted records, generated support/uninstall guides from the catalogue, staged rollout and rollback, and digest-bound release-matrix proposals reviewed only by the orchestration owner; release is cumulative and never upgrades a rehearsal | `node --test tests/ws15-release/*.test.mjs` |
+
+`npm test` covers all three suites and [`tests/m4-wiring-check.mjs`](../tests/m4-wiring-check.mjs) guards the wiring. The runnable QA reports stay manual because they surface measured findings rather than a pass/fail gate: `node tests/ws13-friction/run.mjs` (exit 1 while measured services exceed the ZIP baseline), `node tests/ws14-security/run.mjs` (exit 0 for a passed review), and `node tests/ws15-release/run.mjs` (exit 2 while release criteria are blocked). M4 changes no availability: the [release matrix](../distribution/release-matrix.json) still governs every service and only an orchestration-reviewed proposal may change it.
+
 ## Product and architecture
 
 - [architecture.html](architecture.html) — interactive customer-journey diagram
