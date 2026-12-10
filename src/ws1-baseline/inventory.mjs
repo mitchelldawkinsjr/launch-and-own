@@ -656,7 +656,7 @@ const forms = Object.freeze({
     'approvedExtensionConsumer', 'optionExecutionStore', 'executeOption', 'ownerOptionActivation'
   ),
   gaps: Object.freeze([
-    'No live acceptance on a real account; docs still say an operator grant is unchanged even though the owner-self path exists.',
+    'No live acceptance on a real account; owner-self activation is documented and code-present but not independently accepted.',
     'Messages inbox reads the customer D1 with the owner grant, but deletion/export is only the retention cron.',
     'The site form connection is a second owner approval and a manual GitHub merge after the service setup.'
   ]),
@@ -1392,14 +1392,6 @@ export const DOCUMENTATION_DRIFT = Object.freeze([
     implementation: 'onboarding/owner-option-activation.mjs includes analytics in OWNER_KINDS and the execution path calls ensureWebAnalyticsSite then enablePagesAnalytics.',
     impact: 'Docs describe optional analytics as review-only; with owner activation and execution flags on, the owner path can write Pages analytics settings.',
     assert: Object.freeze({ file: 'docs/POST_LAUNCH_ANALYTICS.md', includes: 'readyForProviderWrite: false' })
-  }),
-  Object.freeze({
-    id: 'forms-operator-grant',
-    claimFile: 'docs/CUSTOMER_FORM_WORKER.md',
-    claimText: 'the #89 cost and privacy row and an operator grant (unchanged)',
-    implementation: 'onboarding/owner-option-activation.mjs mints an owner-self grant via owner-self:<approvalId> when owner activation flags are on.',
-    impact: 'Operators may believe a separate grant is always required; the owner-self path is code-present but not live-accepted.',
-    assert: Object.freeze({ file: 'docs/CUSTOMER_FORM_WORKER.md', includes: 'operator grant (unchanged)' })
   }),
   Object.freeze({
     id: 'execution-flags-committed',
