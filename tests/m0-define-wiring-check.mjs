@@ -498,16 +498,19 @@ test('existing routes, bindings, configuration values and migrations stay unchan
   assert.equal(pkg.scripts['demo:export'],
     'node scripts/export-preview.mjs --input examples/willow-studio.json --out ./site-preview');
 
+  // M1 WS4 later adds the isolated packages/site-spec design-system slice; the
+  // other package/renderer surfaces remain absent and M0 still adds no
+  // workspace, root dependency or runtime wiring.
   for (const absent of [
-    'packages',
-    'packages/site-spec',
     'packages/design-system',
     'packages/site-engine',
     'src/design-renderer'
   ]) {
     assert.equal(existsSync(join(ROOT, absent)), false,
-      `${absent} does not apply in M0 and must not be created before owner approval`);
+      `${absent} does not apply in M0 and must not be created`);
   }
+  assert.ok(existsSync(join(ROOT, 'packages/site-spec/index.mjs')),
+    'M1 WS4 design-system entry point must exist under packages/site-spec');
 
   assert.deepEqual(Object.keys(matrix.surfaces).sort(), [
     'browser_manual',
