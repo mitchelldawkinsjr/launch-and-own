@@ -1,0 +1,43 @@
+{
+  "version": 2,
+  "name": "Northline Works",
+  "tagline": "Fabrication and repair for small studios",
+  "about": "Northline Works is a fictional small-batch fabrication shop used to demonstrate the WS12 Signal shell and hero variants. We take on focused repairs and short production runs.",
+  "contactEmail": "hello@northline.example",
+  "preset": "signal",
+  "colorMode": "dark",
+  "density": "compact",
+  "layout": "multi-page",
+  "modules": [
+    { "id": "navigation.overlay" },
+    { "id": "hero.centered", "page": "index" },
+    {
+      "id": "hero.slider",
+      "page": "about",
+      "props": {
+        "heading": "Fabrication in three passes",
+        "intro": "A manual-only slider fixture with no automatic motion.",
+        "slides": [
+          {
+            "title": "Measure",
+            "body": "We confirm dimensions and scope before any work begins.",
+            "alt": "Measured fixture diagram in mineral tones"
+          },
+          {
+            "title": "Build",
+            "body": "Short production runs are completed in the studio.",
+            "alt": "Workbench fixture arrangement in mineral tones"
+          },
+          {
+            "title": "Verify",
+            "body": "Every finished piece is checked against the agreed dimensions.",
+            "alt": "Finished part inspection layout in mineral tones"
+          }
+        ]
+      }
+    },
+    { "id": "hero.centered", "page": "services" },
+    { "id": "hero.centered", "page": "contact" },
+    { "id": "footer.multi-column" }
+  ]
+}
