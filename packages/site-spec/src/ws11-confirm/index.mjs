@@ -1,0 +1,98 @@
+// WS11 confirmation entry point (hub #313). Pure ESM core; Node-only adapters
+// are ./cli.mjs, ./demo.mjs and ./repository.mjs.
+
+export {
+  WS11_SCHEMA,
+  WS11_VERSION,
+  WS11_BASELINE_SCHEMA,
+  WS11_BASELINE_VERSION,
+  WS11_CONVENTIONS_SCHEMA,
+  WS11_CONVENTIONS_VERSION,
+  WS11_CONVENTIONS_REPORT_SCHEMA,
+  WS11_CONVENTIONS_REPORT_VERSION,
+  WS11_MATRIX_SCHEMA,
+  WS11_MATRIX_VERSION,
+  WS11_PLAN_SCHEMA,
+  WS11_PLAN_VERSION,
+  WS11_OWNER_APPROVAL_SCHEMA,
+  WS11_OWNER_APPROVAL_VERSION,
+  WS11_CATALOG_SCHEMA,
+  WS11_CATALOG_VERSION,
+  WS11_CLI_SCHEMA,
+  WS11_CLI_VERSION,
+  WS11_DEMO_SCHEMA,
+  WS11_DEMO_VERSION,
+  WS11_REPOSITORY_EVIDENCE_SCHEMA,
+  WS11_REPOSITORY_EVIDENCE_VERSION,
+  WS11_HUB_ISSUE,
+  WS11_REPOSITORY,
+  WS11_RECORD_DATE,
+  WS11_PLAN_SCOPE,
+  WS11_PLAN_NOTICE,
+  WS11_APPROVAL_NOTICE,
+  WS11_OWNER_APPROVAL_CONTRACT,
+  WS11_PLAN_STATUS,
+  WS11_PLAN_APPROVED_STATUS,
+  WS11_M2_ACCEPTED_VERSIONS,
+  WS11_FOUNDATION_VARIANT_IDS,
+  WS11_FOUNDATION_EXPECTATIONS,
+  WS11_TOTAL_VARIANT_COUNT,
+  WS11_TOTAL_FAMILY_COUNT,
+  WS11_PLANNED_VARIANT_COUNT,
+  WS11_FOUNDATION_VARIANT_COUNT,
+  WS11_OWNED_GLOBS,
+  WS11_STREAM_PATHS,
+  WS11_STREAM_ORDER,
+  WS11_COMMON_STREAM_RULES,
+  WS11_STREAM_ACCEPTANCE,
+  WS11_APPEARANCE_DIRECTION,
+  WS11_CONVENTIONS,
+  WS11_WIRING_PATCH,
+  WS11_CI_INTEGRATION,
+  WS11_CONTRACT,
+  WS11_DEPENDENCIES
+} from './contract.mjs';
+
+export {
+  WS11_PLANNED_VARIANTS,
+  WS11_PLANNED_VARIANT_IDS,
+  WS11_PLANNED_VARIANT_SET,
+  WS11_FOUNDATION_VARIANT_SET,
+  WS11_ALL_VARIANT_IDS,
+  WS11_PLANNED_VARIANTS_BY_ID,
+  WS11_PLANNED_FAMILIES,
+  WS11_FOUNDATION_FAMILIES,
+  WS11_ALL_FAMILIES,
+  WS11_STREAM_VARIANT_IDS,
+  WS11_EXPECTED_PLANNED_COUNTS_BY_STREAM,
+  validateVariantDesignSpec,
+  validatePlannedVariantDesignSpecs,
+  buildStreamPlan,
+  validateStreamPathAssignments,
+  validateCatalogCompletionMatrix,
+  buildCatalogCompletionMatrix
+} from './variants.mjs';
+
+export {
+  snapshotM2Baseline,
+  evaluateM2Baseline,
+  buildM2BaselineReport,
+  computeBaselineDigest,
+  baselineFlattenedChecks
+} from './baseline.mjs';
+
+export {
+  collectM2ConventionObservations,
+  confirmM2Conventions
+} from './conventions.mjs';
+
+export {
+  Ws11PlanError,
+  computePlanDigest,
+  buildScopedPlan,
+  validateScopedPlan,
+  buildOwnerApprovalRequirements,
+  verifyOwnerApproval
+} from './plan.mjs';
+
+export { buildWs11Catalog } from './catalog.mjs';
