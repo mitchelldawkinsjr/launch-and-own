@@ -495,6 +495,14 @@ export function validateRenderedHtml(html, {
   }
   if (html.includes('<!--')) errors.push(error('html_comment_forbidden', 'html', 'HTML comments are not allowed'));
 
+  // Check text bodies before extracting permitted styles and scripts.
+  for (const match of html.matchAll(/<(title|textarea)(?=[\t\n\f\r />])[^<>]*>[^<]*/gi)) {
+    const end = match.index + match[0].length;
+    const closing = html.slice(end).match(/^<\/(title|textarea)\s*>/i);
+    if (closing?.[1].toLowerCase() !== match[1].toLowerCase()) {
+      errors.push(error('unescaped_text_markup', 'html', 'Text elements must contain only escaped text'));
+    }
+  }
   let working = html;
   // Only one exact Turnstile tag is allowed, and only with a validated form.
   let turnstileCount = 0;
@@ -559,6 +567,11 @@ export function validateRenderedHtml(html, {
     const closing = raw.startsWith('</');
     const tag = match[1].toLowerCase();
     const attributeSource = match[2] ?? '';
+    const parent = stack.at(-1);
+    if ((parent === 'title' || parent === 'textarea') && !(closing && tag === parent)) {
+      checkText(raw);
+      continue;
+    }
     if (!ALLOWED_HTML_TAGS.includes(tag)) {
       errors.push(error('tag_not_allowed', tag, 'HTML tag not allowed: ' + tag));
       continue;
@@ -570,7 +583,7 @@ export function validateRenderedHtml(html, {
       continue;
     }
     tagCounts[tag] = (tagCounts[tag] ?? 0) + 1;
-    if (!VOID_TAGS.has(tag) && !raw.endsWith('/>')) stack.push(tag);
+    if (!VOID_TAGS.has(tag) && (!raw.endsWith('/>') || tag === 'title' || tag === 'textarea')) stack.push(tag);
     const parsed = parseAttributes(attributeSource, tag);
     errors.push(...parsed.errors);
     const names = new Set();

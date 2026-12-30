@@ -659,6 +659,15 @@ test('render contract verifies synthetic sample pages, form sample, digest and s
 });
 
 const formScope = 'data-lo-scope="lo-8a35864ad8ff"';
+test('render accepts escaped markup in title and textarea with the real contact scope', () => {
+  const spec = clone(fieldnoteSpec);
+  spec.modules = ['header.centered', 'hero.editorial', 'contact.form', 'footer.minimal'].map(id => ({ id }));
+  const options = { spec, scopeKey: 'site:alder-rye-fixture', contactForm: contactFormAttachment };
+  const html = formSampleHtml.replace(/<\/(title|textarea)>/g, '&lt;span&gt;&amp;&lt;/span&gt;$&');
+  const result = sampleRenderResult(spec, html, options.scopeKey, options.contactForm);
+  assert.deepEqual(validateRenderResult(result, options), { ok: true, errors: [] });
+});
+
 for (const [name, mutate] of [
   ['worker and CSP', html => html.replaceAll('demo-form.', 'other-form.')],
   ['CSP alone', html => html.replace('form-action https://demo-form.', 'form-action https://other-form.')],
@@ -667,6 +676,10 @@ for (const [name, mutate] of [
   ['missing form', html => html.replace(/<form [^>]+>|<\/form>/g, '')],
   ['duplicate form', html => html.replace('</form>', '</form><form method="post"></form>')],
   ['scope in text', html => html.replace(formScope, '').replace('</p>', formScope + '</p>')],
+  ...['title', 'textarea'].map(tag => [
+    'scope inside ' + tag,
+    html => html.replace(formScope, '').replace('</' + tag + '>', '<span ' + formScope + '></span></' + tag + '>')
+  ]),
   ['duplicate scope', html => html.replace('</p>', '</p><p ' + formScope + '>Extra</p>')]
 ]) {
   test('render refuses ' + name + ' with recomputed digest', () => {
@@ -674,7 +687,15 @@ for (const [name, mutate] of [
     spec.modules = ['header.centered', 'hero.editorial', 'contact.form', 'footer.minimal'].map(id => ({ id }));
     const options = { spec, scopeKey: 'site:alder-rye-fixture', contactForm: contactFormAttachment };
     const result = sampleRenderResult(spec, mutate(formSampleHtml), options.scopeKey, options.contactForm);
-    assert.equal(validateRenderResult(result, options).ok, false);
+    const validation = validateRenderResult(result, options);
+    if (name.startsWith('scope inside')) {
+      expectRefusal(validation, 'unescaped_text_markup');
+      expectRefusal(validation, 'missing_scope_id');
+      assert.equal(validateRenderedHtml(result.pages[0].html, {
+        contactForm: options.contactForm
+      }).scopeIds.includes('lo-8a35864ad8ff'), false);
+    }
+    assert.equal(validation.ok, false);
   });
 }
 
