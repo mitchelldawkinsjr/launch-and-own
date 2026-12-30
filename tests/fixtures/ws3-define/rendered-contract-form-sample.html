@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Alder &amp; Rye contact form sample.">
+<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; script-src https://static.cloudflareinsights.com https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src &#39;self&#39; https://cloudflareinsights.com https://challenges.cloudflare.com; base-uri &#39;none&#39;; form-action https://demo-form.acct.workers.dev">
+<title>Alder &amp; Rye | Contact</title>
+<style>[data-lo-scope="lo-bbece74046e8"] {
+  --lo-surface-page: #f7f1e5;
+  --lo-surface-card: #fffaf0;
+  --lo-text-primary: #1e2620;
+  --lo-action-background: #8a3b1f;
+  --lo-action-foreground: #fffaf0;
+  --lo-focus-ring: #2d5f7a;
+  --lo-border-strong: #7a6a54;
+  --lo-type-body-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --lo-radius-md: 14px;
+  --lo-density-card-pad: 32px;
+  background: var(--lo-surface-page);
+  color: var(--lo-text-primary);
+  font-family: var(--lo-type-body-family);
+}
+[data-lo-scope="lo-bbece74046e8"] .lo-form {
+  display: grid;
+  gap: 12px;
+  max-width: 520px;
+}</style>
+</head>
+<body>
+<div class="lo-root" data-lo-scope="lo-bbece74046e8">
+<a class="lo-skip lo-visually-hidden" href="#main">Skip to content</a>
+<header class="lo-header lo-header-centered" data-lo-scope="lo-bcd8e5fba361">
+<nav class="lo-nav" aria-label="Main navigation">
+<a class="lo-brand" href="/">Alder &amp; Rye</a>
+</nav>
+</header>
+<main id="main">
+<section class="lo-hero lo-hero-editorial lo-section" data-lo-scope="lo-da0b06d46e73">
+<span class="lo-eyebrow">Welcome</span>
+<h1 class="lo-heading">Slow meals, baked in the neighborhood</h1>
+</section>
+<section class="lo-contact lo-contact-form lo-section" data-lo-scope="lo-8a35864ad8ff">
+<h2 class="lo-heading">Let us connect</h2>
+<form class="lo-form" action="https://demo-form.acct.workers.dev/submit" method="post">
+<label class="lo-form-field" for="lo-name">Name</label>
+<input id="lo-name" name="name" type="text" autocomplete="name" required maxlength="120">
+<label class="lo-form-field" for="lo-email">Email</label>
+<input id="lo-email" name="email" type="email" autocomplete="email" required maxlength="254">
+<label class="lo-form-field" for="lo-message">Message</label>
+<textarea id="lo-message" name="message" rows="5" required maxlength="4000"></textarea>
+<div class="lo-form-field" data-sitekey="sitekey-12345678"></div>
+<button class="lo-action" type="submit">Send message</button>
+</form>
+<p id="lo-form-sent" class="lo-form-note" role="status">Thanks, your message was sent.</p>
+<p id="lo-form-error" class="lo-form-note" role="alert">Your message was not sent. Check the form and try again.</p>
+</section>
+</main>
+<footer class="lo-footer lo-footer-minimal" data-lo-scope="lo-6302eb3cc97c">
+<a class="lo-brand" href="/">Alder &amp; Rye</a>
+<a class="lo-action" href="/contact/">Contact</a>
+</footer>
+</div>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+</body>
+</html>

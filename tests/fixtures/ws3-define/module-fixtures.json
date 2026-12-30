@@ -1,0 +1,322 @@
+{
+  "v": 1,
+  "schema": "launch-and-own/module-fixture-set",
+  "recordedAt": "2026-12-30",
+  "cases": [
+    {
+      "id": "fieldnote.header.centered",
+      "moduleId": "header.centered",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:alder-rye-fixture",
+      "slot": "header",
+      "instanceId": "lo-bcd8e5fba361",
+      "props": { "name": "Alder & Rye" },
+      "expected": {
+        "slot": "header",
+        "landmark": "banner",
+        "headingLevel": null,
+        "classes": ["lo-header", "lo-header-centered", "lo-brand", "lo-nav"],
+        "urls": [{ "value": "/", "kind": "route" }],
+        "boundProps": ["name"],
+        "assets": []
+      }
+    },
+    {
+      "id": "fieldnote.hero.editorial",
+      "moduleId": "hero.editorial",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:alder-rye-fixture",
+      "slot": "index:01",
+      "instanceId": "lo-da0b06d46e73",
+      "props": {
+        "name": "Alder & Rye",
+        "tagline": "Slow meals, baked in the neighborhood",
+        "about": "A fictional neighborhood bakery baking small batches each morning."
+      },
+      "expected": {
+        "slot": "index:01",
+        "landmark": "region",
+        "headingLevel": 1,
+        "classes": ["lo-hero", "lo-hero-editorial", "lo-eyebrow", "lo-heading", "lo-copy"],
+        "urls": [],
+        "boundProps": ["about", "name", "tagline"],
+        "assets": []
+      }
+    },
+    {
+      "id": "fieldnote.services.stack",
+      "moduleId": "services.stack",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:alder-rye-fixture",
+      "slot": "index:01",
+      "instanceId": "lo-7d0bab860d58",
+      "props": {
+        "services": ["Morning pastries", "Seasonal loaves", "Catering boxes"]
+      },
+      "expected": {
+        "slot": "index:01",
+        "landmark": "region",
+        "headingLevel": 2,
+        "classes": ["lo-services", "lo-services-stack", "lo-section", "lo-heading", "lo-list", "lo-card", "lo-eyebrow"],
+        "urls": [],
+        "boundProps": ["services"],
+        "assets": []
+      }
+    },
+    {
+      "id": "fieldnote.about.prose",
+      "moduleId": "about.prose",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:alder-rye-fixture",
+      "slot": "index:01",
+      "instanceId": "lo-5dbfeb99af50",
+      "props": {
+        "name": "Alder & Rye",
+        "about": "A fictional neighborhood bakery baking small batches each morning."
+      },
+      "expected": {
+        "slot": "index:01",
+        "landmark": "region",
+        "headingLevel": 2,
+        "classes": ["lo-about", "lo-about-prose", "lo-section", "lo-heading", "lo-prose"],
+        "urls": [],
+        "boundProps": ["about", "name"],
+        "assets": []
+      }
+    },
+    {
+      "id": "fieldnote.contact.direct",
+      "moduleId": "contact.direct",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:alder-rye-fixture",
+      "slot": "index:01",
+      "instanceId": "lo-33595ff771db",
+      "props": {
+        "contactEmail": "hello@alder-rye.example"
+      },
+      "expected": {
+        "slot": "index:01",
+        "landmark": "region",
+        "headingLevel": 2,
+        "classes": ["lo-contact", "lo-contact-direct", "lo-section", "lo-heading", "lo-copy", "lo-action"],
+        "urls": [{ "value": "mailto:hello@alder-rye.example", "kind": "mailto" }],
+        "boundProps": ["contactEmail"],
+        "assets": []
+      }
+    },
+    {
+      "id": "fieldnote.contact.form",
+      "moduleId": "contact.form",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:alder-rye-fixture",
+      "slot": "index:01",
+      "instanceId": "lo-4743bd39cfc7",
+      "props": {
+        "contactEmail": "hello@alder-rye.example",
+        "contactForm": {
+          "workerUrl": "https://demo-form.acct.workers.dev",
+          "sitekey": "sitekey-12345678"
+        }
+      },
+      "expected": {
+        "slot": "index:01",
+        "landmark": "region",
+        "headingLevel": 2,
+        "classes": ["lo-contact", "lo-contact-form", "lo-section", "lo-heading", "lo-form", "lo-form-field", "lo-action", "lo-form-note"],
+        "urls": [{ "value": "https://demo-form.acct.workers.dev/submit", "kind": "form-action" }],
+        "boundProps": ["contactEmail", "contactForm"],
+        "assets": []
+      }
+    },
+    {
+      "id": "fieldnote.cta.inline",
+      "moduleId": "cta.inline",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:alder-rye-fixture",
+      "slot": "index:01",
+      "instanceId": "lo-f0f2976b7956",
+      "props": {
+        "tagline": "Slow meals, baked in the neighborhood",
+        "contactEmail": "hello@alder-rye.example"
+      },
+      "expected": {
+        "slot": "index:01",
+        "landmark": "region",
+        "headingLevel": 2,
+        "classes": ["lo-cta", "lo-cta-inline", "lo-section", "lo-heading", "lo-copy", "lo-action"],
+        "urls": [{ "value": "mailto:hello@alder-rye.example", "kind": "mailto" }],
+        "boundProps": ["contactEmail", "tagline"],
+        "assets": []
+      }
+    },
+    {
+      "id": "fieldnote.footer.minimal",
+      "moduleId": "footer.minimal",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:alder-rye-fixture",
+      "slot": "footer",
+      "instanceId": "lo-6302eb3cc97c",
+      "props": { "name": "Alder & Rye" },
+      "expected": {
+        "slot": "footer",
+        "landmark": "contentinfo",
+        "headingLevel": null,
+        "classes": ["lo-footer", "lo-footer-minimal", "lo-brand", "lo-action"],
+        "urls": [{ "value": "/contact/", "kind": "route" }],
+        "boundProps": ["name"],
+        "assets": []
+      }
+    },
+    {
+      "id": "signal.header.bar",
+      "moduleId": "header.bar",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "scopeKey": "site:northline-works-fixture",
+      "slot": "header",
+      "instanceId": "lo-e3b367ec5163",
+      "props": { "name": "Northline Works" },
+      "expected": {
+        "slot": "header",
+        "landmark": "banner",
+        "headingLevel": null,
+        "classes": ["lo-header", "lo-header-bar", "lo-brand", "lo-nav"],
+        "urls": [{ "value": "/", "kind": "route" }],
+        "boundProps": ["name"],
+        "assets": []
+      }
+    },
+    {
+      "id": "signal.hero.split",
+      "moduleId": "hero.split",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "scopeKey": "site:northline-works-fixture",
+      "slot": "index:01",
+      "instanceId": "lo-2dec551f9818",
+      "props": {
+        "name": "Northline Works",
+        "tagline": "Fabrication and repair for small studios",
+        "about": "A fictional small-batch fabrication shop taking focused repairs and short production runs."
+      },
+      "expected": {
+        "slot": "index:01",
+        "landmark": "region",
+        "headingLevel": 1,
+        "classes": ["lo-hero", "lo-hero-split", "lo-eyebrow", "lo-heading", "lo-copy", "lo-panel"],
+        "urls": [],
+        "boundProps": ["about", "name", "tagline"],
+        "assets": []
+      }
+    },
+    {
+      "id": "signal.services.grid",
+      "moduleId": "services.grid",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "scopeKey": "site:northline-works-fixture",
+      "slot": "index:01",
+      "instanceId": "lo-f267aa42bb45",
+      "props": {
+        "services": ["Fixture repair", "Short-run welding", "Shop consultations"]
+      },
+      "expected": {
+        "slot": "index:01",
+        "landmark": "region",
+        "headingLevel": 2,
+        "classes": ["lo-services", "lo-services-grid", "lo-section", "lo-heading", "lo-grid", "lo-card", "lo-eyebrow"],
+        "urls": [],
+        "boundProps": ["services"],
+        "assets": []
+      }
+    },
+    {
+      "id": "signal.about.split",
+      "moduleId": "about.split",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "scopeKey": "site:northline-works-fixture",
+      "slot": "index:01",
+      "instanceId": "lo-f04d20c30f52",
+      "props": {
+        "name": "Northline Works",
+        "about": "A fictional small-batch fabrication shop taking focused repairs and short production runs."
+      },
+      "expected": {
+        "slot": "index:01",
+        "landmark": "region",
+        "headingLevel": 2,
+        "classes": ["lo-about", "lo-about-split", "lo-section", "lo-heading", "lo-prose", "lo-facts", "lo-columns"],
+        "urls": [],
+        "boundProps": ["about", "name"],
+        "assets": []
+      }
+    },
+    {
+      "id": "signal.cta.band",
+      "moduleId": "cta.band",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "scopeKey": "site:northline-works-fixture",
+      "slot": "index:01",
+      "instanceId": "lo-7534557aeaba",
+      "props": {
+        "tagline": "Fabrication and repair for small studios",
+        "contactEmail": "studio@northline.example"
+      },
+      "expected": {
+        "slot": "index:01",
+        "landmark": "region",
+        "headingLevel": 2,
+        "classes": ["lo-cta", "lo-cta-band", "lo-section", "lo-heading", "lo-copy", "lo-action"],
+        "urls": [{ "value": "mailto:studio@northline.example", "kind": "mailto" }],
+        "boundProps": ["contactEmail", "tagline"],
+        "assets": []
+      }
+    },
+    {
+      "id": "signal.footer.columns",
+      "moduleId": "footer.columns",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "scopeKey": "site:northline-works-fixture",
+      "slot": "footer",
+      "instanceId": "lo-fa55c30cfc95",
+      "props": { "name": "Northline Works" },
+      "expected": {
+        "slot": "footer",
+        "landmark": "contentinfo",
+        "headingLevel": null,
+        "classes": ["lo-footer", "lo-footer-columns", "lo-brand", "lo-nav", "lo-columns"],
+        "urls": [
+          { "value": "/about/", "kind": "route" },
+          { "value": "/contact/", "kind": "route" }
+        ],
+        "boundProps": ["name"],
+        "assets": []
+      }
+    }
+  ]
+}

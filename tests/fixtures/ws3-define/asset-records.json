@@ -1,0 +1,47 @@
+{
+  "v": 1,
+  "schema": "launch-and-own/asset-record-fixture-set",
+  "recordedAt": "2026-12-30",
+  "records": [
+    {
+      "path": "/assets/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bytes": 12345,
+      "mediaType": "image/png",
+      "extension": "png",
+      "altText": "Fictional brown bread loaf on a linen cloth",
+      "rights": {
+        "basis": "original",
+        "holder": "Alder & Rye (fictional fixture)",
+        "license": "own-work",
+        "evidence": null
+      },
+      "status": "pending",
+      "provenance": {
+        "source": "generated-fixture",
+        "recordedAt": "2026-12-30",
+        "note": "Metadata-only contract fixture; no asset pipeline is enabled."
+      }
+    },
+    {
+      "path": "/assets/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "bytes": 204800,
+      "mediaType": "image/jpeg",
+      "extension": "jpg",
+      "altText": "Fictional workshop bench with hand tools",
+      "rights": {
+        "basis": "licensed",
+        "holder": "Northline Works (fictional fixture)",
+        "license": "commercial-license",
+        "evidence": "Signed sample license on file; redacted fixture."
+      },
+      "status": "approved",
+      "provenance": {
+        "source": "owner-supplied-fixture",
+        "recordedAt": "2026-12-30",
+        "note": "Metadata-only contract fixture; admission remains disabled."
+      }
+    }
+  ]
+}
