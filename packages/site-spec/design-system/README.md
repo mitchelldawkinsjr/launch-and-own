@@ -33,7 +33,8 @@ release-matrix surface or second publishing path.
   cards (`renderCard`, `renderCardGrid`, `renderList`), focus (`renderSkipLink`) and reduced
   motion (in generated CSS). All output uses only the WS3 closed HTML/class/role/attribute
   allowlist, validates/escapes text and URLs, and emits no scripts or remote assets.
-- **Focus and reduced motion**: `:focus-visible` outline uses `focus.ring`; the generated CSS has
+- **Focus and reduced motion**: `:focus-visible` uses `focus.ring` on standard surfaces and
+  `text.inverse` on footer and CTA band links for at least 4.5:1 contrast. The generated CSS has
   `@media (prefers-reduced-motion: reduce)` forcing `motion.reducedDuration` (`0ms`) and
   `motion.reducedEase` (`linear`), removing transforms and defining no infinite/autoplay motion.
 - **Responsive styles**: mobile-first single-column base, 2 columns at `720px`, 3 columns at

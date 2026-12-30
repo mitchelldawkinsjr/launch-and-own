@@ -32,7 +32,7 @@ export const FOCUS_CONTRACT = Object.freeze({
   ringToken: 'focus.ring',
   ringVar: 'var(--lo-focus-ring)',
   skipTarget: '#main',
-  note: 'Focus is always visible on keyboard focus using the contrast-checked focus.ring token.'
+  note: 'Keyboard focus uses focus.ring on standard surfaces and text.inverse on inverse surfaces.'
 });
 
 export const REDUCED_MOTION_CONTRACT = Object.freeze({
@@ -185,6 +185,15 @@ export function generateScopedCss(options = {}) {
   ], [
     'outline: 3px solid var(--lo-focus-ring)',
     'outline-offset: 3px'
+  ]));
+
+  // The inverse foreground already meets 4.5:1 against the footer and CTA band.
+  rules.push(formatRule(scope, [
+    '.lo-footer .lo-brand:focus-visible',
+    '.lo-footer .lo-action:focus-visible',
+    '.lo-cta-band .lo-action:focus-visible'
+  ], [
+    'outline: 3px solid var(--lo-text-inverse)'
   ]));
 
   // Layout primitives.

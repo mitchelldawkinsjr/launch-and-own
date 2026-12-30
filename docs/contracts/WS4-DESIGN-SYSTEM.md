@@ -94,6 +94,9 @@ consume `var(--lo-*)` only; no raw hex outside token declarations, no `@import`/
 
 - **Focus contract** (`FOCUS_CONTRACT`): `:focus-visible` outline `3px solid var(--lo-focus-ring)`
   with `3px` offset on actions, brand, skip link and nav links; skip link targets `#main`.
+  Footer and CTA band links use `var(--lo-text-inverse)` for the same outline geometry.
+  The independent contrast test checks these links against `surface.inverse` in both
+  presets and modes, including custom focus colors.
 - **Reduced motion** (`REDUCED_MOTION_CONTRACT`): `@media (prefers-reduced-motion: reduce)` forces
   `transition-duration: var(--lo-motion-reduced-duration)` (`0ms`),
   `transition-timing-function: var(--lo-motion-reduced-ease)` (`linear`) and `transform: none` on

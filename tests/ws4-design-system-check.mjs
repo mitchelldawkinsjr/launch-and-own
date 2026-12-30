@@ -281,6 +281,26 @@ test('configurable branding overrides only semantic tokens and rejects low-contr
   assert.notEqual(branded.tokens['action.background'], sample.tokens['action.background']);
 });
 
+test('inverse footer and CTA focus outlines contrast at least 3:1 with and without branding', () => {
+  for (const preset of PRESET_IDS) {
+    for (const colorMode of COLOR_MODES) {
+      const focusRing = colorMode === 'dark' ? '#ffffff' : '#000000';
+      for (const branding of [undefined, { focusRing }]) {
+        const appearance = design.resolveAppearance({ preset, colorMode, branding });
+        const css = design.generateScopedCss({ appearance, scopeKey: 'site:ws4-focus' });
+        for (const selector of ['.lo-footer .lo-brand', '.lo-footer .lo-action', '.lo-cta-band .lo-action']) {
+          const focused = selector + ':focus-visible';
+          const rule = css.split('}').find(block => block.split('{')[0].includes(focused));
+          const outline = rule ?? css.split('}').find(block => block.includes(focused.split(' ')[1]));
+          const variable = outline.match(/outline: 3px solid var\((--lo-[\w-]+)\)/)[1];
+          const ratio = localContrast(appearance.cssVars[variable], appearance.tokens['surface.inverse']);
+          assert.ok(ratio >= 3, `${preset} ${colorMode} ${focused} ${ratio.toFixed(2)}:1`);
+        }
+      }
+    }
+  }
+});
+
 test('every preset, mode, density and accessible branding meets WCAG AA contrast independently', () => {
   assert.equal(CONTRAST_CONTRACT.standard, 'WCAG 2.2 AA');
   assert.equal(CONTRAST_CONTRACT.pairs.length, 12);
