@@ -4,7 +4,23 @@ Map of `docs/`. Every document records its own status, evidence and owning issue
 
 ## Contracts — `docs/contracts/`
 
-Machine-checked boundary contracts. The three M0 contracts of the [universal service provisioning engine](https://github.com/mitchelldawkinsjr/launch-and-own/issues/237) are pure modules with offline verification, and all three checks also run inside `npm test`:
+Machine-checked boundary contracts. All checks below also run inside `npm test`. Two M0 sets live here: the website architecture and design contracts ([#313](https://github.com/mitchelldawkinsjr/launch-and-own/issues/313)) and the universal service provisioning contracts ([#237](https://github.com/mitchelldawkinsjr/launch-and-own/issues/237)).
+
+### M0 — website architecture and design contracts (#313)
+
+These three contracts define the next generated-site architecture. They are **proposed and awaiting owner approval**: contract definition only, with no renderer/export implementation, route, Worker import, app-config key/binding, D1 migration, npm package/workspace or release-matrix change. The wiring map — index, router, app config and migration added or reused, existing files needing no edits, and surfaces that do not apply — is [M0_DEFINE_WIRING.md](M0_DEFINE_WIRING.md), guarded by [tests/m0-define-wiring-check.mjs](../tests/m0-define-wiring-check.mjs).
+
+| Contract | Owns | Machine-readable source | Status (per its own header) | Verification |
+| --- | --- | --- | --- | --- |
+| [WS1-READ.md](contracts/WS1-READ.md) | Read-only baseline of the current site spec, renderers, import/export and preview boundaries, plus the proposed `ADR-WS1-READ-001` | [src/ws1-read/index.mjs](../src/ws1-read/index.mjs) | Baseline recorded; ADR proposed, awaiting owner approval | `node --test tests/ws1-read-check.mjs` |
+| [WS2-DEFINE.md](contracts/WS2-DEFINE.md) | Original visual direction (two presets plus light/dark modes), semantic token contract, module family/variant IDs, site-spec versioning, route/asset rules, fixtures, authoring standards, privacy/provenance and scoped CSS/instance IDs | [src/ws2-define/index.mjs](../src/ws2-define/index.mjs) | Proposed, awaiting owner approval | `node --test tests/ws2-define-check.mjs` |
+| [WS3-DEFINE.md](contracts/WS3-DEFINE.md) | Typed props, manifest/version/dependencies, deterministic IDs and static routing, shell slots, asset rights/status, escaped content/validated URLs, no arbitrary HTML/JS/classes/secrets, render/export contracts, CI gates, module fixture format, package scopes and owner review plan digest | [src/ws3-define/index.mjs](../src/ws3-define/index.mjs) | Proposed, awaiting owner approval | `node --test tests/ws3-define-check.mjs` |
+
+The stream checks — [tests/ws1-read-check.mjs](../tests/ws1-read-check.mjs), [tests/ws2-define-check.mjs](../tests/ws2-define-check.mjs) and [tests/ws3-define-check.mjs](../tests/ws3-define-check.mjs) — run through the existing `tests/*-check.mjs` glob in `npm test`. Existing files that need no edits: [onboarding/wrangler.jsonc](../onboarding/wrangler.jsonc), [onboarding/worker.mjs](../onboarding/worker.mjs), [onboarding/migrations/](../onboarding/migrations/), [package.json](../package.json), [.github/workflows/test.yml](../.github/workflows/test.yml), [distribution/release-matrix.json](../distribution/release-matrix.json), [site/render-site.mjs](../site/render-site.mjs) and [site/render-site-bundle.mjs](../site/render-site-bundle.mjs). Reused read-only or unchanged paths: [scripts/export-preview.mjs](../scripts/export-preview.mjs), [scripts/serve-preview.mjs](../scripts/serve-preview.mjs), [imported/preview.mjs](../imported/preview.mjs), [onboarding/zip-preview-worker.mjs](../onboarding/zip-preview-worker.mjs), [pipeline/managed-site-config.mjs](../pipeline/managed-site-config.mjs), [src/ws1-baseline/inventory.mjs](../src/ws1-baseline/inventory.mjs), [WS1-BASELINE.md](contracts/WS1-BASELINE.md), [WS2-PROVISIONING.md](contracts/WS2-PROVISIONING.md) and [WS3-SECURITY.md](contracts/WS3-SECURITY.md). No `packages/site-spec`, `packages/design-system`, `packages/site-engine` or renderer directory is created in M0.
+
+### M0 — service-provisioning contracts (#237)
+
+The three M0 contracts of the [universal service provisioning engine](https://github.com/mitchelldawkinsjr/launch-and-own/issues/237) are pure modules with offline verification, and all three checks also run inside `npm test`:
 
 | Contract | Owns | Status (per its own header) | Verification |
 | --- | --- | --- | --- |
