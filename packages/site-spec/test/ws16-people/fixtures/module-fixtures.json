@@ -1,0 +1,244 @@
+{
+  "schema": "launch-and-own/ws16-module-fixtures",
+  "version": 1,
+  "cases": [
+    {
+      "id": "people-grid-fieldnote",
+      "moduleId": "team.people-grid",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:ws16-fixture",
+      "slot": "index:03",
+      "props": {
+        "heading": "Meet the studio",
+        "intro": "A fictional fixture team with supplied roles and media credits.",
+        "items": [
+          {
+            "name": "Mara Ellison",
+            "role": "Fixture baker",
+            "bio": "Leads the morning fixture bake and seasonal menu planning.",
+            "alt": "Warm illustrated portrait panel for fixture baker Mara Ellison",
+            "attribution": "Fixture Studio portrait frame",
+            "rights": "owned"
+          },
+          {
+            "name": "Theo Park",
+            "role": "Fixture counter lead",
+            "bio": "Coordinates fixture pickups and neighborhood orders.",
+            "alt": "Soft illustrated portrait panel for fixture counter lead Theo Park",
+            "attribution": "Fixture Studio portrait frame",
+            "rights": "permission-granted"
+          }
+        ]
+      },
+      "note": "Validated fieldnote people-grid fixture with attribution and rights metadata."
+    },
+    {
+      "id": "people-grid-signal",
+      "moduleId": "team.people-grid",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "scopeKey": "site:ws16-fixture",
+      "slot": "index:02",
+      "props": {
+        "heading": "Fixture roster",
+        "items": [
+          {
+            "name": "Sample Fabricator",
+            "role": "Fixture shop lead",
+            "alt": "Crisp illustrated portrait panel for fixture shop lead Sample Fabricator",
+            "rights": "licensed"
+          }
+        ]
+      },
+      "note": "Validated signal people-grid fixture with defaults for attribution."
+    },
+    {
+      "id": "featured-person-fieldnote",
+      "moduleId": "team.featured-person",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:ws16-fixture",
+      "slot": "index:04",
+      "props": {
+        "heading": "A closer look",
+        "name": "Mara Ellison",
+        "role": "Fixture founder",
+        "bio": "Mara leads the fictional fixture bakery with a focus on small morning batches and calm neighborhood service.",
+        "alt": "Editorial illustrated portrait panel for fixture founder Mara Ellison",
+        "attribution": "Fixture Studio portrait frame",
+        "rights": "owned",
+        "highlights": [
+          "Fictional fixture highlight one",
+          "Fictional fixture highlight two"
+        ]
+      },
+      "note": "Validated featured-person fixture with two supplied highlights."
+    },
+    {
+      "id": "featured-person-signal-empty-highlights",
+      "moduleId": "team.featured-person",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "scopeKey": "site:ws16-fixture",
+      "slot": "about:02",
+      "props": {
+        "name": "Sample Shop Lead",
+        "role": "Fixture fabrication lead",
+        "bio": "A fictional fixture biography used to validate the compact single-profile layout without highlights.",
+        "alt": "Structured portrait panel for fixture fabrication lead Sample Shop Lead",
+        "highlights": []
+      },
+      "note": "Empty highlights omit the list cleanly."
+    },
+    {
+      "id": "article-grid-fieldnote",
+      "moduleId": "blog.article-grid",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:ws16-fixture",
+      "slot": "index:05",
+      "props": {
+        "heading": "Notes from the counter",
+        "intro": "Fictional fixture articles with supplied metadata and internal link semantics.",
+        "items": [
+          {
+            "title": "A fixture morning bake",
+            "summary": "A short fictional note about the fixture bakery morning routine.",
+            "category": "Fixture journal",
+            "date": "2026-02-02",
+            "readTime": "3 min read",
+            "alt": "Warm illustrated article frame for the fixture morning bake",
+            "href": "#main",
+            "linkLabel": "Read the fixture morning note",
+            "attribution": "Fixture Studio article frame",
+            "rights": "owned"
+          },
+          {
+            "title": "Plain heading fixture",
+            "summary": "This fictional fixture article has no supplied destination so no anchor is emitted.",
+            "alt": "Mineral illustrated article frame with no link destination"
+          }
+        ]
+      },
+      "note": "Validated article-grid fixture with one internal fragment link and one plain title."
+    },
+    {
+      "id": "article-grid-signal",
+      "moduleId": "blog.article-grid",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "scopeKey": "site:ws16-fixture",
+      "slot": "index:04",
+      "props": {
+        "heading": "Fixture dispatch",
+        "items": [
+          {
+            "title": "Fixture shop process",
+            "summary": "A fictional fixture article describes a compact shop process.",
+            "category": "Fixture process",
+            "date": "2026-02-03",
+            "readTime": "2 min read",
+            "alt": "Crisp illustrated article frame for the fixture shop process",
+            "href": "/services/",
+            "attribution": "Fixture Studio frame",
+            "rights": "licensed"
+          }
+        ]
+      },
+      "note": "Validated signal article-grid fixture with an emitted internal route link."
+    },
+    {
+      "id": "article-list-fieldnote",
+      "moduleId": "blog.article-list",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:ws16-fixture",
+      "slot": "index:06",
+      "props": {
+        "heading": "Editorial index",
+        "items": [
+          {
+            "title": "Fixture list entry one",
+            "summary": "A fictional fixture list entry with supplied date, category and author.",
+            "date": "2026-02-04",
+            "category": "Fixture notes",
+            "author": "Fixture Author",
+            "href": "#main",
+            "linkLabel": "Read fixture entry one"
+          },
+          {
+            "title": "Fixture list entry two",
+            "summary": "A second fictional fixture entry without a destination stays a plain heading.",
+            "author": "Fixture Author"
+          }
+        ]
+      },
+      "note": "Validated editorial list fixture with metadata and optional link semantics."
+    },
+    {
+      "id": "article-list-signal",
+      "moduleId": "blog.article-list",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "scopeKey": "site:ws16-fixture",
+      "slot": "about:03",
+      "props": {
+        "heading": "Fixture index",
+        "items": [
+          {
+            "title": "Fixture shop log",
+            "summary": "A fictional fixture log entry with compact metadata.",
+            "date": "2026-02-05",
+            "category": "Fixture log",
+            "author": "Fixture Studio",
+            "href": "/services/",
+            "linkLabel": "Open the fixture service route"
+          }
+        ]
+      },
+      "note": "Validated signal editorial list fixture without media frames."
+    },
+    {
+      "id": "breadcrumb-banner-fieldnote",
+      "moduleId": "page-introduction.breadcrumb-banner",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:ws16-fixture",
+      "slot": "index:02",
+      "props": {
+        "eyebrow": "Fixture section",
+        "heading": "A fictional fixture page introduction",
+        "intro": "This fixture banner exercises the breadcrumb trail and optional framed panel.",
+        "bannerLabel": "Fixture panel",
+        "bannerAlt": "Warm editorial fixture panel for the page introduction banner"
+      },
+      "note": "Validated breadcrumb banner fixture with framed panel and alt text."
+    },
+    {
+      "id": "breadcrumb-banner-signal-no-frame",
+      "moduleId": "page-introduction.breadcrumb-banner",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "scopeKey": "site:ws16-fixture",
+      "slot": "about:01",
+      "props": {
+        "eyebrow": "Fixture about",
+        "heading": "Compact fixture introduction",
+        "intro": "A signal fixture banner with bannerLabel but no bannerAlt renders no frame.",
+        "bannerLabel": "Omitted fixture panel"
+      },
+      "note": "Banner label without alt text omits the frame entirely."
+    }
+  ]
+}
