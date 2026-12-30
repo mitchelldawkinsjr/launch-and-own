@@ -1,0 +1,1851 @@
+{
+  "schema": "launch-and-own/ws9-browser-evidence",
+  "version": 1,
+  "ok": true,
+  "browser": {
+    "name": "chromium",
+    "version": "159.0.8154.6"
+  },
+  "viewports": [
+    {
+      "id": "mobile",
+      "width": 375,
+      "height": 900
+    },
+    {
+      "id": "tablet",
+      "width": 768,
+      "height": 1024
+    },
+    {
+      "id": "desktop",
+      "width": 1440,
+      "height": 1000
+    }
+  ],
+  "screenshotsDirectory": "screenshots",
+  "proofs": [
+    {
+      "id": "nonprofit",
+      "name": "Cedar Ring Learning Garden",
+      "mode": "single-page",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "branding": {
+        "name": "Cedar Ring Learning Garden",
+        "accent": "#1f5d46",
+        "accentForeground": "#ffffff",
+        "focusRing": "#0b5cad"
+      },
+      "brandName": "Cedar Ring Learning Garden",
+      "specDigest": "47dd6ceb66222d042d47362f6e1c6af9a7a0fd0b7afa5d079537cc7cd89020df",
+      "approvalDigest": "bc01154eba0447dccd47299d0628a65cdf33b4bcac9ff4e5964aa04e7a34ce15",
+      "moduleOrder": [
+        "navigation.classic",
+        "hero.split",
+        "about.split-story",
+        "services.icon-grid",
+        "gallery.grid",
+        "faq.accordion",
+        "faq.accordion",
+        "cta.banner",
+        "contact.contact-details",
+        "footer.simple"
+      ],
+      "pageOrders": {
+        "index": [
+          "hero.split",
+          "about.split-story",
+          "services.icon-grid",
+          "gallery.grid",
+          "faq.accordion",
+          "faq.accordion",
+          "cta.banner",
+          "contact.contact-details"
+        ]
+      },
+      "repeatedModuleIds": [
+        "faq.accordion"
+      ],
+      "repeatedInstances": [
+        {
+          "moduleId": "faq.accordion",
+          "page": "index",
+          "count": 2,
+          "keys": [
+            "visiting",
+            "workshops"
+          ],
+          "moduleIndexes": [
+            5,
+            6
+          ]
+        }
+      ],
+      "omittedOriginalVariants": [
+        "testimonials.quote-grid"
+      ],
+      "pages": [
+        {
+          "page": "index",
+          "urlPath": "/",
+          "localPath": "index.html",
+          "sha256": "c54c472585deeb32f29970ec11d75f6b289fa1ee6cc0b5b2e3b162e12ad3578f",
+          "bytes": 25415
+        }
+      ],
+      "localAssetCount": 4,
+      "files": [
+        {
+          "path": "public/index.html",
+          "localPath": "index.html",
+          "sha256": "c54c472585deeb32f29970ec11d75f6b289fa1ee6cc0b5b2e3b162e12ad3578f",
+          "bytes": 25415
+        },
+        {
+          "path": "public/sitemap.xml",
+          "localPath": "sitemap.xml",
+          "sha256": "0a03ff7e43e508df516ac4c7dd1b0b2dc425c08f49dd58b2fae99ab60f925f76",
+          "bytes": 162
+        },
+        {
+          "path": "public/robots.txt",
+          "localPath": "robots.txt",
+          "sha256": "2cfbf4fbd1c2782f84ec1bfff4265df693b73bf95f6988c59c400e45945dbc30",
+          "bytes": 71
+        }
+      ]
+    },
+    {
+      "id": "home-services",
+      "name": "Copper Latch Home Services",
+      "mode": "multi-page",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "branding": {
+        "name": "Copper Latch Home Services",
+        "accent": "#d9652b",
+        "accentForeground": "#141414",
+        "focusRing": "#7fd4ff"
+      },
+      "brandName": "Copper Latch Home Services",
+      "specDigest": "1d143b19c3d1bde00d04ab1f54d45c428a6f9b7a8424cad0e627a2df99588a98",
+      "approvalDigest": "d1c910d18b30ac6930f905c26aaebeee87cf1bd551813cc415e8b372f39ada0f",
+      "moduleOrder": [
+        "navigation.classic",
+        "hero.split",
+        "services.icon-grid",
+        "gallery.grid",
+        "faq.accordion",
+        "gallery.grid",
+        "about.split-story",
+        "faq.accordion",
+        "services.icon-grid",
+        "cta.banner",
+        "contact.contact-details",
+        "footer.simple"
+      ],
+      "pageOrders": {
+        "index": [
+          "hero.split",
+          "services.icon-grid",
+          "gallery.grid",
+          "faq.accordion",
+          "gallery.grid"
+        ],
+        "about": [
+          "about.split-story",
+          "faq.accordion"
+        ],
+        "services": [
+          "services.icon-grid",
+          "cta.banner"
+        ],
+        "contact": [
+          "contact.contact-details"
+        ]
+      },
+      "repeatedModuleIds": [
+        "services.icon-grid",
+        "faq.accordion",
+        "gallery.grid"
+      ],
+      "repeatedInstances": [
+        {
+          "moduleId": "gallery.grid",
+          "page": "index",
+          "count": 2,
+          "keys": [
+            "work-panels",
+            "seasonal-checklist"
+          ],
+          "moduleIndexes": [
+            3,
+            5
+          ]
+        }
+      ],
+      "omittedOriginalVariants": [
+        "testimonials.quote-grid"
+      ],
+      "pages": [
+        {
+          "page": "index",
+          "urlPath": "/",
+          "localPath": "index.html",
+          "sha256": "5e65d45831ed0870f8ab94a27eb7bbe493725c646e867076661f38c83d3a0c0e",
+          "bytes": 23885
+        },
+        {
+          "page": "about",
+          "urlPath": "/about/",
+          "localPath": "about/index.html",
+          "sha256": "3f4f83ddb0d6244c9196fabac65671e646ce71fb2ed6477044fffe3043b15201",
+          "bytes": 21832
+        },
+        {
+          "page": "services",
+          "urlPath": "/services/",
+          "localPath": "services/index.html",
+          "sha256": "fbd39dd459798c87d9b6393a4603d4398c8ba95946749200b6c790d0722e8550",
+          "bytes": 21221
+        },
+        {
+          "page": "contact",
+          "urlPath": "/contact/",
+          "localPath": "contact/index.html",
+          "sha256": "9b263e1e5c89f1d822586259e2bf2dcdcc0869e272aed69daa3af82100848b78",
+          "bytes": 20584
+        }
+      ],
+      "localAssetCount": 6,
+      "files": [
+        {
+          "path": "public/index.html",
+          "localPath": "index.html",
+          "sha256": "5e65d45831ed0870f8ab94a27eb7bbe493725c646e867076661f38c83d3a0c0e",
+          "bytes": 23885
+        },
+        {
+          "path": "public/about/index.html",
+          "localPath": "about/index.html",
+          "sha256": "3f4f83ddb0d6244c9196fabac65671e646ce71fb2ed6477044fffe3043b15201",
+          "bytes": 21832
+        },
+        {
+          "path": "public/services/index.html",
+          "localPath": "services/index.html",
+          "sha256": "fbd39dd459798c87d9b6393a4603d4398c8ba95946749200b6c790d0722e8550",
+          "bytes": 21221
+        },
+        {
+          "path": "public/contact/index.html",
+          "localPath": "contact/index.html",
+          "sha256": "9b263e1e5c89f1d822586259e2bf2dcdcc0869e272aed69daa3af82100848b78",
+          "bytes": 20584
+        },
+        {
+          "path": "public/sitemap.xml",
+          "localPath": "sitemap.xml",
+          "sha256": "db4c6a189bfa53f343b812d7db38a559f87247ea76dd7a635157b80c04f25889",
+          "bytes": 349
+        },
+        {
+          "path": "public/robots.txt",
+          "localPath": "robots.txt",
+          "sha256": "d0ba30764f504b6edd5acac90fe664d09a01d965416476d3216ccf41f6394edf",
+          "bytes": 73
+        }
+      ]
+    }
+  ],
+  "results": [
+    {
+      "site": "nonprofit",
+      "page": "index",
+      "urlPath": "/",
+      "width": 375,
+      "height": 900,
+      "screenshot": "screenshots/nonprofit/index-375.png",
+      "screenshotBytes": 369181,
+      "screenshotSha256": "5b1813127395827b23c97ad53f66b8c70950dbf3fa5517c2951f79d9dfd545b8",
+      "passed": true,
+      "checks": {
+        "statusOk": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noRequestFailures": true,
+        "noExternalRequests": true,
+        "landmarks": true,
+        "oneH1": true,
+        "skipLink": true,
+        "skipActivation": true,
+        "focusRing": true,
+        "keyboardFaq": true,
+        "reducedMotion": true,
+        "noFakeContact": true,
+        "safeContactFallback": true,
+        "noTestimonials": true,
+        "selfContained": true,
+        "currentPageNav": true
+      },
+      "measurements": {
+        "scrollWidth": 375,
+        "innerWidth": 375,
+        "headerCount": 1,
+        "mainCount": 1,
+        "footerCount": 1,
+        "h1Count": 1,
+        "detailCount": 4,
+        "currentPageLinks": 1,
+        "hasContactFallback": true
+      },
+      "keyboard": {
+        "skipFocus": {
+          "tag": "A",
+          "className": "lo-skip",
+          "href": "#main",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px"
+        },
+        "skipActivation": {
+          "hash": "#main",
+          "mainExists": true
+        },
+        "focusRing": {
+          "found": true,
+          "tag": "A",
+          "className": "lo-brand",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px",
+          "outlineOffset": "3px"
+        },
+        "faq": {
+          "applicable": true,
+          "beforeOpen": false,
+          "opened": true,
+          "closed": true
+        }
+      },
+      "reducedMotion": {
+        "matches": true,
+        "durations": [
+          {
+            "selector": ".lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-nav a",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-brand",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-skip",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-footer-minimal .lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          }
+        ],
+        "allZero": true,
+        "activeAnimations": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "externalRequests": []
+    },
+    {
+      "site": "nonprofit",
+      "page": "index",
+      "urlPath": "/",
+      "width": 768,
+      "height": 1024,
+      "screenshot": "screenshots/nonprofit/index-768.png",
+      "screenshotBytes": 343870,
+      "screenshotSha256": "62885cda4ea070556baae9d6ac8ef204b478fa4c340898336b01c5064fe90f4f",
+      "passed": true,
+      "checks": {
+        "statusOk": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noRequestFailures": true,
+        "noExternalRequests": true,
+        "landmarks": true,
+        "oneH1": true,
+        "skipLink": true,
+        "skipActivation": true,
+        "focusRing": true,
+        "keyboardFaq": true,
+        "reducedMotion": true,
+        "noFakeContact": true,
+        "safeContactFallback": true,
+        "noTestimonials": true,
+        "selfContained": true,
+        "currentPageNav": true
+      },
+      "measurements": {
+        "scrollWidth": 768,
+        "innerWidth": 768,
+        "headerCount": 1,
+        "mainCount": 1,
+        "footerCount": 1,
+        "h1Count": 1,
+        "detailCount": 4,
+        "currentPageLinks": 1,
+        "hasContactFallback": true
+      },
+      "keyboard": {
+        "skipFocus": {
+          "tag": "A",
+          "className": "lo-skip",
+          "href": "#main",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px"
+        },
+        "skipActivation": {
+          "hash": "#main",
+          "mainExists": true
+        },
+        "focusRing": {
+          "found": true,
+          "tag": "A",
+          "className": "lo-brand",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px",
+          "outlineOffset": "3px"
+        },
+        "faq": {
+          "applicable": true,
+          "beforeOpen": false,
+          "opened": true,
+          "closed": true
+        }
+      },
+      "reducedMotion": {
+        "matches": true,
+        "durations": [
+          {
+            "selector": ".lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-nav a",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-brand",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-skip",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-footer-minimal .lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          }
+        ],
+        "allZero": true,
+        "activeAnimations": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "externalRequests": []
+    },
+    {
+      "site": "nonprofit",
+      "page": "index",
+      "urlPath": "/",
+      "width": 1440,
+      "height": 1000,
+      "screenshot": "screenshots/nonprofit/index-1440.png",
+      "screenshotBytes": 485677,
+      "screenshotSha256": "e9c4440abb2a618e565670c06eeb6f3e8fbc6961a16cae96e856b30f29426167",
+      "passed": true,
+      "checks": {
+        "statusOk": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noRequestFailures": true,
+        "noExternalRequests": true,
+        "landmarks": true,
+        "oneH1": true,
+        "skipLink": true,
+        "skipActivation": true,
+        "focusRing": true,
+        "keyboardFaq": true,
+        "reducedMotion": true,
+        "noFakeContact": true,
+        "safeContactFallback": true,
+        "noTestimonials": true,
+        "selfContained": true,
+        "currentPageNav": true
+      },
+      "measurements": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "headerCount": 1,
+        "mainCount": 1,
+        "footerCount": 1,
+        "h1Count": 1,
+        "detailCount": 4,
+        "currentPageLinks": 1,
+        "hasContactFallback": true
+      },
+      "keyboard": {
+        "skipFocus": {
+          "tag": "A",
+          "className": "lo-skip",
+          "href": "#main",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px"
+        },
+        "skipActivation": {
+          "hash": "#main",
+          "mainExists": true
+        },
+        "focusRing": {
+          "found": true,
+          "tag": "A",
+          "className": "lo-brand",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px",
+          "outlineOffset": "3px"
+        },
+        "faq": {
+          "applicable": true,
+          "beforeOpen": false,
+          "opened": true,
+          "closed": true
+        }
+      },
+      "reducedMotion": {
+        "matches": true,
+        "durations": [
+          {
+            "selector": ".lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-nav a",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-brand",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-skip",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-footer-minimal .lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          }
+        ],
+        "allZero": true,
+        "activeAnimations": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "externalRequests": []
+    },
+    {
+      "site": "home-services",
+      "page": "index",
+      "urlPath": "/",
+      "width": 375,
+      "height": 900,
+      "screenshot": "screenshots/home-services/index-375.png",
+      "screenshotBytes": 223964,
+      "screenshotSha256": "bc81ae2e01b81af2ebc09c045c34451489379f397a4b12bb0ab9459c51fce98c",
+      "passed": true,
+      "checks": {
+        "statusOk": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noRequestFailures": true,
+        "noExternalRequests": true,
+        "landmarks": true,
+        "oneH1": true,
+        "skipLink": true,
+        "skipActivation": true,
+        "focusRing": true,
+        "keyboardFaq": true,
+        "reducedMotion": true,
+        "noFakeContact": true,
+        "safeContactFallback": true,
+        "noTestimonials": true,
+        "selfContained": true,
+        "currentPageNav": true
+      },
+      "measurements": {
+        "scrollWidth": 375,
+        "innerWidth": 375,
+        "headerCount": 1,
+        "mainCount": 1,
+        "footerCount": 1,
+        "h1Count": 1,
+        "detailCount": 2,
+        "currentPageLinks": 1,
+        "hasContactFallback": false
+      },
+      "keyboard": {
+        "skipFocus": {
+          "tag": "A",
+          "className": "lo-skip",
+          "href": "#main",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px"
+        },
+        "skipActivation": {
+          "hash": "#main",
+          "mainExists": true
+        },
+        "focusRing": {
+          "found": true,
+          "tag": "A",
+          "className": "lo-brand",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px",
+          "outlineOffset": "3px"
+        },
+        "faq": {
+          "applicable": true,
+          "beforeOpen": false,
+          "opened": true,
+          "closed": true
+        }
+      },
+      "reducedMotion": {
+        "matches": true,
+        "durations": [
+          {
+            "selector": ".lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-nav a",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-brand",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-skip",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-footer-minimal .lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          }
+        ],
+        "allZero": true,
+        "activeAnimations": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "externalRequests": []
+    },
+    {
+      "site": "home-services",
+      "page": "index",
+      "urlPath": "/",
+      "width": 768,
+      "height": 1024,
+      "screenshot": "screenshots/home-services/index-768.png",
+      "screenshotBytes": 221518,
+      "screenshotSha256": "610249d9c25cf517697e436b490fcf1d38650f1fdd80eaf1c55b86142715fa6c",
+      "passed": true,
+      "checks": {
+        "statusOk": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noRequestFailures": true,
+        "noExternalRequests": true,
+        "landmarks": true,
+        "oneH1": true,
+        "skipLink": true,
+        "skipActivation": true,
+        "focusRing": true,
+        "keyboardFaq": true,
+        "reducedMotion": true,
+        "noFakeContact": true,
+        "safeContactFallback": true,
+        "noTestimonials": true,
+        "selfContained": true,
+        "currentPageNav": true
+      },
+      "measurements": {
+        "scrollWidth": 768,
+        "innerWidth": 768,
+        "headerCount": 1,
+        "mainCount": 1,
+        "footerCount": 1,
+        "h1Count": 1,
+        "detailCount": 2,
+        "currentPageLinks": 1,
+        "hasContactFallback": false
+      },
+      "keyboard": {
+        "skipFocus": {
+          "tag": "A",
+          "className": "lo-skip",
+          "href": "#main",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px"
+        },
+        "skipActivation": {
+          "hash": "#main",
+          "mainExists": true
+        },
+        "focusRing": {
+          "found": true,
+          "tag": "A",
+          "className": "lo-brand",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px",
+          "outlineOffset": "3px"
+        },
+        "faq": {
+          "applicable": true,
+          "beforeOpen": false,
+          "opened": true,
+          "closed": true
+        }
+      },
+      "reducedMotion": {
+        "matches": true,
+        "durations": [
+          {
+            "selector": ".lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-nav a",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-brand",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-skip",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-footer-minimal .lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          }
+        ],
+        "allZero": true,
+        "activeAnimations": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "externalRequests": []
+    },
+    {
+      "site": "home-services",
+      "page": "index",
+      "urlPath": "/",
+      "width": 1440,
+      "height": 1000,
+      "screenshot": "screenshots/home-services/index-1440.png",
+      "screenshotBytes": 298655,
+      "screenshotSha256": "b444ae77840dcfabf937a9120b411cd5d563dbd33cf59776842e5aa3a96d9acd",
+      "passed": true,
+      "checks": {
+        "statusOk": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noRequestFailures": true,
+        "noExternalRequests": true,
+        "landmarks": true,
+        "oneH1": true,
+        "skipLink": true,
+        "skipActivation": true,
+        "focusRing": true,
+        "keyboardFaq": true,
+        "reducedMotion": true,
+        "noFakeContact": true,
+        "safeContactFallback": true,
+        "noTestimonials": true,
+        "selfContained": true,
+        "currentPageNav": true
+      },
+      "measurements": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "headerCount": 1,
+        "mainCount": 1,
+        "footerCount": 1,
+        "h1Count": 1,
+        "detailCount": 2,
+        "currentPageLinks": 1,
+        "hasContactFallback": false
+      },
+      "keyboard": {
+        "skipFocus": {
+          "tag": "A",
+          "className": "lo-skip",
+          "href": "#main",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px"
+        },
+        "skipActivation": {
+          "hash": "#main",
+          "mainExists": true
+        },
+        "focusRing": {
+          "found": true,
+          "tag": "A",
+          "className": "lo-brand",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px",
+          "outlineOffset": "3px"
+        },
+        "faq": {
+          "applicable": true,
+          "beforeOpen": false,
+          "opened": true,
+          "closed": true
+        }
+      },
+      "reducedMotion": {
+        "matches": true,
+        "durations": [
+          {
+            "selector": ".lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-nav a",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-brand",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-skip",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-footer-minimal .lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          }
+        ],
+        "allZero": true,
+        "activeAnimations": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "externalRequests": []
+    },
+    {
+      "site": "home-services",
+      "page": "about",
+      "urlPath": "/about/",
+      "width": 375,
+      "height": 900,
+      "screenshot": "screenshots/home-services/about-375.png",
+      "screenshotBytes": 99868,
+      "screenshotSha256": "8b99c244561115e26417e55d95edd92c68162da24511cd5f42d6ccef4557f49d",
+      "passed": true,
+      "checks": {
+        "statusOk": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noRequestFailures": true,
+        "noExternalRequests": true,
+        "landmarks": true,
+        "oneH1": true,
+        "skipLink": true,
+        "skipActivation": true,
+        "focusRing": true,
+        "keyboardFaq": true,
+        "reducedMotion": true,
+        "noFakeContact": true,
+        "safeContactFallback": true,
+        "noTestimonials": true,
+        "selfContained": true,
+        "currentPageNav": true
+      },
+      "measurements": {
+        "scrollWidth": 375,
+        "innerWidth": 375,
+        "headerCount": 1,
+        "mainCount": 1,
+        "footerCount": 1,
+        "h1Count": 1,
+        "detailCount": 2,
+        "currentPageLinks": 1,
+        "hasContactFallback": false
+      },
+      "keyboard": {
+        "skipFocus": {
+          "tag": "A",
+          "className": "lo-skip",
+          "href": "#main",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px"
+        },
+        "skipActivation": {
+          "hash": "#main",
+          "mainExists": true
+        },
+        "focusRing": {
+          "found": true,
+          "tag": "A",
+          "className": "lo-brand",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px",
+          "outlineOffset": "3px"
+        },
+        "faq": {
+          "applicable": true,
+          "beforeOpen": false,
+          "opened": true,
+          "closed": true
+        }
+      },
+      "reducedMotion": {
+        "matches": true,
+        "durations": [
+          {
+            "selector": ".lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-nav a",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-brand",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-skip",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-footer-minimal .lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          }
+        ],
+        "allZero": true,
+        "activeAnimations": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "externalRequests": []
+    },
+    {
+      "site": "home-services",
+      "page": "about",
+      "urlPath": "/about/",
+      "width": 768,
+      "height": 1024,
+      "screenshot": "screenshots/home-services/about-768.png",
+      "screenshotBytes": 102862,
+      "screenshotSha256": "e023ce4a00ea535c0509b9b1a2d88d51adc24f8f43d00edcca1d9b5938a4f114",
+      "passed": true,
+      "checks": {
+        "statusOk": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noRequestFailures": true,
+        "noExternalRequests": true,
+        "landmarks": true,
+        "oneH1": true,
+        "skipLink": true,
+        "skipActivation": true,
+        "focusRing": true,
+        "keyboardFaq": true,
+        "reducedMotion": true,
+        "noFakeContact": true,
+        "safeContactFallback": true,
+        "noTestimonials": true,
+        "selfContained": true,
+        "currentPageNav": true
+      },
+      "measurements": {
+        "scrollWidth": 768,
+        "innerWidth": 768,
+        "headerCount": 1,
+        "mainCount": 1,
+        "footerCount": 1,
+        "h1Count": 1,
+        "detailCount": 2,
+        "currentPageLinks": 1,
+        "hasContactFallback": false
+      },
+      "keyboard": {
+        "skipFocus": {
+          "tag": "A",
+          "className": "lo-skip",
+          "href": "#main",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px"
+        },
+        "skipActivation": {
+          "hash": "#main",
+          "mainExists": true
+        },
+        "focusRing": {
+          "found": true,
+          "tag": "A",
+          "className": "lo-brand",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px",
+          "outlineOffset": "3px"
+        },
+        "faq": {
+          "applicable": true,
+          "beforeOpen": false,
+          "opened": true,
+          "closed": true
+        }
+      },
+      "reducedMotion": {
+        "matches": true,
+        "durations": [
+          {
+            "selector": ".lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-nav a",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-brand",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-skip",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-footer-minimal .lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          }
+        ],
+        "allZero": true,
+        "activeAnimations": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "externalRequests": []
+    },
+    {
+      "site": "home-services",
+      "page": "about",
+      "urlPath": "/about/",
+      "width": 1440,
+      "height": 1000,
+      "screenshot": "screenshots/home-services/about-1440.png",
+      "screenshotBytes": 124863,
+      "screenshotSha256": "be8fd2cf469f4afaf347612d5c2b0061eab755080295cada9b76bea5c10afc11",
+      "passed": true,
+      "checks": {
+        "statusOk": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noRequestFailures": true,
+        "noExternalRequests": true,
+        "landmarks": true,
+        "oneH1": true,
+        "skipLink": true,
+        "skipActivation": true,
+        "focusRing": true,
+        "keyboardFaq": true,
+        "reducedMotion": true,
+        "noFakeContact": true,
+        "safeContactFallback": true,
+        "noTestimonials": true,
+        "selfContained": true,
+        "currentPageNav": true
+      },
+      "measurements": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "headerCount": 1,
+        "mainCount": 1,
+        "footerCount": 1,
+        "h1Count": 1,
+        "detailCount": 2,
+        "currentPageLinks": 1,
+        "hasContactFallback": false
+      },
+      "keyboard": {
+        "skipFocus": {
+          "tag": "A",
+          "className": "lo-skip",
+          "href": "#main",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px"
+        },
+        "skipActivation": {
+          "hash": "#main",
+          "mainExists": true
+        },
+        "focusRing": {
+          "found": true,
+          "tag": "A",
+          "className": "lo-brand",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px",
+          "outlineOffset": "3px"
+        },
+        "faq": {
+          "applicable": true,
+          "beforeOpen": false,
+          "opened": true,
+          "closed": true
+        }
+      },
+      "reducedMotion": {
+        "matches": true,
+        "durations": [
+          {
+            "selector": ".lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-nav a",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-brand",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-skip",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-footer-minimal .lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          }
+        ],
+        "allZero": true,
+        "activeAnimations": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "externalRequests": []
+    },
+    {
+      "site": "home-services",
+      "page": "services",
+      "urlPath": "/services/",
+      "width": 375,
+      "height": 900,
+      "screenshot": "screenshots/home-services/services-375.png",
+      "screenshotBytes": 63444,
+      "screenshotSha256": "425459990409d03b59aa4cce4d0b5c1cb0080d78dc0712fe94e0af46dd5e65c9",
+      "passed": true,
+      "checks": {
+        "statusOk": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noRequestFailures": true,
+        "noExternalRequests": true,
+        "landmarks": true,
+        "oneH1": true,
+        "skipLink": true,
+        "skipActivation": true,
+        "focusRing": true,
+        "keyboardFaq": true,
+        "reducedMotion": true,
+        "noFakeContact": true,
+        "safeContactFallback": true,
+        "noTestimonials": true,
+        "selfContained": true,
+        "currentPageNav": true
+      },
+      "measurements": {
+        "scrollWidth": 375,
+        "innerWidth": 375,
+        "headerCount": 1,
+        "mainCount": 1,
+        "footerCount": 1,
+        "h1Count": 1,
+        "detailCount": 0,
+        "currentPageLinks": 1,
+        "hasContactFallback": false
+      },
+      "keyboard": {
+        "skipFocus": {
+          "tag": "A",
+          "className": "lo-skip",
+          "href": "#main",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px"
+        },
+        "skipActivation": {
+          "hash": "#main",
+          "mainExists": true
+        },
+        "focusRing": {
+          "found": true,
+          "tag": "A",
+          "className": "lo-brand",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px",
+          "outlineOffset": "3px"
+        },
+        "faq": {
+          "applicable": false,
+          "opened": null,
+          "closed": null
+        }
+      },
+      "reducedMotion": {
+        "matches": true,
+        "durations": [
+          {
+            "selector": ".lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-nav a",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-brand",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-skip",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-footer-minimal .lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          }
+        ],
+        "allZero": true,
+        "activeAnimations": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "externalRequests": []
+    },
+    {
+      "site": "home-services",
+      "page": "services",
+      "urlPath": "/services/",
+      "width": 768,
+      "height": 1024,
+      "screenshot": "screenshots/home-services/services-768.png",
+      "screenshotBytes": 58766,
+      "screenshotSha256": "de616c593e05ec39933a4999158ab3e2886c70b553e1b1efe1ca1cc3307585c0",
+      "passed": true,
+      "checks": {
+        "statusOk": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noRequestFailures": true,
+        "noExternalRequests": true,
+        "landmarks": true,
+        "oneH1": true,
+        "skipLink": true,
+        "skipActivation": true,
+        "focusRing": true,
+        "keyboardFaq": true,
+        "reducedMotion": true,
+        "noFakeContact": true,
+        "safeContactFallback": true,
+        "noTestimonials": true,
+        "selfContained": true,
+        "currentPageNav": true
+      },
+      "measurements": {
+        "scrollWidth": 768,
+        "innerWidth": 768,
+        "headerCount": 1,
+        "mainCount": 1,
+        "footerCount": 1,
+        "h1Count": 1,
+        "detailCount": 0,
+        "currentPageLinks": 1,
+        "hasContactFallback": false
+      },
+      "keyboard": {
+        "skipFocus": {
+          "tag": "A",
+          "className": "lo-skip",
+          "href": "#main",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px"
+        },
+        "skipActivation": {
+          "hash": "#main",
+          "mainExists": true
+        },
+        "focusRing": {
+          "found": true,
+          "tag": "A",
+          "className": "lo-brand",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px",
+          "outlineOffset": "3px"
+        },
+        "faq": {
+          "applicable": false,
+          "opened": null,
+          "closed": null
+        }
+      },
+      "reducedMotion": {
+        "matches": true,
+        "durations": [
+          {
+            "selector": ".lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-nav a",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-brand",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-skip",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-footer-minimal .lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          }
+        ],
+        "allZero": true,
+        "activeAnimations": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "externalRequests": []
+    },
+    {
+      "site": "home-services",
+      "page": "services",
+      "urlPath": "/services/",
+      "width": 1440,
+      "height": 1000,
+      "screenshot": "screenshots/home-services/services-1440.png",
+      "screenshotBytes": 68525,
+      "screenshotSha256": "b41b114485ded8f028a52ed2423cb4baf148b756884729d22ad411a43626473b",
+      "passed": true,
+      "checks": {
+        "statusOk": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noRequestFailures": true,
+        "noExternalRequests": true,
+        "landmarks": true,
+        "oneH1": true,
+        "skipLink": true,
+        "skipActivation": true,
+        "focusRing": true,
+        "keyboardFaq": true,
+        "reducedMotion": true,
+        "noFakeContact": true,
+        "safeContactFallback": true,
+        "noTestimonials": true,
+        "selfContained": true,
+        "currentPageNav": true
+      },
+      "measurements": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "headerCount": 1,
+        "mainCount": 1,
+        "footerCount": 1,
+        "h1Count": 1,
+        "detailCount": 0,
+        "currentPageLinks": 1,
+        "hasContactFallback": false
+      },
+      "keyboard": {
+        "skipFocus": {
+          "tag": "A",
+          "className": "lo-skip",
+          "href": "#main",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px"
+        },
+        "skipActivation": {
+          "hash": "#main",
+          "mainExists": true
+        },
+        "focusRing": {
+          "found": true,
+          "tag": "A",
+          "className": "lo-brand",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px",
+          "outlineOffset": "3px"
+        },
+        "faq": {
+          "applicable": false,
+          "opened": null,
+          "closed": null
+        }
+      },
+      "reducedMotion": {
+        "matches": true,
+        "durations": [
+          {
+            "selector": ".lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-nav a",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-brand",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-skip",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-footer-minimal .lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          }
+        ],
+        "allZero": true,
+        "activeAnimations": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "externalRequests": []
+    },
+    {
+      "site": "home-services",
+      "page": "contact",
+      "urlPath": "/contact/",
+      "width": 375,
+      "height": 900,
+      "screenshot": "screenshots/home-services/contact-375.png",
+      "screenshotBytes": 43053,
+      "screenshotSha256": "f6e67174b3b95be9bccd9b80531ef5cdd2ea68a7169cbd28187e3ccfca71a401",
+      "passed": true,
+      "checks": {
+        "statusOk": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noRequestFailures": true,
+        "noExternalRequests": true,
+        "landmarks": true,
+        "oneH1": true,
+        "skipLink": true,
+        "skipActivation": true,
+        "focusRing": true,
+        "keyboardFaq": true,
+        "reducedMotion": true,
+        "noFakeContact": true,
+        "safeContactFallback": true,
+        "noTestimonials": true,
+        "selfContained": true,
+        "currentPageNav": true
+      },
+      "measurements": {
+        "scrollWidth": 375,
+        "innerWidth": 375,
+        "headerCount": 1,
+        "mainCount": 1,
+        "footerCount": 1,
+        "h1Count": 1,
+        "detailCount": 0,
+        "currentPageLinks": 1,
+        "hasContactFallback": true
+      },
+      "keyboard": {
+        "skipFocus": {
+          "tag": "A",
+          "className": "lo-skip",
+          "href": "#main",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px"
+        },
+        "skipActivation": {
+          "hash": "#main",
+          "mainExists": true
+        },
+        "focusRing": {
+          "found": true,
+          "tag": "A",
+          "className": "lo-brand",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px",
+          "outlineOffset": "3px"
+        },
+        "faq": {
+          "applicable": false,
+          "opened": null,
+          "closed": null
+        }
+      },
+      "reducedMotion": {
+        "matches": true,
+        "durations": [
+          {
+            "selector": ".lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-nav a",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-brand",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-skip",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-footer-minimal .lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          }
+        ],
+        "allZero": true,
+        "activeAnimations": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "externalRequests": []
+    },
+    {
+      "site": "home-services",
+      "page": "contact",
+      "urlPath": "/contact/",
+      "width": 768,
+      "height": 1024,
+      "screenshot": "screenshots/home-services/contact-768.png",
+      "screenshotBytes": 43592,
+      "screenshotSha256": "72b1121486bae3dde8cb6d225ce45925c46427ba77ef0c859e6022f393b5ba1a",
+      "passed": true,
+      "checks": {
+        "statusOk": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noRequestFailures": true,
+        "noExternalRequests": true,
+        "landmarks": true,
+        "oneH1": true,
+        "skipLink": true,
+        "skipActivation": true,
+        "focusRing": true,
+        "keyboardFaq": true,
+        "reducedMotion": true,
+        "noFakeContact": true,
+        "safeContactFallback": true,
+        "noTestimonials": true,
+        "selfContained": true,
+        "currentPageNav": true
+      },
+      "measurements": {
+        "scrollWidth": 768,
+        "innerWidth": 768,
+        "headerCount": 1,
+        "mainCount": 1,
+        "footerCount": 1,
+        "h1Count": 1,
+        "detailCount": 0,
+        "currentPageLinks": 1,
+        "hasContactFallback": true
+      },
+      "keyboard": {
+        "skipFocus": {
+          "tag": "A",
+          "className": "lo-skip",
+          "href": "#main",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px"
+        },
+        "skipActivation": {
+          "hash": "#main",
+          "mainExists": true
+        },
+        "focusRing": {
+          "found": true,
+          "tag": "A",
+          "className": "lo-brand",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px",
+          "outlineOffset": "3px"
+        },
+        "faq": {
+          "applicable": false,
+          "opened": null,
+          "closed": null
+        }
+      },
+      "reducedMotion": {
+        "matches": true,
+        "durations": [
+          {
+            "selector": ".lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-nav a",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-brand",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-skip",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-footer-minimal .lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          }
+        ],
+        "allZero": true,
+        "activeAnimations": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "externalRequests": []
+    },
+    {
+      "site": "home-services",
+      "page": "contact",
+      "urlPath": "/contact/",
+      "width": 1440,
+      "height": 1000,
+      "screenshot": "screenshots/home-services/contact-1440.png",
+      "screenshotBytes": 50729,
+      "screenshotSha256": "1a680a4d45ef3c43a9db7a281e5be0f92197e12d27663a3069ad20f8ca0a7271",
+      "passed": true,
+      "checks": {
+        "statusOk": true,
+        "noHorizontalOverflow": true,
+        "noConsoleErrors": true,
+        "noPageErrors": true,
+        "noRequestFailures": true,
+        "noExternalRequests": true,
+        "landmarks": true,
+        "oneH1": true,
+        "skipLink": true,
+        "skipActivation": true,
+        "focusRing": true,
+        "keyboardFaq": true,
+        "reducedMotion": true,
+        "noFakeContact": true,
+        "safeContactFallback": true,
+        "noTestimonials": true,
+        "selfContained": true,
+        "currentPageNav": true
+      },
+      "measurements": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "headerCount": 1,
+        "mainCount": 1,
+        "footerCount": 1,
+        "h1Count": 1,
+        "detailCount": 0,
+        "currentPageLinks": 1,
+        "hasContactFallback": true
+      },
+      "keyboard": {
+        "skipFocus": {
+          "tag": "A",
+          "className": "lo-skip",
+          "href": "#main",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px"
+        },
+        "skipActivation": {
+          "hash": "#main",
+          "mainExists": true
+        },
+        "focusRing": {
+          "found": true,
+          "tag": "A",
+          "className": "lo-brand",
+          "outlineStyle": "solid",
+          "outlineWidth": "3px",
+          "outlineOffset": "3px"
+        },
+        "faq": {
+          "applicable": false,
+          "opened": null,
+          "closed": null
+        }
+      },
+      "reducedMotion": {
+        "matches": true,
+        "durations": [
+          {
+            "selector": ".lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-nav a",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-brand",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-skip",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          },
+          {
+            "selector": ".lo-footer-minimal .lo-action",
+            "transitionDuration": "0s",
+            "animationDuration": "0s"
+          }
+        ],
+        "allZero": true,
+        "activeAnimations": 0
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "externalRequests": []
+    }
+  ],
+  "summary": {
+    "caseCount": 15,
+    "passed": 15,
+    "failed": 0,
+    "widths": [
+      375,
+      768,
+      1440
+    ],
+    "pagesPerSite": {
+      "nonprofit": 1,
+      "home-services": 4
+    },
+    "screenshotCount": 15,
+    "generatedBy": "packages/site-spec/src/ws9-compose/browser-evidence.mjs"
+  }
+}

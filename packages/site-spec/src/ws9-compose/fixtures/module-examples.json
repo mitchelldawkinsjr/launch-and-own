@@ -1,0 +1,432 @@
+{
+  "schema": "launch-and-own/ws9-module-examples",
+  "version": 1,
+  "variantCount": 10,
+  "variantIds": [
+    "navigation.classic",
+    "footer.simple",
+    "hero.split",
+    "about.split-story",
+    "services.icon-grid",
+    "cta.banner",
+    "faq.accordion",
+    "testimonials.quote-grid",
+    "gallery.grid",
+    "contact.contact-details"
+  ],
+  "notes": [
+    "Examples are original fixture copy for the nonprofit and home-services proof contexts.",
+    "WS7 shell/content variants derive props from the closed v2 spec fields; module-level props are refused for them.",
+    "WS8 content variants accept closed module-level props validated by the shared WS5 typed schema.",
+    "Proof sites omit testimonials.quote-grid and contactEmail so no fake contact detail or testimonial is rendered.",
+    "All examples are offline, deterministic and free of remote assets."
+  ],
+  "variants": [
+    {
+      "moduleId": "navigation.classic",
+      "library": "ws7",
+      "family": "navigation",
+      "variant": "classic",
+      "kind": "shell",
+      "shellSlot": "header",
+      "label": "Classic navigation",
+      "description": "Brand-led classic header with inline route/section navigation and a visible current-page state.",
+      "role": "Brand-led classic header with inline route and section navigation plus aria-current on the active page.",
+      "examples": {
+        "nonprofit": {
+          "module": {
+            "id": "navigation.classic"
+          },
+          "specBinding": {
+            "name": "Cedar Ring Learning Garden"
+          },
+          "note": "Shell module first in the spec; reads spec.name only."
+        },
+        "homeServices": {
+          "module": {
+            "id": "navigation.classic"
+          },
+          "specBinding": {
+            "name": "Copper Latch Home Services"
+          },
+          "note": "Multi-page navigation lists every emitted route with aria-current on the current page."
+        }
+      }
+    },
+    {
+      "moduleId": "footer.simple",
+      "library": "ws7",
+      "family": "footer",
+      "variant": "simple",
+      "kind": "shell",
+      "shellSlot": "footer",
+      "label": "Simple footer",
+      "description": "Quiet single-line footer with brand and validated route or section actions.",
+      "role": "Quiet wrapping footer with brand and validated section or route actions.",
+      "examples": {
+        "nonprofit": {
+          "module": {
+            "id": "footer.simple"
+          },
+          "specBinding": {
+            "name": "Cedar Ring Learning Garden"
+          },
+          "note": "Last module in the spec; single-page footer links to verified section anchors."
+        },
+        "homeServices": {
+          "module": {
+            "id": "footer.simple"
+          },
+          "specBinding": {
+            "name": "Copper Latch Home Services"
+          },
+          "note": "Multi-page footer links to the other emitted pages only."
+        }
+      }
+    },
+    {
+      "moduleId": "hero.split",
+      "library": "ws7",
+      "family": "hero",
+      "variant": "split",
+      "kind": "content",
+      "shellSlot": null,
+      "label": "Split hero",
+      "description": "Two-column hero statement paired with a local responsive visual panel.",
+      "role": "Split hero statement with local CSS-only responsive visual panel and the single page h1.",
+      "examples": {
+        "nonprofit": {
+          "module": {
+            "id": "hero.split",
+            "page": "index",
+            "key": "welcome"
+          },
+          "specBinding": {
+            "name": "Cedar Ring Learning Garden",
+            "tagline": "Growing curious neighbors, one garden bed at a time",
+            "about": "Cedar Ring Learning Garden pairs seasonal growing beds with free weekend workshops for families and first-time growers."
+          },
+          "note": "First content module on index; binds spec name, tagline and about."
+        },
+        "homeServices": {
+          "module": {
+            "id": "hero.split",
+            "page": "index",
+            "key": "welcome"
+          },
+          "specBinding": {
+            "name": "Copper Latch Home Services",
+            "tagline": "Careful repairs and seasonal upkeep for older homes",
+            "about": "Copper Latch Home Services is a fictional neighborhood maintenance crew for small repairs, seasonal upkeep and practical home improvements."
+          },
+          "note": "First content module on the home-services index page."
+        }
+      }
+    },
+    {
+      "moduleId": "about.split-story",
+      "library": "ws7",
+      "family": "about",
+      "variant": "split-story",
+      "kind": "content",
+      "shellSlot": null,
+      "label": "Split story about",
+      "description": "Split narrative about section with prose and a local responsive story panel.",
+      "role": "Split story narrative with local CSS-only visual panel.",
+      "examples": {
+        "nonprofit": {
+          "module": {
+            "id": "about.split-story",
+            "page": "index",
+            "key": "story"
+          },
+          "specBinding": {
+            "name": "Cedar Ring Learning Garden",
+            "about": "Cedar Ring Learning Garden pairs seasonal growing beds with free weekend workshops for families and first-time growers."
+          },
+          "note": "Placed before the services grid in the nonprofit proof order."
+        },
+        "homeServices": {
+          "module": {
+            "id": "about.split-story",
+            "page": "about",
+            "key": "story"
+          },
+          "specBinding": {
+            "name": "Copper Latch Home Services",
+            "about": "Copper Latch Home Services is a fictional neighborhood maintenance crew for small repairs, seasonal upkeep and practical home improvements."
+          },
+          "note": "Placed on the dedicated about page in the multi-page home-services proof."
+        }
+      }
+    },
+    {
+      "moduleId": "services.icon-grid",
+      "library": "ws7",
+      "family": "services",
+      "variant": "icon-grid",
+      "kind": "content",
+      "shellSlot": null,
+      "label": "Icon grid services",
+      "description": "Responsive service card grid with numbered icon badges and no remote assets.",
+      "role": "Responsive numbered service card grid bound to validated spec services.",
+      "examples": {
+        "nonprofit": {
+          "module": {
+            "id": "services.icon-grid",
+            "page": "index",
+            "key": "programs"
+          },
+          "specBinding": {
+            "services": [
+              "Seasonal growing beds",
+              "Weekend family workshops",
+              "Seed and tool library",
+              "Volunteer work mornings"
+            ]
+          },
+          "note": "Requires at least one verified spec service; proof uses four garden programs."
+        },
+        "homeServices": {
+          "module": {
+            "id": "services.icon-grid",
+            "page": "index",
+            "key": "services-home"
+          },
+          "specBinding": {
+            "services": [
+              "Door and window adjustments",
+              "Seasonal gutter clearing",
+              "Fixture and trim repairs",
+              "Safety checks for older homes"
+            ]
+          },
+          "note": "Also repeated on the services page in the home-services proof."
+        }
+      }
+    },
+    {
+      "moduleId": "cta.banner",
+      "library": "ws8",
+      "family": "cta",
+      "variant": "banner",
+      "kind": "content",
+      "shellSlot": null,
+      "label": "Banner CTA",
+      "description": "Full-width inverse call-to-action band with one validated action.",
+      "role": "Inverse call-to-action band with one validated route, fragment or mailto action.",
+      "examples": {
+        "nonprofit": {
+          "module": {
+            "id": "cta.banner",
+            "page": "index",
+            "key": "volunteer-cta",
+            "props": {
+              "heading": "Help tend the next season",
+              "description": "Follow the visit notes or open the contact section to learn about volunteering.",
+              "actionLabel": "See contact options"
+            }
+          },
+          "note": "Action points to the verified contact section anchor; no email or external URL is invented."
+        },
+        "homeServices": {
+          "module": {
+            "id": "cta.banner",
+            "page": "services",
+            "key": "plan-visit",
+            "props": {
+              "heading": "Plan a seasonal visit",
+              "description": "Open the contact page for booking steps and current availability.",
+              "actionLabel": "Open contact page"
+            }
+          },
+          "note": "Action points to the emitted contact route; no fake contact data is supplied."
+        }
+      }
+    },
+    {
+      "moduleId": "faq.accordion",
+      "library": "ws8",
+      "family": "faq",
+      "variant": "accordion",
+      "kind": "content",
+      "shellSlot": null,
+      "label": "FAQ accordion",
+      "description": "Native keyboard-operable question and answer disclosures.",
+      "role": "Native details/summary question and answer disclosures; may be repeated with distinct keys and copy.",
+      "examples": {
+        "nonprofit": {
+          "module": {
+            "id": "faq.accordion",
+            "page": "index",
+            "key": "visiting",
+            "props": {
+              "heading": "Planning a first visit",
+              "intro": "A few practical notes for neighbors visiting the garden.",
+              "items": [
+                {
+                  "question": "When are the growing beds open?",
+                  "answer": "Beds are open during scheduled volunteer mornings and weekend workshop sessions."
+                },
+                {
+                  "question": "Do I need experience to join a workshop?",
+                  "answer": "No experience is needed. Tools, gloves and a short orientation are provided."
+                }
+              ]
+            }
+          },
+          "note": "Repeated a second time on the same page with key workshops and different copy."
+        },
+        "homeServices": {
+          "module": {
+            "id": "faq.accordion",
+            "page": "index",
+            "key": "booking",
+            "props": {
+              "heading": "How booking works",
+              "intro": "A short overview of the seasonal visit steps.",
+              "items": [
+                {
+                  "question": "Which repairs fit a seasonal visit?",
+                  "answer": "Small door, window, gutter and trim adjustments are typical seasonal visit requests."
+                },
+                {
+                  "question": "Where are current rates listed?",
+                  "answer": "This proof site does not publish rates or contact details; those are available on request."
+                }
+              ]
+            }
+          },
+          "note": "Also repeated on the about page with a different heading and questions."
+        }
+      }
+    },
+    {
+      "moduleId": "testimonials.quote-grid",
+      "library": "ws8",
+      "family": "testimonials",
+      "variant": "quote-grid",
+      "kind": "content",
+      "shellSlot": null,
+      "label": "Testimonial quote grid",
+      "description": "Responsive grid of attributed quotes with no fabricated content.",
+      "role": "Attributed quote grid; included in the component registry but intentionally omitted from both proof sites.",
+      "examples": {
+        "nonprofit": {
+          "module": {
+            "id": "testimonials.quote-grid",
+            "page": "index",
+            "key": "omitted"
+          },
+          "omitted": true,
+          "note": "Proof policy omits testimonials so no quote or attribution is fabricated."
+        },
+        "homeServices": {
+          "module": {
+            "id": "testimonials.quote-grid",
+            "page": "index",
+            "key": "omitted"
+          },
+          "omitted": true,
+          "note": "Omitted from the home-services proof for the same no-fabricated-testimonial policy."
+        }
+      }
+    },
+    {
+      "moduleId": "gallery.grid",
+      "library": "ws8",
+      "family": "gallery",
+      "variant": "grid",
+      "kind": "content",
+      "shellSlot": null,
+      "label": "Gallery grid",
+      "description": "Responsive grid of CSS-only local visual frames with accessible alt text.",
+      "role": "Responsive CSS-only local visual frames with accessible alt text; repeatable with distinct keys.",
+      "examples": {
+        "nonprofit": {
+          "module": {
+            "id": "gallery.grid",
+            "page": "index",
+            "key": "garden-panels",
+            "props": {
+              "heading": "A walk through the garden",
+              "items": [
+                {
+                  "alt": "Raised growing beds with hand-painted row markers",
+                  "label": "Beds",
+                  "caption": "A local CSS-only panel describing the raised bed area."
+                },
+                {
+                  "alt": "Open workshop table under a simple timber shelter",
+                  "label": "Workshop",
+                  "caption": "A second local CSS-only panel describing the learning shelter."
+                }
+              ]
+            }
+          },
+          "note": "No image file or remote asset is emitted; frames are recorded as local CSS-only assets."
+        },
+        "homeServices": {
+          "module": {
+            "id": "gallery.grid",
+            "page": "index",
+            "key": "work-panels",
+            "props": {
+              "heading": "Typical work areas",
+              "items": [
+                {
+                  "alt": "Door hinge and latch adjustment diagram in warm tones",
+                  "label": "Doors",
+                  "caption": "A local CSS-only panel describing door and latch adjustments."
+                },
+                {
+                  "alt": "Gutter run and downspout clearance diagram in cool tones",
+                  "label": "Gutters",
+                  "caption": "A second local CSS-only panel describing seasonal gutter care."
+                }
+              ]
+            }
+          },
+          "note": "Repeated a second time on the index page with key seasonal-checklist."
+        }
+      }
+    },
+    {
+      "moduleId": "contact.contact-details",
+      "library": "ws8",
+      "family": "contact",
+      "variant": "contact-details",
+      "kind": "content",
+      "shellSlot": null,
+      "label": "Contact details",
+      "description": "Contact details panel with validated business name and public contact link.",
+      "role": "Contact panel showing validated name and optional validated email; safe placeholder when blank.",
+      "examples": {
+        "nonprofit": {
+          "module": {
+            "id": "contact.contact-details",
+            "page": "index",
+            "key": "contact",
+            "props": {
+              "heading": "Connect with Cedar Ring",
+              "note": "No email address, phone number or street address is published in this proof site."
+            }
+          },
+          "note": "contactEmail is omitted, so the renderer emits the safe available-on-request placeholder."
+        },
+        "homeServices": {
+          "module": {
+            "id": "contact.contact-details",
+            "page": "contact",
+            "key": "contact",
+            "props": {
+              "heading": "Contact the crew",
+              "note": "No email address, phone number or street address is published in this proof site."
+            }
+          },
+          "note": "Last content module on the emitted contact page; no fake contact detail is invented."
+        }
+      }
+    }
+  ]
+}

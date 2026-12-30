@@ -1,0 +1,106 @@
+{
+  "version": 2,
+  "name": "Cedar Ring Learning Garden",
+  "tagline": "Growing curious neighbors, one garden bed at a time",
+  "about": "Cedar Ring Learning Garden pairs seasonal growing beds with free weekend workshops for children, families, and first-time growers. Every plot is tended by volunteers, and every harvest is shared with the surrounding block.",
+  "services": [
+    "Seasonal growing beds",
+    "Weekend family workshops",
+    "Seed and tool library",
+    "Volunteer work mornings"
+  ],
+  "preset": "fieldnote",
+  "colorMode": "light",
+  "density": "comfortable",
+  "layout": "single-page",
+  "branding": {
+    "name": "Cedar Ring Learning Garden",
+    "accent": "#1f5d46",
+    "accentForeground": "#ffffff",
+    "focusRing": "#0b5cad"
+  },
+  "modules": [
+    { "id": "navigation.classic" },
+    { "id": "hero.split", "page": "index", "key": "welcome" },
+    { "id": "about.split-story", "page": "index", "key": "story" },
+    { "id": "services.icon-grid", "page": "index", "key": "programs" },
+    {
+      "id": "gallery.grid",
+      "page": "index",
+      "key": "garden-panels",
+      "props": {
+        "heading": "A walk through the garden",
+        "items": [
+          {
+            "alt": "Raised growing beds with hand-painted row markers",
+            "label": "Beds",
+            "caption": "A local CSS-only panel describing the raised bed area."
+          },
+          {
+            "alt": "Open workshop table under a simple timber shelter",
+            "label": "Workshop",
+            "caption": "A second local CSS-only panel describing the learning shelter."
+          }
+        ]
+      }
+    },
+    {
+      "id": "faq.accordion",
+      "page": "index",
+      "key": "visiting",
+      "props": {
+        "heading": "Planning a first visit",
+        "intro": "A few practical notes for neighbors visiting the garden.",
+        "items": [
+          {
+            "question": "When are the growing beds open?",
+            "answer": "Beds are open during scheduled volunteer mornings and weekend workshop sessions."
+          },
+          {
+            "question": "Do I need experience to join a workshop?",
+            "answer": "No experience is needed. Tools, gloves and a short orientation are provided."
+          }
+        ]
+      }
+    },
+    {
+      "id": "faq.accordion",
+      "page": "index",
+      "key": "workshops",
+      "props": {
+        "heading": "Workshops and volunteer mornings",
+        "intro": "How the shared learning calendar is organised.",
+        "items": [
+          {
+            "question": "How do weekend workshops work?",
+            "answer": "Sessions run in small groups at the learning shelter and focus on one seasonal garden skill."
+          },
+          {
+            "question": "Can families volunteer together?",
+            "answer": "Yes. Family volunteer mornings pair simple tasks with a guided activity for younger helpers."
+          }
+        ]
+      }
+    },
+    {
+      "id": "cta.banner",
+      "page": "index",
+      "key": "volunteer-cta",
+      "props": {
+        "heading": "Help tend the next season",
+        "description": "Follow the visit notes or open the contact section to learn about volunteering.",
+        "actionLabel": "See contact options"
+      }
+    },
+    {
+      "id": "contact.contact-details",
+      "page": "index",
+      "key": "contact",
+      "props": {
+        "heading": "Connect with Cedar Ring",
+        "note": "No email address, phone number or street address is published in this proof site."
+      }
+    },
+    { "id": "footer.simple" }
+  ]
+}
