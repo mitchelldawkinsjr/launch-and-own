@@ -1,0 +1,212 @@
+{
+  "schema": "launch-and-own/ws13-module-fixtures",
+  "version": 1,
+  "cases": [
+    {
+      "id": "about-editorial-fieldnote",
+      "moduleId": "about.editorial",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:ws13-fixture",
+      "slot": "index:01",
+      "props": {
+        "name": "Alder & Rye",
+        "about": "A fictional neighborhood bakery fixture story used to validate the editorial about spread."
+      },
+      "note": "Validated fieldnote spec-bound editorial about fixture."
+    },
+    {
+      "id": "about-editorial-signal",
+      "moduleId": "about.editorial",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "scopeKey": "site:ws13-fixture",
+      "slot": "about:01",
+      "props": {
+        "name": "Northline Works",
+        "about": "A fictional small-batch fabrication shop fixture story used to validate the editorial about spread."
+      },
+      "note": "Validated signal spec-bound editorial about fixture."
+    },
+    {
+      "id": "services-image-grid-fieldnote",
+      "moduleId": "services.image-grid",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:ws13-fixture",
+      "slot": "index:02",
+      "props": {
+        "services": [
+          "Morning pastries",
+          "Seasonal loaves",
+          "Catering boxes"
+        ]
+      },
+      "note": "Validated fieldnote image-grid service fixture with three services."
+    },
+    {
+      "id": "services-image-grid-signal",
+      "moduleId": "services.image-grid",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "scopeKey": "site:ws13-fixture",
+      "slot": "services:01",
+      "props": {
+        "services": [
+          "Fixture repair",
+          "Short-run welding"
+        ]
+      },
+      "note": "Validated signal image-grid service fixture with two services."
+    },
+    {
+      "id": "services-list-fieldnote",
+      "moduleId": "services.list",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:ws13-fixture",
+      "slot": "services:02",
+      "props": {
+        "services": [
+          "Morning pastries",
+          "Seasonal loaves",
+          "Catering boxes",
+          "Fixture delivery"
+        ]
+      },
+      "note": "Validated fieldnote editorial service list fixture."
+    },
+    {
+      "id": "services-list-signal",
+      "moduleId": "services.list",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "scopeKey": "site:ws13-fixture",
+      "slot": "services:03",
+      "props": {
+        "services": [
+          "Fixture repair",
+          "Short-run welding"
+        ]
+      },
+      "note": "Validated signal editorial service list fixture."
+    },
+    {
+      "id": "features-card-grid-fieldnote",
+      "moduleId": "features.card-grid",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:ws13-fixture",
+      "slot": "index:03",
+      "props": {
+        "heading": "Fixture feature cards",
+        "intro": "A fictional fixture introduction for the card grid.",
+        "items": [
+          {
+            "eyebrow": "Small batch",
+            "title": "Morning bake",
+            "description": "Fixture copy: pastries are baked in small morning batches for the sample shop."
+          },
+          {
+            "eyebrow": "Seasonal",
+            "title": "Short menu",
+            "description": "Fixture copy: the fixture menu changes with the season and stays short."
+          }
+        ]
+      },
+      "note": "Validated fieldnote feature card grid fixture with typed items."
+    },
+    {
+      "id": "features-card-grid-signal",
+      "moduleId": "features.card-grid",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "scopeKey": "site:ws13-fixture",
+      "slot": "index:04",
+      "props": {
+        "heading": "Fixture capabilities",
+        "items": [
+          {
+            "eyebrow": "Measure",
+            "title": "Fixture measurements",
+            "description": "Fixture copy: every sample run starts with a measured fixture and a clear scope."
+          },
+          {
+            "eyebrow": "Build",
+            "title": "Short fixture runs",
+            "description": "Fixture copy: focused small-batch runs keep the sample schedule predictable."
+          },
+          {
+            "eyebrow": "Finish",
+            "title": "Fixture finishing",
+            "description": "Fixture copy: small finishing steps close out each sample production run."
+          }
+        ]
+      },
+      "note": "Validated signal feature card grid fixture with three typed items."
+    },
+    {
+      "id": "features-alternating-fieldnote",
+      "moduleId": "features.alternating",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:ws13-fixture",
+      "slot": "index:05",
+      "props": {
+        "heading": "Fixture alternating rows",
+        "intro": "A fictional fixture introduction for alternating rows.",
+        "items": [
+          {
+            "eyebrow": "Small batch",
+            "title": "Morning bake",
+            "description": "Fixture copy: pastries are baked in small morning batches for the sample shop.",
+            "alt": "Warm bakery shelf fixture panel in clay tones"
+          },
+          {
+            "eyebrow": "Seasonal",
+            "title": "Short menu",
+            "description": "Fixture copy: the fixture menu changes with the season and stays short.",
+            "alt": "Seasonal loaf fixture panel in paper tones"
+          }
+        ]
+      },
+      "note": "Validated fieldnote alternating feature row fixture with required alt text."
+    },
+    {
+      "id": "features-alternating-signal",
+      "moduleId": "features.alternating",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "scopeKey": "site:ws13-fixture",
+      "slot": "index:06",
+      "props": {
+        "heading": "Fixture process rows",
+        "items": [
+          {
+            "eyebrow": "Measure",
+            "title": "Fixture measurements",
+            "description": "Fixture copy: every sample run starts with a measured fixture and a clear scope.",
+            "alt": "Measured shop fixture diagram in mineral tones"
+          },
+          {
+            "eyebrow": "Build",
+            "title": "Short fixture runs",
+            "description": "Fixture copy: focused small-batch runs keep the sample schedule predictable.",
+            "alt": "Compact welding bench illustration in cobalt tones"
+          }
+        ]
+      },
+      "note": "Validated signal alternating feature row fixture with two rows."
+    }
+  ]
+}
