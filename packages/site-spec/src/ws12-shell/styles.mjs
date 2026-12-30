@@ -218,6 +218,7 @@ export function buildWs12SupplementalCss({ instanceId }) {
   // hero.slider — manual-only scroll-snap track and focusable anchor controls.
   blocks.push(rule(scope, '.lo-hero .lo-grid', [
     'display: grid',
+    'grid-template-columns: none',
     'grid-auto-flow: column',
     'grid-auto-columns: minmax(0, 100%)',
     'gap: var(--lo-density-grid-gap)',

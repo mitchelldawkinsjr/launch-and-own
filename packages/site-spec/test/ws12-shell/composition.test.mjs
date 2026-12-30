@@ -243,7 +243,8 @@ test('all five original variants emit their distinctive accessible markup', () =
   assert.match(aboutHtml, />Next slide<\/a>/);
   assert.match(aboutHtml, /role="region" aria-label="Measured fixture diagram in mineral tones"/);
   assert.match(signalCss, /\.lo-hero \.lo-grid/);
-  assert.match(signalCss, /grid-auto-flow: column/);
+  assert.match(styleBlock(aboutHtml),
+    /\.lo-hero \.lo-grid\s*\{[^}]*grid-template-columns: none;[^}]*grid-auto-flow: column/);
   assert.match(signalCss, /\.lo-hero \.lo-grid \.lo-card/);
 
   for (const match of aboutHtml.matchAll(/href="#(lo-[a-f0-9]{12})"/g)) {
