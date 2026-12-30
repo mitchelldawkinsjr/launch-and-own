@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "name": "Northline Works",
+  "tagline": "Fabrication and repair for small studios",
+  "about": "Northline Works is a fictional small-batch fabrication shop used to demonstrate the Signal precision preset. We take on focused repairs and short production runs.",
+  "services": [
+    "Fixture repair",
+    "Short-run welding",
+    "Shop consultations"
+  ],
+  "contactEmail": "studio@northline.example",
+  "preset": "signal",
+  "colorMode": "dark",
+  "density": "compact",
+  "layout": "multi-page",
+  "modules": [
+    { "id": "header.bar", "page": "all" },
+    { "id": "hero.split", "page": "index" },
+    { "id": "services.grid", "page": "index" },
+    { "id": "about.split", "page": "about" },
+    { "id": "services.grid", "page": "services" },
+    { "id": "contact.direct", "page": "contact" },
+    { "id": "footer.columns", "page": "all" }
+  ]
+}

@@ -1,0 +1,49 @@
+/* Scoped sample for the Fieldnote root instance. Every selector starts with the
+   root scope and every value comes from resolved tokens. */
+[data-lo-scope="lo-bbece74046e8"] {
+  --lo-surface-page: #f7f1e5;
+  --lo-surface-card: #fffaf0;
+  --lo-surface-inverse: #1f2a24;
+  --lo-text-primary: #1e2620;
+  --lo-text-secondary: #4e5a4f;
+  --lo-text-inverse: #f7f1e5;
+  --lo-action-background: #8a3b1f;
+  --lo-action-foreground: #fffaf0;
+  --lo-focus-ring: #2d5f7a;
+  --lo-border-strong: #7a6a54;
+  --lo-type-display-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --lo-type-body-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --lo-motion-duration-base: 260ms;
+  --lo-motion-reduced-duration: 0ms;
+  --lo-radius-md: 14px;
+  --lo-density-card-pad: 32px;
+  background: var(--lo-surface-page);
+  color: var(--lo-text-primary);
+  font-family: var(--lo-type-body-family);
+  line-height: 1.68;
+}
+
+[data-lo-scope="lo-bbece74046e8"] .lo-header {
+  background: var(--lo-surface-card);
+  border-bottom: 1px solid var(--lo-border-strong);
+  padding: var(--lo-density-card-pad);
+}
+
+[data-lo-scope="lo-bbece74046e8"] .lo-action {
+  background: var(--lo-action-background);
+  color: var(--lo-action-foreground);
+  border-radius: var(--lo-radius-md);
+  transition: background-color var(--lo-motion-duration-base) ease;
+}
+
+[data-lo-scope="lo-bbece74046e8"] .lo-action:focus-visible {
+  outline: 3px solid var(--lo-focus-ring);
+  outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-lo-scope="lo-bbece74046e8"] .lo-action {
+    transition-duration: var(--lo-motion-reduced-duration);
+    transition-timing-function: linear;
+  }
+}

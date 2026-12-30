@@ -1,0 +1,24 @@
+{
+  "version": 2,
+  "name": "Alder & Rye",
+  "tagline": "Slow meals, baked in the neighborhood",
+  "about": "Alder & Rye is a fictional neighborhood bakery used to demonstrate the Fieldnote editorial preset. We bake small batches each morning and keep a short, seasonal menu.",
+  "services": [
+    "Morning pastries",
+    "Seasonal loaves",
+    "Catering boxes"
+  ],
+  "contactEmail": "hello@alder-rye.example",
+  "preset": "fieldnote",
+  "colorMode": "light",
+  "density": "comfortable",
+  "layout": "single-page",
+  "modules": [
+    { "id": "header.centered" },
+    { "id": "hero.editorial" },
+    { "id": "services.stack" },
+    { "id": "about.prose" },
+    { "id": "contact.direct" },
+    { "id": "footer.minimal" }
+  ]
+}
