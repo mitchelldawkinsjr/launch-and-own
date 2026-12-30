@@ -101,7 +101,7 @@ test('fieldnote single-page composes all five WS8 variants deterministically wit
 
   // Variant-specific accessible content.
   assert.match(html, /class="lo-section lo-content"[^>]*><h2 class="lo-heading">Questions from the counter<\/h2>/);
-  assert.equal((html.match(/<article class="lo-card"><h3 class="lo-heading">/g) || []).length, 2);
+  assert.equal((html.match(/<details class="lo-card"><summary>/g) || []).length, 2);
   assert.match(html, /Fixture answer: two days ahead is plenty for a standard box\./);
   assert.match(html, /Kind words from the fixture/);
   assert.equal((html.match(/<article class="lo-card"><p class="lo-prose">/g) || []).length, 2);
@@ -111,11 +111,11 @@ test('fieldnote single-page composes all five WS8 variants deterministically wit
   assert.match(html, /role="region" aria-label="Calm counter scene illustration in paper tones"/);
   assert.match(html, /<span class="lo-eyebrow">Morning<\/span>/);
   assert.match(html, /<section id="lo-[a-f0-9]{12}" class="lo-cta lo-cta-band lo-section"/);
-  assert.match(html, /aria-label="Contact Alder &amp; Rye">Send a note<\/a>/);
+  assert.match(html, />Send a note<\/a>/);
   assert.match(html, /<section id="lo-[a-f0-9]{12}" class="lo-contact lo-contact-direct lo-section"/);
   assert.match(html, /<h2 class="lo-heading">Visit or write<\/h2>/);
   assert.match(html, /<h3 class="lo-heading">Alder &amp; Rye<\/h3>/);
-  assert.match(html, /aria-label="Email Alder &amp; Rye">Email us<\/a>/);
+  assert.match(html, />Email us<\/a>/);
   assert.match(html, /Fixture note: replies usually happen within two business days\./);
   assert.match(html, /href="mailto:hello@alder-rye\.example"/);
 
@@ -244,7 +244,7 @@ test('blank contactEmail omits invented mailto, falls back to the contact anchor
   const contactId = html.match(/<section id="(lo-[a-f0-9]{12})" class="lo-contact lo-contact-direct lo-section"/)?.[1];
   assert.ok(contactId, 'contact detail section carries a deterministic anchor id');
   assert.match(html, new RegExp('href="#' + contactId + '"'));
-  assert.match(html, /aria-label="Contact Alder &amp; Rye">Send a note<\/a>/);
+  assert.match(html, />Send a note<\/a>/);
   assert.equal(ws8.validateWs8RenderResult(bundle.renderResult, {
     spec,
     scopeKey: 'site:no-email'
@@ -473,4 +473,24 @@ test('composition never uses the network or emits a scopeKey', () => {
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('Fieldnote FAQ exposes its visible label through native controls', () => {
+  const html = ws8.composeWs8Site(fieldnote, { scopeKey: 'site:alder-rye' }).renderResult.pages[0].html;
+  const items = fieldnote.modules.find(module => module.id === 'faq.accordion').props.items;
+  for (const { question, answer } of items) {
+    assert.ok(html.includes('<details class="lo-card"><summary>' + question +
+      '</summary><p class="lo-copy">' + answer + '</p></details>'));
+  }
+});
+
+test('Fieldnote CTA exposes its visible label through native controls', () => {
+  const html = ws8.composeWs8Site(fieldnote, { scopeKey: 'site:alder-rye' }).renderResult.pages[0].html;
+  assert.match(html, /<a class="lo-action" href="mailto:hello@alder-rye\.example">Send a note<\/a>/);
+});
+
+test('Fieldnote Contact exposes its visible label through native controls', () => {
+  const html = ws8.composeWs8Site(fieldnote, { scopeKey: 'site:alder-rye' }).renderResult.pages[0].html;
+  assert.equal((html.match(/>Email us<\/a>/g) || []).length, 2);
+  assert.doesNotMatch(html, /<a [^>]*aria-label="[^"]*"[^>]*>Email us<\/a>/);
 });

@@ -242,7 +242,7 @@ test('WS8 demo runs the fixture sites, prints evidence and writes optional outpu
     }
     const html = readFileSync(join(outDir, 'fieldnote/index.html'), 'utf8');
     assert.match(html, /Questions from the counter/);
-    assert.match(html, /aria-label="Email Alder &amp; Rye"/);
+    assert.match(html, />Email us<\/a>/);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

@@ -349,6 +349,7 @@ export const ALLOWED_HTML_TAGS = Object.freeze([
   'header', 'nav', 'main', 'section', 'article',
   'h1', 'h2', 'h3', 'p', 'ul', 'li',
   'a', 'div', 'span', 'footer',
+  'details', 'summary',
   'form', 'label', 'input', 'textarea', 'button'
 ]);
 

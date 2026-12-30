@@ -50,7 +50,7 @@ test('cta.banner renders an inverse band with a validated action and safe fallba
   assert.deepEqual(result.classes, ['lo-cta', 'lo-cta-band', 'lo-section']);
   assert.match(result.html, /<h2 class="lo-heading">Plan a pickup<\/h2>/);
   assert.match(result.html, /Tell us what you need\./);
-  assert.match(result.html, /<a class="lo-action" href="mailto:hello@alder-rye\.example" aria-label="Contact Alder &amp; Rye">Send a note<\/a>/);
+  assert.match(result.html, /<a class="lo-action" href="mailto:hello@alder-rye\.example">Send a note<\/a>/);
   assertAllowedClasses(result.html);
 
   const fallback = ws8.renderCtaBanner(baseContext({ props: {} }));
@@ -66,7 +66,7 @@ test('cta.banner renders an inverse band with a validated action and safe fallba
   assert.match(noDestination.html, /No destination/);
 });
 
-test('faq.accordion renders always-visible accessible question/answer items', () => {
+test('faq.accordion renders native question disclosures', () => {
   const result = ws8.renderFaqAccordion(baseContext({
     props: {
       heading: 'Questions',
@@ -82,16 +82,21 @@ test('faq.accordion renders always-visible accessible question/answer items', ()
   assert.deepEqual(result.classes, ['lo-section', 'lo-content']);
   assert.match(result.html, /<h2 class="lo-heading">Questions<\/h2>/);
   assert.match(result.html, /Read before visiting\./);
-  assert.equal((result.html.match(/<article class="lo-card">/g) || []).length, 2);
-  assert.match(result.html, /<h3 class="lo-heading">How far ahead\?<\/h3>/);
+  assert.equal((result.html.match(/<details class="lo-card">/g) || []).length, 2);
+  assert.match(result.html, /<summary>How far ahead\?<\/summary>/);
   assert.match(result.html, /<p class="lo-copy">Two days is plenty\.<\/p>/);
   assert.match(result.html, /<a class="lo-action" href="#lo-000000000001">Ask a question<\/a>/);
-  assert.ok(!result.html.includes(' hidden'), 'answers are not hidden by default');
+  assert.ok(!result.html.includes(' open'), 'disclosures start collapsed');
   assert.ok(!result.html.includes('aria-expanded'), 'no script-only accordion attributes');
   assertAllowedClasses(result.html);
 
   const defaults = ws8.renderFaqAccordion(baseContext({ props: { items: [{ question: 'Q', answer: 'A' }] } }));
   assert.match(defaults.html, /<h2 class="lo-heading">Frequently asked questions<\/h2>/);
+  const escaped = ws8.renderFaqAccordion(baseContext({
+    props: { items: [{ question: 'Bread & butter?', answer: 'Yes & no.' }] }
+  }));
+  assert.match(escaped.html, /<summary>Bread &amp; butter\?<\/summary>/);
+  assert.match(escaped.html, /Yes &amp; no\./);
   const empty = ws8.renderFaqAccordion(baseContext({ props: { items: [] } }));
   assert.match(empty.html, /not available yet/, 'empty items never invent answers');
 });
@@ -176,7 +181,7 @@ test('contact.contact-details exposes only validated name/email with safe placeh
   assert.deepEqual(result.classes, ['lo-contact', 'lo-contact-direct', 'lo-section']);
   assert.match(result.html, /<h2 class="lo-heading">Visit or write<\/h2>/);
   assert.match(result.html, /<h3 class="lo-heading">Alder &amp; Rye<\/h3>/);
-  assert.match(result.html, /<a class="lo-action" href="mailto:hello@alder-rye\.example" aria-label="Email Alder &amp; Rye">Email us<\/a>/);
+  assert.match(result.html, /<a class="lo-action" href="mailto:hello@alder-rye\.example">Email us<\/a>/);
   assert.match(result.html, /Replies within two business days\./);
   assert.ok(!result.html.includes('tel:'));
   assert.ok(!result.html.includes('address'));

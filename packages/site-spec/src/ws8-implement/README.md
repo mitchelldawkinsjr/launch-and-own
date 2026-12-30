@@ -14,7 +14,7 @@ independent of WS7.
 | Variant | Typed props (closed) | Rendering and accessible controls |
 | --- | --- | --- |
 | `cta.banner` | optional `heading` (≤120), `description` (≤260), `actionLabel` (≤60, default `Get in touch`) | Inverse band (`lo-cta lo-cta-band`) with an h2 heading, optional copy and one validated route/fragment/mailto `lo-action` link. Omits the action rather than inventing a destination; heading falls back to validated tagline then business name. |
-| `faq.accordion` | `heading` (default `Frequently asked questions`), optional `intro`, required `items` (1–8) of `{ question ≤140, answer ≤600 }` | Always-visible disclosure stack of `article.lo-card` items with `h2` heading and `h3` question headings, full answer text and an optional validated Ask a question action. No hidden-by-default or script-only content; no placeholder answers. |
+| `faq.accordion` | `heading` (default `Frequently asked questions`), optional `intro`, required `items` (1–8) of `{ question ≤140, answer ≤600 }` | Native `details.lo-card` disclosures with an `h2` heading, keyboard-operable `summary` questions, full answers and an optional validated Ask a question action. |
 | `testimonials.quote-grid` | `heading` (default `What people say`), required `items` (1–6) of `{ quote ≤500, attribution ≤80, context? ≤100 }` | Responsive `lo-grid` of `article.lo-card` cards with `lo-prose` quote and visible attribution. Requires at least one validated quote; never fabricates testimonials. |
 | `gallery.grid` | `heading` (default `Gallery`), required `items` (1–6) of `{ alt ≤120, label? ≤60, caption? ≤200 }` | Responsive `lo-grid` of CSS-only local responsive frames via WS4 `renderMedia` (`role="region"` labelled by `alt`, optional eyebrow label/caption). No `img`, remote URL, file asset or network request; every frame is recorded in the local-asset manifest with `remote: false`, `src: null`, `file: null`. |
 | `contact.contact-details` | `heading` (default `Contact details`), optional `note` (≤260); binds validated spec `name` and `contactEmail` | Contact panel with h2 section heading, h3 business name, mailto `lo-action` only for the validated `contactEmail`, optional note, and a safe "Contact details are available on request." placeholder when the email is blank. No phone, address or invented email. |
@@ -24,8 +24,7 @@ handlers, CSS/template syntax, URLs in copy or secrets) and are escaped. All
 rendered HTML uses only the closed WS3 tag/class/attribute allowlist, so it
 passes `validateRenderedHtml`; scoped CSS passes WS2 `validateScopedCss`.
 Accessible controls use semantic links (keyboard focus-visible rings, ≥44px
-touch targets, reduced-motion CSS) and never hidden-by-default or script-only
-interactions.
+touch targets, reduced-motion CSS) and native FAQ disclosures without scripts.
 
 ## Typed registry and module-level props
 

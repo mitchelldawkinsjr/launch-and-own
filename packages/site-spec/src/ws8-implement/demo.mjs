@@ -78,7 +78,9 @@ const checks = {
   originSeo: withOrigin.seo.origin === 'https://northline.example' &&
     withOrigin.files.some(file => file.localPath === 'sitemap.xml') &&
     withOrigin.files.some(file => file.localPath === 'robots.txt'),
-  accessibleMarkup: fieldnoteHtml.includes('aria-label="Contact Alder &amp; Rye"') &&
+  accessibleMarkup: fieldnoteHtml.includes('>Send a note</a>') &&
+    fieldnoteHtml.includes('<details class="lo-card"><summary>') &&
+    fieldnoteHtml.includes('>Email us</a>') &&
     fieldnoteHtml.includes('mailto:hello@alder-rye.example') &&
     fieldnoteHtml.includes('role="region" aria-label="Warm bread shelf illustration in clay tones"') &&
     signalHtml.includes('aria-current="page"') &&

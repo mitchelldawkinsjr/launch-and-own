@@ -46,7 +46,7 @@ export const WS8_VARIANT_NOTES = Object.freeze({
     variant: 'accordion',
     role: 'Ordered question-and-answer disclosure stack with a heading hierarchy and optional contact action.',
     accessibleControls:
-      'All answers stay visible and keyboard/screen-reader reachable without script or hidden-by-default content; questions are h3 headings inside articles; the optional Ask a question action uses the validated contact destination.',
+      'Each question is a native summary that toggles its answer inside details without scripts; the optional Ask a question action uses the validated contact destination.',
     fallback: 'At least one validated question/answer item is required; no placeholder answers are invented.'
   }),
   'testimonials.quote-grid': Object.freeze({
@@ -75,9 +75,9 @@ export const WS8_VARIANT_NOTES = Object.freeze({
 
 export const WS8_ACCESSIBILITY_CONTRACT = Object.freeze({
   landmarks: 'Pages composed through WS8 keep one header, one main and one footer landmark plus the skip link to #main.',
-  headings: 'One h1 per page; module headings use h2; FAQ questions and contact business name use h3 without skipping levels.',
+  headings: 'One h1 per page; module headings use h2; The contact business name uses h3 and FAQ questions use summary.',
   keyboard:
-    'Interactive controls are semantic links (lo-action) with visible :focus-visible rings from the WS4 scoped stylesheet; no script-only controls, no tabindex tricks and no mouse-only handlers.',
+    'Links use WS4 focus-visible rings and FAQ summaries use native keyboard focus; no script-only controls, no tabindex tricks and no mouse-only handlers.',
   touchTargets: 'Actions keep the WS4 density.touchTarget (>=44px) minimum at every breakpoint.',
   reducedMotion: 'WS4 prefers-reduced-motion rules force 0ms transitions and remove transforms; WS8 adds no animation.',
   noHiddenByDefault: 'WS8 does not hide FAQ answers behind script-only or hover-only controls; all content remains readable without JavaScript.',

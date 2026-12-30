@@ -142,7 +142,7 @@ const DESCRIPTOR_METADATA = Object.freeze({
   }),
   'faq.accordion': Object.freeze({
     label: 'FAQ accordion',
-    description: 'Always-visible question and answer disclosure stack with accessible headings.',
+    description: 'Native keyboard-operable question and answer disclosures.',
     order: null
   }),
   'testimonials.quote-grid': Object.freeze({

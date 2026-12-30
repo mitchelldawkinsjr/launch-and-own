@@ -6,6 +6,7 @@
 // validateRenderedHtml. They never emit a script, inline event, external URL,
 // image or fabricated contact/testimonial fact. Pure ESM.
 
+import { escapeHtml, validateSafeText } from '../../../../src/ws3-define/index.mjs';
 import {
   renderActions,
   renderButton,
@@ -45,14 +46,7 @@ export function renderCtaBanner(context) {
   const href = context.destinations?.contactActionHref;
   if (href) {
     const label = bounded(pick(props.actionLabel, 'Get in touch'), 60);
-    const brandName = pick(normalized.name, 'the business');
-    parts.push(renderActions({
-      children: renderButton({
-        label,
-        href,
-        ariaLabel: bounded('Contact ' + brandName, 120)
-      })
-    }));
+    parts.push(renderActions({ children: renderButton({ label, href }) }));
   }
   return {
     tag: 'section',
@@ -73,11 +67,12 @@ export function renderFaqAccordion(context) {
     parts.push(renderCopy({ text: MISSING_NOTE }));
   } else {
     parts.push(renderStack({
-      children: items.map(item => renderCard({
-        heading: item.question,
-        headingLevel: 3,
-        copy: item.answer
-      })).join('')
+      children: items.map(item => {
+        const question = validateSafeText(item.question, { allowEmpty: false, maxChars: 140 });
+        if (!question.ok) throw new TypeError('Invalid FAQ question');
+        return '<details class="lo-card"><summary>' + escapeHtml(question.value) +
+          '</summary>' + renderCopy({ text: item.answer }) + '</details>';
+      }).join('')
     }));
   }
   const href = context.destinations?.contactActionHref;
@@ -159,8 +154,7 @@ export function renderContactDetails(context) {
     children.push(renderActions({
       children: renderButton({
         label: 'Email us',
-        href: 'mailto:' + email,
-        ariaLabel: bounded('Email ' + name, 120)
+        href: 'mailto:' + email
       })
     }));
   } else {
