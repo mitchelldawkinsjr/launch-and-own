@@ -21,6 +21,7 @@ import {
   renderProse,
   renderStack
 } from '../../design-system/index.mjs';
+import { validateInternalLink } from '../ws5-implement/index.mjs';
 import { DEFAULT_MODULE_RENDERERS } from '../ws6-implement/index.mjs';
 
 function pick(primary, fallback = '') {
@@ -55,16 +56,13 @@ function metadataLine(parts) {
 // Validate an article href with the same WS5 internal-link semantics used by
 // the slice validator. Missing or invalid destinations never produce anchors.
 function safeArticleHref(href, context) {
-  if (typeof href !== 'string' || href.trim().length === 0) return null;
-  const value = href.trim();
-  if (!(value.startsWith('/') || value.startsWith('#'))) return null;
-  if (value.startsWith('//')) return null;
-  if (value.startsWith('/assets/') || value.includes('/assets/')) return null;
-  if (value.includes('..') || value.includes('\\') || value.includes('%')) return null;
-  if (value.startsWith('#')) {
-    return value === '#main' || /^#lo-[a-f0-9]{12}$/.test(value) ? value : null;
-  }
-  return value.includes('?') || value.includes('#') ? null : value;
+  if (typeof href !== 'string' || href.length === 0) return null;
+  const checked = validateInternalLink(href, {
+    layout: context.layout,
+    currentPage: context.page,
+    requireAnchor: false
+  });
+  return checked.ok ? checked.normalized : null;
 }
 
 function articleLinkMarkup(item, context) {

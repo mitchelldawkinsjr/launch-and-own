@@ -141,7 +141,7 @@ export function validateWs16Spec(input, options = {}) {
       const descriptor = getWs16Descriptor(entry.id);
       const rawProps = entry.props === undefined ? {} : entry.props;
       const page = typeof entry.page === 'string' ? entry.page : descriptor.defaultPage;
-      const layout = typeof input.layout === 'string' ? input.layout : 'multi-page';
+      const layout = base.normalized?.layout ?? 'single-page';
       const checked = validateWs16ModuleProps(entry.id, rawProps, {
         path: basePath + '.modules[' + index + '].props',
         context: { page, moduleIndex: index, moduleId: entry.id, layout }

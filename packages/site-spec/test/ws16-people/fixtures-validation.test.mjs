@@ -239,6 +239,31 @@ test('WS16 spec validation returns descriptive page/module/field errors and reda
   assert.match(display, /field items\[1\]\.name/);
 });
 
+for (const id of ['blog.article-grid', 'blog.article-list']) {
+  test('F-001 omitted layout refuses unavailable routes before rendering ' + id, () => {
+    const spec = clone(fieldnote);
+    delete spec.layout;
+    const props = spec.modules.find(entry => entry.id === id).props;
+    props.items[0].href = '/about/';
+    spec.modules = [
+      { id: 'header.centered' },
+      { id: 'hero.editorial' },
+      { id, props },
+      { id: 'footer.minimal' }
+    ];
+    const options = { scopeKey: 'site:single' };
+    const result = ws16.validateWs16Spec(spec, options);
+    let rendered = false;
+    assert.throws(() => ws16.composeWs16Site(spec, {
+      ...options,
+      renderers: { [id]: () => { rendered = true; } }
+    }), error => error.code === 'invalid_site_composition');
+    assert.equal(rendered, false);
+    assert.equal(result.ok, false);
+    assert.ok(result.errors.some(error => error.code === 'route_not_emitted' && error.moduleId === id));
+  });
+}
+
 test('internal link semantics are validated for layout, route, fragment, asset and scheme refusals', () => {
   const singlePage = clone(fieldnote);
   singlePage.layout = 'single-page';

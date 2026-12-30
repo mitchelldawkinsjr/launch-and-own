@@ -148,6 +148,17 @@ test('team.featured-person renders a split profile and omits empty highlights', 
   assert.ok(!/<a\s/.test(noHighlights.html), 'featured person emits no links');
 });
 
+for (const render of [ws16.renderBlogArticleGrid, ws16.renderBlogArticleList]) {
+  test('F-002 respects emitted routes in ' + render.name, () => {
+    const props = { items: [{ title: 'Studio notes', summary: 'An update', alt: 'Studio', href: '/about/' }] };
+    const single = render(baseContext({ props, layout: 'single-page' })).html;
+    const multi = render(baseContext({ props, layout: 'multi-page' })).html;
+    assert.match(single, /<h3[^>]*>Studio notes<\/h3>/);
+    assert.doesNotMatch(single, /<a\s/);
+    assert.match(multi, /<a [^>]*href="\/about\/">Studio notes<\/a>/);
+  });
+}
+
 test('blog.article-grid renders cards with metadata, frames and only validated internal links', () => {
   const context = baseContext({
     props: {
