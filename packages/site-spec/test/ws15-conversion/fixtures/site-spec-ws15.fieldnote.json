@@ -1,0 +1,87 @@
+{
+  "version": 2,
+  "name": "Alder & Rye",
+  "tagline": "Slow meals, baked in the neighborhood",
+  "about": "Alder & Rye is a fictional neighborhood bakery used to demonstrate the Fieldnote editorial preset with the WS15 conversion variants. We bake small batches each morning and keep a short, seasonal menu.",
+  "services": [
+    "Morning pastries",
+    "Seasonal loaves",
+    "Catering boxes"
+  ],
+  "contactEmail": "hello@alder-rye.example",
+  "preset": "fieldnote",
+  "colorMode": "light",
+  "density": "comfortable",
+  "layout": "single-page",
+  "modules": [
+    { "id": "header.centered" },
+    { "id": "hero.editorial" },
+    {
+      "id": "testimonials.carousel",
+      "props": {
+        "heading": "Kind words from the fixture",
+        "items": [
+          {
+            "quote": "The fixture loaf order arrived warm and the pickup was simple.",
+            "attribution": "Sample Neighbor",
+            "context": "Fixture bakery regular"
+          },
+          {
+            "quote": "A calm fixture testimonial confirms the manual carousel repeats cleanly.",
+            "attribution": "Fixture Team",
+            "context": "Sample community table"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cta.split",
+      "props": {
+        "eyebrow": "Neighborhood pickup",
+        "heading": "Plan a fixture pickup",
+        "description": "Tell us what you need and we will confirm availability.",
+        "actionLabel": "Send a note"
+      }
+    },
+    {
+      "id": "pricing.plan-grid",
+      "props": {
+        "heading": "Fixture bakery boxes",
+        "intro": "Sample pricing content used only to validate the plan grid.",
+        "notice": "Fixture notice: every price and term below is fictional sample data.",
+        "plans": [
+          {
+            "name": "Fixture Morning Box",
+            "price": "$24",
+            "billingPeriod": "per box",
+            "description": "A fictional fixture box for morning pickup.",
+            "terms": "Fixture terms: order two days ahead; pay at pickup.",
+            "features": ["Seasonal loaves", "Morning pastries"],
+            "featured": true,
+            "actionLabel": "Choose the morning box"
+          },
+          {
+            "name": "Fixture Table Box",
+            "price": "$48",
+            "billingPeriod": "per box",
+            "description": "A fictional larger fixture box for a shared table.",
+            "terms": "Fixture terms: order three days ahead; balance due at pickup.",
+            "features": ["Seasonal loaves", "Morning pastries", "Catering tray"],
+            "featured": false,
+            "actionLabel": "Choose the table box"
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact.split-form",
+      "props": {
+        "heading": "Tell us about your fixture order",
+        "intro": "Share a few details and we will reply by email.",
+        "note": "Fixture note: replies usually happen within two business days.",
+        "submitLabel": "Send fixture message"
+      }
+    },
+    { "id": "footer.minimal" }
+  ]
+}

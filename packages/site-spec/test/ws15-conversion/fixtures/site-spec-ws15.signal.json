@@ -1,0 +1,99 @@
+{
+  "version": 2,
+  "name": "Northline Works",
+  "tagline": "Fabrication and repair for small studios",
+  "about": "Northline Works is a fictional small-batch fabrication shop used to demonstrate the Signal precision preset with the WS15 conversion variants. We take on focused repairs and short production runs.",
+  "services": [
+    "Fixture repair",
+    "Short-run welding",
+    "Shop consultations"
+  ],
+  "contactEmail": "studio@northline.example",
+  "preset": "signal",
+  "colorMode": "dark",
+  "density": "compact",
+  "layout": "multi-page",
+  "modules": [
+    { "id": "header.bar", "page": "all" },
+    { "id": "hero.split", "page": "index" },
+    {
+      "id": "cta.split",
+      "page": "index",
+      "props": {
+        "eyebrow": "Fixture run",
+        "heading": "Have a fixture run in mind?",
+        "description": "Send the dimensions and timeline and we will confirm the next slot.",
+        "actionLabel": "Talk to the studio"
+      }
+    },
+    {
+      "id": "testimonials.carousel",
+      "page": "about",
+      "props": {
+        "heading": "Fixture notes",
+        "items": [
+          {
+            "quote": "A fictional fixture quote validates the Signal carousel rail on the about page.",
+            "attribution": "Studio Fixture",
+            "context": "Sample client"
+          },
+          {
+            "quote": "A second fictional fixture quote confirms the manual next and previous anchors.",
+            "attribution": "Sample Workshop",
+            "context": "Fixture collaborator"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pricing.plan-grid",
+      "page": "services",
+      "props": {
+        "heading": "Fixture service plans",
+        "intro": "Fictional plan tiers used only to validate the pricing grid.",
+        "notice": "Fixture notice: all prices, features and terms are sample content.",
+        "plans": [
+          {
+            "name": "Fixture Repair",
+            "price": "$120",
+            "billingPeriod": "per fixture",
+            "description": "Fictional small repair scope.",
+            "terms": "Fixture terms: written scope required before work.",
+            "features": ["Fixture inspection", "Small repair"],
+            "actionLabel": "Request this plan"
+          },
+          {
+            "name": "Fixture Short Run",
+            "price": "$480",
+            "billingPeriod": "per run",
+            "description": "Fictional short production run.",
+            "terms": "Fixture terms: deposit confirms the run slot.",
+            "features": ["Fixture setup", "Short-run fixture build", "Fixture finish check"],
+            "featured": true,
+            "actionLabel": "Request this plan"
+          },
+          {
+            "name": "Fixture Studio Day",
+            "price": "$900",
+            "billingPeriod": "per day",
+            "description": "Fictional shop day for a fixture project.",
+            "terms": "Fixture terms: schedule confirmed by email.",
+            "features": ["Fixture planning", "Shop time", "Fixture handoff"],
+            "actionLabel": "Request this plan"
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact.split-form",
+      "page": "contact",
+      "props": {
+        "heading": "Contact the fixture studio",
+        "intro": "Share the fixture scope and timeline.",
+        "note": "Fixture note: an approved adapter renders the form below.",
+        "submitLabel": "Send fixture request"
+      }
+    },
+    { "id": "footer.columns", "page": "all" }
+  ]
+}
