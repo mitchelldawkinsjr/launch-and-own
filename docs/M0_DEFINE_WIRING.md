@@ -59,12 +59,15 @@ file the contract reads or references without editing it.
 - **Migration:** does not apply. No D1 migration, file migration or migration runner is added;
   `onboarding/migrations/` stays unchanged. The managed-site sidecar planner is documented by the
   read-only baseline, not invoked or altered.
-- **Packages:** `packages/site-spec/`, `packages/design-system/` and `packages/site-engine/` do not
-  apply in M0 and are not created. `ADR-WS1-READ-001` and WS3 `PACKAGE_SCOPES` keep the contracts
-  under [`src/ws1-read/`](../src/ws1-read/), [`src/ws2-define/`](../src/ws2-define/) and
-  [`src/ws3-define/`](../src/ws3-define/) with explicit `index.mjs` exports and no npm workspaces.
-  The proposed future `src/design-renderer` and Node export adapter are not created until owner
-  approval and a separate wiring change.
+- **Packages:** `packages/site-spec/`, `packages/design-system/` and `packages/site-engine/` did
+  not apply in M0 and were not created by M0 wiring. `ADR-WS1-READ-001` and WS3 `PACKAGE_SCOPES`
+  keep the contracts under [`src/ws1-read/`](../src/ws1-read/), [`src/ws2-define/`](../src/ws2-define/)
+  and [`src/ws3-define/`](../src/ws3-define/) with explicit `index.mjs` exports and no npm
+  workspaces. **Later M1 WS4 update:** the owner-approved WS4 design-system slice now lives under
+  [`packages/site-spec/design-system/`](../packages/site-spec/design-system/README.md) (recorded in
+  [WS4-DESIGN-SYSTEM.md](contracts/WS4-DESIGN-SYSTEM.md)); `packages/design-system/`,
+  `packages/site-engine/`, `src/design-renderer/`, npm workspaces and runtime dependencies remain
+  absent, and M0 still adds no route, Worker import, app-config key or migration.
 - **Runtime implementation and live acceptance:** does not apply. No renderer, exporter, CLI,
   provider call, credential or deployment change is added. A green contract check is not owner
   approval or live-service acceptance.
