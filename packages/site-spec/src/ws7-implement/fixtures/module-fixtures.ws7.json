@@ -1,0 +1,121 @@
+{
+  "schema": "launch-and-own/ws7-module-fixtures",
+  "version": 1,
+  "recordedAt": "2026-12-30",
+  "cases": [
+    {
+      "id": "ws7-navigation-classic-fieldnote",
+      "moduleId": "navigation.classic",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:ws7-fixture-navigation",
+      "slot": "header",
+      "instanceId": "lo-324415e8388b",
+      "props": { "name": "Alder & Rye" },
+      "expected": {
+        "tag": "header",
+        "slot": "header",
+        "landmark": "banner",
+        "headingLevel": null,
+        "classes": ["lo-header", "lo-header-bar"],
+        "urls": [{ "href": "/", "kind": "route" }],
+        "boundProps": ["name"],
+        "assets": []
+      }
+    },
+    {
+      "id": "ws7-footer-simple-signal",
+      "moduleId": "footer.simple",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "scopeKey": "site:ws7-fixture-footer",
+      "slot": "footer",
+      "instanceId": "lo-82a8411d9dfe",
+      "props": { "name": "Northline Works" },
+      "expected": {
+        "tag": "footer",
+        "slot": "footer",
+        "landmark": "contentinfo",
+        "headingLevel": null,
+        "classes": ["lo-footer", "lo-footer-minimal"],
+        "urls": [{ "href": "/", "kind": "route" }],
+        "boundProps": ["name"],
+        "assets": []
+      }
+    },
+    {
+      "id": "ws7-hero-split-fieldnote",
+      "moduleId": "hero.split",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:ws7-fixture-hero",
+      "slot": "index:01",
+      "instanceId": "lo-3f040ed6a3e6",
+      "props": {
+        "name": "Alder & Rye",
+        "tagline": "Slow meals, baked in the neighborhood",
+        "about": "Alder & Rye is a fictional neighborhood bakery."
+      },
+      "expected": {
+        "tag": "section",
+        "slot": "index:01",
+        "landmark": "region",
+        "headingLevel": 1,
+        "classes": ["lo-hero", "lo-hero-split", "lo-section"],
+        "urls": [],
+        "boundProps": ["name", "tagline", "about"],
+        "assets": []
+      }
+    },
+    {
+      "id": "ws7-about-split-story-signal",
+      "moduleId": "about.split-story",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "scopeKey": "site:ws7-fixture-about",
+      "slot": "index:01",
+      "instanceId": "lo-4fa3c417dd2f",
+      "props": {
+        "name": "Northline Works",
+        "about": "Northline Works is a fictional small-batch fabrication shop."
+      },
+      "expected": {
+        "tag": "section",
+        "slot": "index:01",
+        "landmark": "region",
+        "headingLevel": 2,
+        "classes": ["lo-about", "lo-about-split", "lo-section"],
+        "urls": [],
+        "boundProps": ["name", "about"],
+        "assets": []
+      }
+    },
+    {
+      "id": "ws7-services-icon-grid-fieldnote",
+      "moduleId": "services.icon-grid",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:ws7-fixture-services",
+      "slot": "index:01",
+      "instanceId": "lo-fcd017094177",
+      "props": {
+        "services": ["Morning pastries", "Seasonal loaves"]
+      },
+      "expected": {
+        "tag": "section",
+        "slot": "index:01",
+        "landmark": "region",
+        "headingLevel": 2,
+        "classes": ["lo-services", "lo-services-grid", "lo-section"],
+        "urls": [],
+        "boundProps": ["services"],
+        "assets": []
+      }
+    }
+  ]
+}
