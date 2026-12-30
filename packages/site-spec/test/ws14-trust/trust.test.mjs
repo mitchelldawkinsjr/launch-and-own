@@ -47,6 +47,45 @@ test('invalid rights, missing alt and substituted media fail before recording an
   }
 });
 
+test('optional frames require both alt and rights before any media call', () => {
+  for (const id of ['trust.credentials', 'projects.progress-cards']) {
+    const module = modules.find(m => m.id === id);
+    const [item] = module.props.items;
+    const valid = { ...item, alt: 'Issuer seal', rights: 'owned' };
+    const dispatch = items => {
+      const calls = [];
+      let error = null;
+      try {
+        WS14_RENDERERS[id]({ props: { items }, media: frame => (calls.push(frame), '') });
+      } catch (caught) {
+        error = caught;
+      }
+      return { calls, error };
+    };
+    for (const extra of [
+      { alt: 'Issuer seal' }, { alt: 'Issuer seal', rights: undefined }, { alt: 'Issuer seal', rights: 'expired' },
+      { rights: 'owned' }, { alt: '', rights: 'owned' }, { alt: ' ', rights: 'owned' }
+    ]) {
+      // A valid leading frame must not be dispatched when a later item is refused.
+      for (const items of [[{ ...item, ...extra }], [valid, { ...item, ...extra }]]) {
+        const { calls, error } = dispatch(items);
+        assert.match(String(error), /Invalid/, id + ' ' + JSON.stringify(items));
+        assert.equal(calls.length, 0);
+        assert.throws(() => render({ id, props: { items } }), /Invalid/);
+      }
+    }
+    for (const rights of ['owned', 'licensed', 'permission-granted']) {
+      const items = [{ ...valid, rights }];
+      assert.deepEqual(dispatch(items), { calls: [{ alt: 'Issuer seal' }], error: null });
+      assert.ok(render({ id, props: { items } }).html.includes('aria-label="Issuer seal"'));
+    }
+    assert.deepEqual(dispatch([item]), { calls: [], error: null });
+    const textOnly = render(module).html;
+    assert.ok(textOnly.includes(item.title));
+    assert.doesNotMatch(textOnly, /role="region"/);
+  }
+});
+
 test('closed collections reject missing proof, excess items and injected markup', () => {
   for (const module of modules) {
     const item = module.props.items[0];

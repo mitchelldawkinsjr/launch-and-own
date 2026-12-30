@@ -5,7 +5,7 @@ import { renderHeading, renderCopy, renderMedia, resolveInstanceId, generateScop
 
 const optional = maxChars => ({ type: 'text', allowEmpty: true, maxChars });
 const required = maxChars => ({ type: 'text', required: true, minChars: 1, maxChars });
-const choice = values => ({ type: 'enum', required: true, values });
+const choice = (values, required = true) => ({ type: 'enum', required, values });
 
 export const WS14_SCHEMAS = [
   {
@@ -40,7 +40,8 @@ export const WS14_SCHEMAS = [
           issuer: required(100),
           year: optional(20),
           note: optional(200),
-          alt: optional(120)
+          alt: optional(120),
+          rights: choice(["owned","licensed","permission-granted"], false)
         }
       }
     }
@@ -118,7 +119,8 @@ export const WS14_SCHEMAS = [
           progressState: choice(["planned","in-progress","complete","paused"]),
           statusLabel: required(80),
           detail: optional(200),
-          alt: optional(120)
+          alt: optional(120),
+          rights: choice(["owned","licensed","permission-granted"], false)
         }
       }
     }
@@ -190,6 +192,10 @@ export const WS14_RENDERERS = Object.freeze(Object.fromEntries(WS14_MODULE_DESCR
     const checked = validateSchemaValue(descriptor.propSchema, props);
     if (!checked.ok) throw new TypeError('Invalid ' + descriptor.id + ' props');
     const { heading, intro, items } = checked.values;
+    // WS5 fields cannot express pairing: a frame needs alt and rights, a text-only item neither.
+    if (items.some(({ alt, rights }) => Boolean(alt?.trim()) !== Boolean(rights))) {
+      throw new TypeError('Invalid ' + descriptor.id + ' media: alt and rights are required together');
+    }
     return {
       tag: 'section',
       classes: ['lo-section', 'lo-stack'],
