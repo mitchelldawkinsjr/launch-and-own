@@ -1,0 +1,131 @@
+{
+  "schema": "launch-and-own/ws8-module-fixtures",
+  "version": 1,
+  "cases": [
+    {
+      "id": "cta-banner-fieldnote",
+      "moduleId": "cta.banner",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:ws8-fixture",
+      "slot": "index:05",
+      "props": {
+        "heading": "Plan a neighborhood pickup",
+        "description": "Tell us what you need and we will confirm availability.",
+        "actionLabel": "Send a note"
+      },
+      "note": "Validated fieldnote CTA banner fixture with explicit copy."
+    },
+    {
+      "id": "cta-banner-signal-defaults",
+      "moduleId": "cta.banner",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "scopeKey": "site:ws8-fixture",
+      "slot": "index:02",
+      "props": {},
+      "note": "Defaults exercise actionLabel and heading fallback behavior."
+    },
+    {
+      "id": "faq-accordion-fieldnote",
+      "moduleId": "faq.accordion",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:ws8-fixture",
+      "slot": "index:03",
+      "props": {
+        "heading": "Questions from the counter",
+        "intro": "A few fixture details about ordering and visiting.",
+        "items": [
+          {
+            "question": "How far ahead should I order?",
+            "answer": "Fixture answer: two days ahead is plenty for a standard box."
+          },
+          {
+            "question": "Do you offer catering boxes?",
+            "answer": "Fixture answer: yes, small catering boxes are part of the sample menu."
+          }
+        ]
+      },
+      "note": "Validated FAQ fixture with two accessible question and answer items."
+    },
+    {
+      "id": "testimonials-quote-grid-fieldnote",
+      "moduleId": "testimonials.quote-grid",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:ws8-fixture",
+      "slot": "index:04",
+      "props": {
+        "heading": "Kind words from the fixture",
+        "items": [
+          {
+            "quote": "This is a fictional fixture quote used only to validate the testimonials component.",
+            "attribution": "Sample Neighbor",
+            "context": "Fixture reviewer"
+          },
+          {
+            "quote": "A second fictional fixture quote checks that the quote grid repeats cleanly.",
+            "attribution": "Fixture Team",
+            "context": "Sample organization"
+          }
+        ]
+      },
+      "note": "Clearly fictional quotes and attributions for validation only."
+    },
+    {
+      "id": "gallery-grid-fieldnote",
+      "moduleId": "gallery.grid",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:ws8-fixture",
+      "slot": "index:06",
+      "props": {
+        "heading": "Inside the fixture bakery",
+        "items": [
+          {
+            "alt": "Warm bread shelf illustration in clay tones",
+            "label": "Morning",
+            "caption": "A fictional CSS-only visual panel for the fixture."
+          },
+          {
+            "alt": "Calm counter scene illustration in paper tones",
+            "label": "Counter",
+            "caption": "A second local responsive visual frame for validation."
+          }
+        ]
+      },
+      "note": "Validated gallery fixture with alt text, labels and captions."
+    },
+    {
+      "id": "contact-details-fieldnote",
+      "moduleId": "contact.contact-details",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:ws8-fixture",
+      "slot": "index:07",
+      "props": {
+        "heading": "Visit or write",
+        "note": "Fixture note: replies usually happen within two business days."
+      },
+      "note": "Validated contact details fixture; email comes from the validated spec."
+    },
+    {
+      "id": "contact-details-signal-defaults",
+      "moduleId": "contact.contact-details",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "scopeKey": "site:ws8-fixture",
+      "slot": "contact:01",
+      "props": {},
+      "note": "Defaults exercise the heading fallback and optional note omission."
+    }
+  ]
+}

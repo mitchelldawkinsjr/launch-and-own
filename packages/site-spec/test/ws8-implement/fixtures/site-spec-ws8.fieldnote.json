@@ -1,0 +1,89 @@
+{
+  "version": 2,
+  "name": "Alder & Rye",
+  "tagline": "Slow meals, baked in the neighborhood",
+  "about": "Alder & Rye is a fictional neighborhood bakery used to demonstrate the Fieldnote editorial preset with the WS8 content variants. We bake small batches each morning and keep a short, seasonal menu.",
+  "services": [
+    "Morning pastries",
+    "Seasonal loaves",
+    "Catering boxes"
+  ],
+  "contactEmail": "hello@alder-rye.example",
+  "preset": "fieldnote",
+  "colorMode": "light",
+  "density": "comfortable",
+  "layout": "single-page",
+  "modules": [
+    { "id": "header.centered" },
+    { "id": "hero.editorial" },
+    {
+      "id": "faq.accordion",
+      "props": {
+        "heading": "Questions from the counter",
+        "intro": "A few fixture details about ordering and visiting.",
+        "items": [
+          {
+            "question": "How far ahead should I order?",
+            "answer": "Fixture answer: two days ahead is plenty for a standard box."
+          },
+          {
+            "question": "Do you offer catering boxes?",
+            "answer": "Fixture answer: yes, small catering boxes are part of the sample menu."
+          }
+        ]
+      }
+    },
+    {
+      "id": "testimonials.quote-grid",
+      "props": {
+        "heading": "Kind words from the fixture",
+        "items": [
+          {
+            "quote": "This is a fictional fixture quote used only to validate the testimonials component.",
+            "attribution": "Sample Neighbor",
+            "context": "Fixture reviewer"
+          },
+          {
+            "quote": "A second fictional fixture quote checks that the quote grid repeats cleanly.",
+            "attribution": "Fixture Team",
+            "context": "Sample organization"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gallery.grid",
+      "props": {
+        "heading": "Inside the fixture bakery",
+        "items": [
+          {
+            "alt": "Warm bread shelf illustration in clay tones",
+            "label": "Morning",
+            "caption": "A fictional CSS-only visual panel for the fixture."
+          },
+          {
+            "alt": "Calm counter scene illustration in paper tones",
+            "label": "Counter",
+            "caption": "A second local responsive visual frame for validation."
+          }
+        ]
+      }
+    },
+    {
+      "id": "cta.banner",
+      "props": {
+        "heading": "Plan a neighborhood pickup",
+        "description": "Tell us what you need and we will confirm availability.",
+        "actionLabel": "Send a note"
+      }
+    },
+    {
+      "id": "contact.contact-details",
+      "props": {
+        "heading": "Visit or write",
+        "note": "Fixture note: replies usually happen within two business days."
+      }
+    },
+    { "id": "footer.minimal" }
+  ]
+}

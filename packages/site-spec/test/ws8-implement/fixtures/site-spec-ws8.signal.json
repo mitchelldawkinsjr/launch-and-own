@@ -1,0 +1,89 @@
+{
+  "version": 2,
+  "name": "Northline Works",
+  "tagline": "Fabrication and repair for small studios",
+  "about": "Northline Works is a fictional small-batch fabrication shop used to demonstrate the Signal precision preset with the WS8 content variants. We take on focused repairs and short production runs.",
+  "services": [
+    "Fixture repair",
+    "Short-run welding",
+    "Shop consultations"
+  ],
+  "contactEmail": "studio@northline.example",
+  "preset": "signal",
+  "colorMode": "dark",
+  "density": "compact",
+  "layout": "multi-page",
+  "modules": [
+    { "id": "header.bar", "page": "all" },
+    { "id": "hero.split", "page": "index" },
+    {
+      "id": "cta.banner",
+      "page": "index",
+      "props": {
+        "heading": "Have a fixture run in mind?",
+        "description": "Send the dimensions and timeline and we will confirm the next slot."
+      }
+    },
+    {
+      "id": "gallery.grid",
+      "page": "index",
+      "props": {
+        "heading": "Fixture process panels",
+        "items": [
+          {
+            "alt": "Measured shop fixture diagram in mineral tones",
+            "label": "Measure",
+            "caption": "A fictional CSS-only visual panel for the fixture."
+          },
+          {
+            "alt": "Compact welding bench illustration in cobalt tones",
+            "label": "Build",
+            "caption": "A second local responsive visual frame for validation."
+          },
+          {
+            "alt": "Finished small-batch frame illustration in cool tones",
+            "label": "Finish",
+            "caption": "A third local responsive visual frame for validation."
+          }
+        ]
+      }
+    },
+    { "id": "about.split", "page": "about" },
+    {
+      "id": "testimonials.quote-grid",
+      "page": "about",
+      "props": {
+        "heading": "Fixture notes",
+        "items": [
+          {
+            "quote": "This is a fictional fixture quote used only to validate the quote grid on the about page.",
+            "attribution": "Studio Fixture",
+            "context": "Sample client"
+          }
+        ]
+      }
+    },
+    { "id": "services.grid", "page": "services" },
+    {
+      "id": "faq.accordion",
+      "page": "services",
+      "props": {
+        "heading": "Fixture service questions",
+        "items": [
+          {
+            "question": "What sizes do you take?",
+            "answer": "Fixture answer: focused small-batch runs are part of the sample scope."
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact.contact-details",
+      "page": "contact",
+      "props": {
+        "heading": "Contact the fixture studio"
+      }
+    },
+    { "id": "footer.columns", "page": "all" }
+  ]
+}
