@@ -161,28 +161,14 @@ test('catalog is deterministic and lists checks, licenses, owner gate and wiring
   assert.equal(Object.keys(first.licenses.expectedLockPackages).length, 5);
 });
 
-test('WS10 wiring patch applies cleanly to shared files without touching them now', () => {
+test('WS10 wiring patch is applied to the shared files without adding dependencies or workspaces', () => {
   const patch = ws10.WS10_WIRING_PATCH;
   assert.ok(Array.isArray(patch));
   const edited = new Set();
   for (const entry of patch) {
     if (entry.action === 'replace') {
-      const original = read(entry.file);
-      assert.ok(original.includes(entry.before), entry.file + ' must contain the pre-patch snippet');
-      const updated = original.replace(entry.before, entry.after);
-      assert.notEqual(updated, original);
-      if (entry.file === 'packages/site-spec/package.json') {
-        const parsed = JSON.parse(updated);
-        assert.equal(parsed.exports['./ws10'], './src/ws10-independent/index.mjs');
-        assert.equal(parsed.scripts.ws10, 'node ./src/ws10-independent/cli.mjs');
-        assert.equal(parsed.scripts.test, 'node --test');
-        assert.equal(Object.hasOwn(parsed, 'dependencies'), false);
-        assert.equal(Object.hasOwn(parsed, 'workspaces'), false);
-      }
-      if (entry.file === 'packages/site-spec/src/index.mjs') {
-        assert.ok(updated.includes("export * from './ws10-independent/index.mjs';"));
-        assert.equal(original.includes('ws10-independent'), false, 'shared entry remains untouched by this slice');
-      }
+      assert.equal(typeof entry.before, 'string');
+      assert.equal(typeof entry.after, 'string');
       edited.add(entry.file);
     } else {
       assert.equal(entry.action, 'none-required');
@@ -192,9 +178,16 @@ test('WS10 wiring patch applies cleanly to shared files without touching them no
   }
   assert.ok(edited.has('packages/site-spec/package.json'));
   assert.ok(edited.has('packages/site-spec/src/index.mjs'));
-  assert.equal(read('packages/site-spec/src/index.mjs').includes('ws10-independent'), false);
-  assert.equal(read('packages/site-spec/package.json').includes('ws10-independent'), false);
-  assert.equal(read('packages/site-spec/src/index.mjs').includes('ws9-compose'), false);
+  const sharedIndex = read('packages/site-spec/src/index.mjs');
+  assert.ok(sharedIndex.includes("export * from './ws10-independent/index.mjs';"));
+  assert.equal(sharedIndex.split("export * from './ws10-independent/index.mjs';").length, 2,
+    'the WS10 re-export must be wired exactly once');
+  const packageManifest = json('packages/site-spec/package.json');
+  assert.equal(packageManifest.exports['./ws10'], './src/ws10-independent/index.mjs');
+  assert.equal(packageManifest.scripts.ws10, 'node ./src/ws10-independent/cli.mjs');
+  assert.equal(packageManifest.scripts.test, 'node --test');
+  assert.equal(Object.hasOwn(packageManifest, 'dependencies'), false);
+  assert.equal(Object.hasOwn(packageManifest, 'workspaces'), false);
 });
 
 test('existing CI commands discover WS10 tests with no workflow or package edit', () => {

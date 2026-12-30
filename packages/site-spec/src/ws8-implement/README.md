@@ -130,5 +130,6 @@ page composition, shells/navigation, local responsive CSS-only assets,
 canonical origin sitemap/robots, contact-form attachment compatibility,
 bounded renderer overrides, stale/substituted evidence refusal, callback
 isolation, no network, CLI build/validate/catalog refusal paths and the
-runnable demo. The slice is not re-exported from `packages/site-spec/src/index.mjs`
-or mapped to a package script until the wiring stream applies `WS8_WIRING_PATCH`.
+runnable demo. The slice is re-exported from `packages/site-spec/src/index.mjs`, mapped to the
+`./ws8` export and `ws8` script, and wired into the existing site-spec CI suite by the wiring stream
+([docs/M2_ENGINE_WIRING.md](../../../../docs/M2_ENGINE_WIRING.md)).

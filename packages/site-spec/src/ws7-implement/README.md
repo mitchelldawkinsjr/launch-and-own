@@ -53,8 +53,8 @@ or `module_outside_ws7_scope`.
   and write nothing when validation fails; no network is used.
 - **Contract and wiring proposal** (`contract.mjs`, `catalog.mjs`): `WS7_CONTRACT`,
   `WS7_DEPENDENCIES`, `WS7_WIRING_PATCH` and `WS7_CI_INTEGRATION`. Shared files
-  (`packages/site-spec/src/index.mjs`, `package.json`, `.github/**`, docs) are not edited by this
-  stream; the wiring stream links the slice.
+  (`packages/site-spec/src/index.mjs`, `package.json`, `.github/**`, docs) are wired by the wiring
+  stream ([docs/M2_ENGINE_WIRING.md](../../../../docs/M2_ENGINE_WIRING.md)); no workflow edit was required.
 
 ## Usage
 

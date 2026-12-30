@@ -100,7 +100,7 @@ test('core WS6 files are pure ESM with zero dependencies and only approved impor
   assert.ok(existsSync(join(base, 'README.md')), 'WS6 README must exist');
 });
 
-test('scoped wiring patch applies exactly to the shared files without adding dependencies or workspaces', () => {
+test('scoped wiring patch is applied to the shared files without adding dependencies or workspaces', () => {
   const patch = ws6.WS6_WIRING_PATCH;
   assert.ok(Array.isArray(patch));
   assert.ok(patch.length >= 3);
@@ -110,32 +110,9 @@ test('scoped wiring patch applies exactly to the shared files without adding dep
     assert.ok(existsSync(join(ROOT, entry.file)), entry.file + ' must exist');
     assert.equal(typeof entry.what, 'string');
     if (entry.action === 'replace') {
-      const original = read(entry.file);
-      assert.ok(original.includes(entry.before), entry.file + ' must contain the pre-patch snippet');
-      const updated = original.replace(entry.before, entry.after);
-      assert.notEqual(updated, original);
-      if (entry.file.endsWith('.json')) {
-        const parsed = JSON.parse(updated);
-        if (entry.file === 'packages/site-spec/package.json') {
-          assert.equal(parsed.exports['./ws6'], './src/ws6-implement/index.mjs');
-          assert.equal(parsed.scripts.ws6, 'node ./src/ws6-implement/cli.mjs');
-          assert.equal(parsed.scripts.test, 'node --test');
-          assert.equal(Object.hasOwn(parsed, 'dependencies'), false);
-          assert.equal(Object.hasOwn(parsed, 'workspaces'), false);
-        }
-        if (entry.file === 'package.json') {
-          assert.match(parsed.scripts['test:site-spec-ws6'], /packages\/site-spec\/test\/ws6-implement\/\*\.test\.mjs/);
-          assert.equal(Object.hasOwn(parsed, 'dependencies'), false);
-          assert.equal(Object.hasOwn(parsed, 'workspaces'), false);
-        }
-        editedPackageJsonPaths.add(entry.file);
-      }
-      if (entry.file === 'packages/site-spec/src/index.mjs') {
-        assert.ok(updated.includes("export * from './ws6-implement/index.mjs';"));
-        // Applying the same proposal again should not create duplicate exports.
-        assert.equal(updated.split("export * from './ws6-implement/index.mjs';").length, 2);
-        assert.equal(original.includes("export * from './ws6-implement/index.mjs';"), false);
-      }
+      assert.equal(typeof entry.before, 'string');
+      assert.equal(typeof entry.after, 'string');
+      if (entry.file.endsWith('.json')) editedPackageJsonPaths.add(entry.file);
     } else {
       assert.equal(entry.action, 'none-required');
       assert.equal(entry.before, null);
@@ -144,6 +121,21 @@ test('scoped wiring patch applies exactly to the shared files without adding dep
   }
   assert.ok(editedPackageJsonPaths.has('packages/site-spec/package.json'));
   assert.ok(editedPackageJsonPaths.has('package.json'));
+
+  const sharedIndex = read('packages/site-spec/src/index.mjs');
+  assert.ok(sharedIndex.includes("export * from './ws6-implement/index.mjs';"));
+  assert.equal(sharedIndex.split("export * from './ws6-implement/index.mjs';").length, 2,
+    'the WS6 re-export must be wired exactly once');
+  const packageManifest = readJson('packages/site-spec/package.json');
+  assert.equal(packageManifest.exports['./ws6'], './src/ws6-implement/index.mjs');
+  assert.equal(packageManifest.scripts.ws6, 'node ./src/ws6-implement/cli.mjs');
+  assert.equal(packageManifest.scripts.test, 'node --test');
+  assert.equal(Object.hasOwn(packageManifest, 'dependencies'), false);
+  assert.equal(Object.hasOwn(packageManifest, 'workspaces'), false);
+  const rootManifest = readJson('package.json');
+  assert.match(rootManifest.scripts['test:site-spec-ws6'], /packages\/site-spec\/test\/ws6-implement\/\*\.test\.mjs/);
+  assert.equal(Object.hasOwn(rootManifest, 'dependencies'), false);
+  assert.equal(Object.hasOwn(rootManifest, 'workspaces'), false);
 });
 
 test('existing CI and package test commands discover the WS6 tests with no dependency or workflow edit required', () => {
