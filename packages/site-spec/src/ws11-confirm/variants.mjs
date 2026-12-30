@@ -424,7 +424,8 @@ export const WS11_PLANNED_VARIANTS = Object.freeze([
         issuer: REQUIRED_TEXT(100),
         year: OPTIONAL_TEXT(20),
         note: OPTIONAL_TEXT(200),
-        alt: OPTIONAL_TEXT(120)
+        alt: OPTIONAL_TEXT(120),
+        rights: ENUM(RIGHTS_VALUES, { required: false })
       })
     },
     layout: 'Section heading, intro and responsive credential card grid; each card shows title, issuer, optional year/note and optional CSS-only seal frame with alt.',
@@ -435,9 +436,9 @@ export const WS11_PLANNED_VARIANTS = Object.freeze([
       signal: 'Compact credential tiles with mono year badges and crisp borders.'
     },
     media: { strategy: 'css-only-local-frame', altRequired: true, rightsMetadata: true },
-    requirements: ['Renders only supplied credential fields; no invented certifications or verification seals.', 'Optional media frame requires alt when present.'],
+    requirements: ['Renders only supplied credential fields; no invented certifications or verification seals.', 'Optional media frame requires alt and rights when present.'],
     prohibited: ['Fabricated certifications', 'Auto-generated trust badges', 'Unlicensed seals', 'Remote images'],
-    tests: ['Missing required title/issuer refused.', 'Optional frame without alt refused.', 'No invented verification text appears.']
+    tests: ['Missing required title/issuer refused.', 'Optional frame without alt or rights refused.', 'No invented verification text appears.']
   }),
   defineVariant({
     id: 'statistics.metrics-grid',
@@ -566,7 +567,8 @@ export const WS11_PLANNED_VARIANTS = Object.freeze([
         progressState: ENUM(['planned', 'in-progress', 'complete', 'paused']),
         statusLabel: REQUIRED_TEXT(80),
         detail: OPTIONAL_TEXT(200),
-        alt: OPTIONAL_TEXT(120)
+        alt: OPTIONAL_TEXT(120),
+        rights: ENUM(RIGHTS_VALUES, { required: false })
       })
     },
     layout: 'Responsive card stack with h3 title, visible status label, optional detail and a static CSS bar whose fill maps only to the supplied state enum; optional CSS-only media frame.',
@@ -576,8 +578,8 @@ export const WS11_PLANNED_VARIANTS = Object.freeze([
       fieldnote: 'Soft project cards with quiet paper progress rules and serif titles.',
       signal: 'Compact status tiles with crisp segmented bars and mono state labels.'
     },
-    media: { strategy: 'css-only-local-frame', altRequired: true, rightsMetadata: false },
-    requirements: ['Accurate progress comes only from supplied enum state and label; no invented percentages or animated bars.', 'Optional frame requires alt when present.'],
+    media: { strategy: 'css-only-local-frame', altRequired: true, rightsMetadata: true },
+    requirements: ['Accurate progress comes only from supplied enum state and label; no invented percentages or animated bars.', 'Optional frame requires alt and rights when present.'],
     prohibited: ['Calculated completion percentages', 'Animated progress bars', 'Color-only status', 'Fabricated milestones'],
     tests: ['All four enum states render matching fixed CSS classes/styles and visible labels.', 'Invalid state refused.', 'No calculation or animated width properties exist.']
   }),

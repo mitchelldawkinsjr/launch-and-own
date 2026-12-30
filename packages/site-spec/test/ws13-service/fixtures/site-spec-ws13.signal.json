@@ -1,0 +1,47 @@
+{
+  "version": 2,
+  "name": "Northline Works",
+  "tagline": "Fabrication and repair for small studios",
+  "about": "Northline Works is a fictional small-batch fabrication shop used to demonstrate the WS13 service and story variants with the Signal precision preset. We take on focused repairs and short production runs.",
+  "services": [
+    "Fixture repair",
+    "Short-run welding",
+    "Shop consultations",
+    "Fixture finishing"
+  ],
+  "contactEmail": "studio@northline.example",
+  "preset": "signal",
+  "colorMode": "dark",
+  "density": "compact",
+  "layout": "multi-page",
+  "modules": [
+    { "id": "header.bar", "page": "all" },
+    { "id": "hero.split", "page": "index" },
+    {
+      "id": "features.alternating",
+      "page": "index",
+      "props": {
+        "heading": "Fixture feature rows",
+        "intro": "A fictional fixture set of alternating feature rows.",
+        "items": [
+          {
+            "eyebrow": "Measure",
+            "title": "Fixture measurements",
+            "description": "Fixture copy: every sample run starts with a measured fixture and a clear scope.",
+            "alt": "Measured shop fixture diagram in mineral tones"
+          },
+          {
+            "eyebrow": "Build",
+            "title": "Short fixture runs",
+            "description": "Fixture copy: focused small-batch runs keep the sample schedule predictable.",
+            "alt": "Compact welding bench illustration in cobalt tones"
+          }
+        ]
+      }
+    },
+    { "id": "about.editorial", "page": "about" },
+    { "id": "services.list", "page": "services" },
+    { "id": "contact.direct", "page": "contact" },
+    { "id": "footer.columns", "page": "all" }
+  ]
+}

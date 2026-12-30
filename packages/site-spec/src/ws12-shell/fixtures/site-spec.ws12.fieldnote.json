@@ -1,0 +1,16 @@
+{
+  "version": 2,
+  "name": "Alder & Rye",
+  "tagline": "Slow mornings, centered at the neighborhood table",
+  "about": "Alder & Rye is a fictional neighborhood bakery used to demonstrate the WS12 Fieldnote shell and hero variants. We bake small batches each morning and keep a short, seasonal menu.",
+  "contactEmail": "hello@alder-rye.example",
+  "preset": "fieldnote",
+  "colorMode": "light",
+  "density": "comfortable",
+  "layout": "single-page",
+  "modules": [
+    { "id": "navigation.centered" },
+    { "id": "hero.centered" },
+    { "id": "footer.multi-column" }
+  ]
+}
