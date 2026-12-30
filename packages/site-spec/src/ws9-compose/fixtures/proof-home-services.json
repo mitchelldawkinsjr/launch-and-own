@@ -1,0 +1,126 @@
+{
+  "version": 2,
+  "name": "Copper Latch Home Services",
+  "tagline": "Careful repairs and seasonal upkeep for older homes",
+  "about": "Copper Latch Home Services is a fictional neighborhood maintenance crew for small repairs, seasonal upkeep, and practical home improvements. The proof site presents planned service categories and booking steps without inventing phone numbers, addresses, or customer quotations.",
+  "services": [
+    "Door and window adjustments",
+    "Seasonal gutter clearing",
+    "Fixture and trim repairs",
+    "Safety checks for older homes"
+  ],
+  "preset": "signal",
+  "colorMode": "dark",
+  "density": "compact",
+  "layout": "multi-page",
+  "branding": {
+    "name": "Copper Latch Home Services",
+    "accent": "#d9652b",
+    "accentForeground": "#141414",
+    "focusRing": "#7fd4ff"
+  },
+  "modules": [
+    { "id": "navigation.classic" },
+    { "id": "hero.split", "page": "index", "key": "welcome" },
+    { "id": "services.icon-grid", "page": "index", "key": "home-services" },
+    {
+      "id": "gallery.grid",
+      "page": "index",
+      "key": "work-panels",
+      "props": {
+        "heading": "Typical work areas",
+        "items": [
+          {
+            "alt": "Door hinge and latch adjustment diagram in warm tones",
+            "label": "Doors",
+            "caption": "A local CSS-only panel describing door and latch adjustments."
+          },
+          {
+            "alt": "Gutter run and downspout clearance diagram in cool tones",
+            "label": "Gutters",
+            "caption": "A second local CSS-only panel describing seasonal gutter care."
+          }
+        ]
+      }
+    },
+    {
+      "id": "faq.accordion",
+      "page": "index",
+      "key": "booking",
+      "props": {
+        "heading": "How booking works",
+        "intro": "A short overview of the seasonal visit steps.",
+        "items": [
+          {
+            "question": "Which repairs fit a seasonal visit?",
+            "answer": "Small door, window, gutter and trim adjustments are typical seasonal visit requests."
+          },
+          {
+            "question": "Where are current rates listed?",
+            "answer": "This proof site does not publish rates or contact details; those are available on request."
+          }
+        ]
+      }
+    },
+    {
+      "id": "gallery.grid",
+      "page": "index",
+      "key": "seasonal-checklist",
+      "props": {
+        "heading": "Seasonal checklist panels",
+        "items": [
+          {
+            "alt": "Spring checklist panel showing window and door checks",
+            "label": "Spring",
+            "caption": "A local CSS-only panel for seasonal opening checks."
+          },
+          {
+            "alt": "Autumn checklist panel showing gutter and trim checks",
+            "label": "Autumn",
+            "caption": "A second local CSS-only panel for seasonal closing checks."
+          }
+        ]
+      }
+    },
+    { "id": "about.split-story", "page": "about", "key": "story" },
+    {
+      "id": "faq.accordion",
+      "page": "about",
+      "key": "crew-questions",
+      "props": {
+        "heading": "About the crew",
+        "items": [
+          {
+            "question": "What kinds of homes does the crew plan for?",
+            "answer": "The sample scope focuses on older homes that need careful small repairs and seasonal upkeep."
+          },
+          {
+            "question": "Does the proof site list a phone number or address?",
+            "answer": "No. No phone number, email address or street address is published in this proof site."
+          }
+        ]
+      }
+    },
+    { "id": "services.icon-grid", "page": "services", "key": "services-page" },
+    {
+      "id": "cta.banner",
+      "page": "services",
+      "key": "plan-visit",
+      "props": {
+        "heading": "Plan a seasonal visit",
+        "description": "Open the contact page for booking steps and current availability.",
+        "actionLabel": "Open contact page"
+      }
+    },
+    {
+      "id": "contact.contact-details",
+      "page": "contact",
+      "key": "contact",
+      "props": {
+        "heading": "Contact the crew",
+        "note": "No email address, phone number or street address is published in this proof site."
+      }
+    },
+    { "id": "footer.simple" }
+  ]
+}
