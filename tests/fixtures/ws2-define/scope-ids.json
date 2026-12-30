@@ -1,0 +1,112 @@
+{
+  "v": 1,
+  "recordedAt": "2026-12-30",
+  "seedVersion": "launch-and-own/scope/v1",
+  "cases": [
+    {
+      "id": "fieldnote.root",
+      "scopeKey": "site:alder-rye-fixture",
+      "slot": "root",
+      "moduleId": "",
+      "instanceId": "lo-bbece74046e8"
+    },
+    {
+      "id": "fieldnote.header",
+      "scopeKey": "site:alder-rye-fixture",
+      "slot": "header",
+      "moduleId": "header.centered",
+      "instanceId": "lo-bcd8e5fba361"
+    },
+    {
+      "id": "fieldnote.hero",
+      "scopeKey": "site:alder-rye-fixture",
+      "slot": "index:01",
+      "moduleId": "hero.editorial",
+      "instanceId": "lo-da0b06d46e73"
+    },
+    {
+      "id": "fieldnote.services",
+      "scopeKey": "site:alder-rye-fixture",
+      "slot": "index:02",
+      "moduleId": "services.stack",
+      "instanceId": "lo-2794034fcba1"
+    },
+    {
+      "id": "fieldnote.about",
+      "scopeKey": "site:alder-rye-fixture",
+      "slot": "index:03",
+      "moduleId": "about.prose",
+      "instanceId": "lo-8d92b77011f4"
+    },
+    {
+      "id": "fieldnote.contact",
+      "scopeKey": "site:alder-rye-fixture",
+      "slot": "index:04",
+      "moduleId": "contact.direct",
+      "instanceId": "lo-eef02cd94b6e"
+    },
+    {
+      "id": "fieldnote.footer",
+      "scopeKey": "site:alder-rye-fixture",
+      "slot": "footer",
+      "moduleId": "footer.minimal",
+      "instanceId": "lo-6302eb3cc97c"
+    },
+    {
+      "id": "signal.root",
+      "scopeKey": "site:northline-works-fixture",
+      "slot": "root",
+      "moduleId": "",
+      "instanceId": "lo-47f6901914fa"
+    },
+    {
+      "id": "signal.header",
+      "scopeKey": "site:northline-works-fixture",
+      "slot": "header",
+      "moduleId": "header.bar",
+      "instanceId": "lo-e3b367ec5163"
+    },
+    {
+      "id": "signal.index.hero",
+      "scopeKey": "site:northline-works-fixture",
+      "slot": "index:01",
+      "moduleId": "hero.split",
+      "instanceId": "lo-2dec551f9818"
+    },
+    {
+      "id": "signal.index.services",
+      "scopeKey": "site:northline-works-fixture",
+      "slot": "index:02",
+      "moduleId": "services.grid",
+      "instanceId": "lo-b18718ece555"
+    },
+    {
+      "id": "signal.about",
+      "scopeKey": "site:northline-works-fixture",
+      "slot": "about:01",
+      "moduleId": "about.split",
+      "instanceId": "lo-8d4e04a1f361"
+    },
+    {
+      "id": "signal.services",
+      "scopeKey": "site:northline-works-fixture",
+      "slot": "services:01",
+      "moduleId": "services.grid",
+      "instanceId": "lo-a274c96b1bc8"
+    },
+    {
+      "id": "signal.contact",
+      "scopeKey": "site:northline-works-fixture",
+      "slot": "contact:01",
+      "moduleId": "contact.direct",
+      "instanceId": "lo-56a4dade52c6"
+    },
+    {
+      "id": "signal.footer",
+      "scopeKey": "site:northline-works-fixture",
+      "slot": "footer",
+      "moduleId": "footer.columns",
+      "instanceId": "lo-fa55c30cfc95"
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "v": 1,
+  "recordedAt": "2026-12-30",
+  "fixtures": {
+    "site-spec-v2.fieldnote.json": {
+      "schema": "launch-and-own/design-provenance",
+      "version": 1,
+      "specVersion": 2,
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "layout": "single-page",
+      "modules": [
+        {
+          "id": "header.centered",
+          "page": "all"
+        },
+        {
+          "id": "hero.editorial",
+          "page": "index"
+        },
+        {
+          "id": "services.stack",
+          "page": "index"
+        },
+        {
+          "id": "about.prose",
+          "page": "index"
+        },
+        {
+          "id": "contact.direct",
+          "page": "index"
+        },
+        {
+          "id": "footer.minimal",
+          "page": "all"
+        }
+      ],
+      "renderer": "launch-and-own/design-renderer",
+      "rendererVersion": 1,
+      "assetStatus": "none",
+      "source": "generated",
+      "specDigest": "e2dd48cddfd237b930e98bce0e37d61fd3a978647dd0b83449ff132dad93ed6c"
+    },
+    "site-spec-v2.signal.json": {
+      "schema": "launch-and-own/design-provenance",
+      "version": 1,
+      "specVersion": 2,
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "layout": "multi-page",
+      "modules": [
+        {
+          "id": "header.bar",
+          "page": "all"
+        },
+        {
+          "id": "hero.split",
+          "page": "index"
+        },
+        {
+          "id": "services.grid",
+          "page": "index"
+        },
+        {
+          "id": "about.split",
+          "page": "about"
+        },
+        {
+          "id": "services.grid",
+          "page": "services"
+        },
+        {
+          "id": "contact.direct",
+          "page": "contact"
+        },
+        {
+          "id": "footer.columns",
+          "page": "all"
+        }
+      ],
+      "renderer": "launch-and-own/design-renderer",
+      "rendererVersion": 1,
+      "assetStatus": "none",
+      "source": "generated",
+      "specDigest": "c4a2c42982c1df312c235afc008e5c0dfa87c38288957d58a7e2574bf5207a39"
+    }
+  }
+}

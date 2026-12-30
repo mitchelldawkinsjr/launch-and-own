@@ -1,0 +1,11 @@
+{
+  "name": "Juniper Note",
+  "tagline": "Notes for small teams",
+  "about": "Juniper Note is a fictional editing studio used to demonstrate legacy v1 dispatch. The unversioned shape stays on the existing renderer.",
+  "services": [
+    "Copy editing",
+    "Workshop notes"
+  ],
+  "theme": "forest",
+  "contactEmail": "hello@juniper.example"
+}
