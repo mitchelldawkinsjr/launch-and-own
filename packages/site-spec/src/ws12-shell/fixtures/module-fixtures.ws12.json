@@ -1,0 +1,134 @@
+{
+  "schema": "launch-and-own/ws12-module-fixtures",
+  "version": 1,
+  "recordedAt": "2026-12-30",
+  "cases": [
+    {
+      "id": "ws12-navigation-centered-fieldnote",
+      "moduleId": "navigation.centered",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:ws12-fixture-nav-centered",
+      "slot": "header",
+      "instanceId": "lo-2886831ff7f6",
+      "props": { "name": "Alder & Rye" },
+      "expected": {
+        "tag": "header",
+        "slot": "header",
+        "landmark": "banner",
+        "headingLevel": null,
+        "classes": ["lo-header", "lo-header-centered"],
+        "urls": [{ "href": "/", "kind": "route" }],
+        "boundProps": ["name"],
+        "mediaStrategy": "none"
+      }
+    },
+    {
+      "id": "ws12-navigation-overlay-signal",
+      "moduleId": "navigation.overlay",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "scopeKey": "site:ws12-fixture-nav-overlay",
+      "slot": "header",
+      "instanceId": "lo-fc0b1ea8dd48",
+      "props": { "name": "Northline Works" },
+      "expected": {
+        "tag": "header",
+        "slot": "header",
+        "landmark": "banner",
+        "headingLevel": null,
+        "classes": ["lo-header", "lo-header-bar"],
+        "urls": [{ "href": "/", "kind": "route" }],
+        "boundProps": ["name"],
+        "mediaStrategy": "none"
+      }
+    },
+    {
+      "id": "ws12-footer-multi-column-signal",
+      "moduleId": "footer.multi-column",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "scopeKey": "site:ws12-fixture-footer",
+      "slot": "footer",
+      "instanceId": "lo-c682be130564",
+      "props": { "name": "Northline Works" },
+      "expected": {
+        "tag": "footer",
+        "slot": "footer",
+        "landmark": "contentinfo",
+        "headingLevel": null,
+        "classes": ["lo-footer", "lo-footer-columns"],
+        "urls": [{ "href": "/", "kind": "route" }],
+        "boundProps": ["name"],
+        "mediaStrategy": "none"
+      }
+    },
+    {
+      "id": "ws12-hero-centered-fieldnote",
+      "moduleId": "hero.centered",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "scopeKey": "site:ws12-fixture-hero-centered",
+      "slot": "index:01",
+      "instanceId": "lo-2364d2936c3f",
+      "props": {
+        "name": "Alder & Rye",
+        "tagline": "Slow mornings, centered at the neighborhood table",
+        "about": "Alder & Rye is a fictional neighborhood bakery."
+      },
+      "expected": {
+        "tag": "section",
+        "slot": "index:01",
+        "landmark": "region",
+        "headingLevel": 1,
+        "classes": ["lo-hero", "lo-hero-editorial", "lo-section"],
+        "urls": [],
+        "boundProps": ["name", "tagline", "about"],
+        "mediaStrategy": "css-only-local-frame"
+      }
+    },
+    {
+      "id": "ws12-hero-slider-signal",
+      "moduleId": "hero.slider",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "scopeKey": "site:ws12-fixture-hero-slider",
+      "slot": "about:01",
+      "instanceId": "lo-d29c83b3403a",
+      "props": {
+        "heading": "Fabrication in three passes",
+        "intro": "A manual-only slider fixture with no automatic motion.",
+        "slides": [
+          {
+            "title": "Measure",
+            "body": "We confirm dimensions and scope before any work begins.",
+            "alt": "Measured fixture diagram in mineral tones"
+          },
+          {
+            "title": "Build",
+            "body": "Short production runs are completed in the studio.",
+            "alt": "Workbench fixture arrangement in mineral tones"
+          }
+        ]
+      },
+      "expected": {
+        "tag": "section",
+        "slot": "about:01",
+        "landmark": "region",
+        "headingLevel": 1,
+        "classes": ["lo-hero", "lo-section"],
+        "urls": [
+          { "href": "#lo-da1a04f16c1a", "kind": "fragment" },
+          { "href": "#lo-dbae298aa886", "kind": "fragment" }
+        ],
+        "boundProps": ["heading", "intro", "slides"],
+        "mediaStrategy": "css-only-local-frame"
+      }
+    }
+  ]
+}
