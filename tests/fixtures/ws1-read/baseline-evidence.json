@@ -1,0 +1,104 @@
+{
+  "v": 1,
+  "recordedAt": "2026-12-30",
+  "baselineCommit": "89662262647e9e789962333600bd0f77e4693d28",
+  "nodeVersion": "v24.21.0",
+  "engines": ">=22.5.0",
+  "hub": "https://github.com/mitchelldawkinsjr/launch-and-own/issues/313",
+  "commands": [
+    {
+      "id": "npm-test",
+      "command": "npm test",
+      "exitCode": 0,
+      "kind": "product-test-suite",
+      "summary": "tests 1866, suites 0, pass 1866, fail 0, cancelled 0, skipped 0, todo 0, duration_ms 7176.423708",
+      "note": "Baseline before adding WS1-READ. Run from the repository root with the existing package.json test globs; no new package.json entry was added by WS1-READ. After adding tests/ws1-read-check.mjs the existing tests/*-check.mjs glob includes it and npm test passes 1881/1881."
+    },
+    {
+      "id": "ws1-read-check",
+      "command": "node --test tests/ws1-read-check.mjs",
+      "exitCode": 0,
+      "kind": "stream-verification",
+      "summary": "tests 15, suites 0, pass 15, fail 0, cancelled 0, skipped 0, todo 0",
+      "note": "Ran both directly and through npm test after the existing tests/*-check.mjs glob picked the file up; npm test after addition: tests 1881, pass 1881, fail 0."
+    },
+    {
+      "id": "qa-distribution",
+      "command": "npm run qa:distribution",
+      "exitCode": 0,
+      "kind": "qa",
+      "summary": "Agent distribution claims: VALID (schema + release gates; not live-provider verification); 7 surfaces reported",
+      "note": "Observed release rows: browser manual one-page hosted_beta owner_live; browser static ZIP hosted_beta owner_live; owner post-launch edits hosted_beta owner_live; portable skill instructions_only ci_only; shared MCP/API not_available ci_only; Claude plugin not_available ci_only; ChatGPT integration not_available ci_only."
+    },
+    {
+      "id": "qa-rehearse",
+      "command": "npm run qa:rehearse",
+      "exitCode": 0,
+      "kind": "qa",
+      "summary": "mode offline-localhost-only; providerRequests 0; published false; customerApprovalCollected false; changedRevision true",
+      "observed": {
+        "firstPreviewSha256": "c766c3259c3c6d77eaff8fad0a60a8f07458fb47b0885451e93aa82c11761901",
+        "proposedEditSha256": "3df5d07706b7ab4c083cd61836ef7074acd0425ee6a38d9ea4b191e4ce2734cd",
+        "pageCount": 1,
+        "localhostVerified": true,
+        "matchesUpdatePreview": true
+      },
+      "note": "Offline single-page preview/update loopback rehearsal; nextGate still requires independent customer hosted acceptance."
+    },
+    {
+      "id": "representative-export",
+      "command": "node scripts/export-preview.mjs --input examples/willow-studio.json --out <temporary-new-directory>/site-preview",
+      "exitCode": 0,
+      "kind": "representative-output",
+      "summary": "Pages: 4 (multi-page); Full bundle SHA-256: fcc271cb31a0139b059e777685427365dac0b368b29b48d4a09d46a6c55421b2",
+      "fixture": "tests/fixtures/ws1-read/willow-studio-export.json",
+      "note": "Output directory was a new temporary directory outside the repository so no personal preview artifact is committed."
+    },
+    {
+      "id": "preflight-onboarding",
+      "command": "npm run preflight:onboarding",
+      "exitCode": 0,
+      "kind": "qa-config",
+      "summary": "configuration-valid; worker launch-and-own-onboarding-beta; database launch-and-own-onboarding-beta",
+      "note": "Matches the CI preflight step."
+    },
+    {
+      "id": "worker-syntax",
+      "command": "node --check onboarding/worker.mjs",
+      "exitCode": 0,
+      "kind": "qa-syntax",
+      "summary": "no syntax errors",
+      "note": "Matches the CI syntax step."
+    },
+    {
+      "id": "qa-rehearse-recovery",
+      "command": "npm run qa:rehearse:recovery",
+      "exitCode": 1,
+      "kind": "qa-blocked",
+      "summary": "ERR_MODULE_NOT_FOUND: Cannot find package 'esbuild' imported from scripts/worker-recovery/rehearse.mjs",
+      "note": "scripts/worker-recovery has its own package.json (esbuild/miniflare) that is not installed by the root workflow. Recorded as a baseline environment gap; WS1-READ did not install dependencies or modify shared config."
+    }
+  ],
+  "notRun": [
+    {
+      "id": "qa-public-smoke",
+      "command": "npm run qa:public-smoke",
+      "reason": "Read-only live checks against https://onboard.360web.cloud; external production dependency, not an offline baseline. Existing mocked test scripts/public-smoke.test.mjs runs under npm test."
+    },
+    {
+      "id": "test-browser",
+      "command": "npm run test:browser",
+      "reason": "Playwright browser suite requires installed browser binaries and is owned by the separate workflows/tests; WS1-READ made no UI change."
+    }
+  ],
+  "ciWorkflow": {
+    "path": ".github/workflows/test.yml",
+    "steps": [
+      "npm test",
+      "npm run qa:distribution",
+      "npm run preflight:onboarding",
+      "node --check onboarding/worker.mjs"
+    ],
+    "note": "No npm install/ci step and no WS1-READ check yet; the wiring stream links tests/ws1-read-check.mjs into npm test."
+  }
+}
