@@ -140,7 +140,7 @@ test('catalog completion matrix records 35 variants, 18 families, 10 accepted an
     assert.equal(entry.direction, WS11_APPEARANCE_DIRECTION.familyDirections[family]);
   }
   assert.equal(matrix.families.reduce((sum, family) => sum + family.total, 0), 35);
-  assert.equal(matrix.rows.filter(row => row.status === 'accepted-m2').length, 10);
+  assert.equal(matrix.rows.filter(row => row.status === 'observed-m2').length, 10);
   assert.equal(matrix.rows.filter(row => row.status === 'planned').length, 25);
   assert.equal(matrix.rows.filter(row => row.status === 'planned').every(row => row.designSpec && row.sourceDir && row.testDir), true);
   assert.equal(new Set(matrix.rows.filter(row => row.status === 'planned').map(row => row.sourceDir)).size, 5);

@@ -1164,7 +1164,7 @@ function foundationRow(entry) {
     label: entry.label ?? entry.id,
     library,
     stream: 'M2',
-    status: 'accepted-m2',
+    status: 'observed-m2',
     sourceDir: library.startsWith('ws')
       ? 'packages/site-spec/src/' + library
       : 'packages/site-spec/src/ws7-implement+ws8-implement',
@@ -1209,13 +1209,13 @@ export function validateCatalogCompletionMatrix(matrix) {
     errors.push(error('missing_matrix_rows', 'rows', 'Matrix requires rows'));
     return Object.freeze({ ok: false, errors: Object.freeze(errors) });
   }
-  const foundationRows = matrix.rows.filter(row => row.status === 'accepted-m2');
+  const foundationRows = matrix.rows.filter(row => row.status === 'observed-m2');
   const plannedRows = matrix.rows.filter(row => row.status === 'planned');
   if (matrix.rows.length !== WS11_TOTAL_VARIANT_COUNT || matrix.totalVariants !== WS11_TOTAL_VARIANT_COUNT) {
     errors.push(error('variant_total_mismatch', 'totalVariants', 'Catalog matrix must contain ' + WS11_TOTAL_VARIANT_COUNT + ' variants'));
   }
   if (foundationRows.length !== WS11_FOUNDATION_VARIANT_COUNT) {
-    errors.push(error('foundation_count_mismatch', 'rows', 'Catalog matrix must contain ' + WS11_FOUNDATION_VARIANT_COUNT + ' accepted M2 variants'));
+    errors.push(error('foundation_count_mismatch', 'rows', 'Catalog matrix must contain ' + WS11_FOUNDATION_VARIANT_COUNT + ' observed M2 variants'));
   }
   if (plannedRows.length !== WS11_PLANNED_VARIANT_COUNT) {
     errors.push(error('planned_count_mismatch', 'rows', 'Catalog matrix must contain ' + WS11_PLANNED_VARIANT_COUNT + ' planned variants'));
@@ -1227,7 +1227,7 @@ export function validateCatalogCompletionMatrix(matrix) {
     ids.add(row.id);
     if (!families.has(row.family)) families.set(row.family, []);
     families.get(row.family).push(row);
-    if (row.status === 'accepted-m2' && !WS11_FOUNDATION_VARIANT_SET.has(row.id)) {
+    if (row.status === 'observed-m2' && !WS11_FOUNDATION_VARIANT_SET.has(row.id)) {
       errors.push(error('invalid_foundation_row', row.id, 'Accepted M2 row must be one of the first 10 foundation variants'));
     }
     if (row.status === 'planned' && !WS11_PLANNED_VARIANT_SET.has(row.id)) {
@@ -1291,7 +1291,7 @@ export function buildCatalogCompletionMatrix({ foundationVariants = WS11_FOUNDAT
     family,
     direction: WS11_APPEARANCE_DIRECTION.familyDirections[family] ?? null,
     total: rows.filter(row => row.family === family).length,
-    accepted: rows.filter(row => row.family === family && row.status === 'accepted-m2').length,
+    accepted: rows.filter(row => row.family === family && row.status === 'observed-m2').length,
     planned: rows.filter(row => row.family === family && row.status === 'planned').length,
     variants: Object.freeze(rows.filter(row => row.family === family).map(row => row.id)),
     streams: Object.freeze([...new Set(rows.filter(row => row.family === family).map(row => row.stream))])
@@ -1309,7 +1309,7 @@ export function buildCatalogCompletionMatrix({ foundationVariants = WS11_FOUNDAT
     version: WS11_MATRIX_VERSION,
     totalVariants: rows.length,
     totalFamilies: families.length,
-    acceptedCount: rows.filter(row => row.status === 'accepted-m2').length,
+    acceptedCount: rows.filter(row => row.status === 'observed-m2').length,
     plannedCount: rows.filter(row => row.status === 'planned').length,
     pendingCount: rows.filter(row => row.status === 'planned').length,
     completion: Object.freeze({

@@ -31,7 +31,7 @@ test('WS11 contract exposes the approved scope, totals, owner gate and boundarie
   assert.equal(ws11.WS11_OWNER_APPROVAL_SCHEMA, 'launch-and-own/ws11-owner-approval');
   assert.equal(ws11.WS11_CONTRACT.schema, ws11.WS11_SCHEMA);
   assert.equal(ws11.WS11_CONTRACT.scope, 'M3-website-component-catalog');
-  assert.equal(ws11.WS11_CONTRACT.status, 'implemented-confirmation-slice-plan-pending-owner-approval');
+  assert.equal(ws11.WS11_CONTRACT.status, 'implemented-confirmation-slice-plan-blocked-pending-m2-acceptance');
   assert.deepEqual(ws11.WS11_CONTRACT.totals, {
     foundationVariants: 10,
     plannedVariants: 25,
@@ -91,7 +91,7 @@ test('owner approval contract is separate, exact-digest bound and never self-app
   assert.match(contract.ownerGate, /never creates an approval record/);
   assert.match(contract.callbackPolicy, /no provider, export, file-write or mutation callback/i);
   assert.notEqual(ws11.WS11_PLAN_STATUS, ws11.WS11_PLAN_APPROVED_STATUS);
-  assert.equal(ws11.WS11_PLAN_STATUS, 'pending-owner-approval');
+  assert.equal(ws11.WS11_PLAN_STATUS, 'blocked-pending-m2-acceptance');
   assert.equal(ws11.WS11_PLAN_APPROVED_STATUS, 'owner-approved');
 });
 

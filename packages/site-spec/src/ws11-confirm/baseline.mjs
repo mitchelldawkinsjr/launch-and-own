@@ -1,4 +1,4 @@
-// WS11 accepted M2 baseline confirmation (hub #313).
+// WS11 observed M2 baseline confirmation (hub #313).
 //
 // Reads the live M2 module exports and compares them with the reviewed
 // accepted versions, then confirms the first 10 foundation variants, their

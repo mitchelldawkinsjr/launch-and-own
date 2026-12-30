@@ -11,7 +11,6 @@ import {
   WS11_CLI_SCHEMA,
   WS11_CLI_VERSION,
   WS11_OWNER_APPROVAL_CONTRACT,
-  WS11_PLAN_STATUS,
   buildM2BaselineReport,
   buildOwnerApprovalRequirements,
   buildScopedPlan,
@@ -39,9 +38,9 @@ export const WS11_CLI_USAGE = Object.freeze({
   catalog: 'node packages/site-spec/src/ws11-confirm/cli.mjs catalog',
   baseline: 'node packages/site-spec/src/ws11-confirm/cli.mjs baseline',
   conventions: 'node packages/site-spec/src/ws11-confirm/cli.mjs conventions',
-  plan: 'node packages/site-spec/src/ws11-confirm/cli.mjs plan [--out <new-file>]',
+  plan: 'node packages/site-spec/src/ws11-confirm/cli.mjs plan [--out <new-file>] [--m2 <file>]',
   'verify-plan': 'node packages/site-spec/src/ws11-confirm/cli.mjs verify-plan --plan <file> [--digest <64-hex>]',
-  'verify-approval': 'node packages/site-spec/src/ws11-confirm/cli.mjs verify-approval --plan <file> --approval <file> [--digest <64-hex>]'
+  'verify-approval': 'node packages/site-spec/src/ws11-confirm/cli.mjs verify-approval --plan <file> --approval <file> [--digest <64-hex>] --m2 <file>'
 });
 
 export class Ws11CliError extends Error {
@@ -86,6 +85,10 @@ function parseOptions(command, args, { valueFlags = [], booleanFlags = [] } = {}
     result[key] = value;
   }
   return result;
+}
+
+async function readM2(parsed) {
+  return parsed.m2 ? readJsonFile(parsed.m2, 'WS10 acceptance evidence') : null;
 }
 
 async function readJsonFile(filePath, label) {
@@ -178,14 +181,14 @@ function conventionsCommand(args) {
 }
 
 async function planCommand(args) {
-  const parsed = parseOptions('plan', args, { valueFlags: ['--out'] });
+  const parsed = parseOptions('plan', args, { valueFlags: ['--out', '--m2'] });
   if (parsed.help) return { exitCode: 0, text: 'Usage: ' + WS11_CLI_USAGE.plan + '\n' };
   const repositoryEvidence = collectRepositoryEvidence();
   const baseline = buildM2BaselineReport();
   const conventions = confirmM2Conventions(collectM2ConventionObservations(), repositoryEvidence);
   let plan = null;
   try {
-    plan = buildScopedPlan({ baselineReport: baseline, conventionsReport: conventions, repositoryEvidence });
+    plan = buildScopedPlan({ m2: await readM2(parsed), baselineReport: baseline, conventionsReport: conventions, repositoryEvidence });
   } catch (error) {
     return {
       exitCode: 1,
@@ -228,7 +231,7 @@ async function planCommand(args) {
       ok: Boolean(plan),
       outputPath,
       planDigest: plan.planDigest,
-      status: WS11_PLAN_STATUS,
+      status: plan.status,
       ownerApproval: approval,
       plan
     }
@@ -261,7 +264,7 @@ async function verifyPlanCommand(args) {
 }
 
 async function verifyApprovalCommand(args) {
-  const parsed = parseOptions('verify-approval', args, { valueFlags: ['--plan', '--approval', '--digest'] });
+  const parsed = parseOptions('verify-approval', args, { valueFlags: ['--plan', '--approval', '--digest', '--m2'] });
   if (parsed.help) return { exitCode: 0, text: 'Usage: ' + WS11_CLI_USAGE['verify-approval'] + '\n' };
   if (!parsed.plan) throw new Ws11CliError('A --plan path is required', { showUsage: true, command: 'verify-approval' });
   if (!parsed.approval) throw new Ws11CliError('An --approval path is required', { showUsage: true, command: 'verify-approval' });
@@ -269,6 +272,7 @@ async function verifyApprovalCommand(args) {
   const record = await readJsonFile(parsed.approval, 'owner approval');
   const liveBaseline = buildM2BaselineReport();
   const verified = verifyOwnerApproval(record, {
+    m2: await readM2(parsed),
     plan,
     expectedPlanDigest: parsed.digest ?? null,
     expectedBaselineDigest: computeBaselineDigest(liveBaseline)

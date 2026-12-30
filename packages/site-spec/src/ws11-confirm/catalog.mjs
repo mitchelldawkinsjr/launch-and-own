@@ -1,6 +1,6 @@
 // WS11 deterministic confirmation catalog (hub #313).
 //
-// Summarizes the accepted M2 baseline, confirmed conventions, final original
+// Summarizes the observed M2 baseline, confirmed conventions, final original
 // appearance direction, stream path assignments, 35-variant / 18-family
 // catalog completion matrix and pending owner approval gate. Pure ESM: no Node
 // built-ins, filesystem, network or callbacks.
@@ -13,7 +13,6 @@ import {
   WS11_CONTRACT,
   WS11_DEPENDENCIES,
   WS11_OWNER_APPROVAL_CONTRACT,
-  WS11_PLAN_STATUS,
   WS11_STREAM_PATHS,
   WS11_WIRING_PATCH
 } from './contract.mjs';
@@ -92,7 +91,7 @@ export function buildWs11Catalog({ repositoryEvidence = null } = {}) {
       ? Object.freeze({
         schema: plan.schema,
         version: plan.version,
-        status: WS11_PLAN_STATUS,
+        status: plan.status,
         scope: plan.scope,
         planDigest: plan.planDigest,
         canSelfApprove: false,

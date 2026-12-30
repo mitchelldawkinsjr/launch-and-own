@@ -1,6 +1,6 @@
 // WS11 M3 confirmation contract (hub #313).
 //
-// Confirms the accepted M2 versions, registry/schema/asset/test conventions
+// Confirms the observed M2 versions, registry/schema/asset/test conventions
 // and first 10 variants, assigns nonoverlapping paths and design specs for the
 // 25 new variants across WS12-WS16 (plus WS17 reconciliation), records the
 // final original appearance direction and the 35-variant / 18-family catalog
@@ -39,7 +39,7 @@ export const WS11_RECORD_DATE = '2026-12-30';
 export const WS11_PLAN_SCOPE = 'M3-website-component-catalog';
 
 export const WS11_PLAN_NOTICE =
-  'This WS11 scoped plan records the accepted M2 baseline, conventions, path assignments, design specs, appearance direction and 35-variant catalog matrix; it remains pending owner approval until a separate owner approval record matches this exact plan digest.';
+  'This WS11 scoped plan records the observed M2 baseline, conventions, path assignments, design specs, appearance direction and 35-variant catalog matrix; it remains pending owner approval until a separate owner approval record matches this exact plan digest.';
 export const WS11_APPROVAL_NOTICE =
   'WS11 owner approval approves this exact scoped M3 plan digest only; it is not implementation acceptance, deployment or live-service acceptance.';
 
@@ -66,7 +66,7 @@ export const WS11_OWNER_APPROVAL_CONTRACT = Object.freeze({
   callbackPolicy: 'Verification accepts no provider, export, file-write or mutation callback and writes nothing.'
 });
 
-export const WS11_PLAN_STATUS = 'pending-owner-approval';
+export const WS11_PLAN_STATUS = 'blocked-pending-m2-acceptance';
 export const WS11_PLAN_APPROVED_STATUS = 'owner-approved';
 
 // Accepted M2 implementation versions and structural facts confirmed by WS11.
@@ -331,7 +331,7 @@ export const WS11_COMMON_STREAM_RULES = Object.freeze([
 
 export const WS11_STREAM_ACCEPTANCE = Object.freeze({
   WS11: Object.freeze([
-    'Confirm accepted M2 versions, registry/schema/asset/test conventions and all first 10 variants from live M2 module exports and repository fixtures.',
+    'Confirm observed M2 versions, registry/schema/asset/test conventions and all first 10 variants from live M2 module exports and repository fixtures.',
     'Assign nonoverlapping paths and complete design specs for the 25 planned variants across WS12-WS16 plus WS17 reconciliation.',
     'Record the final original appearance direction and a 35-variant / 18-family catalog completion matrix.',
     'Provide a deterministic scoped plan digest and a separate owner approval gate that refuses stale, substituted, non-approved or callback-bearing records without writing or self-approving.'
@@ -573,7 +573,7 @@ export const WS11_CONTRACT = Object.freeze({
   date: WS11_RECORD_DATE,
   hub: WS11_HUB_ISSUE,
   repository: WS11_REPOSITORY,
-  status: 'implemented-confirmation-slice-plan-pending-owner-approval',
+  status: 'implemented-confirmation-slice-plan-blocked-pending-m2-acceptance',
   requirement:
     'Confirm accepted versions, registry/schema/asset/test conventions and first 10 variants from M2; assign nonoverlapping paths and design specs, record final original appearance direction and catalog completion matrix. Owner approves scoped plan.',
   scope: WS11_PLAN_SCOPE,

@@ -61,7 +61,7 @@ const checks = {
   planBuilt: Boolean(plan),
   planPendingOwnerApproval: plan?.status === WS11_PLAN_STATUS,
   planCannotSelfApprove: plan?.canSelfApprove === false,
-  ownerApprovalNotAutomated: approvalRequirements?.status === 'pending-owner-approval' &&
+  ownerApprovalNotAutomated: approvalRequirements?.status === 'blocked-pending-m2-acceptance' &&
     WS11_OWNER_APPROVAL_CONTRACT.ownerGate.includes('never creates an approval')
 };
 const ok = Object.values(checks).every(Boolean);

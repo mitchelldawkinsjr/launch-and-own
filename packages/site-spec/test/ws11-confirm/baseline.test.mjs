@@ -1,4 +1,4 @@
-// WS11 accepted M2 baseline and repository evidence tests (hub #313).
+// WS11 observed M2 baseline and repository evidence tests (hub #313).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

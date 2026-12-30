@@ -2,12 +2,12 @@
 
 Offline, zero-dependency pure-ESM confirmation slice for milestone M3 (hub
 [#313](https://github.com/mitchelldawkinsjr/launch-and-own/issues/313)). It
-confirms the accepted M2 versions, registry/schema/asset/test conventions and
+confirms the observed M2 versions, registry/schema/asset/test conventions and
 the first 10 foundation variants from live M2 module exports and repository
 fixtures; assigns nonoverlapping paths and complete design specs for the 25 new
 variants across WS12-WS16 (plus WS17 reconciliation); records the final original
 appearance direction and the 35-variant / 18-family catalog completion matrix;
-and produces a deterministic scoped plan that stays pending owner approval
+and produces a deterministic scoped plan that requires WS10 acceptance before owner approval
 until a separate owner approval record matches the exact `planDigest`.
 
 It adds no route, Worker import, Wrangler key, binding, migration, dependency,
@@ -91,7 +91,7 @@ directions and incomplete design specs.
 
 ## Catalog completion matrix
 
-`buildCatalogCompletionMatrix()` produces the 35-row matrix: 10 accepted M2
+`buildCatalogCompletionMatrix()` produces the 35-row matrix: 10 observed M2
 foundation rows plus 25 planned M3 rows, 18 families (10 foundation + 8 new:
 `features`, `trust`, `statistics`, `projects`, `pricing`, `team`, `blog`,
 `page-introduction`), stream counts M2=10, WS12=5, WS13=5, WS14=6, WS15=4,
@@ -99,17 +99,28 @@ WS16=5, and stream/family rollups with per-family directions and validation.
 
 ## Scoped plan and owner approval
 
+The matrix counts the ten observed foundation variants in the existing
+`acceptedCount` field. Only WS10 can verify M2 owner acceptance.
+
+Pass `--m2 <file>` to both `plan` and `verify-approval` (or pass the
+`m2` option to both library functions). The JSON object contains the WS10
+`proof`, owner acceptance `record`, and independently reviewed
+`expectedCommit` and `expectedProofDigest`. The plan binds the verified
+commit and proof digest. Approval rechecks the original evidence and requires
+a separate M3 decision. Without verified evidence the draft is blocked.
+Structural plan verification alone grants no approval.
+
 `buildScopedPlan()` binds the confirmed baseline report digest, conventions
 report, appearance direction, catalog matrix, stream path assignments and all
 25 design specs into one deterministic object whose canonical SHA-256 is
 `planDigest`. The plan always reports:
 
-- `status: "pending-owner-approval"`
+- `status: "blocked-pending-m2-acceptance"`
 - `canSelfApprove: false`
 - `ownerApproval.ownerGate`, `requiredRecordFields` and `decisions`
 
 `validateScopedPlan(plan, { expectedPlanDigest, expectedBaselineDigest })`
-refuses unknown/missing fields, non-pending status, self-approval, stale or
+refuses unknown/missing fields, inconsistent status, self-approval, stale or
 substituted baseline/conventions/plan digests, invalid catalog/stream
 assignments, secrets and callback/accessor members without invoking them.
 
@@ -165,7 +176,7 @@ node packages/site-spec/src/ws11-confirm/cli.mjs plan --out <new-file>
 # Verify a plan or a separate owner approval record
 node packages/site-spec/src/ws11-confirm/cli.mjs verify-plan --plan <file> --digest <64-hex>
 node packages/site-spec/src/ws11-confirm/cli.mjs verify-approval \
-  --plan <file> --approval <file> --digest <64-hex>
+  --plan <file> --approval <file> --digest <64-hex> --m2 <file>
 
 # Runnable offline demo and optional output directory
 node packages/site-spec/src/ws11-confirm/demo.mjs

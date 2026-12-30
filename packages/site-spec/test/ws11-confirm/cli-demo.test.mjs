@@ -74,7 +74,7 @@ test('WS11 CLI baseline, conventions, catalog and help run offline with determin
   assert.equal(catalogOutput.catalog.catalogMatrix.acceptedCount, 10);
   assert.equal(catalogOutput.catalog.catalogMatrix.plannedCount, 25);
   assert.equal(catalogOutput.catalog.streams.length, 6);
-  assert.equal(catalogOutput.catalog.planSummary.status, 'pending-owner-approval');
+  assert.equal(catalogOutput.catalog.planSummary.status, 'blocked-pending-m2-acceptance');
   assert.equal(catalogOutput.catalog.planSummary.canSelfApprove, false);
   assert.equal(runCli(['catalog']).stdout, catalogA.stdout);
 
@@ -97,16 +97,16 @@ test('WS11 CLI plan writes only new output, verifies plan and verifies separate 
     const planResult = parseOk(runCli(['plan', '--out', planPath]));
     assert.equal(planResult.command, 'plan');
     assert.equal(planResult.ok, true);
-    assert.equal(planResult.status, 'pending-owner-approval');
+    assert.equal(planResult.status, 'blocked-pending-m2-acceptance');
     assert.match(planResult.planDigest, /^[a-f0-9]{64}$/);
     assert.equal(planResult.outputPath, planPath);
-    assert.equal(planResult.ownerApproval.status, 'pending-owner-approval');
+    assert.equal(planResult.ownerApproval.status, 'blocked-pending-m2-acceptance');
     assert.equal(planResult.plan.canSelfApprove, false);
     assert.equal(planResult.plan.catalog.totalVariants, 35);
     assert.ok(existsSync(planPath));
     const writtenPlan = JSON.parse(readFileSync(planPath, 'utf8'));
     assert.equal(writtenPlan.planDigest, planResult.planDigest);
-    assert.equal(writtenPlan.status, 'pending-owner-approval');
+    assert.equal(writtenPlan.status, 'blocked-pending-m2-acceptance');
 
     const overwrite = runCli(['plan', '--out', planPath]);
     assert.equal(overwrite.status, 2);
@@ -143,14 +143,16 @@ test('WS11 CLI plan writes only new output, verifies plan and verifies separate 
       notes: 'Test-only synthetic approval fixture; not a real owner approval.'
     };
     writeFileSync(approvalPath, JSON.stringify(approval, null, 2));
-    const accepted = parseOk(runCli([
+    const blocked = runCli([
       'verify-approval',
       '--plan', planPath,
       '--approval', approvalPath,
       '--digest', planResult.planDigest
-    ]));
-    assert.equal(accepted.ok, true, JSON.stringify(accepted.errors));
-    assert.equal(accepted.status, 'owner-approved');
+    ]);
+    assert.equal(blocked.status, 1);
+    const accepted = JSON.parse(blocked.stdout);
+    assert.equal(accepted.ok, false);
+    assert.ok(accepted.errors.some(error => error.code === 'm2_acceptance_required'));
     assert.equal(accepted.planDigest, planResult.planDigest);
     assert.equal(accepted.scope, WS11_PLAN_SCOPE);
 
@@ -188,9 +190,9 @@ test('WS11 demo runs offline, prints checks and writes a new output directory on
   assert.equal(output.catalog.streams.length, 6);
   assert.equal(output.appearanceDirection.status, 'final-original-appearance-direction-for-M3');
   assert.equal(output.appearanceDirection.familyDirectionCount, 18);
-  assert.equal(output.plan.status, 'pending-owner-approval');
+  assert.equal(output.plan.status, 'blocked-pending-m2-acceptance');
   assert.equal(output.plan.canSelfApprove, false);
-  assert.equal(output.ownerApproval.status, 'pending-owner-approval');
+  assert.equal(output.ownerApproval.status, 'blocked-pending-m2-acceptance');
   assert.equal(runDemo([]).stdout, first.stdout);
 
   const directory = mkdtempSync(join(tmpdir(), 'ws11-demo-'));
@@ -210,7 +212,7 @@ test('WS11 demo runs offline, prints checks and writes a new output directory on
     }
     const savedPlan = JSON.parse(readFileSync(join(outDir, 'plan.json'), 'utf8'));
     assert.equal(savedPlan.planDigest, withOut.plan.planDigest);
-    assert.equal(savedPlan.status, 'pending-owner-approval');
+    assert.equal(savedPlan.status, 'blocked-pending-m2-acceptance');
     const refused = runDemo(['--out', outDir]);
     assert.notEqual(refused.status, 0);
     const badArgs = runDemo(['--out']);

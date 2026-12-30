@@ -1,3 +1,17 @@
+import {
+  WS10_ACCEPTANCE_NOTICE,
+  WS10_OWNER_ACCEPTANCE_SCHEMA,
+  WS10_OWNER_ACCEPTANCE_VERSION,
+  WS10_REQUIRED_CHECK_COMMANDS,
+  buildCheckEvidence,
+  buildIntegrationProof,
+  buildReviewReport,
+} from '../../src/ws10-independent/index.mjs';
+import {
+  collectRepositorySnapshot,
+  proofInputsFromSnapshot
+} from '../../src/ws10-independent/repository.mjs';
+
 // WS11 scoped plan and owner approval exact-digest tests (hub #313).
 // The valid approval record below is a synthetic test fixture, not a real
 // owner decision.
@@ -96,7 +110,7 @@ test('scoped plan binds confirmed baseline, conventions, appearance, matrix, str
 
   const approval = buildOwnerApprovalRequirements(plan);
   assert.equal(approval.required, true);
-  assert.equal(approval.status, 'pending-owner-approval');
+  assert.equal(approval.status, 'blocked-pending-m2-acceptance');
   assert.equal(approval.planDigest, plan.planDigest);
   assert.equal(approval.scope, WS11_PLAN_SCOPE);
   assert.ok(approval.requiredRecordFields.includes('planDigest'));
@@ -193,10 +207,66 @@ test('plan validation refuses stale, substituted, non-pending, self-approved, se
   assert.equal(getterCalls, 0, 'plan getter must never be invoked');
 });
 
+const snapshot = collectRepositorySnapshot();
+const COMMIT = 'a'.repeat(40);
+
+function passingCheckEvidence(commit = COMMIT) {
+  return buildCheckEvidence(WS10_REQUIRED_CHECK_COMMANDS.map(definition => ({
+    id: definition.id,
+    status: definition.required ? 'passed' : 'skipped',
+    exitCode: definition.required ? 0 : 1,
+    stdoutSha256: 'c'.repeat(64),
+    stdoutBytes: 64,
+    stderrSha256: 'd'.repeat(64),
+    stderrBytes: 0,
+    reason: definition.required ? null : 'Test-only skipped optional browser rerun'
+  })), commit);
+}
+
+function buildReport({ commit = COMMIT, checkEvidence = passingCheckEvidence(), requireCheckEvidence = true } = {}) {
+  return buildReviewReport({
+    snapshot: { ...snapshot, commit },
+    proofInputs: proofInputsFromSnapshot(snapshot),
+    checkEvidence,
+    requireCheckEvidence
+  });
+}
+
+function buildTestProof(commit = COMMIT, checkEvidence = passingCheckEvidence(commit)) {
+  return buildIntegrationProof({
+    commit,
+    report: buildReport({ commit, checkEvidence })
+  });
+}
+
+function validAcceptance(proof) {
+  return {
+    schema: WS10_OWNER_ACCEPTANCE_SCHEMA,
+    version: WS10_OWNER_ACCEPTANCE_VERSION,
+    notice: WS10_ACCEPTANCE_NOTICE,
+    reviewer: 'Synthetic Test Owner',
+    role: 'Repository owner (test fixture)',
+    decision: 'approved',
+    recordedAt: '2026-12-30',
+    commit: proof.commit,
+    proofDigest: proof.proofDigest,
+    notes: 'Test-only synthetic approval fixture; not a real owner acceptance.'
+  };
+}
+
 test('owner approval accepts only approved exact plan digest and scope with safe text', () => {
-  const record = validApproval();
+  const proof = buildTestProof();
+  const m2 = {
+    proof,
+    record: validAcceptance(proof),
+    expectedCommit: proof.commit,
+    expectedProofDigest: proof.proofDigest
+  };
+  const plan = buildScopedPlan({ m2 });
+  assert.equal(plan.status, 'pending-owner-approval');
+  const record = validApproval(plan);
   const verified = verifyOwnerApproval(record, {
-    plan,
+    plan, m2,
     expectedPlanDigest: plan.planDigest,
     expectedBaselineDigest: computeBaselineDigest(baseline)
   });
@@ -205,7 +275,18 @@ test('owner approval accepts only approved exact plan digest and scope with safe
   assert.equal(verified.scope, WS11_PLAN_SCOPE);
   assert.equal(verified.planDigest, plan.planDigest);
 
-  const acceptedAsWritten = verifyOwnerApproval(record, { plan });
+  const acceptedAsWritten = verifyOwnerApproval(record, { plan, m2 });
+  let calls = 0;
+  for (const substituted of [
+    { ...m2, expectedCommit: 'b'.repeat(40) },
+    { ...m2, expectedProofDigest: 'b'.repeat(64) },
+    { ...m2, record: { ...m2.record, decision: 'rejected' } },
+    { ...m2, get record() { calls++; return m2.record; } }
+  ]) {
+    assert.equal(verifyOwnerApproval(record, { plan, m2: substituted }).ok, false);
+  }
+  assert.equal(calls, 0);
+  assert.equal(verifyOwnerApproval(record, { plan }).ok, false);
   assert.equal(acceptedAsWritten.ok, true);
   const before = JSON.stringify(record);
   verifyOwnerApproval(record, { plan });
@@ -223,7 +304,7 @@ test('owner approval refuses missing/stale plan, non-approval, substituted diges
     assert.equal(refused.ok, false);
     assert.ok(hasCode(refused, 'owner_not_approved'));
   }
-  const invalidDecision = verifyOwnerApproval({ ...record, decision: 'pending-owner-approval' }, { plan });
+  const invalidDecision = verifyOwnerApproval({ ...record, decision: 'blocked-pending-m2-acceptance' }, { plan });
   assert.equal(invalidDecision.ok, false);
   assert.ok(hasCode(invalidDecision, 'invalid_approval_decision'));
 
@@ -303,4 +384,25 @@ test('owner approval refuses missing/stale plan, non-approval, substituted diges
 
   assert.equal(verifyOwnerApproval(null, { plan }).ok, false);
   assert.equal(verifyOwnerApproval('approved', { plan }).ok, false);
+});
+
+test('P1 stream ownership rejects a rehashed WS12 assignment under WS13', () => {
+  const changed = clone(plan);
+  changed.streams[1] = { ...changed.streams[0], id: 'WS13' };
+  changed.planDigest = computePlanDigest(changed);
+  assert.equal(validateScopedPlan(changed).ok, false);
+  for (const field of ['pathAssignments', 'catalog']) {
+    const substituted = clone(plan);
+    substituted[field] = {};
+    substituted.planDigest = computePlanDigest(substituted);
+    assert.equal(validateScopedPlan(substituted).ok, false);
+  }
+  assert.equal(verifyOwnerApproval(validApproval(changed), { plan: changed }).ok, false);
+});
+
+test('P1 missing WS10 acceptance blocks M3 approval', () => {
+  const result = verifyOwnerApproval(validApproval(), { plan });
+  assert.equal(result.ok, false);
+  assert.equal(result.status, 'refused');
+  assert.ok(hasCode(result, 'm2_acceptance_required'));
 });

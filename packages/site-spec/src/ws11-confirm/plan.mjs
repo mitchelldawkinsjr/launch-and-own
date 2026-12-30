@@ -1,3 +1,4 @@
+import { verifyOwnerAcceptance } from '../ws10-independent/index.mjs';
 // WS11 scoped M3 plan and owner approval gate (hub #313).
 //
 // Pure ESM. Builds the deterministic scoped plan from the live M2 baseline and
@@ -117,10 +118,23 @@ export function computePlanDigest(plan) {
   return sha256Hex(canonicalJson(withoutDigest));
 }
 
+// The caller supplies independent WS10 pins. Only the verified identifiers
+// enter the plan. Approval must recheck the original evidence.
+function verifyM2(m2) {
+  if (!m2) return null;
+  if (unsafeMembers(m2, 'm2').length) return null;
+  const { proof, record, expectedCommit, expectedProofDigest } = m2;
+  if (typeof expectedCommit !== 'string' || !/^[a-f0-9]{40}$/.test(expectedCommit) ||
+      typeof expectedProofDigest !== 'string' || !HEX64.test(expectedProofDigest)) return null;
+  const result = verifyOwnerAcceptance(record, { proof, expectedCommit, expectedProofDigest });
+  return result.ok ? { commit: result.commit, proofDigest: result.proofDigest } : null;
+}
+
 export function buildScopedPlan({
   repositoryEvidence = null,
   snapshot,
   observations,
+  m2,
   baselineReport,
   conventionsReport
 } = {}) {
@@ -143,11 +157,12 @@ export function buildScopedPlan({
   const streams = buildStreamPlan();
   const baselineDigest = computeBaselineDigest(baseline);
   const conventionsDigest = sha256Hex(canonicalJson(conventions));
+  const acceptance = verifyM2(m2);
   const planWithoutDigest = {
     schema: WS11_PLAN_SCHEMA,
     version: WS11_PLAN_VERSION,
     notice: WS11_PLAN_NOTICE,
-    status: WS11_PLAN_STATUS,
+    status: acceptance ? 'pending-owner-approval' : WS11_PLAN_STATUS,
     scope: WS11_PLAN_SCOPE,
     repository: WS11_REPOSITORY,
     hubIssue: WS11_HUB_ISSUE,
@@ -175,7 +190,8 @@ export function buildScopedPlan({
     },
     ownerApproval: WS11_OWNER_APPROVAL_CONTRACT,
     evidence: {
-      repository: repositoryEvidence
+      repository: repositoryEvidence,
+      m2: acceptance
     }
   };
   const plan = {
@@ -235,8 +251,8 @@ export function validateScopedPlan(plan, {
   if (plan.notice !== undefined && plan.notice !== WS11_PLAN_NOTICE) {
     push('invalid_plan_notice', 'notice', 'Plan notice must state the pending owner approval contract');
   }
-  if (plan.status !== undefined && plan.status !== WS11_PLAN_STATUS) {
-    push('invalid_plan_status', 'status', 'Automated scoped plan must stay ' + WS11_PLAN_STATUS);
+  if (plan.status !== undefined && plan.status !== (plan.evidence?.m2 ? 'pending-owner-approval' : WS11_PLAN_STATUS)) {
+    push('invalid_plan_status', 'status', 'Plan status must match the M2 prerequisite');
   }
   if (plan.scope !== undefined && plan.scope !== WS11_PLAN_SCOPE) {
     push('invalid_plan_scope', 'scope', 'Plan scope must be ' + WS11_PLAN_SCOPE);
@@ -284,15 +300,25 @@ export function validateScopedPlan(plan, {
       push(entry.code, 'catalog.' + entry.path, entry.message);
     }
   }
-  if (plan.streams !== undefined) {
-    if (!Array.isArray(plan.streams) || plan.streams.length !== 6) {
-      push('invalid_stream_plan', 'streams', 'Plan must assign WS12-WS17 stream paths and design specs');
-    } else {
-      const ids = plan.streams.map(entry => entry?.id);
-      if (JSON.stringify(ids) !== JSON.stringify(['WS12', 'WS13', 'WS14', 'WS15', 'WS16', 'WS17'])) {
-        push('invalid_stream_ids', 'streams', 'Plan streams must be WS12, WS13, WS14, WS15, WS16 and WS17 in order');
-      }
-    }
+  const assignments = {
+    ownedGlobs: WS11_OWNED_GLOBS,
+    streamPaths: WS11_STREAM_PATHS,
+    validation: validateStreamPathAssignments()
+  };
+  const current = buildM2BaselineReport();
+  const { foundationVariants } = current;
+  if (!current.ok || plan.baseline?.digest !== computeBaselineDigest(current) ||
+      canonicalJson(plan.baseline?.foundationVariants) !== canonicalJson(foundationVariants) ||
+      canonicalJson(plan.baseline?.acceptedVersions) !== canonicalJson(current.acceptedVersions)) {
+    push('stale_or_substituted_baseline', 'baseline', 'Baseline must match the observed M2 modules');
+  }
+  if (canonicalJson(plan.appearanceDirection) !== canonicalJson(WS11_APPEARANCE_DIRECTION)) {
+    push('invalid_appearance_direction', 'appearanceDirection', 'Appearance must match the final M3 direction');
+  }
+  if (canonicalJson(plan.streams) !== canonicalJson(buildStreamPlan()) ||
+      canonicalJson(plan.pathAssignments) !== canonicalJson(assignments) ||
+      canonicalJson(plan.catalog) !== canonicalJson(buildCatalogCompletionMatrix({ foundationVariants }))) {
+    push('invalid_stream_plan', 'streams', 'Streams, paths and catalog must match the canonical WS12–WS17 assignments');
   }
   if (plan.planDigest !== undefined) {
     if (typeof plan.planDigest !== 'string' || !HEX64.test(plan.planDigest)) {
@@ -333,7 +359,7 @@ export function buildOwnerApprovalRequirements(plan) {
   const validation = validateScopedPlan(plan);
   return Object.freeze({
     required: true,
-    status: validation.ok ? 'pending-owner-approval' : 'plan-invalid',
+    status: validation.ok ? plan.status : 'plan-invalid',
     schema: WS11_OWNER_APPROVAL_SCHEMA,
     version: WS11_OWNER_APPROVAL_VERSION,
     notice: WS11_APPROVAL_NOTICE,
@@ -347,6 +373,7 @@ export function buildOwnerApprovalRequirements(plan) {
 }
 
 export function verifyOwnerApproval(record, {
+  m2,
   plan,
   expectedPlanDigest = null,
   expectedBaselineDigest = null
@@ -449,6 +476,12 @@ export function verifyOwnerApproval(record, {
     }
     for (const finding of validateNoSecrets(record, { path: 'ownerApproval' }).errors) {
       push(finding.code || 'secret_detected', finding.path || 'ownerApproval', finding.message || 'Secret detected in owner approval');
+    }
+  }
+  if (planValidation.ok) {
+    const acceptance = verifyM2(m2);
+    if (!acceptance || canonicalJson(acceptance) !== canonicalJson(plan.evidence?.m2)) {
+      push('m2_acceptance_required', 'plan.evidence.m2', 'Verify WS10 owner acceptance for the exact reviewed commit and proof digest before M3 approval');
     }
   }
   const ok = errors.length === 0 && planValidation.ok;
