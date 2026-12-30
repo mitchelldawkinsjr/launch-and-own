@@ -658,6 +658,33 @@ test('render contract verifies synthetic sample pages, form sample, digest and s
   assert.equal(JSON.stringify(frozenResult), snapshotBefore);
 });
 
+const formScope = 'data-lo-scope="lo-8a35864ad8ff"';
+for (const [name, mutate] of [
+  ['worker and CSP', html => html.replaceAll('demo-form.', 'other-form.')],
+  ['CSP alone', html => html.replace('form-action https://demo-form.', 'form-action https://other-form.')],
+  ['sitekey', html => html.replace('sitekey-12345678', 'sitekey-87654321')],
+  ['missing method', html => html.replace(' method="post"', '')],
+  ['missing form', html => html.replace(/<form [^>]+>|<\/form>/g, '')],
+  ['duplicate form', html => html.replace('</form>', '</form><form method="post"></form>')],
+  ['scope in text', html => html.replace(formScope, '').replace('</p>', formScope + '</p>')],
+  ['duplicate scope', html => html.replace('</p>', '</p><p ' + formScope + '>Extra</p>')]
+]) {
+  test('render refuses ' + name + ' with recomputed digest', () => {
+    const spec = clone(fieldnoteSpec);
+    spec.modules = ['header.centered', 'hero.editorial', 'contact.form', 'footer.minimal'].map(id => ({ id }));
+    const options = { spec, scopeKey: 'site:alder-rye-fixture', contactForm: contactFormAttachment };
+    const result = sampleRenderResult(spec, mutate(formSampleHtml), options.scopeKey, options.contactForm);
+    assert.equal(validateRenderResult(result, options).ok, false);
+  });
+}
+
+test('render refuses a form on a page without contact.form even with an attachment', () => {
+  const options = { spec: fieldnoteSpec, scopeKey: 'site:alder-rye-fixture', contactForm: contactFormAttachment };
+  const html = sampleHtml.replace('</main>', '<form method="post"></form></main>');
+  const result = sampleRenderResult(fieldnoteSpec, html, options.scopeKey, options.contactForm);
+  expectRefusal(validateRenderResult(result, options), 'contact_form_not_allowed');
+});
+
 test('export manifest is deterministic, digest-bound, copy-free and refuses stale/substituted evidence', () => {
   assert.equal(EXPORT_MANIFEST_SCHEMA, 'launch-and-own/design-export');
   assert.equal(EXPORT_MANIFEST_VERSION, 1);

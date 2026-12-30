@@ -537,6 +537,9 @@ export function validateRenderedHtml(html, {
   const seenClasses = new Set();
   const cspContents = [];
   const formActions = [];
+  let hasPostMethod = false;
+  const sitekeys = [];
+  const scopeIds = [];
   let hasCharset = false;
   let hasViewport = false;
   let hasDescription = false;
@@ -641,6 +644,7 @@ export function validateRenderedHtml(html, {
         formActions.push(value);
         for (const entry of validateUrl(value, { kind: 'form-action', path: tag + '.action' }).errors) errors.push(entry);
       } else if (name === 'method') {
+        if (tag === 'form') hasPostMethod = true;
         if (tag !== 'form' || value.toLowerCase() !== 'post') errors.push(error('invalid_method', tag + '.method', 'Form method must be post'));
       } else if (name === 'autocomplete') {
         if (!['name', 'email', 'off', 'on'].includes(value)) errors.push(error('invalid_autocomplete', tag + '.autocomplete', 'Autocomplete value not allowed'));
@@ -651,9 +655,11 @@ export function validateRenderedHtml(html, {
       } else if (name === 'src') {
         errors.push(error('remote_asset_not_allowed', tag + '.src', 'Only the exact Turnstile script tag may use src'));
       } else if (name === 'data-sitekey') {
+        sitekeys.push(value);
         if (tag !== 'div' || !contactForm) errors.push(error('contact_form_not_allowed', tag + '.data-sitekey', 'Turnstile sitekey requires a validated contactForm attachment'));
         if (!FORM_SITEKEY_PATTERN.test(value)) errors.push(error('invalid_sitekey', tag + '.data-sitekey', 'Invalid Turnstile sitekey'));
       } else if (name === 'data-lo-scope') {
+        scopeIds.push(value);
         if (!validateInstanceId(value)) errors.push(error('invalid_scope_attribute', tag + '.data-lo-scope', 'Scope attribute must be a derived lo-<12 hex> id'));
       } else if (name === 'aria-label') {
         const checked = validateSafeText(value, { path: tag + '.aria-label', maxChars: 120 });
@@ -689,7 +695,20 @@ export function validateRenderedHtml(html, {
   if (!hasDescription) errors.push(error('structure_required', 'meta.description', 'Document requires meta description'));
   if (styleBlocks.length === 0) errors.push(error('style_required', 'style', 'Inline scoped style block is required'));
 
-  if (contactForm && formActions.length > 0 && turnstileCount !== 1) {
+  if (contactForm) {
+    if (tagCounts.form !== 1 || formActions.length !== 1 || !hasPostMethod) {
+      errors.push(error('invalid_contact_form', 'form', 'Expected exactly one form with an explicit POST method and action'));
+    }
+    if (sitekeys.length !== 1 || (contactForm !== true && sitekeys[0] !== contactForm.sitekey)) {
+      errors.push(error('sitekey_mismatch', 'form', 'Expected exactly one matching Turnstile sitekey'));
+    }
+    if (contactForm !== true && formActions[0] !== contactForm.workerUrl + '/submit') {
+      errors.push(error('form_action_mismatch', 'form.action', 'Form action must match the trusted attachment'));
+    }
+  } else if (tagCounts.form) {
+    errors.push(error('contact_form_not_allowed', 'form', 'Page has no contact form slot'));
+  }
+  if (contactForm && turnstileCount !== 1) {
     errors.push(error('turnstile_script_required', 'script', 'Contact form requires one exact validated Turnstile script tag'));
   }
   if (requireCsp) {
@@ -702,12 +721,12 @@ export function validateRenderedHtml(html, {
           : undefined;
       errors.push(...validateCspContent(cspContents[0], {
         contactForm,
-        workerOrigin: workerBase ?? null,
+        workerOrigin: contactForm?.workerUrl ?? workerBase ?? null,
         path: 'meta.content'
       }));
     }
   }
-  return Object.freeze({ ok: errors.length === 0, bytes, classes: Object.freeze([...seenClasses]), errors: Object.freeze(errors) });
+  return Object.freeze({ ok: errors.length === 0, bytes, scopeIds: Object.freeze(scopeIds), classes: Object.freeze([...seenClasses]), errors: Object.freeze(errors) });
 }
 
 export const SAFETY_CONSTANTS = Object.freeze({

@@ -340,8 +340,10 @@ export function validateRenderResult(result, { spec, scopeKey, contactForm } = {
         push('invalid_page_html', pagePath + '.html', 'Rendered page html must be a string');
         return;
       }
+      const slotPage = plan.slots.pages.find(entry => entry.path === page.path);
+      const hasForm = slotPage?.slots.some(slot => slot.moduleId === 'contact.form');
       const htmlCheck = validateRenderedHtml(page.html, {
-        contactForm: Boolean(contactForm),
+        contactForm: hasForm ? contactForm : false,
         requireCsp: true,
         maxBytes: MAX_PAGE_HTML_BYTES
       });
@@ -354,14 +356,16 @@ export function validateRenderResult(result, { spec, scopeKey, contactForm } = {
         density: spec.density ?? PRESETS[spec.preset].defaultDensity
       }).cssVars;
       errors.push(...validateScopedStyleBlocks(page.html, { pagePath, allowedVars: tokenValues }));
-      const slotPage = plan.slots.pages.find(entry => entry.path === page.path);
       const expectedIds = new Set([
         plan.slots.root.instanceId,
         plan.slots.header.instanceId,
         plan.slots.footer.instanceId,
         ...(slotPage ? slotPage.slots.map(slot => slot.instanceId) : [])
       ]);
-      const actualIds = new Set([...page.html.matchAll(/data-lo-scope="(lo-[a-f0-9]{12})"/g)].map(match => match[1]));
+      const actualIds = new Set(htmlCheck.scopeIds);
+      if (actualIds.size !== htmlCheck.scopeIds.length) {
+        push('duplicate_scope_id', pagePath + '.html', 'Each instance ID must occur on exactly one element');
+      }
       for (const id of expectedIds) {
         if (!actualIds.has(id)) push('missing_scope_id', pagePath + '.html', 'Rendered page is missing expected instance ID ' + id);
       }
