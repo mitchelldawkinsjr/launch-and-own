@@ -150,6 +150,47 @@ test('instance plan validation refuses duplicates, substituted IDs, leaks and ro
   assert.ok(!JSON.stringify(secretScope.errors).includes('ghp_'));
 });
 
+test('flat instance entries must match the identity of their own canonical slot', () => {
+  const base = ws5.buildInstancePlan(SIGNAL, { scopeKey: 'site:northline' });
+  const options = { spec: SIGNAL, scopeKey: 'site:northline' };
+  assert.equal(ws5.validateInstancePlan(clone(base), options).ok, true);
+
+  const swap = (left, right, field) => {
+    const plan = clone(base);
+    const [a, b] = [plan.instances[left], plan.instances[right]];
+    [a[field], b[field]] = [b[field], a[field]];
+    return plan;
+  };
+  const swappedIds = ws5.validateInstancePlan(swap(0, 1, 'instanceId'), options);
+  assert.equal(swappedIds.ok, false);
+  assert.deepEqual(swappedIds.errors.map(error => [error.code, error.path]), [
+    ['instance_slot_mismatch', 'instances[0].instanceId'],
+    ['instance_slot_mismatch', 'instances[1].instanceId']
+  ]);
+  assert.equal(ws5.validateInstancePlan(swap(0, 1, 'instanceId')).ok, false, 'refused without spec or scopeKey too');
+  assert.equal(ws5.validateInstancePlan(swap(2, 3, 'instanceId'), options).ok, false);
+  assert.equal(ws5.validateInstancePlan(swap(2, 3, 'slot'), options).ok, false);
+
+  for (const field of ['moduleId', 'moduleIndex', 'page', 'kind', 'family', 'landmark', 'headingLevel']) {
+    for (const index of base.instances.keys()) {
+      const plan = clone(base);
+      plan.instances[index][field] = 'tampered';
+      const result = ws5.validateInstancePlan(plan, options);
+      assert.deepEqual(codes(result), ['instance_slot_mismatch'], field + ' at ' + index);
+      assert.equal(result.errors[0].path, 'instances[' + index + '].' + field);
+    }
+  }
+});
+
+test('asset metadata errors redact secret-like values', () => {
+  const token = 'ghp_' + 'a'.repeat(36);
+  const record = { ...clone(ASSETS[0]), path: token };
+  const result = ws5.validateAssetMetadata([record, record]);
+  assert.equal(result.ok, false);
+  assert.ok(codes(result).includes('duplicate_asset_path'));
+  assert.ok(!JSON.stringify(result).includes(token));
+});
+
 test('route plans enforce the static allowlist per layout', () => {
   const single = ws5.buildRoutePlan('single-page');
   assert.equal(single.schema, ws5.ROUTE_PLAN_SCHEMA);

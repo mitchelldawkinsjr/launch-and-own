@@ -37,7 +37,8 @@ WS8 can consume it without a second publishing or provisioning path.
   moduleId)`, never emits `scopeKey`, and refuses duplicate slots or instance
   IDs. `validateInstancePlan` rejects duplicate/substituted IDs, wrong
   derivations or selectors, missing/extra slots, module/route substitution,
-  instance-list gaps and scope-key leaks.
+  instance-list gaps, flat `instances` entries that differ from their own slot
+  (`instance_slot_mismatch`) and scope-key leaks.
 - **Routes and internal links** (`routes.mjs`): `buildRoutePlan`,
   `validateRoutePlan`/`validateRoutes`, `resolveRoute`, `validateInternalLink`
   and `validateLinkSet` enforce the static WS2 route allowlist per layout,

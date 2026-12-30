@@ -456,6 +456,43 @@ test('unknown fields, module entry shape and secret values are refused', () => {
   assert.equal(shellError.path, 'spec.modules[0].page');
 });
 
+test('secret-like values never survive serialization of the full validation result', () => {
+  const token = 'ghp_' + 'a'.repeat(36);
+  const refuse = (mutate, options) => {
+    const spec = clone(SIGNAL);
+    mutate(spec);
+    const result = ws5.validateSiteSpec(spec, options);
+    assert.equal(result.ok, false);
+    assert.ok(!JSON.stringify(result).includes(token), 'result must not include the secret');
+    assert.ok(!ws5.formatValidationErrors(result.errors).includes(token));
+    return result;
+  };
+
+  const moduleId = refuse(spec => { spec.modules[0].id = token; });
+  assert.equal(findError(moduleId, 'secret_detected').path, 'spec.modules[0].id');
+  const unknown = findError(moduleId, 'unknown_module_id');
+  assert.equal(unknown.moduleId, '[redacted]');
+  assert.equal(unknown.moduleIndex, 0);
+  assert.equal(unknown.path, 'spec.modules[0].id');
+  assert.equal(unknown.field, 'id');
+
+  const moduleKey = findError(refuse(spec => { spec.modules[1][token] = true; }), 'unknown_module_field');
+  assert.equal(moduleKey.path, 'spec.modules[1].[redacted]');
+  assert.equal(moduleKey.field, '[redacted]');
+  assert.equal(moduleKey.moduleIndex, 1);
+  assert.equal(findError(refuse(spec => { spec[token] = true; }), 'unknown_field').path, 'spec.[redacted]');
+
+  for (const field of ['name', 'tagline', 'about', 'contactEmail']) {
+    assert.ok(findError(refuse(spec => { spec[field] = 'x ' + token; }), 'secret_detected'), field);
+  }
+  assert.ok(findError(refuse(spec => { spec.services[0] = token; }), 'secret_detected'));
+  refuse(() => {}, { links: [{ href: '/nope/', page: token, field: token, path: token, moduleId: token, [token]: 1 }] });
+
+  // Everything from the match onward is dropped, so a key body cannot outlive its header.
+  const pem = refuse(spec => { spec.about = '-----BEGIN PRIVATE KEY----- c3ludGhldGlj'; });
+  assert.ok(!JSON.stringify(pem).includes('c3ludGhldGlj'));
+});
+
 test('multi-page content constraints, too many modules and theme validation', () => {
   const tooMany = clone(FIELDS);
   tooMany.modules = [

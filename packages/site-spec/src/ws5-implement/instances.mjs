@@ -705,6 +705,17 @@ export function validateInstancePlan(plan, {
     } else {
       const instanceIdsSeen = new Set();
       const instanceSlotsSeen = new Set();
+      const canonicalBySlot = new Map();
+      if (isPlainObject(plan.root)) {
+        canonicalBySlot.set('root', { ...plan.root, page: 'all', moduleIndex: null, kind: 'scope-root', family: 'root', landmark: null });
+      }
+      if (isPlainObject(plan.header)) canonicalBySlot.set('header', plan.header);
+      if (isPlainObject(plan.footer)) canonicalBySlot.set('footer', plan.footer);
+      for (const page of Array.isArray(plan.pages) ? plan.pages : []) {
+        for (const slot of Array.isArray(page?.slots) ? page.slots : []) {
+          if (isPlainObject(slot) && !canonicalBySlot.has(slot.slot)) canonicalBySlot.set(slot.slot, slot);
+        }
+      }
       plan.instances.forEach((instance, index) => {
         const source = 'instances[' + index + ']';
         if (!isPlainObject(instance)) {
@@ -728,6 +739,19 @@ export function validateInstancePlan(plan, {
         }
         if (!seenIds.has(instance.instanceId) && seenIds.size > 0) {
           push({ ...context, code: 'unexpected_instance', message: 'Instance entry references an instance id not present in plan slots', path: source + '.instanceId', field: 'instanceId' });
+        }
+        const canonical = canonicalBySlot.get(instance.slot);
+        if (canonical) {
+          for (const field of ['instanceId', 'moduleId', 'moduleIndex', 'page', 'kind', 'family', 'landmark', 'headingLevel']) {
+            if ((instance[field] ?? null) === (canonical[field] ?? null)) continue;
+            push({
+              ...context,
+              code: 'instance_slot_mismatch',
+              message: 'Instance entry ' + field + ' must match plan slot ' + safeLabel(instance.slot),
+              path: source + '.' + field,
+              field
+            });
+          }
         }
         if (instanceSlotsSeen.has(instance.slot)) {
           push({ ...context, code: 'duplicate_slot', message: 'Duplicate instance slot entry: ' + safeLabel(instance.slot), path: source + '.slot', field: 'slot' });

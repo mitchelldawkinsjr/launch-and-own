@@ -5,11 +5,30 @@
 // are human-readable and never echo secret values or opaque scope keys. Pure
 // ESM: no Node built-ins, DOM globals, network or callbacks.
 
-import { scanSecrets } from '../../../../src/ws3-define/index.mjs';
+import { SECRET_PATTERNS, scanSecrets } from '../../../../src/ws3-define/index.mjs';
 
 export const VALIDATION_ERROR_SCHEMA = 'launch-and-own/validation-error';
 export const VALIDATION_ERROR_VERSION = 1;
 export const ERROR_SEVERITIES = Object.freeze(['error', 'warning']);
+
+// Keeps the text before the first secret-like match (so paths stay useful) and
+// drops the rest, because a match can cover only the start of a secret (PEM).
+function redactText(text) {
+  const starts = SECRET_PATTERNS.map(entry => text.search(entry.pattern)).filter(index => index >= 0);
+  return starts.length > 0 ? text.slice(0, Math.min(...starts)) + '[redacted]' : text;
+}
+
+// Frozen deep copy of plain data with secret-like string values redacted.
+export function redactSecrets(value) {
+  if (typeof value === 'string') return redactText(value);
+  if (Array.isArray(value)) return Object.freeze(value.map(redactSecrets));
+  if (value && typeof value === 'object') {
+    return Object.freeze(Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, redactSecrets(item)])
+    ));
+  }
+  return value;
+}
 
 export function safeLabel(value) {
   const text = typeof value === 'string' ? value : String(value);
@@ -51,9 +70,9 @@ export function makeError({
   const normalizedField = typeof field === 'string' && field.length > 0 ? field : null;
   const normalizedPage = typeof page === 'string' && page.length > 0 ? page : null;
   const normalizedPath = typeof path === 'string' ? path : '';
-  return Object.freeze({
+  return redactSecrets({
     code,
-    severity: ERROR_SEVERITIES.includes(severity) ? severity : 'error',
+    severity:ERROR_SEVERITIES.includes(severity) ? severity : 'error',
     message: typeof message === 'string' ? message : String(message ?? ''),
     path: normalizedPath,
     page: normalizedPage,

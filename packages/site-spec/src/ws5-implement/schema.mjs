@@ -12,7 +12,7 @@ import {
   validateContactFormAttachment,
   validateNoSecrets
 } from '../../../../src/ws3-define/index.mjs';
-import { makeError, describeValue, safeLabel } from './errors.mjs';
+import { makeError, describeValue, redactSecrets, safeLabel } from './errors.mjs';
 
 export const TYPED_SCHEMA_SCHEMA = 'launch-and-own/typed-schema';
 export const TYPED_SCHEMA_VERSION = 1;
@@ -717,7 +717,7 @@ export function validateSchemaValue(schema, input, { path = 'props', context = {
   return Object.freeze({
     ok: errors.length === 0,
     schemaVersion: schema.version,
-    values: cloneAndFreeze(values),
+    values: redactSecrets(values),
     errors: Object.freeze(errors)
   });
 }

@@ -14,7 +14,7 @@ import {
   admitAssets,
   scanSecrets
 } from '../../../../src/ws3-define/index.mjs';
-import { makeError, safeLabel } from './errors.mjs';
+import { makeError, redactSecrets, safeLabel } from './errors.mjs';
 
 export const ASSET_VALIDATION_SCHEMA = 'launch-and-own/asset-validation';
 export const ASSET_VALIDATION_VERSION = 1;
@@ -144,7 +144,7 @@ export function validateAssetMetadata(records, { path = 'assets', requireApprove
     schema: ASSET_RIGHTS_CONTRACT.schema,
     version: ASSET_RIGHTS_CONTRACT.version,
     pipelineEnabled: false,
-    errors: result.errors
+    errors: redactSecrets(result.errors)
   });
 }
 

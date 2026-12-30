@@ -25,7 +25,7 @@ import {
   validateContactFormAttachment,
   validateNoSecrets
 } from '../../../../src/ws3-define/index.mjs';
-import { makeError, describeValue, safeLabel } from './errors.mjs';
+import { makeError, describeValue, redactSecrets, safeLabel } from './errors.mjs';
 import { validateSchemaValue } from './schema.mjs';
 import {
   DEFAULT_MODULE_REGISTRY,
@@ -904,7 +904,7 @@ export function validateSiteSpec(input, options = {}) {
     linkResults = [...linkValidation.results];
   }
 
-  const normalized = Object.freeze({
+  const normalized = redactSecrets({
     version: 2,
     name: nameError ? null : nameValue,
     tagline: taglineValue ?? LEGACY_DEFAULTS.tagline,
