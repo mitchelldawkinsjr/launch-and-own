@@ -1,0 +1,48 @@
+{
+  "version": 2,
+  "name": "Alder & Rye",
+  "tagline": "Slow meals, baked in the neighborhood",
+  "about": "Alder & Rye is a fictional neighborhood bakery used to demonstrate the WS13 service and story variants with the Fieldnote editorial preset. We bake small batches each morning and keep a short, seasonal menu.",
+  "services": [
+    "Morning pastries",
+    "Seasonal loaves",
+    "Catering boxes"
+  ],
+  "contactEmail": "hello@alder-rye.example",
+  "preset": "fieldnote",
+  "colorMode": "light",
+  "density": "comfortable",
+  "layout": "single-page",
+  "modules": [
+    { "id": "header.centered" },
+    { "id": "hero.editorial" },
+    { "id": "about.editorial" },
+    { "id": "services.image-grid" },
+    {
+      "id": "features.card-grid",
+      "props": {
+        "heading": "How the fixture bakery works",
+        "intro": "A fictional fixture set of feature cards.",
+        "items": [
+          {
+            "eyebrow": "Small batch",
+            "title": "Morning bake",
+            "description": "Fixture copy: pastries are baked in small morning batches for the sample shop."
+          },
+          {
+            "eyebrow": "Seasonal",
+            "title": "Short menu",
+            "description": "Fixture copy: the fixture menu changes with the season and stays deliberately short."
+          },
+          {
+            "eyebrow": "Neighborhood",
+            "title": "Local pickup",
+            "description": "Fixture copy: neighbors collect sample orders from the fixture counter."
+          }
+        ]
+      }
+    },
+    { "id": "contact.direct" },
+    { "id": "footer.minimal" }
+  ]
+}
