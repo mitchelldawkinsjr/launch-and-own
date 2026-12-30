@@ -75,7 +75,7 @@ Other input shapes:
   `public/contact/index.html`. Approval digest = SHA-256 of
   `JSON.stringify(pages.map([path, html]))` (all four pages).
 - **Hosted onboarding is single-page only**: the Worker preview stores `renderSite(site)` as
-  `preview_html`; approval snapshot re-renders and rejects HTML > 32768 bytes; multi-page is
+  `preview_html`; approval uses stored HTML with fallback rendering and rejects HTML > 32768 bytes; multi-page is
   rejected by the approved provisioning path and site-update flow.
 
 ---
@@ -91,12 +91,17 @@ Other input shapes:
 | [`scripts/export-preview.mjs`](../../scripts/export-preview.mjs) | `prepareLocalPreview`, `writeLocalPreview`, `cli` | Node | Local-only export with `launch-and-own-local-preview-v1` manifest |
 | [`scripts/serve-preview.mjs`](../../scripts/serve-preview.mjs) | `createPreviewServer`, `cli` | Node | Loopback-only, fixed four-route static server |
 
-Key consumers (all re-render the same bytes or verify those exact bytes):
+Key consumers
 
 - [`onboarding/worker.mjs`](../../onboarding/worker.mjs) — manual form, AI draft, generated preview
   (`preview_html`), review, approval.
-- [`onboarding/launch-jobs.mjs`](../../onboarding/launch-jobs.mjs) — `approvalSnapshot` re-renders and
-  hashes HTML; rejects > 32768 bytes.
+- [`onboarding/launch-jobs.mjs`](../../onboarding/launch-jobs.mjs) — For generated sites, the Worker
+  selects `j.approved_html` first and falls back to `p.preview_html` via `COALESCE`.
+  `approvalSnapshot` calls `renderSite` only when both are absent. It rejects empty HTML
+  or HTML over 32768 bytes and hashes the UTF-8 JSON array
+  `[1, id, legacyReceiptId, githubUserId, githubLogin, accountId, customerName, planJson, html]`
+  with SHA-256. The ID prefers the job ID and an absent legacy receipt ID is null.
+  The Worker checks the resulting digest against any saved digest.
 - [`onboarding/bridge-draft-review.mjs`](../../onboarding/bridge-draft-review.mjs) — re-renders agent
   `site_spec`, requires digest match before staging preview.
 - [`pipeline/provision-site.mjs`](../../pipeline/provision-site.mjs) — `applyWebsite` requires
@@ -178,7 +183,7 @@ The machine-readable list with evidence paths and impacts is `COMPATIBILITY_RISK
 | Severity | Risk | Summary |
 | --- | --- | --- |
 | high | `unversioned-site-spec` | No site-spec version; `normalizeSite` drops unknown keys; managed sidecar requires exact keys |
-| high | `renderer-byte-coupling` | One renderer's exact bytes back preview, approval, export, updates and verification; changing old output breaks stored sites |
+| high | `renderer-byte-coupling` | Stored HTML and an unchanged target retain the same digest across renderer changes. Fallback rendering can change the digest. Managed updates regenerate HTML and may fail exact homepage comparison. |
 | medium | `approval-html-32k-cap` | Hosted approval snapshot rejects generated HTML > 32768 bytes |
 | high | `multi-page-not-in-hosted-onboarding` | Hosted preview/approval/update are single-page; `normalizeSite` strips `layout`; approved multi-page rejected |
 | high | `hardcoded-route-and-path-sets` | Four routes duplicated in renderer, exporter (`VALID_PATHS`), preview server (`ROUTES`), redirect/SEO proposals |

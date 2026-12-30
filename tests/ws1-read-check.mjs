@@ -476,3 +476,29 @@ test('contract document exists and links the baseline, ADR and required boundari
   for (const preview of PREVIEW_BOUNDARIES) assert.ok(doc.includes(preview.id), 'doc missing preview ' + preview.id);
   for (const risk of COMPATIBILITY_RISKS) assert.ok(doc.includes(risk.id), 'doc missing risk ' + risk.id);
 });
+
+test('approval binds stored HTML and target, rendering only for a missing snapshot', async () => {
+  const { approvalSnapshot } = await import('../onboarding/launch-jobs.mjs');
+  const { planCustomer } = await import('../pipeline/plan-customer.mjs');
+  const { createHash } = await import('node:crypto');
+  const input = { name: 'Example Studio', githubOwner: 'example', accountId: 'a'.repeat(32), forms: false };
+  const plan = planCustomer(input);
+  const item = {
+    id: '00000000-0000-0000-0000-000000000001',
+    customer_name: input.name,
+    github_login: input.githubOwner,
+    cloudflare_account_id: input.accountId,
+    plan_json: JSON.stringify(plan),
+    approved_html: '<p>Stored café</p>'
+  };
+  const snapshot = await approvalSnapshot(item, 1);
+  assert.equal(snapshot.html, item.approved_html);
+  const payload = [1, item.id, null, 1, input.githubOwner, input.accountId, input.name, item.plan_json, item.approved_html];
+  assert.equal(snapshot.digest, createHash('sha256').update(JSON.stringify(payload)).digest('hex'));
+  assert.notEqual((await approvalSnapshot(item, 2)).digest, snapshot.digest);
+  const fallback = await approvalSnapshot({ ...item, approved_html: null }, 1);
+  assert.equal(fallback.html, renderSite({ ...plan.site, name: input.name }));
+  assert.notEqual(fallback.digest, snapshot.digest);
+  assert.match(RENDER_PIPELINE.consumers.find(entry => entry.path === 'onboarding/launch-jobs.mjs').role,
+    /approved_html.*preview_html.*fallback.*target/);
+});

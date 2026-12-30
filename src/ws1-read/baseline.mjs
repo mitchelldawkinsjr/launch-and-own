@@ -227,7 +227,7 @@ export const RENDER_PIPELINE = Object.freeze({
   ]),
   consumers: Object.freeze([
     Object.freeze({ path: 'onboarding/worker.mjs', role: 'manual preview render, AI draft review and preview_html persistence', tests: Object.freeze(['onboarding/worker.test.mjs']) }),
-    Object.freeze({ path: 'onboarding/launch-jobs.mjs', role: 'approvalSnapshot re-render and exact HTML digest; rejects HTML > 32768 bytes', tests: Object.freeze(['onboarding/launch-jobs.test.mjs']) }),
+    Object.freeze({ path: 'onboarding/launch-jobs.mjs', role: 'Worker selects approved_html then preview_html. approvalSnapshot uses stored HTML with renderSite fallback when absent and hashes target and selected HTML; rejects HTML > 32768 bytes', tests: Object.freeze(['onboarding/launch-jobs.test.mjs']) }),
     Object.freeze({ path: 'onboarding/bridge-draft-review.mjs', role: 'agent draft re-render and digest match before staging preview', tests: Object.freeze(['onboarding/bridge-draft-review.test.mjs']) }),
     Object.freeze({ path: 'integration/site-draft-store.mjs', role: 'previewDigestFromSpec hashes rendered HTML; memory draft store', tests: Object.freeze(['integration/site-draft-store.test.mjs']) }),
     Object.freeze({ path: 'integration/d1-site-draft-store.mjs', role: 'D1 draft store reuses previewDigestFromSpec', tests: Object.freeze(['integration/site-draft-store.test.mjs']) }),
@@ -407,15 +407,15 @@ export const COMPATIBILITY_RISKS = Object.freeze([
   Object.freeze({
     id: 'renderer-byte-coupling',
     severity: 'high',
-    summary: 'One HTML renderer is the exact-byte contract across Worker preview, launch approval, export, updates and verification.',
+    summary: 'Stored approval snapshots preserve selected bytes while managed updates regenerate HTML.',
     evidence: Object.freeze([
       'site/render-site.mjs', 'onboarding/launch-jobs.mjs', 'pipeline/provision-site.mjs',
       'pipeline/managed-site-config.mjs', 'pipeline/propose-site-update.mjs', 'scripts/export-preview.mjs'
     ]),
     impact:
-      'Changing renderSite output for existing specs alters approval digests, breaks exact current-homepage ' +
-      'comparison on managed-config/update flows and can change previously approved site bytes. Version the ' +
-      'new renderer and keep the legacy renderer dispatch for stored specs.'
+      'A renderer change leaves the digest of stored HTML and an unchanged target intact. ' +
+      'Fallback rendering can change the digest when both snapshots are absent. Managed updates regenerate HTML ' +
+      'and may fail exact current-homepage comparison. Preserve legacy renderer dispatch for stored specs.'
   }),
   Object.freeze({
     id: 'approval-html-32k-cap',
@@ -580,7 +580,7 @@ export const EXISTING_TESTS = Object.freeze([
   Object.freeze({ path: 'onboarding/zip-preview-access.test.mjs', covers: 'preview host separation, ticket origin binding, script-free default' }),
   Object.freeze({ path: 'onboarding/bridge-draft-review.test.mjs', covers: 'agent draft re-render/digest match, owner fencing, status handoff' }),
   Object.freeze({ path: 'onboarding/worker.test.mjs', covers: 'onboarding routes including generated preview, review and approval' }),
-  Object.freeze({ path: 'onboarding/launch-jobs.test.mjs', covers: 'approval snapshot digest, re-render and lifecycle' }),
+  Object.freeze({ path: 'onboarding/launch-jobs.test.mjs', covers: 'approval snapshot digest and lifecycle' }),
   Object.freeze({ path: 'onboarding/site-update-flow.test.mjs', covers: 'one-page update editor, sealed review ticket, multi-page exclusion' }),
   Object.freeze({ path: 'onboarding/imported-edit-flow.test.mjs', covers: 'imported site editing, isolated preview, approval and PR flow' }),
   Object.freeze({ path: 'integration/site-draft-store.test.mjs', covers: 'site_spec digest from rendered HTML, frozen draft, tenant fencing' }),
