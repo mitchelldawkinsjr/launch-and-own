@@ -210,10 +210,14 @@ selector    = [data-lo-scope="<instanceId>"]
 - Slots are `root`, `header`, `footer`, or `<page>:<two-digit index>` (for example `index:01`).
 - `validateScopedCss(css, { instanceId, allowedVars })` enforces: every selector (including comma
   lists and rules inside `@media`) starts with `[data-lo-scope="<instanceId>"]`; no global `html`/
-  `body`/`:root`/`*`; token custom properties only `--lo-*` on the scope selector and only from the
-  resolved token map; module declarations consume `var(--lo-*)` only; no raw hex colors outside
-  token declarations; no `@import`, `@font-face`, `url()`, `expression()`, `javascript:`,
-  `behavior:`, `!important`, external origins or at-rules other than `@media`. Motion honors
+  `body`/`:root`/`*`; selectors match only the scope root or its descendants (no `+`/`~` from the
+  root, no nested rules); token custom properties only `--lo-*`, only on the exact scope selector and
+  only with the exact value in the resolved token map passed as `allowedVars` (without that map,
+  token declarations are refused); module declarations consume `var(--lo-*)` only; no raw hex colors
+  outside token declarations; no `@import`, `@font-face`, `url()`, `expression()`, `javascript:`,
+  `behavior:`, `!important`, external origins or at-rules other than `@media`; no `</style` anywhere,
+  including strings and comments; no backslash escapes or strings containing braces or newlines.
+  Motion honors
   `prefers-reduced-motion` with `motion.reducedDuration`/`motion.reducedEase`.
 
 Fixtures: [`scope-ids.json`](../../tests/fixtures/ws2-define/scope-ids.json) records expected IDs

@@ -72,14 +72,37 @@ export const SCOPED_CSS_RULES = Object.freeze({
   ]),
   rules: Object.freeze([
     'Every selector must start with [data-lo-scope="<instanceId>"] (comma lists must each start with it).',
+    'Selectors match only the scope root or its descendants: no + or ~ from the root, no nested rules.',
     'No bare html, body, :root, * or global element selectors.',
-    'Token custom properties are declared only on the scope selector using --lo-* names from resolveTokens.',
+    'Token custom properties are declared only on the exact scope selector, with --lo-* names and exact values from resolveTokens.',
     'Module declarations consume var(--lo-*) tokens; raw hex colors are allowed only in token declarations.',
     'No @import, @font-face, url(), expression(), javascript:, behavior:, !important or external origins.',
+    'No </style sequence (even in strings or comments), backslash escapes, or strings containing braces or newlines.',
     'Only @media blocks may wrap scoped rules; other at-rules are forbidden.',
     'Motion must honor prefers-reduced-motion using motion.reducedDuration/motion.reducedEase.'
   ])
 });
+
+const CSS_STRING = /"[^"\n\r\f]*"|'[^'\n\r\f]*'/g;
+const CSS_STRING_OR_COMMENT = /"[^"\n\r\f]*"|'[^'\n\r\f]*'|\/\*[\s\S]*?\*\//g;
+
+// Checks what follows the scope root in a selector. Only the first top-level
+// combinator matters: a sibling one there leaves the instance.
+function selectorTailError(rest) {
+  const masked = rest.replace(CSS_STRING, '""');
+  let depth = 0;
+  let combinator = null;
+  for (let i = 0; i < masked.length; i += 1) {
+    if ('(['.includes(masked[i])) depth += 1;
+    else if (')]'.includes(masked[i])) depth -= 1;
+    else if (depth === 0 && combinator === null && /[\s>+~]/.test(masked[i])) {
+      combinator = masked.slice(i).trim()[0];
+    }
+    if (depth < 0) break;
+  }
+  if (depth !== 0) return 'malformed_selector:';
+  return combinator === '+' || combinator === '~' ? 'selector_escapes_scope:' : null;
+}
 
 function splitDeclarations(body) {
   const declarations = [];
@@ -120,7 +143,13 @@ export function validateScopedCss(css, { instanceId, allowedVars } = {}) {
   }
   const allowed = allowedVars ? new Set(Object.keys(allowedVars)) : null;
   const scope = scopeSelector(instanceId);
-  const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  // HTML ends a style element here even inside a CSS string or comment, so check the original input.
+  if (/<\/style/i.test(css)) errors.push('forbidden_style_terminator');
+  // Escapes and braces in strings would make this parser disagree with the browser's.
+  if (css.includes('\\')) errors.push('forbidden_escape');
+  const stripped = css.replace(CSS_STRING_OR_COMMENT, match => (match.startsWith('/*') ? '' : match));
+  if ((stripped.match(CSS_STRING) ?? []).some(string => /[{}]/.test(string)) ||
+    /["']/.test(stripped.replace(CSS_STRING, ''))) errors.push('forbidden_string');
   if (/@import\b/i.test(stripped)) errors.push('forbidden_at_import');
   if (/@font-face\b/i.test(stripped)) errors.push('forbidden_font_face');
   if (/url\s*\(/i.test(stripped)) errors.push('forbidden_url');
@@ -146,11 +175,17 @@ export function validateScopedCss(css, { instanceId, allowedVars } = {}) {
         if (!/\s/.test(next) && !'>+~.:[#'.includes(next)) {
           errors.push('malformed_scope_prefix:' + selector);
         }
+        const tailError = selectorTailError(rest);
+        if (tailError) errors.push(tailError + selector);
       }
     }
   }
 
-  function checkDeclarations(body) {
+  function checkDeclarations(body, isScopeRoot) {
+    if (body.includes('{')) {
+      errors.push('nested_rule');
+      return;
+    }
     const declarations = splitDeclarations(body);
     if (declarations.length === 0) {
       errors.push('empty_declaration_block');
@@ -173,7 +208,10 @@ export function validateScopedCss(css, { instanceId, allowedVars } = {}) {
           errors.push('non_token_custom_property:' + property);
           continue;
         }
-        if (allowed && !allowed.has(property)) errors.push('unknown_token:' + property);
+        if (!isScopeRoot) errors.push('token_outside_scope_root:' + property);
+        if (!allowed) errors.push('unverified_token:' + property);
+        else if (!allowed.has(property)) errors.push('unknown_token:' + property);
+        else if (value !== String(allowedVars[property])) errors.push('token_value_mismatch:' + property);
         continue;
       }
       if (!/^-?[a-z][a-z0-9-]*$/i.test(property)) {
@@ -249,7 +287,7 @@ export function validateScopedCss(css, { instanceId, allowedVars } = {}) {
       if (index < stripped.length && stripped[index] === '}') index += 1;
       else errors.push('unclosed_rule');
       checkSelector(prelude);
-      checkDeclarations(body);
+      checkDeclarations(body, prelude === scope);
     }
   }
   parseBlock(false);

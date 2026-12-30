@@ -710,6 +710,76 @@ test('scoped CSS and deterministic instance IDs are opaque and validated', () =>
   assert.ok(SCOPED_CSS_RULES.rules.some(rule => /var\(--lo-\*\)/.test(rule)));
 });
 
+const scopedCssProbe = () => {
+  const instanceId = scopeFixture.cases.find(item => item.id === 'fieldnote.root').instanceId;
+  const allowedVars = resolveTokens({ preset: 'fieldnote', colorMode: 'light', density: 'comfortable' }).cssVars;
+  const check = css => validateScopedCss(css, { instanceId, allowedVars });
+  return {
+    scope: scopeSelector(instanceId),
+    instanceId,
+    allowedVars,
+    accepts: css => assert.deepEqual(check(css).errors, [], css),
+    rejects: (css, code) => {
+      const result = check(css);
+      assert.equal(result.ok, false, 'must reject: ' + css);
+      assert.ok(result.errors.some(error => error.startsWith(code)),
+        css + ' expected ' + code + ', got ' + result.errors.join(', '));
+    }
+  };
+};
+
+test('F-001: scoped CSS cannot terminate the inline style element', () => {
+  const { scope, accepts, rejects } = scopedCssProbe();
+  for (const tag of ['</style>', '</STYLE>', '</StYlE >', '</style/', '</sTyLe\n>']) {
+    rejects(scope + '{content:"' + tag + '<p>outside"}', 'forbidden_style_terminator');
+    rejects('/* ' + tag + '<p>outside */' + scope + '{color:var(--lo-text-primary)}', 'forbidden_style_terminator');
+  }
+  accepts("/* it's fine */" + scope + ' .a::before{content:"/* a; b */"}');
+});
+
+test('scoped CSS strings and escapes cannot hide rules from the validator', () => {
+  const { scope, rejects } = scopedCssProbe();
+  rejects(scope + '{content:"/*"} .outside{color:red} ' + scope + '{content:"*/"}', 'unscoped_selector');
+  rejects(scope + '{content:"{" } .outside{color:red}}', 'forbidden_string');
+  rejects(scope + '{content:"a\n}', 'forbidden_string');
+  rejects(scope + '{background:\\75rl(https://example.com/a.png)}', 'forbidden_escape');
+});
+
+test('F-002: scoped selectors only match the instance root or its descendants', () => {
+  const { scope, accepts, rejects } = scopedCssProbe();
+  const body = '{color:var(--lo-text-primary)}';
+  for (const rest of [
+    ' + .outside', ' ~ .outside', '+.outside', '~.outside', ':hover + .outside', '.a ~ .outside',
+    '[title="]"] + .outside', ':not(:is(.a)) ~ .outside', ' + .outside .child', '/**/ + .outside'
+  ]) {
+    rejects(scope + rest + body, 'selector_escapes_scope');
+    rejects('@media (min-width: 1px){' + scope + ' .a, ' + scope + rest + body + '}', 'selector_escapes_scope');
+  }
+  rejects(scope + ':is(.a,' + scope + ' ) + .outside' + body, 'malformed_selector');
+  rejects(scope + '{a:has(&){color:red}}', 'nested_rule');
+  for (const rest of [
+    '', ' .a', ' > .a', '>.a', ':hover > .a', '.a .b', ' .a + .b', ' > .a ~ .b',
+    '[title="a + b"] .c', ':not(.a + .b) .c'
+  ]) accepts(scope + rest + body);
+});
+
+test('F-003: token declarations need the exact scope root and the resolved value', () => {
+  const { scope, instanceId, allowedVars, accepts, rejects } = scopedCssProbe();
+  const resolved = '--lo-text-primary:' + allowedVars['--lo-text-primary'];
+  rejects(scope + '{--lo-text-primary:#ffffff}', 'token_value_mismatch');
+  rejects(scope + '{--lo-text-primary:var(--lo-surface-page)}', 'token_value_mismatch');
+  rejects('@media (min-width: 1px){' + scope + '{--lo-text-primary:#ffffff}}', 'token_value_mismatch');
+  for (const rest of [' .a', ' > .a', ':hover', '.a', ', ' + scope + ' .a']) {
+    rejects(scope + rest + '{' + resolved + '}', 'token_outside_scope_root');
+    rejects(scope + rest + '{--lo-text-primary:#ffffff}', 'token_outside_scope_root');
+  }
+  rejects(scope + '{a:hover{--lo-text-primary:white}}', 'nested_rule');
+  accepts(scope + '{' + resolved + '}');
+  accepts(scope + '{' + Object.entries(allowedVars).map(([name, value]) => name + ':' + value).join(';') + '}');
+  const unverified = validateScopedCss(scope + '{' + resolved + '}', { instanceId });
+  assert.deepEqual(unverified.errors, ['unverified_token:--lo-text-primary']);
+});
+
 test('fixtures are valid, fictional, version-appropriate and free of secrets', () => {
   for (const spec of [fieldnoteSpec, signalSpec]) {
     const result = validateSiteSpecV2(spec);
