@@ -252,11 +252,9 @@ function renderContactForm(context) {
     '<input id="lo-email" name="email" type="email" autocomplete="email" required maxlength="254">' +
     '<label class="lo-form-field" for="lo-message">Message</label>' +
     '<textarea id="lo-message" name="message" rows="5" required maxlength="4000"></textarea>' +
-    '<div class="lo-form-field" data-sitekey="' + sitekey + '"></div>' +
+    '<div class="cf-turnstile" data-sitekey="' + sitekey + '"></div>' +
     '<button class="lo-action" type="submit">Send message</button>' +
-    '</form>' +
-    '<p id="lo-form-sent" class="lo-form-note" role="status">Thanks, your message was sent.</p>' +
-    '<p id="lo-form-error" class="lo-form-note" role="alert">Your message was not sent. Check the form and try again.</p>'
+    '</form>'
   );
   return {
     tag: 'section',

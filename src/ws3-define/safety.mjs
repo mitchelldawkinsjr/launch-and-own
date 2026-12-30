@@ -642,6 +642,13 @@ export function validateRenderedHtml(html, {
           errors.push(error('invalid_id', tag + '.id', 'id must be main, lo-<12 hex> or a fixed form id'));
         }
       } else if (name === 'class') {
+        // Only the implicit widget inside the attached POST form may use this class.
+        if (contactForm && parent === 'form' && tag === 'div' && value === 'cf-turnstile' &&
+            parsed.attributes.length === 2 && parsed.attributes.some(attr => attr.name === 'data-sitekey') &&
+            !raw.endsWith('/>')) {
+          seenClasses.add(value);
+          continue;
+        }
         const result = validateClassTokens(value, { path: tag + '.class' });
         for (const entry of result.errors) errors.push(entry);
         for (const token of result.classes) seenClasses.add(token);

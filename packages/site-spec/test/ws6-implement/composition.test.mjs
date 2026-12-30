@@ -44,6 +44,10 @@ function assertValidRender(bundle, spec, scopeKey, contactForm) {
     });
     assert.equal(htmlCheck.ok, true, page.path + ': ' + htmlCheck.errors.map(error => error.code).join(', '));
     for (const match of page.html.matchAll(/\bclass="([^"]*)"/g)) {
+      if (contactForm && match[1] === 'cf-turnstile') {
+        assert.ok(page.html.includes(`<div class="cf-turnstile" data-sitekey="${contactForm.sitekey}"></div>`));
+        continue;
+      }
       for (const token of match[1].split(/\s+/).filter(Boolean)) {
         assert.ok(ALLOWED_CLASSES.includes(token), 'class must be allowlisted: ' + token);
       }

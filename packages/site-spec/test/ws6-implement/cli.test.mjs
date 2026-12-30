@@ -428,7 +428,16 @@ test('build supports validated contact form attachment and refuses missing or in
     assert.equal(built.ok, true);
     const html = readFileSync(join(out, 'index.html'), 'utf8');
     assert.match(html, /<form class="lo-form" action="https:\/\/demo-form\.acct\.workers\.dev\/submit" method="post">/);
-    assert.match(html, /data-sitekey="sitekey-12345678"/);
+    assert.match(html, /<form [^>]*>[^]*<div class="cf-turnstile" data-sitekey="sitekey-12345678"><\/div>[^]*<\/form>/);
+    assert.doesNotMatch(html, /lo-form-(?:sent|error)|message was (?:not )?sent|role="(?:alert|status)"/);
+    for (const invalid of [
+      html.replace('cf-turnstile', 'cf-turnstile lo-form-field'),
+      html.replace('sitekey-12345678', 'sitekey-87654321'),
+      html.replace('class="lo-form"', 'class="cf-turnstile"'),
+      html.replace('data-sitekey=', 'aria-label=')
+    ]) {
+      assert.equal(validateRenderedHtml(invalid, { contactForm: FORM }).ok, false);
+    }
     assert.match(html, /<script src="https:\/\/challenges\.cloudflare\.com\/turnstile\/v0\/api\.js" async defer><\/script>/);
     assert.equal(validateRenderedHtml(html, { contactForm: FORM }).ok, true);
 
