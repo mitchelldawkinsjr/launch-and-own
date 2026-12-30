@@ -8,12 +8,14 @@ import {
   WS10_CHECK_EVIDENCE_VERSION,
   WS10_REQUIRED_CHECK_COMMANDS,
   WS10_REQUIRED_CHECK_IDS,
-  buildCheckEvidence,
+  buildCheckEvidence as makeEvidence,
   summarizeCheckEvidence,
   validateCheckEvidence
 } from '../../src/ws10-independent/index.mjs';
 
 const clone = value => JSON.parse(JSON.stringify(value));
+
+const buildCheckEvidence = results => makeEvidence(results, 'a'.repeat(40));
 
 function passingResults() {
   return WS10_REQUIRED_CHECK_COMMANDS.map(definition => ({

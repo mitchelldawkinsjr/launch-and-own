@@ -26,7 +26,7 @@ import { executeDefinition, runRequiredChecks } from '../../src/ws10-independent
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const CLI = join(ROOT, 'packages/site-spec/src/ws10-independent/cli.mjs');
 const DEMO = join(ROOT, 'packages/site-spec/src/ws10-independent/demo.mjs');
-const COMMIT = 'a'.repeat(40);
+const COMMIT = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim();
 
 function runCli(args) {
   return spawnSync(process.execPath, [CLI, ...args], {
@@ -41,7 +41,7 @@ function parseOk(result) {
   return JSON.parse(result.stdout);
 }
 
-function writingSyntheticCheckEvidence(directory) {
+function writingSyntheticCheckEvidence(directory, commit = COMMIT) {
   const evidence = buildCheckEvidence(WS10_REQUIRED_CHECK_COMMANDS.map(definition => ({
     id: definition.id,
     status: definition.required ? 'passed' : 'skipped',
@@ -51,7 +51,7 @@ function writingSyntheticCheckEvidence(directory) {
     stderrSha256: 'd'.repeat(64),
     stderrBytes: 0,
     reason: definition.required ? null : 'Test-only skipped optional browser rerun'
-  })));
+  })), commit);
   assert.equal(evidence.ok, true);
   const path = join(directory, 'synthetic-check-evidence.json');
   writeFileSync(path, JSON.stringify(evidence, null, 2));
@@ -355,4 +355,40 @@ test('check-runner adapter executes safe commands, hashes output and maps option
   });
   assert.equal(withoutOptional.ok, true);
   assert.equal(withoutOptional.checks.some(entry => entry.id === 'ws9-browser-evidence-live'), false);
+});
+
+test('proof refuses an unrelated SHA and stale checks without writing a file', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'ws10-stale-'));
+  try {
+    const checks = writingSyntheticCheckEvidence(directory, '0'.repeat(40));
+    const out = join(directory, 'proof.json');
+
+    const stale = '0'.repeat(40);
+    for (const commit of [stale, COMMIT]) {
+      const result = runCli(['proof', '--commit', commit, '--checks-file', checks, '--out', out]);
+      assert.notEqual(result.status, 0);
+      assert.equal(existsSync(out), false);
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('dirty checkout blocks check execution before the runner is called', () => {
+  const root = mkdtempSync(join(tmpdir(), 'ws10-dirty-'));
+  try {
+    const git = (...args) => {
+      const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+      assert.equal(result.status, 0, result.stderr);
+    };
+    git('init');
+    git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+      'commit', '--allow-empty', '--no-gpg-sign', '-m', 'fixture');
+    writeFileSync(join(root, 'untracked.txt'), 'dirty');
+    let calls = 0;
+    assert.throws(() => runRequiredChecks({ root, runner: () => { calls++; } }), /clean checkout/);
+    assert.equal(calls, 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

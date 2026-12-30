@@ -9,9 +9,9 @@
 export const WS10_SCHEMA = 'launch-and-own/ws10-independent';
 export const WS10_VERSION = 1;
 export const WS10_REVIEW_REPORT_SCHEMA = 'launch-and-own/ws10-review-report';
-export const WS10_REVIEW_REPORT_VERSION = 1;
+export const WS10_REVIEW_REPORT_VERSION = 2;
 export const WS10_CHECK_EVIDENCE_SCHEMA = 'launch-and-own/ws10-check-evidence';
-export const WS10_CHECK_EVIDENCE_VERSION = 1;
+export const WS10_CHECK_EVIDENCE_VERSION = 2;
 export const WS10_PROOF_SCHEMA = 'launch-and-own/ws10-integration-proof';
 export const WS10_PROOF_VERSION = 1;
 export const WS10_OWNER_ACCEPTANCE_SCHEMA = 'launch-and-own/ws10-owner-acceptance';

@@ -34,7 +34,7 @@ function findFinding(report, sectionName, code) {
 test('offline review passes M0 contract, architecture, licenses, manifests, assets, proof sites and markup on the real repository', () => {
   const report = runReview(snapshot);
   assert.equal(report.schema, 'launch-and-own/ws10-review-report');
-  assert.equal(report.version, 1);
+  assert.equal(report.version, 2);
   assert.equal(report.ok, true, JSON.stringify(report.summary));
   assert.equal(report.sections.m0Contract.ok, true);
   assert.equal(report.sections.architecture.ok, true);
@@ -245,4 +245,18 @@ test('proof-site, browser evidence, screenshot hash and fixture markup mutations
   })());
   assert.equal(assetsUnavailable.sections.assets.ok, false);
   assert.ok(findFinding(assetsUnavailable, 'assets', 'proof_sites_unavailable'));
+});
+
+test('browser review rejects repeated cases and screenshots swapped between cases', () => {
+  const repeated = clone(snapshot);
+  const rows = repeated.browserEvidence.results;
+  rows.fill(rows[0]);
+  assert.equal(runReview(repeated).ok, false);
+
+  const swapped = clone(snapshot);
+  const [first, second] = swapped.browserEvidence.results;
+  for (const key of ['screenshot', 'screenshotBytes', 'screenshotSha256']) {
+    [first[key], second[key]] = [second[key], first[key]];
+  }
+  assert.equal(runReview(swapped).ok, false);
 });

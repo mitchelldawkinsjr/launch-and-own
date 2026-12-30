@@ -92,6 +92,12 @@ at `pending-owner-acceptance`.
 
 ## Owner acceptance of proof and exact commit
 
+Run checks and proof from a clean checkout and keep output files outside the
+repository. An explicit commit must match Git HEAD. Version 2 check evidence
+and review reports carry that SHA. Proof verification requires both to match
+the proof commit. Browser review matches each composed page and viewport once
+and verifies the expected screenshot path, byte count and hash.
+
 `buildIntegrationProof({ commit, report })` binds a passing review report and
 all required check evidence to a 40-hex commit and computes a canonical SHA-256
 `proofDigest`. The proof never marks itself accepted (`status:

@@ -130,10 +130,13 @@ export function buildIntegrationProof({ commit, report } = {}) {
   return Object.freeze(proof);
 }
 
-function validateReviewShape(review, push) {
+function validateReviewShape(review, push, commit) {
   if (!isPlainObject(review)) {
     push('invalid_review_report', 'review', 'Review report must be an object');
     return;
+  }
+  if (review.commit !== commit || review.sections?.checkEvidence?.commit !== commit) {
+    push('review_commit_mismatch', 'review.commit', 'Review and checks must match the proof commit');
   }
   if (review.schema !== WS10_REVIEW_REPORT_SCHEMA || review.version !== WS10_REVIEW_REPORT_VERSION) {
     push('invalid_review_report', 'review', 'Review report schema/version mismatch');
@@ -224,7 +227,7 @@ export function validateIntegrationProof(proof, { expectedCommit = null, expecte
       push('stale_or_substituted_commit', 'commit', 'Proof commit does not match the expected exact commit');
     }
   }
-  if (proof.review !== undefined) validateReviewShape(proof.review, push);
+  if (proof.review !== undefined) validateReviewShape(proof.review, push, proof.commit);
   let computedDigest = null;
   if (proof.proofDigest !== undefined) {
     if (typeof proof.proofDigest !== 'string' || !HEX64.test(proof.proofDigest)) {

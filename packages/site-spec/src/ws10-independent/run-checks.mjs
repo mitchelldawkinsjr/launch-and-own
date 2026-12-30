@@ -11,7 +11,7 @@ import {
   WS10_REQUIRED_CHECK_COMMANDS
 } from './contract.mjs';
 import { buildCheckEvidence } from './checks.mjs';
-import { REPOSITORY_ROOT } from './repository.mjs';
+import { REPOSITORY_ROOT, requireCleanCommit } from './repository.mjs';
 
 function digest(buffer) {
   return createHash('sha256').update(buffer).digest('hex');
@@ -84,8 +84,10 @@ export function runRequiredChecks({
   runner = executeDefinition,
   includeOptional = true
 } = {}) {
+  const commit = requireCleanCommit(root);
   const selected = definitions.filter(definition => includeOptional || definition.required);
   const results = selected.map(definition => {
+    requireCleanCommit(root, commit);
     const result = runner(definition, { root });
     if (!result || result.id !== definition.id) {
       throw new TypeError('Runner result id must match definition id: ' + definition.id);
@@ -101,7 +103,8 @@ export function runRequiredChecks({
       reason: result.reason ?? null
     };
   });
-  return buildCheckEvidence(results);
+  requireCleanCommit(root, commit);
+  return buildCheckEvidence(results, commit);
 }
 
 export function summarizeCheckRun(evidence) {

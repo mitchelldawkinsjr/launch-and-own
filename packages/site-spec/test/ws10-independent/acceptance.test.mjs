@@ -29,7 +29,7 @@ const snapshot = collectRepositorySnapshot();
 const COMMIT = 'a'.repeat(40);
 const OTHER_COMMIT = 'b'.repeat(40);
 
-function passingCheckEvidence() {
+function passingCheckEvidence(commit = COMMIT) {
   return buildCheckEvidence(WS10_REQUIRED_CHECK_COMMANDS.map(definition => ({
     id: definition.id,
     status: definition.required ? 'passed' : 'skipped',
@@ -39,22 +39,22 @@ function passingCheckEvidence() {
     stderrSha256: 'd'.repeat(64),
     stderrBytes: 0,
     reason: definition.required ? null : 'Test-only skipped optional browser rerun'
-  })));
+  })), commit);
 }
 
-function buildReport({ checkEvidence = passingCheckEvidence(), requireCheckEvidence = true } = {}) {
+function buildReport({ commit = COMMIT, checkEvidence = passingCheckEvidence(), requireCheckEvidence = true } = {}) {
   return buildReviewReport({
-    snapshot,
+    snapshot: { ...snapshot, commit },
     proofInputs: proofInputsFromSnapshot(snapshot),
     checkEvidence,
     requireCheckEvidence
   });
 }
 
-function buildTestProof(commit = COMMIT, checkEvidence = passingCheckEvidence()) {
+function buildTestProof(commit = COMMIT, checkEvidence = passingCheckEvidence(commit)) {
   return buildIntegrationProof({
     commit,
-    report: buildReport({ checkEvidence })
+    report: buildReport({ commit, checkEvidence })
   });
 }
 
@@ -138,7 +138,7 @@ test('proof cannot be built from missing, failed or incomplete review evidence',
     stderrSha256: 'd'.repeat(64),
     stderrBytes: 0,
     reason: definition.id === 'full-existing-suite' ? 'Command exited with code 1' : definition.required ? null : 'skipped'
-  })));
+  })), COMMIT);
   assert.equal(failedChecks.ok, false);
   const failedReport = buildReport({ checkEvidence: failedChecks });
   assert.equal(failedReport.ok, false);
@@ -285,4 +285,12 @@ test('verification never invokes callback-like fields on acceptance or proof obj
   const proofAcceptance = verifyOwnerAcceptance(record, { proof: callbackProof, expectedCommit: COMMIT });
   assert.equal(proofAcceptance.ok, false);
   assert.equal(proofCalls, 0);
+});
+
+test('proof builder rejects a passing review relabeled with another commit', () => {
+  const report = buildReport();
+  assert.throws(() => buildIntegrationProof({ commit: OTHER_COMMIT, report }), Ws10ProofError);
+  const substituted = clone(report);
+  substituted.sections.checkEvidence.commit = OTHER_COMMIT;
+  assert.throws(() => buildIntegrationProof({ commit: COMMIT, report: substituted }), Ws10ProofError);
 });

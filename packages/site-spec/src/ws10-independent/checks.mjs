@@ -28,7 +28,7 @@ const CHECK_FIELDS = Object.freeze([
   'stderrBytes',
   'reason'
 ]);
-const TOP_FIELDS = Object.freeze(['schema', 'version', 'ok', 'checks']);
+const TOP_FIELDS = Object.freeze(['schema', 'version', 'commit', 'ok', 'checks']);
 const STATUSES = Object.freeze(['passed', 'failed', 'skipped']);
 const HEX64 = /^[a-f0-9]{64}$/;
 
@@ -63,7 +63,10 @@ export function summarizeCheckEvidence(evidence) {
   });
 }
 
-export function buildCheckEvidence(results) {
+export function buildCheckEvidence(results, commit) {
+  if (typeof commit !== 'string' || !/^[a-f0-9]{40}$/.test(commit)) {
+    throw new TypeError('Check evidence requires a full commit SHA');
+  }
   const list = Array.isArray(results) ? results : [];
   const byId = new Map();
   for (const entry of list) {
@@ -114,12 +117,13 @@ export function buildCheckEvidence(results) {
   return {
     schema: WS10_CHECK_EVIDENCE_SCHEMA,
     version: WS10_CHECK_EVIDENCE_VERSION,
+    commit,
     ok: expectedOk(checks),
     checks
   };
 }
 
-export function validateCheckEvidence(evidence) {
+export function validateCheckEvidence(evidence, expectedCommit = null) {
   const errors = [];
   const push = (code, path, message) => errors.push(error(code, path, message));
   if (!isPlainObject(evidence)) {
@@ -141,6 +145,11 @@ export function validateCheckEvidence(evidence) {
   }
   if (evidence.version !== undefined && evidence.version !== WS10_CHECK_EVIDENCE_VERSION) {
     push('invalid_check_evidence_version', 'version', 'Check evidence version must be ' + WS10_CHECK_EVIDENCE_VERSION);
+  }
+  if (typeof evidence.commit !== 'string' || !/^[a-f0-9]{40}$/.test(evidence.commit)) {
+    push('invalid_check_commit', 'commit', 'Check evidence requires a full commit SHA');
+  } else if (expectedCommit !== null && evidence.commit !== expectedCommit) {
+    push('check_commit_mismatch', 'commit', 'Check evidence must match the reviewed checkout');
   }
   if (typeof evidence.ok !== 'boolean') push('invalid_check_evidence_ok', 'ok', 'Check evidence ok must be boolean');
   if (!Array.isArray(evidence.checks)) {

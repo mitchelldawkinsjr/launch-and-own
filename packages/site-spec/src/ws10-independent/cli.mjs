@@ -22,6 +22,7 @@ import {
 } from './index.mjs';
 import {
   collectRepositorySnapshot,
+  requireCleanCommit,
   proofInputsFromSnapshot
 } from './repository.mjs';
 import {
@@ -205,6 +206,7 @@ async function proofCommand(args) {
   });
   if (parsed.help) return { exitCode: 0, text: 'Usage: ' + WS10_CLI_USAGE.proof + '\n' };
   const snapshot = collectRepositorySnapshot({ ...(parsed.commit ? { commit: parsed.commit } : {}) });
+  if (!snapshot.commit) throw new Error('Proof requires a clean Git checkout');
   const checkEvidence = parsed['checks-file']
     ? await readJsonFile(parsed['checks-file'], 'check evidence')
     : runRequiredChecks({});
@@ -241,6 +243,7 @@ async function proofCommand(args) {
       }
     };
   }
+  requireCleanCommit(snapshot.root, snapshot.commit);
   let outputPath = null;
   if (parsed.out) outputPath = await writeNewJson(parsed.out, proof, 'proof');
   return {

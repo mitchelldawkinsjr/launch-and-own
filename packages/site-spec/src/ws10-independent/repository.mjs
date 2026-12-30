@@ -130,15 +130,25 @@ function parseWrangler(text) {
   }
 }
 
-function readCommit(root, explicitCommit) {
-  if (typeof explicitCommit === 'string' && /^[a-f0-9]{40}$/.test(explicitCommit)) return explicitCommit;
+export function requireCleanCommit(root, expected = null) {
+  const git = args => execFileSync('git', args, {
+    cwd: root,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore']
+  }).trim();
+  const head = git(['rev-parse', 'HEAD']);
+  if (!/^[a-f0-9]{40}$/.test(head) || (expected !== null && expected !== head)) {
+    throw new Error('Requested commit must match Git HEAD');
+  }
+  if (git(['status', '--porcelain=v1', '--untracked-files=all', '--ignore-submodules=none'])) {
+    throw new Error('WS10 proof and checks require a clean checkout');
+  }
+  return head;
+}
+
+function offlineCommit(root) {
   try {
-    const value = execFileSync('git', ['rev-parse', 'HEAD'], {
-      cwd: root,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore']
-    }).trim();
-    return /^[a-f0-9]{40}$/.test(value) ? value : null;
+    return requireCleanCommit(root);
   } catch {
     return null;
   }
@@ -188,7 +198,7 @@ function collectBrowserEvidence(root) {
   const screenshots = {};
   if (evidence && Array.isArray(evidence.results)) {
     for (const result of evidence.results) {
-      if (typeof result?.screenshot !== 'string') continue;
+      if (typeof result?.screenshot !== 'string' || !/^screenshots\/[a-z0-9-]+\/[a-z0-9-]+\.png$/.test(result.screenshot)) continue;
       const absolute = resolve(evidenceDir, result.screenshot);
       if (!absolute.startsWith(evidenceDir + sep) || !existsSync(absolute) || !statSync(absolute).isFile()) continue;
       const buffer = readFileSync(absolute);
@@ -199,6 +209,7 @@ function collectBrowserEvidence(root) {
 }
 
 export function collectRepositorySnapshot({ root = REPOSITORY_ROOT, commit = null } = {}) {
+  const head = commit === null ? offlineCommit(root) : requireCleanCommit(root, commit);
   const present = {};
   for (const path of [
     ...WS10_REQUIRED_PATHS,
@@ -267,7 +278,7 @@ export function collectRepositorySnapshot({ root = REPOSITORY_ROOT, commit = nul
 
   return {
     root,
-    commit: readCommit(root, commit),
+    commit: head && requireCleanCommit(root, head),
     present,
     packageJson: readJson(root, 'package.json'),
     packageLock: readJson(root, 'package-lock.json'),

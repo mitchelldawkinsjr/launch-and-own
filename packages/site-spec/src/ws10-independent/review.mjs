@@ -378,8 +378,31 @@ export function evaluateProofSites(inputs = {}) {
     }
     const results = Array.isArray(browserEvidence.results) ? browserEvidence.results : [];
     if (results.length !== 15) push('browser_result_count', 'browser-evidence.json.results', 'Expected 15 browser results');
+    const expected = new Map();
+    for (const [site, entry] of Object.entries(composed)) {
+      for (const page of entry.bundle?.exportManifest.pages ?? []) {
+        const slug = page.localPath === 'index.html'
+          ? 'index'
+          : page.localPath.replace(/\/index\.html$/, '').replace(/\//g, '-');
+        for (const { width, height } of ws9.WS9_VIEWPORTS) {
+          const key = JSON.stringify([site, page.page, width]);
+          expected.set(key, {
+            urlPath: page.urlPath,
+            height,
+            screenshot: 'screenshots/' + site + '/' + slug + '-' + width + '.png'
+          });
+        }
+      }
+    }
     for (const result of results) {
       const label = String(result.site) + '/' + String(result.page) + '/' + String(result.width);
+      const key = JSON.stringify([result.site, result.page, result.width]);
+      const target = expected.get(key);
+      expected.delete(key);
+      if (!target || result.urlPath !== target.urlPath ||
+          result.height !== target.height || result.screenshot !== target.screenshot) {
+        push('browser_case_mismatch', label, 'Unexpected, repeated or mismatched browser case or screenshot');
+      }
       if (result.passed !== true) push('browser_case_failed', label, 'Browser case did not pass');
       for (const [name, value] of Object.entries(result.checks ?? {})) {
         if (value !== true) push('browser_check_failed', label + '.' + name, 'Browser check failed: ' + name);
@@ -417,6 +440,7 @@ export function evaluateProofSites(inputs = {}) {
         }
       }
     }
+    if (expected.size) push('browser_cases_missing', 'browser-evidence.json.results', 'Missing composed page or viewport cases');
   }));
 
   const proofSummaries = {};
@@ -784,12 +808,13 @@ export function buildReviewReport({ snapshot = {}, proofInputs = {}, checkEviden
       summary: null
     });
   } else {
-    const validation = validateCheckEvidence(checkEvidence);
+    const validation = validateCheckEvidence(checkEvidence, snapshot.commit ?? '');
     const passed = validation.ok && checkEvidence?.ok === true;
     checkEvidenceSection = Object.freeze({
       id: 'checkEvidence',
       title: 'Required repository check evidence',
       ok: passed,
+      commit: checkEvidence?.commit ?? null,
       status: passed ? 'checks-passed' : 'checks-failed',
       checkCount: checkEvidence?.checks?.length ?? 0,
       passed: validation.summary.passed,
@@ -822,6 +847,7 @@ export function buildReviewReport({ snapshot = {}, proofInputs = {}, checkEviden
   );
   const sectionList = Object.values(sectionSummaries);
   const report = {
+    commit: snapshot.commit ?? null,
     schema: WS10_REVIEW_REPORT_SCHEMA,
     version: WS10_REVIEW_REPORT_VERSION,
     notice: WS10_PROOF_NOTICE,
