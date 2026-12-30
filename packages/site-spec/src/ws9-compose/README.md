@@ -214,7 +214,7 @@ and screenshot files without needing Playwright.
 
 `WS9_CONTRACT`, `WS9_DEPENDENCIES`, `WS9_WIRING_PATCH` and
 `WS9_CI_INTEGRATION` are exported from `contract.mjs` and `index.mjs`. This
-stream edits no shared file; `WS9_WIRING_PATCH` proposes only:
+stream edits no shared file; `WS9_WIRING_PATCH` proposed only, and the wiring stream applied:
 
 - `packages/site-spec/src/index.mjs`: add
   `export * from './ws9-compose/index.mjs';` after the router export;
@@ -236,7 +236,8 @@ node packages/site-spec/src/ws9-compose/browser-evidence.mjs
 npm test
 ```
 
-The slice is not re-exported from `packages/site-spec/src/index.mjs` or mapped
-to a package script until the wiring stream applies `WS9_WIRING_PATCH`. Legacy
-v1 specs stay on the unchanged `site/render-site.mjs` and are refused by WS9
-composition with `legacy_spec_not_composable`.
+The slice is re-exported from `packages/site-spec/src/index.mjs` and mapped to
+the `./ws9` export and `ws9` script by the wiring stream
+([docs/M2_ENGINE_WIRING.md](../../../../docs/M2_ENGINE_WIRING.md)). Legacy v1 specs stay on the
+unchanged `site/render-site.mjs` and are refused by WS9 composition with
+`legacy_spec_not_composable`.

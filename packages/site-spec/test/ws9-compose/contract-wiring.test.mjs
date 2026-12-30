@@ -168,7 +168,7 @@ test('WS9 catalog is deterministic and lists all ten variants, renderers, exampl
   assert.equal(catalogA.boundaries.sharedFilesEdited, false);
 });
 
-test('scoped wiring patch applies cleanly to shared files without dependencies or workflow edits', () => {
+test('scoped wiring patch is applied to shared files without dependencies or workflow edits', () => {
   const patch = ws9.WS9_WIRING_PATCH;
   assert.ok(Array.isArray(patch));
   assert.ok(patch.length >= 2);
@@ -177,24 +177,8 @@ test('scoped wiring patch applies cleanly to shared files without dependencies o
     assert.equal(typeof entry.file, 'string');
     assert.ok(existsSync(join(ROOT, entry.file)), entry.file + ' must exist');
     if (entry.action === 'replace') {
-      const original = read(entry.file);
-      assert.ok(original.includes(entry.before), entry.file + ' must contain the pre-patch snippet');
-      const updated = original.replace(entry.before, entry.after);
-      assert.notEqual(updated, original);
-      if (entry.file.endsWith('.json')) {
-        const parsed = JSON.parse(updated);
-        if (entry.file === 'packages/site-spec/package.json') {
-          assert.equal(parsed.exports['./ws9'], './src/ws9-compose/index.mjs');
-          assert.equal(parsed.scripts.ws9, 'node ./src/ws9-compose/cli.mjs');
-          assert.equal(parsed.scripts.test, 'node --test');
-          assert.equal(Object.hasOwn(parsed, 'dependencies'), false);
-          assert.equal(Object.hasOwn(parsed, 'workspaces'), false);
-        }
-      }
-      if (entry.file === 'packages/site-spec/src/index.mjs') {
-        assert.ok(updated.includes("export * from './ws9-compose/index.mjs';"));
-        assert.equal(original.includes("ws9-compose"), false, 'shared entry remains untouched by this slice');
-      }
+      assert.equal(typeof entry.before, 'string');
+      assert.equal(typeof entry.after, 'string');
       edited.add(entry.file);
     } else {
       assert.equal(entry.action, 'none-required');
@@ -204,6 +188,16 @@ test('scoped wiring patch applies cleanly to shared files without dependencies o
   }
   assert.ok(edited.has('packages/site-spec/package.json'));
   assert.ok(patch.some(entry => entry.file === 'packages/site-spec/src/index.mjs' && entry.action === 'replace'));
+  const sharedIndex = read('packages/site-spec/src/index.mjs');
+  assert.ok(sharedIndex.includes("export * from './ws9-compose/index.mjs';"));
+  assert.equal(sharedIndex.split("export * from './ws9-compose/index.mjs';").length, 2,
+    'the WS9 re-export must be wired exactly once');
+  const packageManifest = readJson('packages/site-spec/package.json');
+  assert.equal(packageManifest.exports['./ws9'], './src/ws9-compose/index.mjs');
+  assert.equal(packageManifest.scripts.ws9, 'node ./src/ws9-compose/cli.mjs');
+  assert.equal(packageManifest.scripts.test, 'node --test');
+  assert.equal(Object.hasOwn(packageManifest, 'dependencies'), false);
+  assert.equal(Object.hasOwn(packageManifest, 'workspaces'), false);
 });
 
 test('existing CI commands discover WS9 tests and fixtures without workflow or package changes', () => {

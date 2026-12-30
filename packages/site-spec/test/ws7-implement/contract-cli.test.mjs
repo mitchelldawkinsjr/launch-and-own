@@ -105,7 +105,7 @@ test('WS7 contract, dependency metadata, purity and Node-only adapter boundary h
   ]);
 });
 
-test('scoped wiring proposal applies cleanly without adding dependencies or workspaces', () => {
+test('scoped wiring proposal is applied to the shared files without adding dependencies or workspaces', () => {
   const patch = ws7.WS7_WIRING_PATCH;
   assert.ok(Array.isArray(patch));
   assert.ok(patch.length >= 3);
@@ -114,35 +114,28 @@ test('scoped wiring proposal applies cleanly without adding dependencies or work
     assert.equal(typeof entry.file, 'string');
     assert.ok(existsSync(join(ROOT, entry.file)), entry.file + ' must exist');
     if (entry.action === 'replace') {
-      const original = read(entry.file);
-      assert.ok(original.includes(entry.before), entry.file + ' must contain the pre-patch snippet');
-      const updated = original.replace(entry.before, entry.after);
-      assert.notEqual(updated, original);
-      if (entry.file.endsWith('.json')) {
-        const parsed = JSON.parse(updated);
-        assert.equal(Object.hasOwn(parsed, 'dependencies'), false);
-        assert.equal(Object.hasOwn(parsed, 'workspaces'), false);
-        if (entry.file === 'packages/site-spec/package.json') {
-          assert.equal(parsed.exports['./ws7'], './src/ws7-implement/index.mjs');
-          assert.equal(parsed.scripts.ws7, 'node ./src/ws7-implement/cli.mjs');
-        }
-      }
-      if (entry.file === 'packages/site-spec/src/index.mjs') {
-        assert.ok(updated.includes("export * from './ws7-implement/index.mjs';"));
-        assert.equal(original.includes("ws7-implement"), false, 'shared entry must remain untouched in this slice');
-      }
+      assert.equal(typeof entry.before, 'string');
+      assert.equal(typeof entry.after, 'string');
       applied.push(entry.file);
     } else {
       assert.equal(entry.action, 'none-required');
+      assert.equal(entry.before, null);
+      assert.equal(entry.after, null);
     }
   }
   assert.ok(applied.includes('packages/site-spec/src/index.mjs'));
   assert.ok(applied.includes('packages/site-spec/package.json'));
+  const sharedIndex = read('packages/site-spec/src/index.mjs');
+  assert.ok(sharedIndex.includes("export * from './ws7-implement/index.mjs';"));
+  assert.equal(sharedIndex.split("export * from './ws7-implement/index.mjs';").length, 2,
+    'the WS7 re-export must be wired exactly once');
   const workflow = read('.github/workflows/test.yml');
   assert.match(workflow, /site-spec:/);
   assert.match(workflow, /working-directory: packages\/site-spec/);
   assert.match(workflow, /run: npm test/);
   const packageManifest = readJson('packages/site-spec/package.json');
+  assert.equal(packageManifest.exports['./ws7'], './src/ws7-implement/index.mjs');
+  assert.equal(packageManifest.scripts.ws7, 'node ./src/ws7-implement/cli.mjs');
   assert.equal(packageManifest.scripts.test, 'node --test');
   assert.equal(Object.hasOwn(packageManifest, 'dependencies'), false);
   assert.equal(Object.hasOwn(packageManifest, 'workspaces'), false);

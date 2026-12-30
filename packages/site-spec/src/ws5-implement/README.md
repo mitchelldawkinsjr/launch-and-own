@@ -84,8 +84,9 @@ const custom = defineModuleDescriptor({
 const registry = extendModuleRegistry(DEFAULT_MODULE_REGISTRY, [custom]);
 ```
 
-The slice is not yet re-exported from `packages/site-spec/src/index.mjs` or the
-package router; the wiring stream owns those shared entry points.
+The slice is re-exported from `packages/site-spec/src/index.mjs` and mapped as `./ws5` by the
+wiring stream ([docs/M2_ENGINE_WIRING.md](../../../../docs/M2_ENGINE_WIRING.md)); the package router
+stays unchanged with no routed mount.
 
 ## Verification
 

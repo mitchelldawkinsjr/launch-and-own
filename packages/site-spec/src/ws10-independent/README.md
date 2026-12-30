@@ -24,8 +24,9 @@ at `pending-owner-acceptance`.
 - **Owned globs**: `packages/site-spec/src/ws10-independent/**` and
   `packages/site-spec/test/ws10-independent/**`. Shared files are not edited;
   `WS10_WIRING_PATCH` proposes only the pure package re-export/`./ws10` export
-  and `ws10` CLI script. The existing CI `site-spec` job already discovers the
-  tests through `npm test` (`node --test`).
+  and `ws10` CLI script; the wiring stream applied it
+  ([docs/M2_ENGINE_WIRING.md](../../../../docs/M2_ENGINE_WIRING.md)). The existing CI `site-spec`
+  job already discovers the tests through `npm test` (`node --test`).
 - **Core vs adapters**: `contract.mjs`, `checks.mjs`, `licenses.mjs`,
   `markup.mjs`, `review.mjs`, `acceptance.mjs`, `catalog.mjs` and `index.mjs`
   are pure ESM with no Node built-ins, DOM globals, network or callbacks.

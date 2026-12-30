@@ -18,7 +18,8 @@
     "qa:distribution": "node distribution/release-gates.mjs",
     "qa:public-smoke": "node scripts/public-smoke.mjs",
     "test:browser": "playwright test",
-    "visual:walkthrough": "node scripts/visual-walkthrough.mjs"
+    "visual:walkthrough": "node scripts/visual-walkthrough.mjs",
+    "test:site-spec-ws6": "node --test packages/site-spec/test/ws6-implement/*.test.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

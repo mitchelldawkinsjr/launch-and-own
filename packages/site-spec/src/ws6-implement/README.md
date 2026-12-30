@@ -93,6 +93,7 @@ node packages/site-spec/src/ws6-implement/cli.mjs build --input tests/fixtures/w
 npm test
 ```
 
-The slice is not yet re-exported from `packages/site-spec/src/index.mjs` or mapped to a package
-script; the wiring stream applies `WS6_WIRING_PATCH`. Legacy v1 specs remain on the unchanged
-`site/render-site.mjs` and are refused by WS6 composition with `legacy_spec_not_composable`.
+The slice is re-exported from `packages/site-spec/src/index.mjs` and mapped to the `./ws6` export
+and `ws6` script by the wiring stream ([docs/M2_ENGINE_WIRING.md](../../../../docs/M2_ENGINE_WIRING.md)).
+Legacy v1 specs remain on the unchanged `site/render-site.mjs` and are refused by WS6 composition
+with `legacy_spec_not_composable`.

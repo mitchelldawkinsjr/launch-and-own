@@ -119,7 +119,7 @@ test('WS8 variants are independent of WS7 and only appear in the explicit WS8 re
   assert.ok(!ws8Source.includes('navigation.classic'));
 });
 
-test('scoped wiring patch applies exactly to current shared files without adding dependencies or workspaces', () => {
+test('scoped wiring patch is applied to the shared files without adding dependencies or workspaces', () => {
   const patch = ws8.WS8_WIRING_PATCH;
   assert.ok(Array.isArray(patch));
   assert.ok(patch.length >= 2);
@@ -129,25 +129,9 @@ test('scoped wiring patch applies exactly to current shared files without adding
     assert.ok(existsSync(join(ROOT, entry.file)), entry.file + ' must exist');
     assert.equal(typeof entry.what, 'string');
     if (entry.action === 'replace') {
-      const original = read(entry.file);
-      assert.ok(original.includes(entry.before), entry.file + ' must contain the pre-patch snippet');
-      const updated = original.replace(entry.before, entry.after);
-      assert.notEqual(updated, original);
-      if (entry.file.endsWith('.json')) {
-        const parsed = JSON.parse(updated);
-        if (entry.file === 'packages/site-spec/package.json') {
-          assert.equal(parsed.exports['./ws8'], './src/ws8-implement/index.mjs');
-          assert.equal(parsed.scripts.ws8, 'node ./src/ws8-implement/cli.mjs');
-          assert.equal(parsed.scripts.test, 'node --test');
-          assert.equal(Object.hasOwn(parsed, 'dependencies'), false);
-          assert.equal(Object.hasOwn(parsed, 'workspaces'), false);
-        }
-        edited.add(entry.file);
-      }
-      if (entry.file === 'packages/site-spec/src/index.mjs') {
-        assert.ok(updated.includes("export * from './ws8-implement/index.mjs';"));
-        assert.equal(original.includes("export * from './ws8-implement/index.mjs';"), false);
-      }
+      assert.equal(typeof entry.before, 'string');
+      assert.equal(typeof entry.after, 'string');
+      edited.add(entry.file);
     } else {
       assert.equal(entry.action, 'none-required');
       assert.equal(entry.before, null);
@@ -156,6 +140,16 @@ test('scoped wiring patch applies exactly to current shared files without adding
   }
   assert.ok(edited.has('packages/site-spec/package.json'));
   assert.ok(patch.some(entry => entry.file === 'packages/site-spec/src/index.mjs' && entry.action === 'replace'));
+  const sharedIndex = read('packages/site-spec/src/index.mjs');
+  assert.ok(sharedIndex.includes("export * from './ws8-implement/index.mjs';"));
+  assert.equal(sharedIndex.split("export * from './ws8-implement/index.mjs';").length, 2,
+    'the WS8 re-export must be wired exactly once');
+  const packageManifest = readJson('packages/site-spec/package.json');
+  assert.equal(packageManifest.exports['./ws8'], './src/ws8-implement/index.mjs');
+  assert.equal(packageManifest.scripts.ws8, 'node ./src/ws8-implement/cli.mjs');
+  assert.equal(packageManifest.scripts.test, 'node --test');
+  assert.equal(Object.hasOwn(packageManifest, 'dependencies'), false);
+  assert.equal(Object.hasOwn(packageManifest, 'workspaces'), false);
 });
 
 test('existing CI and package test commands discover WS8 tests with no dependency or workflow edit required', () => {

@@ -3,17 +3,29 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Runnable scaffold for the Launch & Own site-spec package (M2, hub #313); feature slices fill src/<area>/ and test/<area>/",
+  "description": "Owned Launch & Own site-spec package (M2, hub #313): config/router, the M1 WS4 design system and the WS5-WS10 implementation slices",
   "engines": {
     "node": ">=22.5.0"
   },
   "main": "./index.mjs",
   "exports": {
     ".": "./index.mjs",
-    "./config": "./config.mjs"
+    "./config": "./config.mjs",
+    "./ws5": "./src/ws5-implement/index.mjs",
+    "./ws6": "./src/ws6-implement/index.mjs",
+    "./ws7": "./src/ws7-implement/index.mjs",
+    "./ws8": "./src/ws8-implement/index.mjs",
+    "./ws9": "./src/ws9-compose/index.mjs",
+    "./ws10": "./src/ws10-independent/index.mjs"
   },
   "scripts": {
     "start": "node ./start.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "ws5": "node ./src/ws5-implement/demo.mjs",
+    "ws6": "node ./src/ws6-implement/cli.mjs",
+    "ws7": "node ./src/ws7-implement/cli.mjs",
+    "ws8": "node ./src/ws8-implement/cli.mjs",
+    "ws9": "node ./src/ws9-compose/cli.mjs",
+    "ws10": "node ./src/ws10-independent/cli.mjs"
   }
 }
