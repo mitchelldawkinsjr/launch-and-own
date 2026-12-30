@@ -89,6 +89,8 @@ adapter:
   and deterministic digests. It is option-filtered (no callback options), never
   uses network/files, never emits the opaque `scopeKey`, validates links and
   refuses stale/substituted render or export evidence or adapter mismatch.
+  `validateWs15ExportManifest` needs `pages` to check the adapter: a page with a
+  form passes only with the same `contactForm` (action, sitekey and CSP).
 - The bundle/manifest schemas are WS15-specific (`launch-and-own/ws15-*`)
   rather than pretending to satisfy the frozen WS3 render/export validators,
   which cannot validate WS15 module ids until the owner/wiring stream extends

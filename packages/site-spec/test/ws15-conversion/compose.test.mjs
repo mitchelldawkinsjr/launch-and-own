@@ -571,6 +571,71 @@ test('stale or substituted render/export evidence is refused without invoking mu
   assert.equal(callbacks, 0);
 });
 
+test('export verification binds the approved adapter to the exported pages (F-001)', () => {
+  const bundle = ws15.composeWs15Site(signal, { scopeKey: 'site:northline', contactForm });
+  const pages = bundle.renderResult.pages;
+  const codes = (options, manifest = bundle.exportManifest) => {
+    const result = ws15.validateWs15ExportManifest(manifest, options);
+    assert.equal(result.ok, result.errors.length === 0);
+    return result.errors.map(error => error.code);
+  };
+  const otherWorker = { ...contactForm, workerUrl: 'https://other.acct.workers.dev' };
+  const otherSitekey = { ...contactForm, sitekey: 'sitekey-87654321' };
+
+  // The same form-bearing export passes only with its original adapter,
+  // whether or not the caller also supplies the spec.
+  for (const base of [{ spec: signal, pages }, { pages }]) {
+    assert.deepEqual(codes({ ...base, contactForm }), []);
+    assert.ok(codes(base).includes('contact_form_not_allowed'), 'omitted adapter');
+    const worker = codes({ ...base, contactForm: otherWorker });
+    assert.ok(worker.includes('form_action_mismatch'), 'substituted workerUrl');
+    assert.ok(worker.includes('csp_form_action_invalid'), 'substituted workerUrl CSP');
+    assert.ok(codes({ ...base, contactForm: otherSitekey }).includes('sitekey_mismatch'), 'substituted sitekey');
+    assert.ok(codes({ ...base, contactForm: { ...contactForm, workerUrl: 'https://forms.example.com' } })
+      .includes('invalid_worker_url'), 'unapproved adapter');
+  }
+
+  // An export composed without the adapter is not evidence for one.
+  const unavailable = ws15.composeWs15Site(signal, { scopeKey: 'site:northline' });
+  const unavailableOptions = { spec: signal, pages: unavailable.renderResult.pages };
+  assert.deepEqual(codes(unavailableOptions, unavailable.exportManifest), []);
+  assert.ok(codes({ ...unavailableOptions, contactForm }, unavailable.exportManifest).includes('invalid_contact_form'));
+
+  // The built-in form variant is bound the same way and refuses, not throws.
+  const builtinSpec = clone(signal);
+  builtinSpec.modules = builtinSpec.modules.map(entry =>
+    entry.id === 'contact.split-form' ? { id: 'contact.form', page: 'contact' } : entry);
+  const builtin = ws15.composeWs15Site(builtinSpec, { scopeKey: 'site:northline', contactForm });
+  const builtinOptions = { spec: builtinSpec, pages: builtin.renderResult.pages };
+  assert.deepEqual(codes({ ...builtinOptions, contactForm }, builtin.exportManifest), []);
+  assert.notDeepEqual(codes(builtinOptions, builtin.exportManifest), []);
+  assert.ok(codes({ ...builtinOptions, contactForm: otherWorker }, builtin.exportManifest).includes('form_action_mismatch'));
+
+  // Self-consistent digests cannot hide a page edited after composition.
+  const { validation } = ws15.validateWs15ForComposition(signal, { scopeKey: 'site:northline', contactForm });
+  const rebuilt = edit => {
+    const edited = edit(clone(pages));
+    return codes(
+      { spec: signal, pages: edited, contactForm },
+      ws15.buildWs15ExportManifest({ spec: signal, validation, pages: edited })
+    );
+  };
+  const editContact = (from, to) => rebuilt(list => list.map(page => {
+    if (page.path !== 'public/contact/index.html') return page;
+    assert.ok(page.html.includes(from));
+    return { ...page, html: page.html.replace(from, to) };
+  }));
+  assert.deepEqual(rebuilt(list => list), []);
+  assert.ok(editContact('action="https://demo-form.', 'action="https://other.').includes('form_action_mismatch'));
+  assert.ok(editContact('connect-src ', 'connect-src ' + contactForm.workerUrl + ' ').includes('export_csp_mismatch'));
+  assert.ok(rebuilt(list => list.filter(page => page.path !== 'public/contact/index.html'))
+    .includes('route_count_mismatch'));
+  // The form page's markup is refused on a route with no contact slot.
+  assert.ok(rebuilt(list => list.map(page =>
+    page.path === 'public/index.html' ? { ...page, html: list[3].html } : page
+  )).includes('contact_form_not_allowed'));
+});
+
 test('composition never uses the network or emits a scopeKey', () => {
   const originalFetch = globalThis.fetch;
   let fetchCalls = 0;

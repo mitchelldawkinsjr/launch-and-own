@@ -19,6 +19,7 @@ import {
   escapeHtml,
   scanSecrets,
   validateClassTokens,
+  validateContactFormAttachment,
   validateRenderedHtml,
   TURNSTILE_SCRIPT_TAG,
   utf8ByteLength
@@ -598,11 +599,19 @@ export function validateWs15ExportManifest(manifest, { spec, pages, contactForm 
       if (!Number.isInteger(page.bytes) || page.bytes < 1) push('invalid_page_bytes', path + '.bytes', 'Page bytes must be positive');
     });
   }
+  let adapter = null;
+  if (contactForm !== undefined) {
+    const checkedAdapter = validateContactFormAttachment(contactForm, { path: 'contactForm' });
+    if (checkedAdapter.ok) adapter = checkedAdapter.value;
+    else for (const entry of checkedAdapter.errors) push(entry.code, entry.path, entry.message);
+  }
+  let plannedPages = null;
   if (spec !== undefined) {
     const validation = validateWs15Spec(spec, contactForm !== undefined ? { contactForm } : {});
     if (!validation.ok) {
       push('invalid_spec', 'spec', 'Provided spec is not a valid WS15 v2 spec');
     } else {
+      plannedPages = validation.pages;
       if (specDigest(spec) !== manifest.specDigest) push('export_spec_digest_mismatch', 'specDigest', 'Export specDigest does not match spec');
       const expectedProvenance = buildWs15Provenance(spec, validation);
       if (canonicalJson(expectedProvenance) !== canonicalJson(manifest.provenance)) {
@@ -617,6 +626,9 @@ export function validateWs15ExportManifest(manifest, { spec, pages, contactForm 
       push('invalid_pages', 'pages', 'Provided pages must be an array');
     } else if (Array.isArray(manifest.pages)) {
       if (pages.length !== manifest.pages.length) push('export_page_count_mismatch', 'pages', 'Provided pages count does not match manifest');
+      if (plannedPages && pages.length !== plannedPages.length) {
+        push('route_count_mismatch', 'pages', 'WS15 export must contain exactly the emitted pages');
+      }
       pages.forEach((page, index) => {
         const manifestPage = manifest.pages[index];
         if (!manifestPage || !page || page.path !== manifestPage.path) {
@@ -629,6 +641,29 @@ export function validateWs15ExportManifest(manifest, { spec, pages, contactForm 
         }
         if (sha256Hex(page.html) !== manifestPage.sha256 || utf8ByteLength(page.html) !== manifestPage.bytes) {
           push('stale_page_evidence', 'pages[' + index + ']', 'Page digest/bytes do not match manifest (stale or substituted pages)');
+        }
+        const path = 'pages[' + index + ']';
+        const planned = plannedPages?.[index];
+        if (plannedPages && page.path !== planned?.path) {
+          push('export_route_mismatch', path + '.path', 'Provided page path/order must match the route plan');
+        }
+        // Without a spec there is no slot plan, so the page's own form decides.
+        const needsForm = plannedPages
+          ? pageHasForm({ slots: planned?.modules.map(module => ({ moduleId: module.id })) }, adapter)
+          : /<form\b/i.test(page.html);
+        const hasForm = needsForm && adapter !== null;
+        if (needsForm && !hasForm) {
+          push('missing_contact_form_attachment', path, 'A contact form page requires its approved contactForm adapter');
+        }
+        const htmlCheck = validateRenderedHtml(page.html, {
+          contactForm: hasForm ? adapter : false,
+          requireCsp: true,
+          maxBytes: 32768
+        });
+        for (const entry of htmlCheck.errors) push(entry.code, path + '.' + (entry.path || 'html'), entry.message);
+        const cspMeta = '<meta http-equiv="Content-Security-Policy" content="' + escapeHtml(buildCsp(hasForm, adapter)) + '">';
+        if (!page.html.includes(cspMeta)) {
+          push('export_csp_mismatch', path + '.html', 'Page CSP must equal the policy for its contact form state');
         }
       });
       if (pages.every(page => page && typeof page.path === 'string' && typeof page.html === 'string')) {
