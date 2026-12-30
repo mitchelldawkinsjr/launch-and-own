@@ -1,0 +1,136 @@
+{
+  "version": 2,
+  "name": "Alder & Rye",
+  "tagline": "Slow meals, baked in the neighborhood",
+  "about": "Alder & Rye is a fictional neighborhood bakery used to demonstrate the Fieldnote editorial preset with the WS16 people and editorial variants.",
+  "services": [
+    "Morning pastries",
+    "Seasonal loaves",
+    "Catering boxes"
+  ],
+  "contactEmail": "hello@alder-rye.example",
+  "preset": "fieldnote",
+  "colorMode": "light",
+  "density": "comfortable",
+  "layout": "multi-page",
+  "modules": [
+    { "id": "header.centered", "page": "all" },
+    { "id": "hero.editorial", "page": "index" },
+    {
+      "id": "team.people-grid",
+      "page": "index",
+      "props": {
+        "heading": "Meet the fixture team",
+        "intro": "A fictional fixture team with supplied roles and portrait credits.",
+        "items": [
+          {
+            "name": "Mara Ellison",
+            "role": "Fixture baker",
+            "bio": "Leads the morning fixture bake and seasonal menu planning.",
+            "alt": "Warm illustrated portrait panel for fixture baker Mara Ellison",
+            "attribution": "Fixture Studio portrait frame",
+            "rights": "owned"
+          },
+          {
+            "name": "Theo Park",
+            "role": "Fixture counter lead",
+            "bio": "Coordinates fixture pickups and neighborhood orders.",
+            "alt": "Soft illustrated portrait panel for fixture counter lead Theo Park",
+            "attribution": "Fixture Studio portrait frame",
+            "rights": "permission-granted"
+          }
+        ]
+      }
+    },
+    {
+      "id": "blog.article-grid",
+      "page": "index",
+      "props": {
+        "heading": "Notes from the counter",
+        "intro": "Fictional fixture articles with supplied metadata and internal link semantics.",
+        "items": [
+          {
+            "title": "A fixture morning bake",
+            "summary": "A short fictional note about the fixture bakery morning routine.",
+            "category": "Fixture journal",
+            "date": "2026-02-02",
+            "readTime": "3 min read",
+            "alt": "Warm illustrated article frame for the fixture morning bake",
+            "href": "/about/",
+            "linkLabel": "Read the fixture morning note",
+            "attribution": "Fixture Studio article frame",
+            "rights": "owned"
+          },
+          {
+            "title": "Plain heading fixture",
+            "summary": "This fictional fixture article has no supplied destination so no anchor is emitted.",
+            "alt": "Mineral illustrated article frame with no link destination"
+          }
+        ]
+      }
+    },
+    {
+      "id": "page-introduction.breadcrumb-banner",
+      "page": "about",
+      "props": {
+        "eyebrow": "Fixture about",
+        "heading": "Inside the fixture bakery",
+        "intro": "A fictional introduction with a breadcrumb trail from the emitted About route.",
+        "bannerLabel": "Fixture panel",
+        "bannerAlt": "Warm editorial fixture panel for the Fieldnote bakery about page"
+      }
+    },
+    {
+      "id": "team.featured-person",
+      "page": "about",
+      "props": {
+        "heading": "A closer look",
+        "name": "Mara Ellison",
+        "role": "Fixture founder",
+        "bio": "Mara leads the fictional fixture bakery with a focus on small morning batches and calm neighborhood service.",
+        "alt": "Editorial illustrated portrait panel for fixture founder Mara Ellison",
+        "attribution": "Fixture Studio portrait frame",
+        "rights": "owned",
+        "highlights": [
+          "Fictional fixture highlight one",
+          "Fictional fixture highlight two"
+        ]
+      }
+    },
+    {
+      "id": "page-introduction.breadcrumb-banner",
+      "page": "services",
+      "props": {
+        "eyebrow": "Fixture services",
+        "heading": "Fixture menu notes",
+        "intro": "A compact fixture introduction without a banner frame.",
+        "bannerLabel": "Omitted fixture panel"
+      }
+    },
+    {
+      "id": "blog.article-list",
+      "page": "services",
+      "props": {
+        "heading": "Editorial index",
+        "items": [
+          {
+            "title": "Fixture list entry one",
+            "summary": "A fictional fixture list entry with supplied date, category and author.",
+            "date": "2026-02-04",
+            "category": "Fixture notes",
+            "author": "Fixture Author",
+            "href": "/contact/",
+            "linkLabel": "Read fixture entry one"
+          },
+          {
+            "title": "Fixture list entry two",
+            "summary": "A second fictional fixture entry without a destination stays a plain heading.",
+            "author": "Fixture Author"
+          }
+        ]
+      }
+    },
+    { "id": "contact.direct", "page": "contact" },
+    { "id": "footer.minimal", "page": "all" }
+  ]
+}

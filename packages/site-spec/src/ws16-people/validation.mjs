@@ -1,0 +1,351 @@
+// WS16 validation layer (M2 hub #313, work thread #334).
+//
+// Wraps the WS5 validator with the explicit WS16 registry extension. WS5 checks
+// the frozen v2 spec shape, shell placement, family/order rules, routes,
+// instance uniqueness, links and assets. WS16 then validates the closed
+// module-level props for the five WS16 variants against their registered typed
+// schemas and merges the normalized props back into the result. Pure ESM.
+
+import {
+  COLOR_MODES,
+  DENSITY_MODES,
+  PRESET_IDS,
+  deriveInstanceId,
+  isValidScopeKey,
+  isValidSlot,
+  validateInstanceId
+} from '../../../../src/ws2-define/index.mjs';
+import { validateNoSecrets } from '../../../../src/ws3-define/index.mjs';
+import {
+  DEFAULT_MODULE_REGISTRY,
+  makeError,
+  safeLabel,
+  validateSiteSpec
+} from '../ws5-implement/index.mjs';
+import {
+  WS16_MODULE_IDS,
+  WS16_MODULE_FIXTURES_SCHEMA,
+  WS16_MODULE_FIXTURES_VERSION,
+  WS16_SCHEMA,
+  WS16_VERSION
+} from './contract.mjs';
+import {
+  WS5_COMPAT_REGISTRY,
+  WS16_FIELD_SCHEMAS,
+  WS16_REGISTRY_ID,
+  getWs16Descriptor,
+  isWs16ModuleId,
+  validateWs16ModuleProps
+} from './descriptors.mjs';
+
+export const WS16_VALIDATION_SCHEMA = 'launch-and-own/ws16-validation';
+export const WS16_VALIDATION_VERSION = 1;
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function errorKey(error) {
+  return [
+    error.code,
+    error.path ?? '',
+    error.field ?? '',
+    error.page ?? '',
+    error.moduleIndex ?? '',
+    error.moduleId ?? ''
+  ].join('|');
+}
+
+function dedupeErrors(errors) {
+  const seen = new Set();
+  const result = [];
+  for (const entry of errors) {
+    const key = errorKey(entry);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(entry);
+  }
+  return Object.freeze(result);
+}
+
+function stripModuleProps(input, basePath, preErrors) {
+  if (!isPlainObject(input) || !Array.isArray(input.modules)) return input;
+  const modules = input.modules.map((entry, index) => {
+    if (!isPlainObject(entry)) return entry;
+    const { props, ...rest } = entry;
+    if (props === undefined) return rest;
+    const moduleId = typeof entry.id === 'string' ? entry.id : null;
+    const builtinDescriptor = typeof moduleId === 'string' ? DEFAULT_MODULE_REGISTRY.get(moduleId) : null;
+    const ws16Descriptor = isWs16ModuleId(moduleId) ? getWs16Descriptor(moduleId) : null;
+    const fallbackPage = builtinDescriptor?.defaultPage ?? ws16Descriptor?.defaultPage ?? null;
+    const page = typeof entry.page === 'string' ? entry.page : fallbackPage;
+    const path = basePath + '.modules[' + index + '].props';
+    if (isWs16ModuleId(moduleId)) {
+      if (!isPlainObject(props)) {
+        preErrors.push(makeError({
+          code: 'props_invalid_type',
+          message: 'Module props for ' + safeLabel(moduleId) + ' must be a closed object',
+          path,
+          field: 'props',
+          page,
+          moduleIndex: index,
+          moduleId,
+          hint: 'Provide props as an object matching the registered typed schema.'
+        }));
+      }
+    } else if (typeof moduleId === 'string' && DEFAULT_MODULE_REGISTRY.has(moduleId)) {
+      preErrors.push(makeError({
+        code: 'props_not_allowed_for_builtin',
+        message: 'Module-level props are not accepted for built-in variant ' + safeLabel(moduleId),
+        path,
+        field: 'props',
+        page,
+        moduleIndex: index,
+        moduleId,
+        hint: 'Built-in variants derive their props from the closed v2 spec fields only.'
+      }));
+    }
+    return rest;
+  });
+  return { ...input, modules };
+}
+
+export function validateWs16Spec(input, options = {}) {
+  const opts = isPlainObject(options) ? options : {};
+  const basePath = typeof opts.path === 'string' && opts.path.length > 0 ? opts.path : 'spec';
+  const preErrors = [];
+  const baseInput = stripModuleProps(input, basePath, preErrors);
+
+  const baseOptions = { registry: WS5_COMPAT_REGISTRY };
+  if (opts.path !== undefined) baseOptions.path = opts.path;
+  if (opts.scopeKey !== undefined) baseOptions.scopeKey = opts.scopeKey;
+  if (opts.contactForm !== undefined) baseOptions.contactForm = opts.contactForm;
+  if (opts.links !== undefined) baseOptions.links = opts.links;
+
+  const base = validateSiteSpec(baseInput, baseOptions);
+  if (base.specVersion !== 2 || base.mode !== 'typed-validated') {
+    if (preErrors.length === 0) return base;
+    return Object.freeze({
+      ...base,
+      ok: false,
+      errors: dedupeErrors([...base.errors, ...preErrors])
+    });
+  }
+
+  const propErrors = [];
+  const modulePropValues = new Map();
+  if (isPlainObject(input) && Array.isArray(input.modules)) {
+    input.modules.forEach((entry, index) => {
+      if (!isPlainObject(entry) || !isWs16ModuleId(entry.id)) return;
+      if (entry.props !== undefined && !isPlainObject(entry.props)) return;
+      const descriptor = getWs16Descriptor(entry.id);
+      const rawProps = entry.props === undefined ? {} : entry.props;
+      const page = typeof entry.page === 'string' ? entry.page : descriptor.defaultPage;
+      const layout = typeof input.layout === 'string' ? input.layout : 'multi-page';
+      const checked = validateWs16ModuleProps(entry.id, rawProps, {
+        path: basePath + '.modules[' + index + '].props',
+        context: { page, moduleIndex: index, moduleId: entry.id, layout }
+      });
+      modulePropValues.set(index, checked.values);
+      for (const error of checked.errors) propErrors.push(error);
+    });
+  }
+
+  const errors = dedupeErrors([...base.errors, ...preErrors, ...propErrors]);
+  const modules = base.modules.map(entry => {
+    if (!modulePropValues.has(entry.index)) return entry;
+    return Object.freeze({ ...entry, props: modulePropValues.get(entry.index) });
+  });
+  const pages = base.pages.map(page => Object.freeze({
+    ...page,
+    modules: Object.freeze(page.modules.map(module => {
+      if (!modulePropValues.has(module.index)) return module;
+      return Object.freeze({ ...module, props: modulePropValues.get(module.index) });
+    }))
+  }));
+  const normalized = base.normalized
+    ? Object.freeze({
+      ...base.normalized,
+      modules: Object.freeze(base.normalized.modules.map((module, position) => {
+        const source = base.modules[position];
+        if (!source || !modulePropValues.has(source.index)) return module;
+        return Object.freeze({ ...module, props: modulePropValues.get(source.index) });
+      }))
+    })
+    : null;
+
+  return Object.freeze({
+    ...base,
+    ok: errors.length === 0,
+    errors,
+    modules: Object.freeze(modules),
+    pages: Object.freeze(pages),
+    normalized,
+    ws16: Object.freeze({
+      schema: WS16_VALIDATION_SCHEMA,
+      version: WS16_VALIDATION_VERSION,
+      registryId: WS16_REGISTRY_ID,
+      supportedModuleIds: WS16_MODULE_IDS,
+      validatedPropModules: Object.freeze([...modulePropValues.keys()])
+    })
+  });
+}
+
+export function validateDesignSpec(input, options = {}) {
+  return validateWs16Spec(input, options);
+}
+
+function fixtureCaseErrors(doc, push) {
+  const errors = [];
+  const add = (code, path, message, extra = {}) => {
+    const entry = makeError({
+      code,
+      path,
+      message,
+      field: extra.field ?? null,
+      page: extra.page ?? null,
+      moduleIndex: extra.moduleIndex ?? null,
+      moduleId: extra.moduleId ?? null,
+      hint: extra.hint ?? null
+    });
+    errors.push(entry);
+    if (push) push(entry);
+  };
+  if (!isPlainObject(doc)) {
+    add('invalid_module_fixtures', '$', 'WS16 module fixtures must be an object');
+    return errors;
+  }
+  for (const key of Object.keys(doc)) {
+    if (!['schema', 'version', 'cases'].includes(key)) {
+      add('unknown_module_fixture_field', key, 'Unknown module fixture field: ' + safeLabel(key));
+    }
+  }
+  if (doc.schema !== WS16_MODULE_FIXTURES_SCHEMA) {
+    add('invalid_module_fixture_schema', 'schema', 'Module fixtures require schema ' + WS16_MODULE_FIXTURES_SCHEMA);
+  }
+  if (doc.version !== WS16_MODULE_FIXTURES_VERSION) {
+    add('module_fixture_version_unsupported', 'version', 'Module fixtures require version ' + WS16_MODULE_FIXTURES_VERSION);
+  }
+  if (!Array.isArray(doc.cases) || doc.cases.length === 0) {
+    add('module_fixture_cases_required', 'cases', 'Module fixtures require a non-empty cases array');
+    return errors;
+  }
+  const seenIds = new Set();
+  doc.cases.forEach((entry, index) => {
+    const path = 'cases[' + index + ']';
+    if (!isPlainObject(entry)) {
+      add('invalid_module_fixture_case', path, 'Module fixture case must be an object');
+      return;
+    }
+    const allowed = ['id', 'moduleId', 'preset', 'colorMode', 'density', 'scopeKey', 'slot', 'instanceId', 'props', 'note'];
+    for (const key of Object.keys(entry)) {
+      if (!allowed.includes(key)) {
+        add('unknown_module_fixture_case_field', path + '.' + key, 'Unknown module fixture case field: ' + safeLabel(key));
+      }
+    }
+    if (typeof entry.id !== 'string' || !/^[a-z0-9][a-z0-9-]{1,63}$/.test(entry.id)) {
+      add('invalid_fixture_id', path + '.id', 'Fixture case id must be lowercase letters, digits and hyphens');
+    } else if (seenIds.has(entry.id)) {
+      add('duplicate_fixture_id', path + '.id', 'Duplicate fixture case id: ' + entry.id);
+    } else {
+      seenIds.add(entry.id);
+    }
+    if (!isWs16ModuleId(entry.moduleId)) {
+      add('unknown_ws16_module_id', path + '.moduleId', 'Fixture case must target one of: ' + WS16_MODULE_IDS.join(', '), {
+        moduleId: typeof entry.moduleId === 'string' ? entry.moduleId : null
+      });
+      return;
+    }
+    if (!PRESET_IDS.includes(entry.preset)) {
+      add('invalid_fixture_preset', path + '.preset', 'Fixture preset must be one of: ' + PRESET_IDS.join(', '), { moduleId: entry.moduleId });
+    }
+    if (!COLOR_MODES.includes(entry.colorMode)) {
+      add('invalid_fixture_color_mode', path + '.colorMode', 'Fixture colorMode must be one of: ' + COLOR_MODES.join(', '), { moduleId: entry.moduleId });
+    }
+    if (!DENSITY_MODES.includes(entry.density)) {
+      add('invalid_fixture_density', path + '.density', 'Fixture density must be one of: ' + DENSITY_MODES.join(', '), { moduleId: entry.moduleId });
+    }
+    if (!isValidScopeKey(entry.scopeKey)) {
+      add('invalid_fixture_scope_key', path + '.scopeKey', 'Fixture scopeKey must be an opaque runtime scope key', { moduleId: entry.moduleId });
+    }
+    if (!isValidSlot(entry.slot)) {
+      add('invalid_fixture_slot', path + '.slot', 'Fixture slot must be root, header, footer or <page>:<NN>', { moduleId: entry.moduleId });
+    }
+    if (isValidScopeKey(entry.scopeKey) && isValidSlot(entry.slot)) {
+      const derived = deriveInstanceId({ scopeKey: entry.scopeKey, slot: entry.slot, moduleId: entry.moduleId });
+      if (entry.instanceId !== undefined) {
+        if (!validateInstanceId(entry.instanceId) || entry.instanceId !== derived) {
+          add('fixture_instance_id_mismatch', path + '.instanceId', 'Fixture instanceId must equal the derived WS2 instance ID', {
+            moduleId: entry.moduleId,
+            field: 'instanceId'
+          });
+        }
+      }
+    }
+    if (entry.props === undefined) {
+      add('fixture_props_required', path + '.props', 'Fixture case requires explicit props', {
+        moduleId: entry.moduleId,
+        field: 'props'
+      });
+      return;
+    }
+    if (!isPlainObject(entry.props)) {
+      add('fixture_props_invalid_type', path + '.props', 'Fixture props must be a closed object', {
+        moduleId: entry.moduleId,
+        field: 'props'
+      });
+      return;
+    }
+    const checked = validateWs16ModuleProps(entry.moduleId, entry.props, {
+      path: path + '.props',
+      context: { moduleIndex: index, moduleId: entry.moduleId, page: 'index', layout: 'multi-page' }
+    });
+    for (const error of checked.errors) errors.push(error);
+    if (entry.note !== undefined) {
+      if (typeof entry.note !== 'string' || entry.note.length > 200) {
+        add('invalid_fixture_note', path + '.note', 'Fixture note must be plain text up to 200 characters', {
+          moduleId: entry.moduleId
+        });
+      } else {
+        const secrets = validateNoSecrets(entry.note, { path: path + '.note' }).errors;
+        for (const finding of secrets) errors.push(finding);
+      }
+    }
+  });
+  return errors;
+}
+
+export function validateWs16ModuleFixtures(doc) {
+  const errors = fixtureCaseErrors(doc);
+  const frozen = dedupeErrors(errors);
+  return Object.freeze({
+    ok: frozen.length === 0,
+    schema: WS16_MODULE_FIXTURES_SCHEMA,
+    version: WS16_MODULE_FIXTURES_VERSION,
+    errors: frozen
+  });
+}
+
+export function fixtureCaseCounts(doc) {
+  if (!isPlainObject(doc) || !Array.isArray(doc.cases)) return Object.freeze({});
+  const counts = {};
+  for (const entry of doc.cases) {
+    if (isPlainObject(entry) && typeof entry.moduleId === 'string') {
+      counts[entry.moduleId] = (counts[entry.moduleId] ?? 0) + 1;
+    }
+  }
+  return Object.freeze(counts);
+}
+
+export const WS16_VALIDATOR_CONTRACT = Object.freeze({
+  schema: WS16_SCHEMA,
+  version: WS16_VERSION,
+  validator: Object.freeze({
+    schema: WS16_VALIDATION_SCHEMA,
+    version: WS16_VALIDATION_VERSION,
+    uses: Object.freeze(['ws5-validator@1', 'ws5-typed-schema@1', 'ws16-registry-extension@1'])
+  }),
+  fixtureSchema: WS16_MODULE_FIXTURES_SCHEMA,
+  fixtureVersion: WS16_MODULE_FIXTURES_VERSION,
+  schemaFields: Object.freeze(Object.keys(WS16_FIELD_SCHEMAS))
+});

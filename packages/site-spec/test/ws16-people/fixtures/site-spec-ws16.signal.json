@@ -1,0 +1,100 @@
+{
+  "version": 2,
+  "name": "Northline Works",
+  "tagline": "Fabrication and repair for small studios",
+  "about": "Northline Works is a fictional small-batch fabrication shop used to demonstrate the Signal precision preset with the WS16 people and editorial variants.",
+  "services": [
+    "Fixture repair",
+    "Short-run welding",
+    "Shop consultations"
+  ],
+  "contactEmail": "studio@northline.example",
+  "preset": "signal",
+  "colorMode": "dark",
+  "density": "compact",
+  "layout": "multi-page",
+  "modules": [
+    { "id": "header.bar", "page": "all" },
+    { "id": "hero.split", "page": "index" },
+    {
+      "id": "page-introduction.breadcrumb-banner",
+      "page": "about",
+      "props": {
+        "eyebrow": "Fixture about",
+        "heading": "Inside the fixture studio",
+        "intro": "A compact fixture introduction derived from the emitted About route.",
+        "bannerLabel": "Fixture process",
+        "bannerAlt": "Crisp mineral fixture panel for the Northline Works about page"
+      }
+    },
+    {
+      "id": "team.people-grid",
+      "page": "index",
+      "props": {
+        "heading": "Fixture roster",
+        "items": [
+          {
+            "name": "Sample Fabricator",
+            "role": "Fixture shop lead",
+            "alt": "Crisp illustrated portrait panel for fixture shop lead Sample Fabricator",
+            "rights": "licensed",
+            "attribution": "Fixture process frame"
+          }
+        ]
+      }
+    },
+    {
+      "id": "blog.article-grid",
+      "page": "index",
+      "props": {
+        "heading": "Fixture dispatch",
+        "items": [
+          {
+            "title": "Fixture shop process",
+            "summary": "A fictional fixture article describes a compact shop process.",
+            "category": "Fixture process",
+            "date": "2026-02-03",
+            "readTime": "2 min read",
+            "alt": "Crisp illustrated article frame for the fixture shop process",
+            "href": "/services/",
+            "linkLabel": "Open the fixture service route",
+            "attribution": "Fixture Studio frame",
+            "rights": "licensed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "team.featured-person",
+      "page": "about",
+      "props": {
+        "name": "Sample Shop Lead",
+        "role": "Fixture fabrication lead",
+        "bio": "A fictional fixture biography used to validate the compact single-profile layout on the about page.",
+        "alt": "Structured portrait panel for fixture fabrication lead Sample Shop Lead",
+        "highlights": []
+      }
+    },
+    {
+      "id": "blog.article-list",
+      "page": "about",
+      "props": {
+        "heading": "Fixture index",
+        "items": [
+          {
+            "title": "Fixture shop log",
+            "summary": "A fictional fixture log entry with compact metadata on the about page.",
+            "date": "2026-02-05",
+            "category": "Fixture log",
+            "author": "Fixture Studio",
+            "href": "/services/",
+            "linkLabel": "Open the fixture service route"
+          }
+        ]
+      }
+    },
+    { "id": "services.grid", "page": "services" },
+    { "id": "contact.direct", "page": "contact" },
+    { "id": "footer.columns", "page": "all" }
+  ]
+}
