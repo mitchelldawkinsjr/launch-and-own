@@ -1,0 +1,107 @@
+// Site-spec package scaffold verification (M2, hub #313).
+//
+// Proves the runnable skeleton exists without implementing or asserting any
+// feature slice: manifest, config, entry point, router, start command and the
+// src/<area>/ + test/<area>/ layout convention.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import * as entry from '../../index.mjs';
+import {
+  AREA_CONVENTION,
+  PACKAGE_CONFIG,
+  PACKAGE_CONFIG_SCHEMA,
+  PACKAGE_CONFIG_VERSION
+} from '../../config.mjs';
+import {
+  ROUTER_SCHEMA,
+  ROUTER_VERSION,
+  createRouter,
+  listAreas,
+  resolveArea,
+  router
+} from '../../src/router.mjs';
+import { startStatus } from '../../start.mjs';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const read = path => readFileSync(join(ROOT, path), 'utf8');
+
+test('package manifest declares a private zero-dependency ESM package with start and test commands', () => {
+  const manifest = JSON.parse(read('package.json'));
+  assert.equal(manifest.name, '@launch-and-own/site-spec');
+  assert.equal(manifest.private, true);
+  assert.equal(manifest.type, 'module');
+  assert.equal(manifest.main, './index.mjs');
+  assert.deepEqual(manifest.exports, { '.': './index.mjs', './config': './config.mjs' });
+  assert.equal(manifest.engines.node, '>=22.5.0');
+  assert.equal(manifest.scripts.start, 'node ./start.mjs');
+  assert.equal(manifest.scripts.test, 'node --test');
+  assert.equal(Object.hasOwn(manifest, 'dependencies'), false);
+  assert.equal(Object.hasOwn(manifest, 'workspaces'), false);
+});
+
+test('config and entry point expose the empty scaffold boundary with no feature areas', () => {
+  assert.equal(PACKAGE_CONFIG.schema, PACKAGE_CONFIG_SCHEMA);
+  assert.equal(PACKAGE_CONFIG.version, PACKAGE_CONFIG_VERSION);
+  assert.equal(PACKAGE_CONFIG.name, '@launch-and-own/site-spec');
+  assert.equal(PACKAGE_CONFIG.entryPoint, './index.mjs');
+  assert.equal(PACKAGE_CONFIG.sourceDirectory, './src');
+  assert.equal(PACKAGE_CONFIG.testDirectory, './test');
+  assert.equal(PACKAGE_CONFIG.areaConvention, AREA_CONVENTION);
+  assert.equal(AREA_CONVENTION, 'src/<area>/ and test/<area>/');
+  assert.ok(Array.isArray(PACKAGE_CONFIG.areas));
+  assert.ok(Object.isFrozen(PACKAGE_CONFIG));
+  assert.ok(Object.isFrozen(PACKAGE_CONFIG.areas));
+  assert.strictEqual(entry.PACKAGE_CONFIG, PACKAGE_CONFIG);
+  assert.equal(typeof entry.router.resolve, 'function');
+  assert.equal(typeof entry.createDesignSystem, 'function');
+
+  for (const path of ['src', 'test', 'src/README.md', 'test/README.md']) {
+    assert.ok(existsSync(join(ROOT, path)), path + ' must exist as part of the scaffold layout');
+  }
+});
+
+test('area router starts empty and validates future slice mounts without side effects', () => {
+  assert.equal(router.schema, ROUTER_SCHEMA);
+  assert.equal(router.version, ROUTER_VERSION);
+  assert.deepEqual(router.listAreas(), []);
+  assert.deepEqual(listAreas(), []);
+  assert.equal(router.has('validator'), false);
+  assert.equal(resolveArea('validator'), null);
+
+  const mount = () => 'mounted';
+  const custom = createRouter([{ id: 'example-area', mount }]);
+  assert.deepEqual(custom.listAreas(), ['example-area']);
+  assert.equal(custom.has('example-area'), true);
+  assert.equal(custom.resolve('example-area'), mount);
+  assert.equal(custom.resolve('missing'), null);
+
+  assert.throws(() => createRouter('not-an-array'), /areas must be an array/);
+  assert.throws(() => createRouter([{ id: 'Bad Name', mount }]), /area id/);
+  assert.throws(() => createRouter([{ id: 'missing-mount' }]), /must be a function or module namespace/);
+  assert.throws(() => createRouter([{ id: 'ok', mount: 1 }]), /must be a function or module namespace/);
+  assert.throws(
+    () => createRouter([{ id: 'dup', mount }, { id: 'dup', mount }]),
+    /duplicate router area/
+  );
+});
+
+test('start command loads the entry point and reports ready without implementing features', () => {
+  const result = spawnSync(process.execPath, ['start.mjs'], { cwd: ROOT, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  const status = JSON.parse(result.stdout);
+  assert.equal(status.schema, 'launch-and-own/site-spec-start');
+  assert.equal(status.version, 1);
+  assert.equal(status.status, 'ready');
+  assert.equal(status.package, '@launch-and-own/site-spec');
+  assert.equal(status.configSchema, PACKAGE_CONFIG_SCHEMA);
+  assert.equal(status.routerSchema, ROUTER_SCHEMA);
+  assert.deepEqual(status.areas, []);
+  assert.equal(status.designSystemLoaded, true);
+  assert.deepEqual(startStatus(), status);
+});

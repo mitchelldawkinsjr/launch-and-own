@@ -18,3 +18,19 @@ jobs:
       - run: npm run qa:distribution
       - run: npm run preflight:onboarding
       - run: node --check onboarding/worker.mjs
+  site-spec:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: packages/site-spec
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - run: npm start
+      - run: npm test
