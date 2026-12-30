@@ -1,0 +1,36 @@
+{
+  "v": 1,
+  "recordedAt": "2026-12-30",
+  "input": "examples/willow-studio.json",
+  "command": "node scripts/export-preview.mjs --input examples/willow-studio.json --out <temporary-new-directory>/site-preview",
+  "expected": {
+    "format": "launch-and-own-local-preview-v1",
+    "mode": "multi-page",
+    "siteName": "Willow Studio",
+    "pageCount": 4,
+    "approvedBundleSha256": "fcc271cb31a0139b059e777685427365dac0b368b29b48d4a09d46a6c55421b2",
+    "notice": "This is an offline site preview, not an approved or deployed website.",
+    "pages": [
+      {
+        "path": "index.html",
+        "sha256": "6a2f2643fc71bfb49df6f60b8050ef9125e1845033867cb40c925834a2de79fd",
+        "bytes": 5392
+      },
+      {
+        "path": "about/index.html",
+        "sha256": "099cffe505b9a953e929a4869d14e0baf4cb99770378379b4726bbc662cf349b",
+        "bytes": 4386
+      },
+      {
+        "path": "services/index.html",
+        "sha256": "6759f8aad881698144cd3ae25087ad0e9226a0b63a145ea2c9d23552a1a3a2aa",
+        "bytes": 4829
+      },
+      {
+        "path": "contact/index.html",
+        "sha256": "2c9f50cb3d267eaa16185e8ef4825597e021ea816dfff2ab387d594e3defe270",
+        "bytes": 4517
+      }
+    ]
+  }
+}
