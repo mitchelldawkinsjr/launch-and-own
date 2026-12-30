@@ -1,0 +1,19 @@
+{
+  "name": "@launch-and-own/site-spec",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Runnable scaffold for the Launch & Own site-spec package (M2, hub #313); feature slices fill src/<area>/ and test/<area>/",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "main": "./index.mjs",
+  "exports": {
+    ".": "./index.mjs",
+    "./config": "./config.mjs"
+  },
+  "scripts": {
+    "start": "node ./start.mjs",
+    "test": "node --test"
+  }
+}
