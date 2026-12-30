@@ -1,0 +1,43 @@
+{
+  "v": 1,
+  "schema": "launch-and-own/ws3-contract-snapshot",
+  "recordedAt": "2026-12-30",
+  "contract": {
+    "version": 1,
+    "date": "2026-12-30",
+    "status": "proposed-awaiting-owner-approval",
+    "hub": "https://github.com/mitchelldawkinsjr/launch-and-own/issues/313",
+    "thread": "https://github.com/mitchelldawkinsjr/launch-and-own/issues/318"
+  },
+  "digests": {
+    "planDigest": "acc70a0fdcf05c710d8d3aa5a8915741913a00b6de2e6591a9bbfe07d4549a27",
+    "propSchemasDigest": "cdcc519a0ca8659e3b31d4f429218a854de7d6d68de6c500b3826fc4e9d31c9f",
+    "manifestDigest": "c3ed78a7b6a3f9a559e7a2cad679090ef75bb1220d5ca7fa91f98a3b02e9968a",
+    "fixtureFormatDigest": "e0908feeca6de1f76902e7be197b619a8d4ddff0880f4e439daa8e588c3468e8",
+    "shellSlotsDigest": "ff2c598aaeac28b10dfae80c532fb3a95c35fd956365d63c7cc789981544fb51",
+    "safetyDigest": "505a7a63574a98c211bdbfcf85db43268fa06b2136b8aba6856b52faf589f76e",
+    "assetDigest": "d821826bc1e55466edeb9d805140d0221aa4a359786433dbd59c6cab040ba09a",
+    "renderContractDigest": "97c784704d4ad273d310330765f526146a225e386215af13f2d0a69c727d19ee",
+    "exportContractDigest": "c8eb88b0fe769501a99acaf01e2c34cb3edef44381650cdecc492905b59c060e",
+    "ciGatesDigest": "57fd6cf931b08b3b2dd58620e8f95f4689402fdabaafea657e4c57892d0057e5",
+    "packageScopesDigest": "54106dd0f6caccc707259835185e8ddca659a0cead47b1603845f189b8eb7486"
+  },
+  "fixtureDigests": {
+    "module-fixtures.json": "afee324299cb614b4d50e64f960bc2e5e5e0209a0be496832e2d803e85ede347",
+    "asset-records.json": "e7b700b18a0d537feb1cf4d07c049c229374410d472c67cf0a8d4d2c845da847",
+    "render-plans.json": {
+      "site-spec-v2.fieldnote.json": "f16c9273f3a1ab150900cd9421b4e087db5bdb1cb474132a3facceb16db339d7",
+      "site-spec-v2.signal.json": "7a1d217ce1923600328782c1b1d8e1957b03f58d882aad81bbde54e4c1c2d8c6"
+    },
+    "rendered-contract-sample.html": "e6eb675f508710eddcbcde828b600998ad844a8a5fa19ec05cd2de991d5e8faf",
+    "rendered-contract-form-sample.html": "b4488d711ba974e021a5e69a33dcf514db0a9b6adac7fb10c1e89631f38694a6"
+  },
+  "sampleExport": {
+    "approvalDigest": "951a6d45cb62268699296fad0121b7148c61998bcc997cd0a1ce0697cce78016",
+    "specDigest": "e2dd48cddfd237b930e98bce0e37d61fd3a978647dd0b83449ff132dad93ed6c",
+    "manifestDigest": "ea5834a2c1ab3978014f2b8999585b8a402b13177e883c10eb821f30e1b85a5b",
+    "pageSha256": "e6eb675f508710eddcbcde828b600998ad844a8a5fa19ec05cd2de991d5e8faf",
+    "pageBytes": 3350,
+    "localPath": "index.html"
+  }
+}
