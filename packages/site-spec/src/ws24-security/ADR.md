@@ -33,8 +33,11 @@ then WS5 v2 validation and WS6 composition with the default registry.
 Only supported static modules, generated internal links and validated
 contact email are permitted. WS3 checks rendered markup and output paths.
 No supplied URLs, media, scripts, form endpoints or renderer overrides.
-Secret pattern checks are supplementary. Product must exclude sensitive
-content upstream and have the owner inspect all copy before approval.
+Every spec string is refused before rendering if it contains a recognizable
+GitHub or Cloudflare credential (`cfat_`, `cfut_`, `cfk_`, Origin CA `v1.0-`,
+Turnstile `0x4AAAAAAA`). Opaque credentials have no recognizable pattern, so
+Product must still exclude sensitive content upstream and have the owner
+inspect all copy before approval.
 
 The frozen result contains private files, a plan and its SHA-256 digest.
 The plan binds scope, tenant, owner, site, revision, canonical spec hash

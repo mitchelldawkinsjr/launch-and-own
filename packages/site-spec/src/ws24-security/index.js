@@ -9,7 +9,8 @@ import { toLocalExportPath } from '../../../../src/ws3-define/index.mjs';
 export const scope = 'ws24/v1:offline-ws6-static-only';
 const digest = value => sha(canonicalJson(value));
 const unsafeText = /[<>\u0000-\u001f\u007f\uD800-\uDFFF]|(?:javascript|data|vbscript|file|https?)\s*:|^\s*\/\//iu;
-const secretText = /(?:gh[pousr]_|github_pat_|sk-|AKIA|Bearer\s+|PRIVATE KEY|(?:token|secret|password|api[_-]?key)\s*[:=])/i;
+// Cloudflare: account/user API tokens, global keys, Origin CA keys, Turnstile secrets.
+const secretText = /(?:gh[pousr]_|github_pat_|cf(?:at|ut|k)_|v1\.0-[0-9a-f]{24}-|0x4AAAAAAA|sk-|AKIA|Bearer\s+|PRIVATE KEY|(?:token|secret|password|api[_-]?key)\s*[:=])/i;
 const unsafeKey = /^(?:__proto__|constructor|prototype)$|token|secret|password|credential|api[_-]?key|provider|callback|script|html|worker|asset|url|href|endpoint/i;
 
 function requireSafe(condition, code) {

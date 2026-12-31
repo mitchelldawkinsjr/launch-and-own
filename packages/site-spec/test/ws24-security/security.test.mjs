@@ -94,4 +94,21 @@ test('only exact approved bytes reach the export callback', () => {
   assert.equal(writes.length, 0);
   exportApproved(trusted, json, preview, write);
   assert.deepEqual(writes, [preview.files]);
+
+  writes.length = 0;
+  const base = JSON.parse(json);
+  // Synthetic Cloudflare credential shapes, not real ones.
+  for (const secret of ['cfat_' + 'a'.repeat(40), 'cfut_' + 'a'.repeat(40), 'cfk_' + 'a'.repeat(40),
+    `v1.0-${'a'.repeat(24)}-${'b'.repeat(146)}`, '0x4AAAAAAA' + 'a'.repeat(25)]) {
+    for (const changes of [
+      { name: secret }, { tagline: secret }, { about: `Call us ${secret} today` }, { services: [secret] },
+      { contactEmail: `${secret}@alder-rye.example` }, { modules: [{ id: 'hero.editorial', props: { tagline: secret } }] }
+    ]) {
+      const input = JSON.stringify({ ...base, ...changes });
+      assert.throws(() => review(host, input), { message: 'unsafe_content' });
+      assert.throws(() => exportApproved(trusted, input, preview, write), { message: 'unsafe_content' });
+    }
+  }
+  assert.equal(writes.length, 0);
+  assert.ok(review(host, JSON.stringify({ ...base, about: 'Menu v1.0-beta from our cafe' })));
 });
