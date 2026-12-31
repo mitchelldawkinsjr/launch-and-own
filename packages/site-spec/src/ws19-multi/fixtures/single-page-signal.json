@@ -1,0 +1,85 @@
+{
+  "schema": "launch-and-own/multi-page-site",
+  "version": 1,
+  "site": {
+    "name": "Northline Works",
+    "tagline": "Small-batch fabrication for fictional workshops",
+    "about": "Northline Works is a fictional small-batch fabrication shop demonstrating the WS19 one-page composition contract with generated internal anchors.",
+    "contactEmail": "hello@northline-works.example",
+    "preset": "signal",
+    "colorMode": "dark",
+    "density": "compact",
+    "layout": "single-page"
+  },
+  "shell": {
+    "header": { "module": "navigation.centered" },
+    "footer": { "module": "footer.multi-column" }
+  },
+  "collections": {
+    "services": [
+      {
+        "slug": "repairs",
+        "name": "Fictional repairs",
+        "summary": "A fictional repair bench entry rendered without detail links on a one-page site.",
+        "body": "This fictional service body is shown in the one-page listing."
+      },
+      {
+        "slug": "fabrication",
+        "name": "Fictional fabrication",
+        "summary": "A second fictional one-page service listing entry.",
+        "body": "This fictional service body stays on the single home route."
+      }
+    ],
+    "articles": []
+  },
+  "pages": {
+    "home": {
+      "title": "Northline Works | One-page demo",
+      "description": "Fictional one-page workshop site with opt-in sections and generated internal anchors.",
+      "sections": [
+        { "key": "welcome", "module": "hero.centered" },
+        { "key": "story", "module": "about.split-story" },
+        { "key": "services", "module": "services.list" },
+        {
+          "key": "service-index",
+          "module": "ws19.collection-index",
+          "props": {
+            "collection": "services",
+            "heading": "One-page service notes",
+            "intro": "No detail links are emitted on a one-page layout."
+          }
+        },
+        {
+          "key": "faq",
+          "module": "faq.accordion",
+          "props": {
+            "heading": "One-page questions",
+            "items": [
+              { "question": "Where are the other pages?", "answer": "This fictional layout is intentionally one page with internal anchors." },
+              { "question": "Are detail routes generated?", "answer": "No; single-page output emits only the home route." }
+            ]
+          }
+        },
+        {
+          "key": "gallery",
+          "module": "gallery.grid",
+          "props": {
+            "heading": "Fictional gallery frames",
+            "items": [
+              { "alt": "Fictional workshop frame one", "label": "Frame one", "caption": "A local CSS-only frame." },
+              { "alt": "Fictional workshop frame two", "label": "Frame two", "caption": "A second local CSS-only frame." }
+            ]
+          }
+        },
+        {
+          "key": "contact",
+          "module": "contact.contact-details",
+          "props": {
+            "heading": "Fictional contact details",
+            "note": "Contact details are fictional and validated."
+          }
+        }
+      ]
+    }
+  }
+}
