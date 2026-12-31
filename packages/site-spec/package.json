@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Owned Launch & Own site-spec package (M2/M3/M4, hub #313): config/router, the M1 WS4 design system and the WS5-WS22 implementation slices",
+  "description": "Owned Launch & Own site-spec package (M2/M3/M4/M5, hub #313): config/router, the M1 WS4 design system and the WS5-WS28 implementation slices",
   "engines": {
     "node": ">=22.5.0"
   },
@@ -28,7 +28,13 @@
     "./ws19": "./src/ws19-multi/index.mjs",
     "./ws20": "./src/ws20-local/index.mjs",
     "./ws21": "./src/ws21-run/index.mjs",
-    "./ws22": "./src/ws22-independent/index.mjs"
+    "./ws22": "./src/ws22-independent/index.mjs",
+    "./ws23": "./src/ws23-verify/index.js",
+    "./ws24": "./src/ws24-security/index.js",
+    "./ws25": "./src/ws25-approved/index.js",
+    "./ws26": "./src/ws26-deterministic/index.js",
+    "./ws27": "./src/ws27-standalone/index.js",
+    "./ws28": "./src/ws28-contact/index.js"
   },
   "scripts": {
     "start": "node ./start.mjs",
@@ -50,6 +56,12 @@
     "ws19": "node ./src/ws19-multi/cli.mjs",
     "ws20": "node ./src/ws20-local/cli.mjs",
     "ws21": "node ./src/ws21-run/cli.mjs",
-    "ws22": "node ./src/ws22-independent/cli.mjs"
+    "ws22": "node ./src/ws22-independent/cli.mjs",
+    "ws23": "node ./src/ws23-verify/cli.js",
+    "ws24": "node ./src/ws24-security/index.js",
+    "ws25": "node ./src/ws25-approved/cli.js",
+    "ws26": "node ./src/ws26-deterministic/cli.js",
+    "ws27": "node ./src/ws27-standalone/cli.js",
+    "ws28": "node ./src/ws28-contact/cli.js"
   }
 }
