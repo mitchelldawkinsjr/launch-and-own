@@ -59,10 +59,11 @@ the same frozen-WS22 source-count reason as WS23–WS25.
   digest and trusted report hash; every refusal invokes no sink. Callback-like
   values in host/output/options are refused without invocation; only the
   explicit export sink is called after every gate passes.
-- **Loopback preview only**: `serveLocalPreview` reuses the existing WS6
-  `createPreviewServer` unchanged (`127.0.0.1`, fixed route map, `no-store`,
-  `nosniff`, CSP, GET/HEAD only, symlink refusal). It adds no route and no
-  hosted surface.
+- **Loopback preview only**: `serveLocalPreview` verifies the exact preview,
+  snapshots its bytes and serves only those (`127.0.0.1`, fixed route map,
+  `no-store`, `nosniff`, CSP, GET/HEAD only). It never reads the preview
+  directory, so later file edits cannot change what is served. It adds no
+  hosted route or surface.
 - **Offline and backwards compatible**: no provider calls, network fetch,
   package dependency, workspace, route, Worker import, binding, migration or
   release-matrix change. The legacy manual one-page/multi-page exporter,
@@ -97,8 +98,9 @@ Node-only adapters (`exporter.js`, `cli.js`):
 - `verifyLocalPreviewDirectory({ host, approvedOutput?, specJson?, preview?, directory })`
   → checks directory contents byte-for-byte against fresh deterministic output,
   refuses extra/missing/symlinked files and stale previews.
-- `serveLocalPreview({ directory, port? })` → reuses the existing WS6 loopback
-  preview server.
+- `serveLocalPreview({ host, approvedOutput?, specJson?, preview, port? })` →
+  loopback server for the verified preview bytes; rejects a stale or altered
+  preview before listening.
 - CLI (`cli.js`) prints JSON only; `preview --out` is the only local write,
   `--serve` binds loopback only and requires `--out`.
 

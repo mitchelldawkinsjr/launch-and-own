@@ -1,10 +1,11 @@
 // WS26 Node-only local preview writer, directory verifier and loopback preview
 // adapter. No network fetch, provider call or publication exists here. Local
 // preview files are written to a brand-new directory only (exclusive create)
-// and are never treated as owner approval or publication. Loopback serving
-// reuses the existing WS6 createPreviewServer unchanged (127.0.0.1 only, fixed
-// route map, no-store/nosniff/CSP headers).
+// and are never treated as owner approval or publication. Loopback serving binds
+// 127.0.0.1 only and answers from the verified in-memory preview, not from disk
+// (fixed route map, no-store/nosniff/CSP headers as in WS6).
 
+import { createServer } from 'node:http';
 import { lstat, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import {
@@ -24,12 +25,13 @@ import {
   Ws26Error
 } from './errors.js';
 import { containsFunction, freezeDeep, isPlainObject } from '../ws23-verify/shared.js';
-import { createPreviewServer } from '../ws6-implement/cli.mjs';
 
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const WRITE_KEYS = Object.freeze(['host', 'approvedOutput', 'specJson', 'outputDirectory']);
 const VERIFY_DIRECTORY_KEYS = Object.freeze(['host', 'approvedOutput', 'specJson', 'preview', 'directory']);
-const SAFE_LOCAL_PATH = /^(?:[a-z0-9-]+\/)*[a-z0-9][a-z0-9._-]*$/;
+const SERVE_KEYS = Object.freeze(['host', 'approvedOutput', 'specJson', 'preview', 'port']);
+const CONTENT_TYPES = Object.freeze({ html: 'text/html', xml: 'application/xml', txt: 'text/plain' });
+const SAFE_LOCAL_PATH =/^(?:[a-z0-9-]+\/)*[a-z0-9][a-z0-9._-]*$/;
 
 function readOptions(options, allowed, label) {
   if (!isPlainObject(options)) {
@@ -295,18 +297,52 @@ export async function verifyLocalPreviewDirectory(options = {}) {
   });
 }
 
-export function serveLocalPreview({ directory, port = 4173 } = {}) {
-  if (typeof directory !== 'string' || directory.trim().length === 0) {
-    throw new Ws26Error(EC.outputRequired, 'A preview directory is required', [
-      makeWs26Error({ code: EC.outputRequired, path: 'directory', message: 'A preview directory is required' })
-    ]);
+function createSnapshotServer(files) {
+  const routes = new Map();
+  for (const { localPath, content } of files) {
+    const type = CONTENT_TYPES[localPath.split('.').pop()] ?? 'text/plain';
+    const entry = { type: type + '; charset=utf-8', body: Buffer.from(content, 'utf8') };
+    routes.set('/' + localPath, entry);
+    if (/(^|\/)index\.html$/.test(localPath)) {
+      routes.set('/' + localPath.slice(0, -'index.html'.length), entry);
+    }
   }
+  return createServer((req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('Content-Security-Policy',
+      "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405, { Allow: 'GET, HEAD' });
+      res.end('Method not allowed');
+      return;
+    }
+    const entry = routes.get(String(req.url).split('?')[0]);
+    if (!entry) {
+      res.writeHead(404);
+      res.end('Not found');
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': entry.type });
+    res.end(req.method === 'HEAD' ? undefined : entry.body);
+  });
+}
+
+// Serves only the bytes of a verified exact preview, snapshotted before listen.
+// Disk is never read, so later edits to a preview directory cannot change a response.
+export async function serveLocalPreview(options = {}) {
+  const { port = 4173, ...evidence } = readOptions(options, SERVE_KEYS, 'serveLocalPreview');
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
     throw new Ws26Error(EC.invalidPort, 'Port must be between 0 and 65535', [
       makeWs26Error({ code: EC.invalidPort, path: 'port', message: 'Invalid preview port' })
     ]);
   }
-  const server = createPreviewServer({ directory });
+  const check = verifyExactPreview(evidence);
+  if (!check.ok) {
+    throw new Ws26Error(check.errors[0].code, 'Refusing to serve an unverified preview', check.errors);
+  }
+  const server = createSnapshotServer(evidence.preview.files);
   return new Promise((resolveListen, rejectListen) => {
     const onError = error => {
       server.removeListener('listening', onListen);
@@ -322,7 +358,7 @@ export function serveLocalPreview({ directory, port = 4173 } = {}) {
         host: '127.0.0.1',
         port: actualPort,
         url: 'http://127.0.0.1:' + actualPort + '/',
-        notice: 'Loopback-only preview of exact local files; not approval, export or publication.'
+        notice: 'Loopback-only preview of the verified exact bytes; not approval, export or publication.'
       }));
     };
     server.once('error', onError);

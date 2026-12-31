@@ -2,7 +2,7 @@
 // WS26 offline CLI adapter (Node-only). Reads local JSON brief/host/input files
 // and prints deterministic JSON. `preview --out` writes a brand-new local
 // preview directory (exclusive create) with exact files + preview-manifest.json;
-// `--serve` reuses the existing WS6 loopback server on 127.0.0.1 only. Never
+// `--serve` serves the verified preview bytes on 127.0.0.1 only. Never
 // calls a provider, exports through an approval sink or publishes anything.
 
 import { readFile } from 'node:fs/promises';
@@ -185,7 +185,7 @@ async function previewCommand(parsed) {
   }
   if (parsed.serve) {
     if (written === null) {
-      throw new CliUsageError('--serve requires --out <new-dir> so the existing loopback server can serve exact preview files');
+      throw new CliUsageError('--serve requires --out <new-dir> so the exact preview files are also kept locally');
     }
     let port = 4173;
     if (parsed.port !== undefined) {
@@ -194,7 +194,7 @@ async function previewCommand(parsed) {
         throw new CliUsageError('Port must be between 1 and 65535');
       }
     }
-    const serving = await serveLocalPreview({ directory: written.directory, port });
+    const serving = await serveLocalPreview({ host, approvedOutput, preview, port });
     const payload = {
       ok: true,
       notice: WS26_NOTICE,

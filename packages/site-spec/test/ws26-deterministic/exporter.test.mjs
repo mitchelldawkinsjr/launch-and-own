@@ -1,5 +1,5 @@
 // WS26 local preview directory writer, exact-byte directory verification,
-// loopback server reuse and offline CLI tests. Uses fresh temp directories only
+// loopback snapshot serving and offline CLI tests. Uses fresh temp directories only
 // and never touches production files, routes or hosted resources.
 
 import { test } from 'node:test';
@@ -146,7 +146,7 @@ test('writes deterministic exact preview files to a brand-new directory only and
   assert.ok(staleCheck.errors.some(entry => entry.code === 'stale_preview' || entry.code === 'preview_content_mismatch'));
 });
 
-test('loopback preview server reuses the existing WS6 server and serves exact preview bytes only', async (t) => {
+test('loopback preview server serves only the verified preview bytes', async (t) => {
   const temp = await withTempDir(t);
   const host = makeHost();
   const approved = approvedOutput();
@@ -157,7 +157,15 @@ test('loopback preview server reuses the existing WS6 server and serves exact pr
     outputDirectory: out
   });
   const preview = written.preview;
-  const serving = await serveLocalPreview({ directory: out, port: 0 });
+  // A substituted preview, or a bare directory, is refused and no server is returned.
+  const altered = {
+    ...preview,
+    files: [{ ...preview.files[0], content: '<p>substituted</p>' }, ...preview.files.slice(1)]
+  };
+  await assert.rejects(serveLocalPreview({ host, approvedOutput: approved, preview: altered, port: 0 }),
+    { name: 'Ws26Error' });
+  await assert.rejects(serveLocalPreview({ directory: out, port: 0 }), { code: 'unknown_option' });
+  const serving = await serveLocalPreview({ host, approvedOutput: approved, preview, port: 0 });
   try {
     assert.equal(serving.host, '127.0.0.1');
     assert.match(serving.url, /^http:\/\/127\.0\.0\.1:\d+\/$/);
@@ -167,6 +175,15 @@ test('loopback preview server reuses the existing WS6 server and serves exact pr
     assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
     assert.match(response.headers.get('content-security-policy') ?? '', /default-src 'none'/);
     assert.equal(await response.text(), preview.files[0].content);
+
+    // F-001: replacing the file on disk after startup must not change what is served.
+    await writeFile(join(out, 'index.html'), '<p>replaced</p>', 'utf8');
+    for (const path of ['/', '/index.html']) {
+      const after = await fetch(new URL(path, serving.url));
+      if (after.status !== 200) continue;
+      const body = await after.text();
+      assert.equal(createHash('sha256').update(body, 'utf8').digest('hex'), preview.files[0].sha256);
+    }
 
     const missingRoute = await fetch(new URL('/about/', serving.url));
     assert.equal(missingRoute.status, 404);
