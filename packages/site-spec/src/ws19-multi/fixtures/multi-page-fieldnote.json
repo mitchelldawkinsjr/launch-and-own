@@ -1,0 +1,227 @@
+{
+  "schema": "launch-and-own/multi-page-site",
+  "version": 1,
+  "site": {
+    "name": "Cedar & Lane Studio",
+    "tagline": "Thoughtful paper goods and printmaking",
+    "about": "Cedar & Lane Studio is a fictional neighborhood print studio used to demonstrate the WS19 multi-page composition contract.",
+    "contactEmail": "hello@cedar-lane.example",
+    "preset": "fieldnote",
+    "colorMode": "light",
+    "density": "comfortable",
+    "layout": "multi-page"
+  },
+  "shell": {
+    "header": { "module": "navigation.classic" },
+    "footer": { "module": "footer.simple" }
+  },
+  "collections": {
+    "services": [
+      {
+        "slug": "workshops",
+        "name": "Printmaking workshops",
+        "summary": "Hands-on studio sessions for small groups.",
+        "body": "A fictional workshop service entry covering beginner relief printing and paper care.",
+        "highlights": ["Small group tables", "Materials included"]
+      },
+      {
+        "slug": "custom-print",
+        "name": "Custom print runs",
+        "summary": "Short-run letterpress and relief printing.",
+        "body": "A fictional custom print service entry describing collaborative design and short production runs.",
+        "highlights": ["Fictional short runs", "Local pickup"]
+      }
+    ],
+    "articles": [
+      {
+        "slug": "paper-notes",
+        "title": "Notes on choosing paper",
+        "summary": "A short fictional journal entry about paper weights and texture.",
+        "body": "This fictional article body explains how paper weight and surface affect printed marks.",
+        "date": "2026-09-12",
+        "category": "Studio notes",
+        "author": "Cedar & Lane",
+        "readTime": "3 min"
+      },
+      {
+        "slug": "studio-rhythm",
+        "title": "A week in the studio",
+        "summary": "A fictional journal entry about planning a print week.",
+        "body": "This fictional article body walks through drying racks, ink mixing and a quiet Friday cleanup.",
+        "date": "2026-10-03",
+        "category": "Journal",
+        "author": "Cedar & Lane",
+        "readTime": "4 min"
+      }
+    ]
+  },
+  "pages": {
+    "home": {
+      "title": "Cedar & Lane Studio | Print studio",
+      "description": "Fictional print studio demonstrating multi-page composition with reusable modules.",
+      "heading": "Home",
+      "sections": [
+        { "key": "welcome", "module": "hero.split" },
+        { "key": "services", "module": "services.list" },
+        {
+          "key": "faq-visiting",
+          "module": "faq.accordion",
+          "props": {
+            "heading": "Visiting questions",
+            "items": [
+              { "question": "Is this a real studio?", "answer": "No, this is a fictional demo entry." },
+              { "question": "Can I bring a group?", "answer": "Fictional groups are limited to small tables." }
+            ]
+          }
+        },
+        {
+          "key": "faq-access",
+          "module": "faq.accordion",
+          "props": {
+            "heading": "Access questions",
+            "items": [
+              { "question": "Is the studio step-free?", "answer": "This fictional entry describes a step-free entrance." }
+            ]
+          }
+        },
+        { "key": "cta", "module": "cta.split" }
+      ]
+    },
+    "about": {
+      "heading": "About the studio",
+      "sections": [
+        {
+          "key": "banner",
+          "module": "page-introduction.breadcrumb-banner",
+          "props": {
+            "eyebrow": "Studio",
+            "heading": "About the studio",
+            "intro": "A fictional studio background."
+          }
+        },
+        { "key": "story", "module": "about.split-story" },
+        {
+          "key": "faq",
+          "module": "faq.accordion",
+          "props": {
+            "heading": "Studio questions",
+            "items": [
+              { "question": "Who works here?", "answer": "Fictional makers work in small batches." }
+            ]
+          }
+        }
+      ]
+    },
+    "services": {
+      "heading": "Services",
+      "sections": [
+        {
+          "key": "banner",
+          "module": "page-introduction.breadcrumb-banner",
+          "props": {
+            "eyebrow": "Services",
+            "heading": "Studio services",
+            "intro": "Choose a fictional service to read its detail page."
+          }
+        },
+        {
+          "key": "index",
+          "module": "ws19.collection-index",
+          "props": {
+            "collection": "services",
+            "heading": "All services",
+            "intro": "Generated collection links point to emitted detail routes."
+          }
+        },
+        { "key": "grid", "module": "services.icon-grid" }
+      ]
+    },
+    "service-detail": {
+      "sections": [
+        {
+          "key": "cta",
+          "module": "cta.split",
+          "props": {
+            "heading": "Ask about this service",
+            "description": "A fictional call to action reused across every service detail route.",
+            "actionLabel": "Contact the studio"
+          }
+        }
+      ]
+    },
+    "contact": {
+      "heading": "Contact",
+      "sections": [
+        {
+          "key": "banner",
+          "module": "page-introduction.breadcrumb-banner",
+          "props": {
+            "eyebrow": "Contact",
+            "heading": "Contact the studio",
+            "intro": "This fictional contact page uses validated contact details only."
+          }
+        },
+        {
+          "key": "details",
+          "module": "contact.contact-details",
+          "props": {
+            "heading": "Studio contact",
+            "note": "Fictional demo contact details."
+          }
+        }
+      ]
+    },
+    "blog": {
+      "heading": "Studio journal",
+      "sections": [
+        {
+          "key": "banner",
+          "module": "page-introduction.breadcrumb-banner",
+          "props": {
+            "eyebrow": "Journal",
+            "heading": "Studio journal",
+            "intro": "Generated collection links lead to fictional article detail routes."
+          }
+        },
+        {
+          "key": "index",
+          "module": "ws19.collection-index",
+          "props": {
+            "collection": "articles",
+            "heading": "Latest articles",
+            "layout": "list"
+          }
+        },
+        {
+          "key": "list",
+          "module": "blog.article-list",
+          "props": {
+            "heading": "Recent entries",
+            "items": [
+              {
+                "title": "Paper notes",
+                "summary": "A fictional entry listed alongside generated collection routes.",
+                "date": "2026-09-12",
+                "category": "Studio notes",
+                "author": "Cedar & Lane"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "article-detail": {
+      "sections": [
+        {
+          "key": "cta",
+          "module": "cta.banner",
+          "props": {
+            "heading": "Talk to the studio",
+            "description": "A fictional call to action reused across every article detail route.",
+            "actionLabel": "Contact the studio"
+          }
+        }
+      ]
+    }
+  }
+}
