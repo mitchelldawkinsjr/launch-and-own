@@ -299,6 +299,62 @@ export function renderMedia({
     parts.join('') + '</div>';
 }
 
+// --- Local demo artwork ---------------------------------------------------
+
+// Original artwork drawn by the browser from these gradients: no file, url() or
+// request. It paints renderMedia frames, so the source here is the asset itself.
+export const ARTWORK_RIGHTS = Object.freeze({
+  rights: 'owned',
+  attribution: 'Original CSS artwork by the Launch & Own project',
+  source: 'packages/site-spec/design-system/primitives.mjs'
+});
+
+const ACCENT = 'var(--lo-action-background)';
+const INK = 'var(--lo-text-primary)';
+const LINE = 'var(--lo-border-subtle)';
+
+export const DEMO_ARTWORK = Object.freeze({
+  nonprofit: Object.freeze({
+    title: 'Garden rows at sunrise',
+    layers: 'radial-gradient(circle at 78% 28%, ' + ACCENT + ' 0 2rem, transparent 2.1rem), ' +
+      'repeating-linear-gradient(168deg, transparent 0 1.4rem, ' + ACCENT + ' 1.4rem 1.9rem)'
+  }),
+  'home-services': Object.freeze({
+    title: 'Workshop drafting grid',
+    layers: 'linear-gradient(135deg, transparent 62%, ' + ACCENT + ' 62% 74%, transparent 74%), ' +
+      'repeating-linear-gradient(0deg, ' + LINE + ' 0 1px, transparent 1px 1.5rem), ' +
+      'repeating-linear-gradient(90deg, ' + LINE + ' 0 1px, transparent 1px 1.5rem)'
+  }),
+  'wellness-creator': Object.freeze({
+    title: 'Still water ripples',
+    layers: 'repeating-radial-gradient(circle at 30% 115%, transparent 0 1.3rem, ' +
+      ACCENT + ' 1.3rem 1.5rem)'
+  }),
+  'professional-services': Object.freeze({
+    title: 'Stepped bearing bars',
+    layers: 'linear-gradient(0deg, ' + ACCENT + ' 0 22%, transparent 22%), ' +
+      'linear-gradient(90deg, transparent 0 25%, ' + LINE + ' 25% 50%, ' +
+      ACCENT + ' 50% 75%, ' + INK + ' 75%)'
+  })
+});
+
+export function renderArtworkCss({ artworkId, scope } = {}) {
+  if (!Object.hasOwn(DEMO_ARTWORK, artworkId)) fail('unknown_artwork', 'Unknown demo artwork');
+  const frame = scope + ' .lo-panel[role="region"]';
+  return frame + ' {\n' +
+    '  min-height: 12rem;\n' +
+    '  background-color: var(--lo-surface-card);\n' +
+    '  background-image: ' + DEMO_ARTWORK[artworkId].layers + ';\n' +
+    '}\n' +
+    // Keeps the frame label readable on top of the artwork.
+    frame + ' .lo-eyebrow {\n' +
+    '  display: inline-block;\n' +
+    '  padding: var(--lo-space-sm);\n' +
+    '  background: var(--lo-surface-card);\n' +
+    '  color: var(--lo-text-primary);\n' +
+    '}';
+}
+
 // --- Card/list primitives -------------------------------------------------
 
 export function renderCard({

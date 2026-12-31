@@ -1,0 +1,212 @@
+{
+  "version": 2,
+  "industry": "home-services",
+  "name": "Copper Latch Home Services",
+  "tagline": "Careful repairs and seasonal upkeep for older homes",
+  "about": "Copper Latch Home Services is a fictional home-services demo crew. The sample scope covers small repairs, seasonal upkeep and practical improvements for older homes, using clearly fictional demo data and original CSS artwork.",
+  "services": [
+    "Door and window adjustments",
+    "Seasonal gutter clearing",
+    "Fixture and trim repairs",
+    "Safety checks for older homes"
+  ],
+  "contactEmail": "bookings@copper-latch.example",
+  "preset": "signal",
+  "colorMode": "dark",
+  "density": "compact",
+  "layout": "multi-page",
+  "branding": {
+    "name": "Copper Latch Home Services",
+    "accent": "#d9652b",
+    "accentForeground": "#141414",
+    "focusRing": "#7fd4ff"
+  },
+  "modules": [
+    { "id": "navigation.overlay" },
+    { "id": "hero.centered", "page": "index", "key": "welcome" },
+    { "id": "services.image-grid", "page": "index", "key": "services-preview" },
+    {
+      "id": "cta.split",
+      "page": "index",
+      "key": "primary-cta",
+      "props": {
+        "eyebrow": "Plan a visit",
+        "heading": "Book a fictional seasonal walkthrough",
+        "description": "Open the contact page for sample booking steps and current availability.",
+        "actionLabel": "Plan a seasonal visit"
+      }
+    },
+    { "id": "about.editorial", "page": "about", "key": "story" },
+    {
+      "id": "team.people-grid",
+      "page": "about",
+      "key": "crew",
+      "props": {
+        "heading": "Meet the fictional crew",
+        "intro": "Sample crew profiles with abstract demo artwork portrait frames.",
+        "items": [
+          {
+            "name": "Rowan Hale",
+            "role": "Fictional lead carpenter",
+            "bio": "Demo profile focused on careful door, window and trim adjustments for older homes.",
+            "alt": "Abstract demo artwork portrait frame for Rowan Hale",
+            "attribution": "Original demo artwork portrait",
+            "rights": "owned"
+          },
+          {
+            "name": "Mira Sato",
+            "role": "Fictional seasonal upkeep lead",
+            "bio": "Demo profile focused on gutter clearing and practical seasonal maintenance checklists.",
+            "alt": "Abstract demo artwork portrait frame for Mira Sato",
+            "attribution": "Original demo artwork portrait",
+            "rights": "owned"
+          }
+        ]
+      }
+    },
+    {
+      "id": "projects.progress-cards",
+      "page": "about",
+      "key": "crew-progress",
+      "props": {
+        "heading": "Sample project progress states",
+        "intro": "Fictional project states shown to illustrate static progress cards.",
+        "items": [
+          {
+            "title": "Demo porch rail refresh",
+            "progressState": "in-progress",
+            "statusLabel": "Sample work underway",
+            "detail": "Fictional project used for the home-services preset.",
+            "alt": "Abstract demo artwork frame for the porch rail refresh",
+            "rights": "owned"
+          },
+          {
+            "title": "Demo gutter checklist",
+            "progressState": "planned",
+            "statusLabel": "Sample visit scheduled",
+            "detail": "Fictional project used for the home-services preset.",
+            "alt": "Abstract demo artwork frame for the gutter checklist",
+            "rights": "owned"
+          }
+        ]
+      }
+    },
+    {
+      "id": "page-introduction.breadcrumb-banner",
+      "page": "services",
+      "key": "services-intro",
+      "props": {
+        "eyebrow": "Service scope",
+        "heading": "Sample home-service categories",
+        "intro": "A fictional overview of the demo crew scope for older homes.",
+        "bannerLabel": "Demo scope",
+        "bannerAlt": "Abstract demo artwork frame of a tidy home-service workbench"
+      }
+    },
+    {
+      "id": "features.alternating",
+      "page": "services",
+      "key": "method",
+      "props": {
+        "heading": "How a fictional visit is organised",
+        "intro": "Two sample steps that illustrate the alternating feature rows.",
+        "items": [
+          {
+            "eyebrow": "Step 01",
+            "title": "Demo walkthrough notes",
+            "description": "Fictional notes list small door, window and trim adjustments before any work is planned.",
+            "alt": "Abstract demo artwork frame showing a walkthrough checklist"
+          },
+          {
+            "eyebrow": "Step 02",
+            "title": "Sample seasonal checklist",
+            "description": "Fictional seasonal items group gutter clearing and safety checks into one calm visit.",
+            "alt": "Abstract demo artwork frame showing a seasonal checklist"
+          }
+        ]
+      }
+    },
+    {
+      "id": "projects.project-grid",
+      "page": "services",
+      "key": "sample-projects",
+      "props": {
+        "heading": "Fictional project examples",
+        "intro": "Sample projects with abstract demo artwork frames.",
+        "items": [
+          {
+            "title": "Demo hinge adjustment",
+            "summary": "Fictional door hinge and latch adjustment for an older entryway.",
+            "alt": "Abstract demo artwork frame for a hinge adjustment",
+            "status": "Sample project",
+            "rights": "owned"
+          },
+          {
+            "title": "Demo downspout clearance",
+            "summary": "Fictional seasonal gutter and downspout clearance plan.",
+            "alt": "Abstract demo artwork frame for downspout clearance",
+            "status": "Sample project",
+            "rights": "owned"
+          }
+        ]
+      }
+    },
+    {
+      "id": "blog.article-list",
+      "page": "contact",
+      "key": "booking-notes",
+      "props": {
+        "heading": "Sample booking notes",
+        "items": [
+          {
+            "title": "How the fictional booking call works",
+            "summary": "A short sample walkthrough explains which repairs fit a seasonal visit.",
+            "date": "Demo note",
+            "category": "Booking",
+            "author": "Fictional crew",
+            "href": "/about/",
+            "linkLabel": "Read the demo crew page"
+          },
+          {
+            "title": "What to prepare before a demo visit",
+            "summary": "Fictional preparation notes for door, window, gutter and trim checks.",
+            "date": "Demo note",
+            "category": "Preparation",
+            "author": "Fictional crew",
+            "href": "/services/",
+            "linkLabel": "Review the demo services page"
+          }
+        ]
+      }
+    },
+    {
+      "id": "faq.accordion",
+      "page": "contact",
+      "key": "booking",
+      "props": {
+        "heading": "Questions about the demo booking process",
+        "intro": "Sample answers for the home-services preset.",
+        "items": [
+          {
+            "question": "Which repairs fit a fictional seasonal visit?",
+            "answer": "Small door, window, gutter and trim adjustments are typical sample requests in this fictional demo."
+          },
+          {
+            "question": "Where are sample rates listed?",
+            "answer": "This fictional demo does not publish rates or phone numbers. Demo contact happens only through the sample address."
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact.contact-details",
+      "page": "contact",
+      "key": "contact",
+      "props": {
+        "heading": "Contact the fictional crew",
+        "note": "Fictional demo contact address only. No phone number or street address is published."
+      }
+    },
+    { "id": "footer.multi-column" }
+  ]
+}

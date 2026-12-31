@@ -1,0 +1,259 @@
+{
+  "version": 2,
+  "industry": "professional-services",
+  "name": "Northline Advisory Collective",
+  "tagline": "Clear planning for small teams and steady growth",
+  "about": "Northline Advisory Collective is a fictional professional-services demo practice. The sample scope covers practical planning, bookkeeping reviews and operations advice for small teams, using clearly fictional demo data and original CSS artwork.",
+  "services": [
+    "Sample operations review",
+    "Fictional bookkeeping check-in",
+    "Demo planning sprint",
+    "Sample team workflow audit"
+  ],
+  "contactEmail": "hello@northline-advisory.example",
+  "preset": "signal",
+  "colorMode": "light",
+  "density": "compact",
+  "layout": "multi-page",
+  "branding": {
+    "name": "Northline Advisory Collective",
+    "accent": "#0b3a67",
+    "accentForeground": "#ffffff",
+    "focusRing": "#0b5cad"
+  },
+  "modules": [
+    { "id": "navigation.classic" },
+    { "id": "hero.split", "page": "index", "key": "welcome" },
+    { "id": "services.icon-grid", "page": "index", "key": "services" },
+    {
+      "id": "features.card-grid",
+      "page": "index",
+      "key": "process",
+      "props": {
+        "heading": "A simple fictional planning rhythm",
+        "intro": "Sample cards that illustrate the features grid without real client claims.",
+        "items": [
+          {
+            "eyebrow": "Demo 01",
+            "title": "Listen and map",
+            "description": "A fictional first step gathers goals, constraints and current workflow notes."
+          },
+          {
+            "eyebrow": "Demo 02",
+            "title": "Draft a calm plan",
+            "description": "A sample planning brief turns notes into a short, ordered set of next actions."
+          },
+          {
+            "eyebrow": "Demo 03",
+            "title": "Review together",
+            "description": "A fictional review session checks priorities before the team commits to work."
+          }
+        ]
+      }
+    },
+    {
+      "id": "trust.credentials",
+      "page": "index",
+      "key": "credentials",
+      "props": {
+        "heading": "Sample demo credentials",
+        "intro": "Fictional credentials shown only to illustrate the credentials panel.",
+        "items": [
+          {
+            "title": "Demo planning certificate",
+            "issuer": "Fictional Practice Institute",
+            "year": "2026",
+            "note": "Sample credential for the professional-services demo.",
+            "alt": "Abstract demo artwork badge for the planning certificate",
+            "rights": "owned"
+          },
+          {
+            "title": "Sample operations workshop",
+            "issuer": "Demo Operations Guild",
+            "year": "2025",
+            "note": "Sample credential for the professional-services demo.",
+            "alt": "Abstract demo artwork badge for the operations workshop",
+            "rights": "owned"
+          }
+        ]
+      }
+    },
+    {
+      "id": "testimonials.quote-grid",
+      "page": "index",
+      "key": "demo-quotes",
+      "props": {
+        "heading": "Fictional demo feedback",
+        "items": [
+          {
+            "quote": "This fictional demo quote describes a calm, practical planning process for a sample team.",
+            "attribution": "Fictional client A",
+            "context": "Demo studio"
+          },
+          {
+            "quote": "A second fictional demo quote checks that the quote grid wraps cleanly in the professional preset.",
+            "attribution": "Fictional client B",
+            "context": "Sample workshop"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cta.banner",
+      "page": "index",
+      "key": "primary-cta",
+      "props": {
+        "heading": "Start a fictional planning conversation",
+        "description": "Open the contact page to ask about a sample advisory engagement.",
+        "actionLabel": "Book a demo planning call"
+      }
+    },
+    {
+      "id": "page-introduction.breadcrumb-banner",
+      "page": "about",
+      "key": "about-intro",
+      "props": {
+        "eyebrow": "About the practice",
+        "heading": "A fictional advisory collective",
+        "intro": "Sample background for the professional-services preset.",
+        "bannerLabel": "Demo practice",
+        "bannerAlt": "Abstract demo artwork frame of a tidy planning desk"
+      }
+    },
+    { "id": "about.editorial", "page": "about", "key": "story" },
+    {
+      "id": "team.featured-person",
+      "page": "about",
+      "key": "principal",
+      "props": {
+        "heading": "Fictional practice lead",
+        "name": "Elena Marsh",
+        "role": "Fictional principal advisor",
+        "bio": "Elena is a fictional demo profile created for the professional-services preset. The sample bio focuses on clear planning notes and measured follow-through for small teams.",
+        "alt": "Abstract demo artwork portrait frame for Elena Marsh",
+        "highlights": [
+          "Fictional demo advisor profile",
+          "Sample planning workshop host"
+        ],
+        "attribution": "Original demo artwork portrait",
+        "rights": "owned"
+      }
+    },
+    { "id": "services.list", "page": "services", "key": "services-page" },
+    {
+      "id": "pricing.plan-grid",
+      "page": "services",
+      "key": "demo-plans",
+      "props": {
+        "heading": "Sample advisory plans",
+        "intro": "Fictional pricing shown only to illustrate the plan grid component.",
+        "notice": "Fictional demo pricing; not a real offer. Terms are sample text only.",
+        "plans": [
+          {
+            "name": "Demo Check-in",
+            "price": "90 demo credits",
+            "billingPeriod": "per sample session",
+            "description": "Fictional single review session for a sample team.",
+            "terms": "Fictional terms: sample pricing only, no real payment is collected.",
+            "features": [
+              "One sample review session",
+              "Demo notes summary"
+            ],
+            "actionLabel": "Ask about demo check-in"
+          },
+          {
+            "name": "Demo Sprint",
+            "price": "340 demo credits",
+            "billingPeriod": "per sample sprint",
+            "description": "Fictional planning sprint with two sample working sessions.",
+            "terms": "Fictional terms: sample pricing only, no real payment is collected.",
+            "features": [
+              "Two sample planning sessions",
+              "Demo action plan",
+              "Sample follow-up note"
+            ],
+            "featured": true,
+            "actionLabel": "Ask about demo sprint"
+          }
+        ]
+      }
+    },
+    {
+      "id": "projects.project-grid",
+      "page": "services",
+      "key": "sample-cases",
+      "props": {
+        "heading": "Fictional sample engagements",
+        "intro": "Sample projects with abstract demo artwork frames.",
+        "items": [
+          {
+            "title": "Demo workflow map",
+            "summary": "Fictional sample project mapping a small team intake process.",
+            "alt": "Abstract demo artwork frame for the workflow map",
+            "status": "Sample project",
+            "rights": "owned"
+          },
+          {
+            "title": "Demo planning brief",
+            "summary": "Fictional sample brief turning workshop notes into ordered next steps.",
+            "alt": "Abstract demo artwork frame for the planning brief",
+            "status": "Sample project",
+            "rights": "owned"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cta.split",
+      "page": "services",
+      "key": "services-cta",
+      "props": {
+        "eyebrow": "Next step",
+        "heading": "Choose a fictional plan to discuss",
+        "description": "Open the contact page to ask about sample availability.",
+        "actionLabel": "Discuss a demo plan"
+      }
+    },
+    {
+      "id": "page-introduction.breadcrumb-banner",
+      "page": "contact",
+      "key": "contact-intro",
+      "props": {
+        "eyebrow": "Contact",
+        "heading": "Start a fictional advisory conversation",
+        "intro": "Sample contact information for the professional-services preset."
+      }
+    },
+    {
+      "id": "faq.accordion",
+      "page": "contact",
+      "key": "questions",
+      "props": {
+        "heading": "Questions about the demo practice",
+        "intro": "Sample answers for the professional-services preset.",
+        "items": [
+          {
+            "question": "What does a fictional planning sprint include?",
+            "answer": "A sample sprint includes two planning sessions, a demo action plan and a fictional follow-up note."
+          },
+          {
+            "question": "Is the demo contact form live?",
+            "answer": "No. This fictional demo has no approved form adapter, so the contact panel shows an honest unavailable notice and a sample email action."
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact.split-form",
+      "page": "contact",
+      "key": "contact",
+      "props": {
+        "heading": "Contact the fictional practice",
+        "intro": "Use the sample contact address for demo questions about plans and workshops.",
+        "note": "Fictional demo only. No live form submission is enabled.",
+        "submitLabel": "Send demo enquiry"
+      }
+    },
+    { "id": "footer.simple" }
+  ]
+}
