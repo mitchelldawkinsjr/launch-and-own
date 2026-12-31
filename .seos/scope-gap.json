@@ -1,0 +1,18 @@
+{
+  "paths": [
+    "packages/site-spec/src/ws15-conversion/styles.mjs",
+    "packages/site-spec/design-system/styles.mjs",
+    "packages/site-spec/src/ws7-implement/styles.mjs",
+    "packages/site-spec/src/ws12-shell/styles.mjs",
+    "packages/site-spec/src/ws16-people/renderers.mjs",
+    "packages/site-spec/src/ws16-people/styles.mjs",
+    "packages/site-spec/src/ws19-multi/compose.mjs",
+    "packages/site-spec/src/ws19-multi/renderers.mjs",
+    "packages/site-spec/src/ws19-multi/fixtures/multi-page-fieldnote.json",
+    "packages/site-spec/src/ws20-local/bundle.mjs",
+    "packages/site-spec/src/ws20-local/contract.mjs",
+    "packages/site-spec/src/ws18-industry/fixtures/industry-professional-services.json",
+    "packages/site-spec/src/ws14-trust/index.mjs"
+  ],
+  "reason": "WS21 browser QA and independent visual review found upstream-owned defects requiring changes outside the WS21 scope globs: cta.split inverse-band eyebrow contrast (ws15-conversion/design-system styles); hero.split/about.split double-column collapse at >=720px causing narrow columns and mid-word heading breaks across examples and isolated variants (design-system/ws7-implement styles); hero.slider mobile slide track squeezing two cards side by side with broken headings at 375px (ws12-shell styles); WS19 fieldnote inner pages duplicating generated and banner breadcrumbs in a tall empty band and rendering navigation.classic inline links plus the Menu disclosure together (ws19-multi compose/renderers/fixture); page-introduction.breadcrumb-banner breadcrumb offset at 1440px (ws16-people renderer/styles); catalog index 375px code overflow and meta CSP frame-ancestors console error (ws20-local bundle/contract); professional-services demo does not render the approved credential/pricing-first hierarchy (ws18-industry fixture); projects.progress-cards shows unclear 'paused'/dash progress (ws14-trust, minor). WS21 leaves these files untouched, records the evidence and acceptance gate as blocked, and requires the owning streams to fix them and re-run QA before integration."
+}
