@@ -1,0 +1,24 @@
+{
+  "session": {
+    "authenticated": true,
+    "tenantId": "demo-tenant",
+    "userId": "demo-owner"
+  },
+  "site": {
+    "tenantId": "demo-tenant",
+    "ownerId": "demo-owner",
+    "id": "demo-site",
+    "revision": "1"
+  },
+  "config": {
+    "schema": "launch-and-own/ws23-native-site-spec-adapter",
+    "version": 1,
+    "enabled": true,
+    "adapter": "native-site-spec",
+    "source": "site-spec",
+    "importedZip": "separate-unchanged",
+    "allowImportedZipConversion": false,
+    "publication": "existing-github-cloudflare",
+    "preview": "exact-offline"
+  }
+}
