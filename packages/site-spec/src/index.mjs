@@ -8,7 +8,8 @@
 // brief-adapter, deterministic preview, standalone export and contact slices
 // (docs/M5_WEBSITE_WIRING.md) and the M6 integration QA, adversarial review,
 // owner review handoff and owner acceptance gate slices wired by the M6 stream
-// (docs/M6_WEBSITE_WIRING.md).
+// (docs/M6_WEBSITE_WIRING.md). WS30's Node-only review stays on the ./ws30
+// subpath so this root entry never loads a Node built-in.
 // The router stays empty with no routed mounts; each slice remains a pure ESM
 // library entry point with Node-only adapters kept outside the shared core.
 
@@ -39,6 +40,5 @@ export * from './ws26-deterministic/index.js';
 export * from './ws27-standalone/index.js';
 export * from './ws28-contact/index.js';
 export * from './ws29-integration/index.js';
-export * from './ws30-independent/review.js';
 export * from './ws31-write/index.js';
 export * from './ws32-owner/index.js';

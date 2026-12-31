@@ -23,6 +23,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import * as packageEntry from '../packages/site-spec/index.mjs';
+import { auditUnavailableContact } from '../packages/site-spec/src/ws30-independent/review.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = path => readFileSync(join(ROOT, path), 'utf8');
@@ -79,7 +80,7 @@ const STREAMS = [
     docCommand: 'node --test packages/site-spec/test/ws30-independent/*.test.mjs',
     packageExport: './ws30',
     exportTarget: './src/ws30-independent/review.js',
-    reexportLine: "export * from './ws30-independent/review.js';",
+    reexportLine: null,
     script: null,
     scriptCommand: null,
     pureEntry: false,
@@ -490,8 +491,8 @@ test('each M6 slice entry exports its documented surface through the wired packa
     const index = await import(`../${stream.entry}`);
     for (const [symbol, type] of Object.entries(stream.exports)) {
       assert.equal(typeof index[symbol], type, `${stream.entry} must export ${type} ${symbol}`);
-      assert.strictEqual(packageEntry[symbol], index[symbol],
-        `the package entry must expose the wired ${stream.id} export ${symbol}`);
+      assert.strictEqual(packageEntry[symbol], stream.reexportLine ? index[symbol] : undefined,
+        `the package entry must expose ${stream.id} export ${symbol} only when re-exported`);
     }
 
     const source = read(stream.entry);
@@ -514,8 +515,13 @@ test('each M6 slice entry exports its documented surface through the wired packa
       assert.doesNotMatch(source, /\bimport\s*\(/, `${stream.entry} must not dynamically import`);
     }
 
-    assert.equal(sharedIndex.split(stream.reexportLine).length, 2,
-      `packages/site-spec/src/index.mjs must re-export ${stream.slice} exactly once`);
+    if (stream.reexportLine) {
+      assert.equal(sharedIndex.split(stream.reexportLine).length, 2,
+        `packages/site-spec/src/index.mjs must re-export ${stream.slice} exactly once`);
+    } else {
+      assert.equal(specifiersOf(sharedIndex).some(specifier => specifier.includes(stream.slice)), false,
+        `packages/site-spec/src/index.mjs must not re-export Node-only ${stream.slice}`);
+    }
     assert.equal(packageManifest.exports[stream.packageExport], stream.exportTarget);
     const exportTarget = resolve(ROOT, 'packages/site-spec', packageManifest.exports[stream.packageExport]);
     assert.ok(existsSync(exportTarget), `${stream.packageExport} export target must exist`);
@@ -802,10 +808,6 @@ test('wired M6 contracts stay offline, non-production and never auto-promote or 
     'packages/site-spec/test/ws29-integration/*.test.mjs');
   assert.ok(packageEntry.WS29_WIRING_PATCH.some(entry =>
     entry.file === '.github/workflows/test.yml' && entry.action === 'none-required'));
-  assert.equal(typeof packageEntry.auditApprovalBoundary, 'function');
-  assert.equal(typeof packageEntry.auditUnavailableContact, 'function');
-  assert.equal(typeof packageEntry.auditStandaloneArtifacts, 'function');
-
   const registry = packageEntry.buildWs31OwnerReviewRegistry();
   assert.equal(registry.productionWired, false);
   assert.equal(registry.ownerAcceptanceRecorded, false);
@@ -861,6 +863,24 @@ test('wired M6 contracts stay offline, non-production and never auto-promote or 
   assert.ok(packageEntry.resolveNativeSiteSpecAdapter().active === false);
 });
 
+test('the package root entry resolves without any Node built-in (WS30 stays on ./ws30)', () => {
+  const seen = new Set();
+  const offenders = [];
+  const walk = file => {
+    // A missing path is text inside a generated-source string; a real one would fail the import above.
+    if (seen.has(file) || !existsSync(file)) return;
+    seen.add(file);
+    for (const [, specifier] of readFileSync(file, 'utf8')
+      .matchAll(/^(?:import\s*|(?:import|export)\b[^'";=(]*?\bfrom\s*)['"]([^'"]+)['"]/gm)) {
+      if (specifier.startsWith('.')) walk(resolve(dirname(file), specifier));
+      else offenders.push(`${relative(ROOT, file)} -> ${specifier}`);
+    }
+  };
+  walk(resolve(ROOT, 'packages/site-spec/index.mjs'));
+  assert.ok(seen.size > 50, 'the walk must cover the real entry graph');
+  assert.deepEqual(offenders, []);
+});
+
 test('wired M6 trust boundaries refuse stale or substituted evidence and callbacks without side effects', async () => {
   const originalFetch = globalThis.fetch;
   let fetchCalls = 0;
@@ -870,7 +890,7 @@ test('wired M6 trust boundaries refuse stale or substituted evidence and callbac
   };
   try {
     // WS30's unavailable/demo contact states stay non-submittable with no send/verify.
-    packageEntry.auditUnavailableContact();
+    auditUnavailableContact();
 
     // WS32 pure validation refuses callbacks and accessors without invoking them.
     let invoked = 0;
