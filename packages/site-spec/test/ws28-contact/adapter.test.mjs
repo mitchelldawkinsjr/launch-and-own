@@ -499,7 +499,7 @@ test('accessible states distinguish unconfigured/demo/idle/error from submitted 
   // Verified: distinct copy and evidence note, only with a verified result.
   assert.equal(pages.verified.accessible.statusRegion, true);
   assert.equal(pages.verified.successShown, true);
-  assert.match(pages.verified.html, /Thanks, your message was submitted and verified\./);
+  assert.match(pages.verified.html, /Simulation only: the mock submission matched the supplied evidence\./);
   assert.match(pages.verified.html, /Verification is a supplied-evidence correlation/);
 
   // Invalid state combinations and unsafe copy are refused; no XSS injection.

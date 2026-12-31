@@ -42,6 +42,11 @@ function invalidStore() {
   ]);
 }
 
+// The id commits to the content and time, so WS7 evidence naming the id also pins them.
+export function mockSubmissionId({ day, sequence, tokenDigest, fieldsDigest, workerUrl, submittedAt }) {
+  return 'sub-' + sha256Hex(canonicalJson({ day, sequence, tokenDigest, fieldsDigest, workerUrl, submittedAt }));
+}
+
 export function createContactMockStore(options = {}) {
   if (!isPlainObject(options) || containsFunction(options)) throw invalidStore();
   const keys = Object.keys(options);
@@ -261,21 +266,19 @@ export function simulateContactSubmission(options = {}) {
 
   const fieldsDigest = sha256Hex(canonicalJson(fields));
   const submittedAt = options.now === undefined ? 0 : options.now;
-  const submissionId = 'sub-' + sha256Hex(canonicalJson({
+  const identity = {
     day: store.day,
     sequence: store.nextSequence,
     tokenDigest,
     fieldsDigest,
-    workerUrl: integration.contactForm.workerUrl
-  }));
-  const submission = freezeDeep({
-    id: submissionId,
-    fieldsDigest,
-    bodyBytes,
-    submittedAt,
-    simulated: true,
-    tokenDigest,
     workerUrl: integration.contactForm.workerUrl,
+    submittedAt
+  };
+  const submission = freezeDeep({
+    ...identity,
+    id: mockSubmissionId(identity),
+    bodyBytes,
+    simulated: true,
     sitekey: integration.contactForm.sitekey
   });
   const nextStore = freezeDeep({

@@ -42,6 +42,13 @@ for the wiring stream; this slice edits no shared file.
   (server Siteverify acceptance, authenticated owner inbox readback and exact
   review/consent/receipt/publication binding) and still returns
   `promotion: "requires_owner_acceptance"` — never live availability.
+- **Simulation and provenance**: WS7 evidence carries no field digest, so the
+  mock submission id commits to the content and time; a record the mock did not
+  derive is refused. Every success outcome is labelled as a simulation. The
+  `verified` view only accepts the in-process result of
+  `verifyContactSubmission` for the same integration, so a serialized result
+  (including `render --view verified` in the CLI) is refused. A future live
+  submission source needs its own trusted provenance.
 - **Validated fields**: `name`, `email`, `message` are checked with the frozen
   WS3 validators and the exact WS24/WS25 unsafe-text/secret policy before any
   mock acceptance or render; errors never echo caller values.

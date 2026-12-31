@@ -39,6 +39,7 @@ import {
   formatWs28Errors,
   makeWs28Error
 } from './errors.js';
+import { isVerificationFor } from './verify.js';
 
 const BASE_CSP =
   "default-src 'none'; style-src 'unsafe-inline'; " +
@@ -142,14 +143,15 @@ function formMarkup(adapter, submitLabel) {
     '</form>';
 }
 
-function successMarkup(copy, simulated, verified) {
+// Every success outcome in this slice comes from the offline mock, so it is always labelled.
+function successMarkup(copy, verified) {
   const note = verified
     ? 'Verification is a supplied-evidence correlation; live availability still requires owner acceptance.'
     : 'Delivery is not verified yet.';
   return '<div id="lo-form-sent" class="lo-form-note" role="status">' +
     '<p>' + escapeHtml(copy) + '</p>' +
     '<p class="lo-copy">' + escapeHtml(note) + '</p>' +
-    (simulated ? '<p class="lo-copy">' + escapeHtml(WS28_COPY.simulatedNote) + '</p>' : '') +
+    '<p class="lo-copy">' + escapeHtml(WS28_COPY.simulatedNote) + '</p>' +
     '</div>';
 }
 
@@ -167,7 +169,7 @@ export function renderContactFragment(options = {}) {
     throw fail('Render options must not contain callbacks', EC.callbackNotAccepted, 'options');
   }
   for (const key of Object.keys(options)) {
-    if (!['integration', 'view', 'errors', 'submission', 'contactEmail', 'submitLabel', 'simulated', 'heading'].includes(key)) {
+    if (!['integration', 'view', 'errors', 'submission', 'contactEmail', 'submitLabel', 'heading'].includes(key)) {
       throw fail('Unknown render option', EC.unknownOption, 'options');
     }
   }
@@ -176,8 +178,6 @@ export function renderContactFragment(options = {}) {
   const heading = safeLabel(options.heading, WS28_COPY.heading, 120, EC.invalidHeading, 'heading');
   const submitLabel = safeLabel(options.submitLabel, WS28_COPY.submitLabel, 60, EC.invalidSubmitLabel, 'submitLabel');
   const submitted = options.submission;
-  const simulated = options.simulated === true ||
-    (isPlainObject(submitted) && submitted.simulated === true);
   const view = options.view ?? (
     integration.state === 'unconfigured' ? 'unconfigured'
       : integration.state === 'demo' ? 'demo'
@@ -225,14 +225,14 @@ export function renderContactFragment(options = {}) {
     }
     role = 'status';
     successShown = true;
-    inner = successMarkup(WS28_COPY.submitted, simulated, false);
+    inner = successMarkup(WS28_COPY.submitted, false);
   } else {
-    if (!isPlainObject(submitted) || submitted.status !== 'verified' || submitted.verified !== true) {
-      throw fail('Verified view requires a verified result', EC.invalidView, 'submission');
+    if (!isVerificationFor(submitted, integration)) {
+      throw fail('Verified view requires a verification result for this integration', EC.invalidView, 'submission');
     }
     role = 'status';
     successShown = true;
-    inner = successMarkup(WS28_COPY.verified, simulated, true);
+    inner = successMarkup(WS28_COPY.verified, true);
   }
 
   return freezeDeep({
@@ -259,7 +259,7 @@ export function renderContactPage(options = {}) {
     throw fail('Render options must not contain callbacks', EC.callbackNotAccepted, 'options');
   }
   for (const key of Object.keys(options)) {
-    if (!['integration', 'view', 'errors', 'submission', 'contactEmail', 'submitLabel', 'simulated', 'heading'].includes(key)) {
+    if (!['integration', 'view', 'errors', 'submission', 'contactEmail', 'submitLabel', 'heading'].includes(key)) {
       throw fail('Unknown render option', EC.unknownOption, 'options');
     }
   }

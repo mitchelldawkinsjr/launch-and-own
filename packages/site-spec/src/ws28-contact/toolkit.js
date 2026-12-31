@@ -31,7 +31,7 @@ import {
   WS28_TOOLKIT_VERSION
 } from './contract.js';
 import { Ws28ContactError, makeWs28Error } from './errors.js';
-import { verifyContactSubmission } from './verify.js';
+import { carryVerification, verifyContactSubmission } from './verify.js';
 
 function requireOptions(options) {
   if (!isPlainObject(options)) {
@@ -169,9 +169,9 @@ export function verifyContactSubmissionWithApprovedToolkit(options = {}) {
       toolkitVerdict
     });
   }
-  return freezeDeep({
+  return carryVerification(pure, freezeDeep({
     ...pure,
     verifiedBy: 'onboarding/ws7-forms/proof.mjs#verifyFormsLiveEvidence',
     toolkitVerdict
-  });
+  }));
 }

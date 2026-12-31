@@ -29,9 +29,24 @@ import {
   formatWs28Errors,
   makeWs28Error
 } from './errors.js';
+import { mockSubmissionId } from './mock.js';
 
 const WORKER = /^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/;
 const HEX64 = /^[a-f0-9]{64}$/;
+
+// In-process provenance: a copied or hand-built "verified" object is never in here.
+const issued = new WeakMap();
+
+export function isVerificationFor(result, integration) {
+  const bound = issued.get(result);
+  return bound !== undefined && bound.workerUrl === integration.contactForm?.workerUrl &&
+    bound.sitekey === integration.contactForm?.sitekey;
+}
+
+export function carryVerification(from, to) {
+  if (issued.has(from)) issued.set(to, issued.get(from));
+  return to;
+}
 
 function validateIntegration(integration) {
   if (!isPlainObject(integration) ||
@@ -175,10 +190,15 @@ export function verifyContactSubmission(options = {}) {
       publication.submissionEndpoint !== receipt?.workerUrl + '/submit') {
     problems.push('publication_mismatch');
   }
+  // Only the offline mock produces records here, so anything it did not derive is refused.
+  if (record.simulated !== true || record.id !== mockSubmissionId(record) ||
+      evidence.submission?.submittedAt !== record.submittedAt) {
+    problems.push(EC.submissionMismatch);
+  }
   if (problems.length > 0) {
     return failure(problems[0], problems, record.id, record.simulated === true);
   }
-  return freezeDeep({
+  const result = freezeDeep({
     schema: WS28_VERIFICATION_SCHEMA,
     version: WS28_VERIFICATION_VERSION,
     ok: true,
@@ -189,7 +209,7 @@ export function verifyContactSubmission(options = {}) {
     problems: [],
     errors: [],
     submissionId: record.id,
-    simulated: record.simulated === true,
+    simulated: true,
     providerCalled: false,
     externalSend: false,
     verification: {
@@ -202,4 +222,6 @@ export function verifyContactSubmission(options = {}) {
       note: 'Evidence correlation only; live service acceptance and owner approval remain required.'
     }
   });
+  issued.set(result, { ...integration.contactForm });
+  return result;
 }

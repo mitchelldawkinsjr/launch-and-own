@@ -158,7 +158,7 @@ export const WS28_COPY = Object.freeze({
   demo: 'Demo only: this contact form is not connected and does not send messages.',
   demoDetail: 'No message can be submitted from this offline demo.',
   submitted: 'Thanks, your message was submitted. Delivery is not verified yet.',
-  verified: 'Thanks, your message was submitted and verified.',
+  verified: 'Simulation only: the mock submission matched the supplied evidence. No message was delivered.',
   simulatedNote: 'Offline mock only: nothing was sent and no provider was called.',
   errorSummary: 'Your message was not sent. Check the form and try again.',
   fieldErrors: Object.freeze({

@@ -338,6 +338,52 @@ test('verification refuses callbacks without invoking them and performs no netwo
   );
 });
 
+test('F-001: the verified view refuses anything but a verification result for this integration', () => {
+  const { live, submitted, bundle } = setup();
+  const verified = ws28.verifyContactSubmission({ integration: live, submission: submitted, ...bundle, now: NOW });
+  const other = ws28.resolveContactIntegration({
+    config: liveConfig({ contactForm: { workerUrl: 'https://other-form.acct.workers.dev', sitekey: 'sitekey-12345678' } })
+  });
+  for (const [label, integration, submission] of [
+    ['bare object', live, { status: 'verified', verified: true }],
+    ['serialized copy', live, JSON.parse(JSON.stringify(verified))],
+    ['other integration', other, verified]
+  ]) {
+    assert.throws(
+      () => ws28.renderContactPage({ integration, view: 'verified', submission }),
+      error => error.code === 'invalid_view',
+      label
+    );
+  }
+  const viaToolkit = ws28Toolkit.verifyContactSubmissionWithApprovedToolkit(
+    { integration: live, submission: submitted, ...bundle, now: NOW });
+  for (const result of [verified, viaToolkit]) {
+    const page = ws28.renderContactPage({ integration: live, view: 'verified', submission: result });
+    assert.match(page.html, /Simulation only/);
+    assert.match(page.html, /Offline mock only/);
+  }
+});
+
+test('F-002: a record whose content or time differs from what was submitted is refused', () => {
+  const { live, submitted, bundle } = setup();
+  const record = submitted.submission;
+  const base = { integration: live, submission: record, ...bundle, now: NOW };
+  const late = { ...bundle.evidence.submission, submittedAt: SUBMITTED_AT + 1 };
+  for (const [label, changes] of [
+    ['substituted fieldsDigest', { submission: { ...record, fieldsDigest: 'f'.repeat(64) } }],
+    ['changed submittedAt', { submission: { ...record, submittedAt: SUBMITTED_AT + 1 } }],
+    ['stripped mock provenance', { submission: { ...record, simulated: false } }],
+    ['missing derivation inputs', { submission: { ...record, day: undefined, sequence: undefined } }],
+    ['evidence reports another time', { evidence: { ...bundle.evidence, submission: late } }]
+  ]) {
+    for (const verify of [ws28.verifyContactSubmission, ws28Toolkit.verifyContactSubmissionWithApprovedToolkit]) {
+      const result = verify({ ...base, ...changes });
+      assert.equal(result.verified, false, label);
+      assert.equal(result.code, 'submission_mismatch', label);
+    }
+  }
+});
+
 test('verification metadata and errors never echo caller-controlled values', () => {
   const { live, submitted, bundle } = setup();
   const canary = 'ghp_' + 'a'.repeat(36);
