@@ -644,7 +644,9 @@ function buildNavPages(model, routePlan) {
 function buildSectionAnchors(route) {
   const anchors = {};
   for (const key of ['about', 'services', 'blog', 'contact']) {
-    const found = route.sections.find(section => section.family === key);
+    const collection = key === 'blog' ? 'articles' : key;
+    const found = route.sections.find(section => section.family === key ||
+      (section.family === 'collection' && section.props.collection === collection));
     if (found) anchors[key] = '#' + found.instanceId;
   }
   return Object.freeze(anchors);
@@ -1005,6 +1007,15 @@ export function createWs19ExactPreview(bundle) {
   if (!isPlainObject(bundle) || !Array.isArray(bundle.files)) {
     throw new TypeError('createWs19ExactPreview requires a composed WS19 bundle');
   }
+  for (const file of bundle.files) {
+    if (typeof file.content !== 'string' || sha256Hex(file.content) !== file.sha256 ||
+      utf8ByteLength(file.content) !== file.bytes) {
+      const message = 'File content does not match its digest: ' + file.path;
+      throw new Ws19CompositionError('stale_file_content', message, [
+        makeError({ code: 'stale_file_content', message, path: file.path })
+      ]);
+    }
+  }
   const files = bundle.files.map(file => Object.freeze({
     path: file.path,
     localPath: file.localPath,
@@ -1053,13 +1064,17 @@ export function verifyWs19ExactPreview(preview, bundle) {
   let expected;
   try {
     expected = createWs19ExactPreview(bundle);
-  } catch {
+  } catch (error) {
+    const stale = error?.code === 'stale_file_content';
+    const code = stale ? error.code : 'invalid_bundle';
+    const message = stale ? error.message : 'Bundle is not a composed WS19 bundle';
     return Object.freeze({
       ok: false,
-      errors: Object.freeze([Object.freeze({ code: 'invalid_bundle', path: 'bundle', message: 'Bundle is not a composed WS19 bundle' })])
+      errors: Object.freeze([Object.freeze({ code, path: 'bundle', message })])
     });
   }
   if (preview.schema !== WS19_PREVIEW_SCHEMA) push('invalid_preview_schema', 'preview.schema', 'Preview schema mismatch');
+  if (preview.notice !== expected.notice) push('preview_notice_mismatch', 'preview.notice', 'Preview notice does not match');
   if (preview.version !== WS19_PREVIEW_VERSION) push('invalid_preview_version', 'preview.version', 'Preview version mismatch');
   if (preview.exact !== true) push('preview_not_exact', 'preview.exact', 'Preview must declare exact: true');
   if (preview.digest !== expected.digest) push('preview_digest_mismatch', 'preview.digest', 'Preview digest does not match the composed files');
@@ -1072,9 +1087,7 @@ export function verifyWs19ExactPreview(preview, bundle) {
   } else {
     expected.pages.forEach((wanted, index) => {
       const actual = preview.pages[index];
-      if (!isPlainObject(actual) || actual.path !== wanted.path || actual.urlPath !== wanted.urlPath ||
-        actual.localPath !== wanted.localPath || actual.sha256 !== wanted.sha256 ||
-        actual.bytes !== wanted.bytes || actual.html !== wanted.html) {
+      if (!isPlainObject(actual) || canonicalJson(actual) !== canonicalJson(wanted)) {
         push('stale_page_preview', 'preview.pages[' + index + ']', 'Preview page content is stale or substituted');
       }
     });
@@ -1084,8 +1097,7 @@ export function verifyWs19ExactPreview(preview, bundle) {
   } else {
     expected.files.forEach((wanted, index) => {
       const actual = preview.files[index];
-      if (!isPlainObject(actual) || actual.path !== wanted.path || actual.localPath !== wanted.localPath ||
-        actual.kind !== wanted.kind || actual.sha256 !== wanted.sha256 || actual.bytes !== wanted.bytes) {
+      if (!isPlainObject(actual) || canonicalJson(actual) !== canonicalJson(wanted)) {
         push('stale_preview_file', 'preview.files[' + index + ']', 'Preview file summary is stale or substituted');
       }
     });

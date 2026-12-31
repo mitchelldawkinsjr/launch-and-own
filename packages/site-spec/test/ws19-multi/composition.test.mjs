@@ -438,3 +438,38 @@ test('other slice libraries compose on one page, including a repeated WS13 modul
   assert.ok(html.includes('prefers-reduced-motion: reduce'));
   assert.ok(html.includes('--lo-focus-ring'));
 });
+
+test('single-page navigation links Services and Blog when only collection indexes provide them', () => {
+  const spec = clone(single);
+  spec.collections.articles = [{ slug: 'note', title: 'Fictional note', summary: 'A fictional article summary.', body: 'A fictional article body.' }];
+  spec.pages.home.sections = [
+    { key: 'welcome', module: 'hero.centered' },
+    { key: 'service-index', module: 'ws19.collection-index', props: { collection: 'services' } },
+    { key: 'article-index', module: 'ws19.collection-index', props: { collection: 'articles' } }
+  ];
+  const bundle = ws19.composeWs19Site(spec, { scopeKey: SCOPE });
+  const [, services, articles] = bundle.anchors[bundle.routes[0].pageId];
+  const html = bundle.renderResult.pages[0].html;
+  for (const element of ['header', 'footer']) {
+    const shell = html.match(new RegExp('<' + element + '\\b[\\s\\S]*?</' + element + '>'))[0];
+    assert.ok(shell.includes('href="' + services.href + '">Services</a>'), element + ' Services link');
+    assert.ok(shell.includes('href="' + articles.href + '">Blog</a>'), element + ' Blog link');
+  }
+});
+
+test('exact preview refuses file content that no longer matches its digest, and altered metadata', () => {
+  const bundle = ws19.composeWs19Site(multi, { scopeKey: SCOPE, origin: ORIGIN });
+  assert.equal(ws19.verifyWs19ExactPreview(bundle.preview, bundle).ok, true);
+  for (const [index, file] of bundle.files.entries()) {
+    const files = bundle.files.map((entry, at) => at === index ? { ...entry, content: entry.content + ' ' } : entry);
+    const tampered = { ...bundle, files };
+    assert.equal(ws19.verifyWs19ExactPreview(bundle.preview, tampered).ok, false, file.path);
+    assert.throws(() => ws19.createWs19ExactPreview(tampered), /digest/, file.path);
+  }
+  for (const [list, key] of [['files', 'contentType'], ['files', 'pageId'], ['files', 'urlPath'], ['pages', 'pageId'], ['pages', 'pageType']]) {
+    const preview = clone(bundle.preview);
+    preview[list][0][key] = 'substituted';
+    assert.equal(ws19.verifyWs19ExactPreview(preview, bundle).ok, false, list + '.' + key);
+  }
+  assert.equal(ws19.verifyWs19ExactPreview({ ...clone(bundle.preview), notice: 'substituted' }, bundle).ok, false);
+});
