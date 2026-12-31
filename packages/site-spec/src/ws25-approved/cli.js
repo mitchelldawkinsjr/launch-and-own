@@ -28,7 +28,7 @@ function parseArgs(argv) {
       args.brief = value;
       index += 1;
     } else {
-      throw new Error('Unknown argument: ' + String(token).slice(0, 80));
+      throw new Error('Unknown argument; see --help');
     }
   }
   return args;

@@ -547,6 +547,122 @@ test('adapted output stays inside the WS24 approved static scope and existing on
   assert.match(renderSite(legacySite), /<title>Willow Studio \| Welcome<\/title>/);
 });
 
+const ws24Host = Object.freeze({
+  session: { authenticated: true, tenantId: 't', userId: 'u' },
+  site: { tenantId: 't', ownerId: 'u', id: 's', revision: '1' },
+  config: enabledConfig
+});
+
+test('F-001: caller-controlled keys, ids and pages never reach serialized errors', async () => {
+  const canary = 'ghp_' + 'a'.repeat(36);
+  let providerCalls = 0;
+  const env = aiEnv(async () => {
+    providerCalls += 1;
+    return { response: aiExample };
+  });
+  const brief = { name: 'Willow Studio', description: baseBrief.description };
+  const options = { config: enabledConfig, useAi: true, env };
+  const hero = { id: 'hero.editorial' };
+  const leaks = [];
+  for (const [label, input, opts, code, path] of [
+    ['brief key', { ...brief, [canary]: 1 }, options, 'unknown_field', 'brief'],
+    ['module key', { ...brief, modules: [{ ...hero, [canary]: 1 }] }, options, 'module_field_not_allowed', 'modules[0]'],
+    ['option key', brief, { ...options, [canary]: 1 }, 'unknown_option', 'options'],
+    ['config key', brief, { ...options, config: { ...enabledConfig, [canary]: 1 } }, 'unknown_adapter_config_field', 'config'],
+    ['registry module key', brief, {
+      ...options, registry: { ...DEFAULT_MODULE_REGISTRY, modules: [{ ...hero, [canary]: 1 }] }
+    }, 'invalid_registry', 'registry'],
+    ['module id', { ...brief, modules: [{ id: canary }] }, options, 'module_not_registered', 'modules[0].id'],
+    ['module page', { ...brief, modules: [{ ...hero, page: canary }] }, options, 'unknown_module_page', 'modules[0].page'],
+    ['shell page', { ...brief, modules: [{ id: 'header.centered', page: canary }] }, options, 'unknown_module_page', 'modules[0].page']
+  ]) {
+    await assert.rejects(() => ws25.adaptBriefToSiteSpec(input, opts), error => {
+      const output = [
+        JSON.stringify(error), String(error.stack), JSON.stringify(error.errors),
+        JSON.stringify(error.formattedErrors), JSON.stringify(ws25.validateBusinessBrief(input))
+      ].join('\n');
+      if (output.includes('ghp_')) leaks.push(label);
+      else {
+        assert.equal(error.code, code, label);
+        assert.equal(error.errors[0].path, path, label);
+      }
+      return true;
+    }, label);
+  }
+  assert.deepEqual(leaks, []);
+  assert.equal(providerCalls, 0);
+});
+
+test('F-002: manual, prompt and AI copy obey the WS24 content policy', async () => {
+  const { specJson } = ws25.adaptManualBriefToSiteSpec(baseBrief, { config: enabledConfig });
+  const brief = { name: 'Willow Studio', description: baseBrief.description };
+  let providerCalls = 0;
+  const aiOptions = answer => ({
+    config: enabledConfig,
+    useAi: true,
+    env: aiEnv(async () => {
+      providerCalls += 1;
+      return { response: { ...aiExample, ...answer } };
+    })
+  });
+
+  for (const [value, code] of [
+    ['Ask about Bearer example', 'secret_detected'],
+    ['ask about bearer example', 'secret_detected'],
+    ['prefix ghp_short', 'secret_detected'],
+    ['prefix github_pat_x', 'secret_detected'],
+    ['prefix CFAT_x', 'secret_detected'],
+    ['prefix sk-x', 'secret_detected'],
+    ['prefix AKIA', 'secret_detected'],
+    ['a PRIVATE KEY', 'secret_detected'],
+    ['mytoken = x', 'secret_detected'],
+    ['myfile: x', 'unsafe_content']
+  ]) {
+    // WS24 refuses this value, so WS25 must not return a spec carrying it.
+    assert.throws(
+      () => ws24.review(ws24Host, JSON.stringify({ ...JSON.parse(specJson), about: value })),
+      /unsafe_content/, value
+    );
+    const refused = error => {
+      assert.ok(error instanceof ws25.Ws25AdapterError, value);
+      assert.equal(error.code, code, value);
+      assert.equal(JSON.stringify(error).includes(value), false);
+      return true;
+    };
+    providerCalls = 0;
+    for (const change of [
+      { name: value },
+      { description: 'Family portraits and events. ' + value },
+      { tagline: value },
+      { about: value },
+      { services: [value] }
+    ]) {
+      const input = { ...brief, ...change };
+      assert.throws(() => ws25.adaptManualBriefToSiteSpec(input, { config: enabledConfig }), refused, value);
+      await assert.rejects(() => ws25.adaptBriefToSiteSpec(input, aiOptions({})), refused, value);
+    }
+    assert.equal(providerCalls, 0, 'refused input must not reach the provider');
+    for (const answer of [{ tagline: value }, { about: value }, { services: [value] }]) {
+      await assert.rejects(() => ws25.adaptBriefToSiteSpec(brief, aiOptions(answer)), refused, value);
+    }
+    assert.equal(providerCalls, 3);
+  }
+
+  for (const result of [
+    ws25.adaptManualBriefToSiteSpec({ name: 'Minimal Studio' }, { config: enabledConfig }),
+    ...['ocean', 'forest', 'sunset', 'graphite'].map(theme =>
+      ws25.adaptManualBriefToSiteSpec({ ...baseBrief, theme }, { config: enabledConfig })),
+    await ws25.adaptBriefToSiteSpec(brief, aiOptions({}))
+  ]) {
+    assert.equal(ws24.review(ws24Host, result.specJson).files.length, 1);
+  }
+
+  // WS24 keeps its patterns private; fail here if either copy drifts.
+  const ws24Source = readFileSync(resolve(ROOT, 'packages/site-spec/src/ws24-security/index.js'), 'utf8');
+  assert.ok(ws24Source.includes('const unsafeText = ' + ws25.WS25_UNSAFE_TEXT + ';'));
+  assert.ok(ws24Source.includes('const secretText = ' + ws25.WS25_SECRET_TEXT + ';'));
+});
+
 test('contract exposes wiring proposal, AI/mocked provider policy and no production side effects', () => {
   assert.equal(ws25.WS25_SCHEMA, 'launch-and-own/ws25-approved');
   assert.equal(ws25.WS25_VERSION, 1);

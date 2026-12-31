@@ -27,6 +27,11 @@ export const WS25_NOTICE =
 // Same scope approved by WS24 for private offline static review/export.
 export const WS25_APPROVED_SCOPE = 'ws24/v1:offline-ws6-static-only';
 
+// Exact copy of the private WS24 parseSpec policy: a narrower pattern here would
+// return specs that WS24 review refuses. Tests fail if the copies drift.
+export const WS25_UNSAFE_TEXT = /[<>\u0000-\u001f\u007f\uD800-\uDFFF]|(?:javascript|data|vbscript|file|https?)\s*:|^\s*\/\//iu;
+export const WS25_SECRET_TEXT = /(?:gh[pousr]_|github_pat_|cf(?:at|ut|k)_|v1\.0-[0-9a-f]{24}-|0x4AAAAAAA|sk-|AKIA|Bearer\s+|PRIVATE KEY|(?:token|secret|password|api[_-]?key)\s*[:=])/i;
+
 export const WS25_SCOPE = Object.freeze({
   milestone: 'M5 — Launch & Own integration and standalone customer-owned export',
   hubIssue: 'https://github.com/mitchelldawkinsjr/launch-and-own/issues/313',
@@ -151,6 +156,7 @@ export const WS25_ERROR_CODES = Object.freeze({
   moduleFieldNotAllowed: 'module_field_not_allowed',
   moduleNotRegistered: 'module_not_registered',
   moduleNotApproved: 'module_not_approved',
+  unknownModulePage: 'unknown_module_page',
   unsafeContent: 'unsafe_content',
   secretDetected: 'secret_detected',
   aiNotConfigured: 'ai_not_configured',

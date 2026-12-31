@@ -3,7 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { dirname, resolve } from 'node:path';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
@@ -45,4 +47,25 @@ test('offline CLI reports argument and file errors as explicit JSON', () => {
   const unknown = run(['--brief', FIXTURE, '--nope']);
   assert.equal(unknown.status, 2);
   assert.equal(JSON.parse(unknown.stdout).code, 'invalid_arguments');
+});
+
+test('F-001: CLI output omits credentials used as unknown brief keys, module keys or options', () => {
+  const canary = 'ghp_' + 'a'.repeat(36);
+  const dir = mkdtempSync(join(tmpdir(), 'ws25-'));
+  const file = join(dir, 'brief.json');
+  try {
+    for (const [extra, args, status, code] of [
+      [{ [canary]: 1 }, [], 1, 'unknown_field'],
+      [{ modules: [{ id: 'hero.editorial', [canary]: 1 }] }, [], 1, 'module_field_not_allowed'],
+      [{}, ['--' + canary], 2, 'invalid_arguments']
+    ]) {
+      writeFileSync(file, JSON.stringify({ name: 'Willow Studio', ...extra }));
+      const result = run(['--brief', file, '--enable', ...args]);
+      assert.equal(result.status, status);
+      assert.equal(JSON.parse(result.stdout).code, code);
+      assert.equal((result.stdout + result.stderr).includes('ghp_'), false, code + ' leaked');
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

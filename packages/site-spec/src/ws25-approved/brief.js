@@ -11,7 +11,8 @@ import {
   PRESET_IDS,
   COLOR_MODES,
   DENSITY_MODES,
-  MODULE_ID_PATTERN
+  MODULE_ID_PATTERN,
+  PAGE_IDS
 } from '../../../../src/ws2-define/index.mjs';
 import {
   validateSafeText,
@@ -31,13 +32,12 @@ import {
   WS25_MODULE_ALLOWED_KEYS,
   WS25_REGISTRY_POLICY,
   WS25_SUPPORTED_LAYOUTS,
-  WS25_ERROR_CODES
+  WS25_ERROR_CODES,
+  WS25_SECRET_TEXT,
+  WS25_UNSAFE_TEXT
 } from './contract.js';
 import { formatWs25Errors, makeWs25Error } from './errors.js';
 
-const EXTRA_SECRET = /(?:\bgh[pousr]_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bcf(?:at|ut|k)_[A-Za-z0-9_-]{8,}|\bv1\.0-[0-9a-f]{24}-|\b0x4AAAAAAA|\bsk-[A-Za-z0-9]{16,}|\bAKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\bBearer\s+[A-Za-z0-9._-]{20,})/;
-const LABELLED_SECRET = /\b(?:token|secret|password|api[_-]?key)\s*[:=]/i;
-const EXTRA_UNSAFE = /[<>\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\uD800-\uDFFF]|\b(?:javascript|vbscript|data|file)\s*:|^\s*\/\//i;
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 function normalizeText(value) {
@@ -45,11 +45,11 @@ function normalizeText(value) {
 }
 
 function scanValue(value, path, push) {
-  if (EXTRA_SECRET.test(value) || LABELLED_SECRET.test(value)) {
+  if (WS25_SECRET_TEXT.test(value)) {
     push(WS25_ERROR_CODES.secretDetected, path, 'Credential-like content is not allowed');
     return false;
   }
-  if (EXTRA_UNSAFE.test(value)) {
+  if (WS25_UNSAFE_TEXT.test(value)) {
     push(WS25_ERROR_CODES.unsafeContent, path, 'Unsafe markup, control characters or executable content are not allowed');
     return false;
   }
@@ -101,7 +101,7 @@ function normalizeBrief(input, registry = DEFAULT_MODULE_REGISTRY) {
   }
   for (const key of Object.keys(input)) {
     if (FORBIDDEN_KEYS.has(key) || !WS25_BRIEF_ALLOWED_KEYS.includes(key)) {
-      push(WS25_ERROR_CODES.unknownField, String(key).slice(0, 80), 'Unknown brief field');
+      push(WS25_ERROR_CODES.unknownField, 'brief', 'Unknown brief field');
     }
   }
   if (Object.hasOwn(input, 'schema') && input.schema !== WS25_BRIEF_SCHEMA) {
@@ -304,7 +304,7 @@ function normalizeBrief(input, registry = DEFAULT_MODULE_REGISTRY) {
         }
         for (const key of Object.keys(entry)) {
           if (FORBIDDEN_KEYS.has(key) || !WS25_MODULE_ALLOWED_KEYS.includes(key)) {
-            push(WS25_ERROR_CODES.moduleFieldNotAllowed, base + '.' + String(key).slice(0, 80),
+            push(WS25_ERROR_CODES.moduleFieldNotAllowed, base,
               'Module selection allows only id and page');
             return;
           }
@@ -325,6 +325,12 @@ function normalizeBrief(input, registry = DEFAULT_MODULE_REGISTRY) {
         }
         if (entry.page !== undefined && typeof entry.page !== 'string') {
           push(WS25_ERROR_CODES.invalidType, base + '.page', 'Module page must be text');
+          return;
+        }
+        // Refused here because the WS5 page errors quote the received value.
+        if (entry.page !== undefined && entry.page !== 'all' && !PAGE_IDS.includes(entry.page)) {
+          push(WS25_ERROR_CODES.unknownModulePage, base + '.page',
+            'Module page must be one of: all, ' + PAGE_IDS.join(', '));
           return;
         }
         modules.push(entry.page === undefined ? { id: entry.id } : { id: entry.id, page: entry.page });

@@ -74,7 +74,7 @@ function readOptions(options) {
       throw new Ws25AdapterError(EC.unknownOption, 'Unknown WS25 adapter option', [
         makeWs25Error({
           code: EC.unknownOption,
-          path: String(key).slice(0, 80),
+          path: 'options',
           message: 'Unknown WS25 adapter option'
         })
       ]);
@@ -115,12 +115,11 @@ function resolveAdapterConfig(config, source) {
     throw new Ws25AdapterError(EC.adapterConfigInvalid, 'WS23 native site-spec adapter configuration could not be resolved');
   }
   if (resolution.errors && resolution.errors.length > 0) {
-    const first = resolution.errors[0];
-    throw new Ws25AdapterError(
-      typeof first.code === 'string' ? first.code : EC.adapterConfigInvalid,
-      typeof first.message === 'string' ? first.message : 'WS23 native site-spec adapter configuration is invalid',
-      resolution.errors
-    );
+    // WS23 quotes unknown config keys in both path and message.
+    const errors = resolution.errors.map(entry => entry.code === 'unknown_adapter_config_field'
+      ? { code: entry.code, path: 'config', message: 'Unknown adapter configuration field' }
+      : entry);
+    throw new Ws25AdapterError(errors[0].code, errors[0].message, errors);
   }
   if (!resolution.active) {
     throw new Ws25AdapterError(EC.adapterDisabled,
@@ -138,18 +137,11 @@ function resolveRegistry(registryInput) {
     checked = null;
   }
   if (!checked || !checked.ok) {
-    const list = checked && Array.isArray(checked.errors) && checked.errors.length > 0
-      ? checked.errors.map(entry => makeWs25Error({
-        code: EC.invalidRegistry,
-        path: entry.path ?? 'registry',
-        message: 'Module registry could not be validated'
-      }))
-      : [makeWs25Error({
-        code: EC.invalidRegistry,
-        path: 'registry',
-        message: 'Module registry could not be validated'
-      })];
-    throw errorFromList(list, EC.invalidRegistry);
+    throw errorFromList([{
+      code: EC.invalidRegistry,
+      path: 'registry',
+      message: 'Module registry could not be validated'
+    }]);
   }
   if (!isApprovedRegistry(registry)) {
     throw new Ws25AdapterError(EC.registryNotApproved,

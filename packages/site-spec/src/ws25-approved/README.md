@@ -43,7 +43,12 @@ as WS23/WS24 (keeps the frozen WS22 `.mjs` source-file-count evidence exact).
   with WS5 `validateSiteSpec` (default registry only) and WS6
   `validateForComposition` dependencies before a frozen result is returned.
   `Ws25AdapterError` carries `.code`, `.errors` and `.formattedErrors` and
-  never echoes unsafe or secret input/model values.
+  never echoes unsafe or secret input/model values. Unknown keys are reported
+  at fixed paths (`brief`, `modules[n]`, `options`, `config`), never by name.
+- **WS24 content policy**: manual copy, the AI prompt inputs and AI copy use the
+  exact WS24 text patterns, so text WS24 review would refuse fails here first.
+  The patterns match substrings, so ordinary words such as "risk-free" (`sk-`)
+  are refused too; loosening that needs a WS24 change.
 - **Backwards compatible**: existing manual legacy one-page renderer
   (`site/render-site.mjs`), optional AI draft (`site/draft-site.mjs`), exporter,
   preview, ZIP import and publication files stay byte-exact (verified against
