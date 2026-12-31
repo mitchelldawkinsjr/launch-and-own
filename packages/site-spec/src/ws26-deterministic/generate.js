@@ -68,6 +68,24 @@ const HOST_KEYS = Object.freeze([
   'session', 'site', 'config', 'approval', 'report', 'decision'
 ]);
 
+// Exact-preview verification treats a missing or stripped WS26 evidence field
+// as a refusal rather than silently skipping it. The raw WS24 review preview
+// (plan/digest/files only, no signal key) stays verifiable for compatibility.
+const WS26_PREVIEW_SIGNAL_KEYS = Object.freeze([
+  'schema', 'version', 'approvedScope', 'adapter', 'source', 'importedZipSeparate',
+  'previewOnly', 'approvalRecorded', 'publication', 'ownerApprovalRequired',
+  'specJson', 'manifest', 'manifestDigest', 'previewManifestBytes', 'contentHash',
+  'buildHash', 'routes', 'routePlan', 'assets', 'seo', 'identityDigest',
+  'planDigest', 'specDigest'
+]);
+const WS26_PREVIEW_REQUIRED_KEYS = Object.freeze([
+  'schema', 'version', 'ok', 'approvedScope', 'adapter', 'source', 'importedZipSeparate',
+  'previewOnly', 'approvalRecorded', 'publication', 'ownerApprovalRequired', 'specDigest',
+  'specJson', 'planDigest', 'digest', 'plan', 'identityDigest', 'manifest', 'manifestDigest',
+  'previewManifestBytes', 'contentHash', 'buildHash', 'routes', 'routePlan', 'assets',
+  'files', 'seo', 'errors'
+]);
+
 function readOptions(options, allowedKeys, label = 'WS26') {
   if (!isPlainObject(options)) {
     throw new Ws26Error('invalid_options', label + ' options must be a plain object');
@@ -492,6 +510,50 @@ export function verifyExactPreview(options = {}) {
     specJson: opts.specJson ?? fallbackSpecJson
   });
   const errors = [];
+
+  const claimsWs26Preview = WS26_PREVIEW_SIGNAL_KEYS.some(key => Object.hasOwn(preview, key));
+  if (claimsWs26Preview) {
+    const requiredMeta = {
+      schema: WS26_PREVIEW_SCHEMA,
+      version: WS26_PREVIEW_VERSION,
+      ok: true,
+      approvedScope: fresh.approvedScope,
+      adapter: fresh.adapter,
+      source: fresh.source,
+      importedZipSeparate: true,
+      previewOnly: true,
+      approvalRecorded: false,
+      publication: false,
+      ownerApprovalRequired: true
+    };
+    for (const key of WS26_PREVIEW_REQUIRED_KEYS) {
+      if (!Object.hasOwn(preview, key) || preview[key] === undefined) {
+        pushVerificationError(errors, 'stale_preview', 'preview.' + key,
+          'Preview is missing required exact-preview evidence');
+      }
+    }
+    for (const [key, expected] of Object.entries(requiredMeta)) {
+      if (Object.hasOwn(preview, key) && preview[key] !== undefined && preview[key] !== expected) {
+        pushVerificationError(errors, 'preview_mismatch', 'preview.' + key,
+          'Preview metadata does not match deterministic output');
+      }
+    }
+    if (Object.hasOwn(preview, 'errors') && preview.errors !== undefined &&
+      (!Array.isArray(preview.errors) || preview.errors.length > 0)) {
+      pushVerificationError(errors, 'preview_mismatch', 'preview.errors',
+        'Preview must not carry substituted error evidence');
+    }
+    if (Object.hasOwn(preview, 'specJson') && preview.specJson !== undefined &&
+      preview.specJson !== fresh.specJson) {
+      pushVerificationError(errors, 'stale_preview', 'preview.specJson',
+        'Preview spec JSON is stale or substituted');
+    }
+    if (Object.hasOwn(preview, 'identityDigest') && preview.identityDigest !== undefined &&
+      preview.identityDigest !== fresh.identityDigest) {
+      pushVerificationError(errors, 'stale_preview', 'preview.identityDigest',
+        'Preview identity digest is stale or substituted');
+    }
+  }
 
   if (preview.digest !== fresh.digest) {
     pushVerificationError(errors, 'stale_preview', 'preview.digest', 'Preview digest is stale or substituted');

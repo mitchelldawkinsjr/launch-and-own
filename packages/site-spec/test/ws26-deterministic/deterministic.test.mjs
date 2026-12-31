@@ -371,6 +371,35 @@ test('exact preview verification refuses stale, substituted or mismatched eviden
   const modifiedBytes = { ...preview, previewManifestBytes: preview.previewManifestBytes + ' ' };
   assert.ok(ws26.verifyExactPreview({ host, approvedOutput: approved, preview: modifiedBytes })
     .errors.some(entry => entry.code === 'manifest_mismatch'));
+
+  // Stripping required exact-preview evidence is a refusal, not an implicit pass.
+  for (const key of ['manifest', 'manifestDigest', 'previewManifestBytes', 'contentHash',
+    'buildHash', 'routes', 'routePlan', 'assets', 'seo', 'specDigest', 'planDigest',
+    'specJson', 'identityDigest', 'files', 'plan', 'digest']) {
+    const stripped = { ...preview };
+    delete stripped[key];
+    const result = ws26.verifyExactPreview({ host, approvedOutput: approved, preview: stripped });
+    assert.equal(result.ok, false, 'stripped ' + key + ' must not verify');
+    assert.ok(result.errors.some(entry => entry.path === 'preview.' + key));
+  }
+
+  // Substituted semantic flags, spec JSON, errors and unknown schema are refused.
+  for (const tampered of [
+    { ...preview, previewOnly: false },
+    { ...preview, approvalRecorded: true },
+    { ...preview, publication: true },
+    { ...preview, ownerApprovalRequired: false },
+    { ...preview, schema: 'launch-and-own/other-preview' },
+    { ...preview, version: 2 },
+    { ...preview, errors: [{ code: 'forged' }] },
+    { ...preview, specJson: approved.specJson + ' ' },
+    { ...preview, identityDigest: 'b'.repeat(64) },
+    { ...preview, planDigest: 'b'.repeat(64) },
+    { ...preview, specDigest: 'b'.repeat(64) }
+  ]) {
+    const result = ws26.verifyExactPreview({ host, approvedOutput: approved, preview: tampered });
+    assert.equal(result.ok, false);
+  }
 });
 
 test('only exact approved bytes reach the sink and every stale approval is refused', () => {
@@ -449,7 +478,15 @@ test('only exact approved bytes reach the sink and every stale approval is refus
   for (const modifiedPreview of [
     { ...preview, files: [{ ...preview.files[0], content: preview.files[0].content + 'x' }] },
     { ...preview, manifest: { ...preview.manifest, buildHash: 'b'.repeat(64) } },
-    { ...preview, digest: 'b'.repeat(64) }
+    { ...preview, digest: 'b'.repeat(64) },
+    { ...preview, manifestDigest: 'b'.repeat(64) },
+    { ...preview, buildHash: 'b'.repeat(64) },
+    { ...preview, routes: [] },
+    { ...preview, assets: { ...preview.assets, count: 0 } },
+    { ...preview, previewOnly: false },
+    { ...preview, publication: true },
+    { ...preview, specJson: approved.specJson + ' ' },
+    { ...preview, identityDigest: 'b'.repeat(64) }
   ]) {
     writes.length = 0;
     assert.throws(() => ws26.exportApprovedModular({
@@ -480,7 +517,19 @@ test('only exact approved bytes reach the sink and every stale approval is refus
     approvedOutput: approved,
     preview: { ...preview, manifest: undefined },
     sink: files => writes.push(files)
-  }), /manifest_invalid/);
+  }), /stale_preview|manifest_invalid/);
+  for (const key of ['manifestDigest', 'previewManifestBytes', 'buildHash', 'contentHash',
+    'routes', 'routePlan', 'assets', 'identityDigest', 'specDigest', 'planDigest', 'specJson']) {
+    const stripped = { ...preview };
+    delete stripped[key];
+    assert.throws(() => ws26.exportApprovedModular({
+      host: trusted,
+      approvedOutput: approved,
+      preview: stripped,
+      sink: files => writes.push(files)
+    }), 'stripped ' + key + ' must be refused before export');
+    assert.equal(writes.length, 0);
+  }
   assert.equal(callbackCalls, 0);
   assert.equal(writes.length, 0);
 });

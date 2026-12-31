@@ -46,8 +46,8 @@ the same frozen-WS22 source-count reason as WS23–WS25.
 - **Exact preview and no preview/publication mismatch**: the preview object
   exposes the frozen WS24 files/plan/digest plus manifest/route/asset hashes.
   `verifyExactPreview` regenerates and refuses stale revision/plan/digests,
-  modified file bytes, wrong manifests/routes/assets, and substituted preview
-  fields. `exportApprovedModular` verifies the exact preview first, delegates to
+  modified file bytes, wrong manifests/routes/assets, substituted preview
+  fields, and a missing or stripped required exact-preview field. `exportApprovedModular` verifies the exact preview first, delegates to
   WS24 `exportApproved`, and checks the freshly regenerated files against the
   exact preview bytes and manifest before invoking the trusted sink.
 - **Exact consent boundary preserved**: `review`/generation require an
