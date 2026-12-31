@@ -131,8 +131,12 @@ export const WS16_STYLE_CONTRIBUTIONS = Object.freeze({
     rules: Object.freeze({
       base: Object.freeze([
         Object.freeze({
+          selector: '.lo-nav',
+          declarations: Object.freeze(['max-width: none', 'margin-left: 0', 'margin-right: 0', 'justify-content: flex-start'])
+        }),
+        Object.freeze({
           selector: '.lo-nav .lo-list',
-          declarations: Object.freeze(['display: flex', 'flex-wrap: wrap', 'align-items: center', 'gap: var(--lo-space-xs)'])
+          declarations: Object.freeze(['display: flex', 'flex-wrap: wrap', 'align-items: center', 'gap: var(--lo-space-sm)'])
         }),
         Object.freeze({
           selector: '.lo-nav a',

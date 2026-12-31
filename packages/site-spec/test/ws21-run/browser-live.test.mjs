@@ -36,9 +36,10 @@ test('live Playwright + axe-core browser audit covers 282 audits across 375/768/
   }
   const evidenceDir = mkdtempSync(join(tmpdir(), 'ws21-live-evidence-'));
   try {
-    const run = spawnSync(process.execPath, [SCRIPT, '--evidence-dir', evidenceDir, '--no-screenshots'], {
+    const run = spawnSync(process.execPath, [SCRIPT, '--evidence-dir', evidenceDir], {
       cwd: ROOT,
       encoding: 'utf8',
+      env: { ...process.env, NODE_TEST_CONTEXT: '' },
       maxBuffer: 32 * 1024 * 1024
     });
     assert.ok(run.status === 0 || run.status === 1, run.stderr);

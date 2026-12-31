@@ -35,24 +35,24 @@ test('cli matrix prints the deterministic QA matrix and supports --json', () => 
   assert.equal(parsed.checks.negativeSchema.caseCount, ws21.WS21_REQUIRED_NEGATIVE_CASES.length);
 });
 
-test('cli verify validates committed evidence and reports the blocked acceptance gate honestly', () => {
+test('cli verify validates committed evidence and reports the accepted acceptance gate honestly', () => {
   const verified = run(['verify']);
   assert.equal(verified.status, 0, verified.stderr + verified.stdout);
   const parsed = JSON.parse(verified.stdout);
   assert.equal(parsed.evidenceValid, true);
   assert.equal(parsed.browserValidation.ok, true);
   assert.equal(parsed.reviewValidation.ok, true);
-  assert.equal(parsed.reviewValidation.status, 'blocked');
+  assert.equal(parsed.reviewValidation.status, 'accepted');
   assert.deepEqual(parsed.fileErrors, []);
-  assert.equal(parsed.acceptance.acceptedStatus, 'blocked');
-  assert.equal(parsed.acceptance.acceptedCatalogRevision, null);
-  assert.deepEqual(parsed.measuredCatalogRevision, parsed.acceptance.measuredCatalogRevision);
+  assert.equal(parsed.acceptance.acceptedStatus, 'accepted');
+  assert.deepEqual(parsed.acceptance.acceptedCatalogRevision, parsed.measuredCatalogRevision);
+  assert.equal(parsed.acceptance.blockerCount, 0);
 
   const gate = run(['gate']);
-  assert.equal(gate.status, 1, 'gate must fail while upstream defects are open');
+  assert.equal(gate.status, 0, gate.stderr + gate.stdout);
   const gateJson = JSON.parse(gate.stdout);
-  assert.equal(gateJson.acceptance.acceptedStatus, 'blocked');
-  assert.ok(gateJson.acceptance.blockerCount > 0);
+  assert.equal(gateJson.acceptance.acceptedStatus, 'accepted');
+  assert.equal(gateJson.acceptance.blockerCount, 0);
 });
 
 test('cli verify refuses stale, tampered or missing evidence', () => {

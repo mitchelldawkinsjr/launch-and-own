@@ -696,6 +696,8 @@ function renderPage({
   const layout = model.site.layout;
   const previewPages = expanded.map(entry => Object.freeze({
     page: moduleContextPage(entry.pageType),
+    pageId: entry.pageId,
+    pageType: entry.pageType,
     path: entry.filePath,
     urlPath: entry.urlPath
   }));
@@ -816,6 +818,8 @@ function renderPage({
         variant: section.variant,
         kind: 'content',
         page: moduleContextPage(route.pageType),
+        routePageId: route.pageId,
+        routePageType: route.pageType,
         slot: section.slot,
         instanceId: section.instanceId,
         index: section.position - 1,
@@ -869,7 +873,8 @@ function renderPage({
     sectionMarkup.push(wrapSection(result, section.kind, section.instanceId, context));
   }
 
-  const breadcrumbMarkup = renderWs19Breadcrumbs(route.breadcrumbs);
+  const hasBreadcrumbBanner = firstBannerIndex !== -1;
+  const breadcrumbMarkup = hasBreadcrumbBanner ? '' : renderWs19Breadcrumbs(route.breadcrumbs);
   const headingMarkup = injectsHeading ? renderWs19PageHeading(route.metadata.heading) : '';
   const mainMarkup = [breadcrumbMarkup, headingMarkup, ...sectionMarkup]
     .filter(part => typeof part === 'string' && part.length > 0)

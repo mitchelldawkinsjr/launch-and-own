@@ -1,6 +1,5 @@
 // WS21 committed evidence integrity tests (M4 hub #313): browser report,
-// screenshots, contact sheets, independent visual review, CI recording and
-// upstream-defect scope gap.
+// screenshots, contact sheets, independent visual review and CI recording.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -26,9 +25,9 @@ test('committed browser report is complete, fresh and bound to exact catalog rev
     expectedMatrixDigest: matrix.matrixDigest
   });
   assert.equal(validation.ok, true, validation.formattedErrors.join('\n'));
-  const dropped = structuredClone(report);
-  dropped.findings[0].targets.pop();
-  assert.equal(ws21.validateWs21BrowserReport(dropped).ok, false, 'an omitted failing audit is refused');
+  const tampered = structuredClone(report);
+  tampered.audits[0].checks.statusOk = false;
+  assert.equal(ws21.validateWs21BrowserReport(tampered).ok, false, 'a tampered audit check is refused');
   assert.equal(report.auditCount, 282);
   assert.equal(report.targets.examples, 23);
   assert.equal(report.targets.modulePreviews, 70);
@@ -39,17 +38,11 @@ test('committed browser report is complete, fresh and bound to exact catalog rev
   assert.equal(report.accessibility.certificationClaim, false);
   assert.equal(report.accessibility.automatedOnly, true);
   assert.match(report.accessibility.statement, /do not constitute WCAG certification/i);
-  assert.equal(report.passedAudits, 254);
-  assert.equal(report.failedAudits, 28);
-  assert.deepEqual(report.checkFailures, {
-    noHorizontalOverflow: 1,
-    noBrokenHeadingWords: 10,
-    noNarrowHeadingColumns: 10,
-    noConsoleErrors: 3,
-    axeWcag22Aa: 15
-  });
-  assert.equal(report.accessibility.violationCount, 15);
-  assert.deepEqual(report.accessibility.violationsByRule, { 'color-contrast': 15 });
+  assert.equal(report.passedAudits, 282);
+  assert.equal(report.failedAudits, 0);
+  assert.deepEqual(report.checkFailures, {});
+  assert.equal(report.accessibility.violationCount, 0);
+  assert.deepEqual(report.accessibility.violationsByRule, {});
 });
 
 test('every retained screenshot and contact sheet matches its recorded digest', () => {
@@ -88,10 +81,10 @@ test('independent visual review covers all six examples and all 35 variants', ()
   assert.equal(review.examples.length, 6);
   assert.equal(review.variants.length, 35);
   assert.equal(validation.status, review.status);
-  assert.equal(review.status, 'blocked');
-  assert.ok(review.examples.some(entry => entry.verdict === 'needs-fix'));
-  assert.ok(review.variants.some(entry => entry.verdict === 'needs-fix'));
-  assert.ok(review.findings.some(finding => finding.severity === 'serious' && finding.status === 'open'));
+  assert.equal(review.status, 'accepted');
+  assert.ok(review.examples.every(entry => entry.verdict === 'pass'));
+  assert.ok(review.variants.every(entry => entry.verdict === 'pass'));
+  assert.equal(review.findings.some(finding => finding.severity === 'serious' && finding.status === 'open'), false);
   for (const entry of review.examples.filter(entry => entry.id.startsWith('industry-'))) {
     assert.equal(typeof entry.directionMatch, 'boolean', entry.id + ' compared with approved direction');
   }
@@ -108,24 +101,13 @@ test('independent visual review covers all six examples and all 35 variants', ()
   );
 });
 
-test('current acceptance gate is blocked only by upstream-owned evidence-backed defects', () => {
+test('current acceptance gate is accepted against the measured catalog revision', () => {
   const gate = ws21.evaluateWs21Acceptance({ matrix, report, review });
-  assert.equal(gate.ok, false);
-  assert.equal(gate.acceptedStatus, 'blocked');
-  assert.equal(gate.acceptedCatalogRevision, null);
-  const blockerCodes = new Set(gate.blockers.map(blocker => blocker.code));
-  for (const code of [
-    'axeWcag22Aa',
-    'noHorizontalOverflow',
-    'noBrokenHeadingWords',
-    'noNarrowHeadingColumns',
-    'noConsoleErrors',
-    'visual_review_blocked'
-  ]) {
-    assert.ok(blockerCodes.has(code), 'gate records blocker ' + code);
-  }
-  assert.ok(gate.blockers.some(blocker => blocker.code === 'axeWcag22Aa' && blocker.target === 'cta.split (fieldnote)'));
-  assert.ok(gate.blockers.some(blocker => blocker.code === 'noBrokenHeadingWords' && blocker.target === 'hero.split (fieldnote)'));
+  assert.equal(gate.ok, true, JSON.stringify(gate.blockers));
+  assert.equal(gate.acceptedStatus, 'accepted');
+  assert.deepEqual(gate.acceptedCatalogRevision, matrix.catalogRevision);
+  assert.equal(gate.blockerCount, 0);
+  assert.deepEqual(gate.blockers, []);
 });
 
 // Skipped while run-ci is recording: it cannot assert on the report it is still writing.

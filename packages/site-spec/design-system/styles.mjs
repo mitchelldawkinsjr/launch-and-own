@@ -312,7 +312,7 @@ export function generateScopedCss(options = {}) {
   ]));
   rules.push(formatRule(scope, '.lo-heading', [
     'margin-top: 0',
-    'margin-bottom: 0',
+    'margin-bottom: var(--lo-space-xs)',
     'font-family: var(--lo-type-display-family)',
     'font-weight: var(--lo-type-heading-weight)',
     'line-height: var(--lo-type-line-height-tight)',
@@ -332,7 +332,7 @@ export function generateScopedCss(options = {}) {
   ]));
   rules.push(formatRule(scope, '.lo-copy', [
     'margin-top: 0',
-    'margin-bottom: 0',
+    'margin-bottom: var(--lo-space-xs)',
     'max-width: var(--lo-spacing-prose-measure)',
     'font-family: var(--lo-type-body-family)',
     'font-size: var(--lo-type-body-size)',
@@ -377,9 +377,10 @@ export function generateScopedCss(options = {}) {
     '.lo-about-split'
   ], [
     'display: grid',
-    'grid-template-columns: 1fr',
+    'grid-template-columns: minmax(0, 1fr)',
     'gap: var(--lo-density-grid-gap)',
-    'align-items: center'
+    'align-items: center',
+    'min-width: 0'
   ]));
   rules.push(formatRule(scope, '.lo-cta-inline', [
     'background: var(--lo-surface-canvas)'
@@ -389,6 +390,9 @@ export function generateScopedCss(options = {}) {
     'color: var(--lo-text-inverse)'
   ]));
   rules.push(formatRule(scope, '.lo-cta-band .lo-heading', [
+    'color: var(--lo-text-inverse)'
+  ]));
+  rules.push(formatRule(scope, '.lo-cta-band .lo-eyebrow', [
     'color: var(--lo-text-inverse)'
   ]));
   rules.push(formatRule(scope, [
@@ -415,7 +419,7 @@ export function generateScopedCss(options = {}) {
     'padding: 0',
     'overflow: hidden',
     'border-color: var(--lo-border-strong)',
-    'background: linear-gradient(135deg, var(--lo-surface-canvas), var(--lo-surface-card))'
+    'background: linear-gradient(135deg, var(--lo-surface-canvas), var(--lo-border-subtle))'
   ]));
   rules.push(formatRule(scope, '.lo-panel[role="region"] .lo-eyebrow', [
     'margin: var(--lo-space-md)',
@@ -441,7 +445,8 @@ export function generateScopedCss(options = {}) {
     'display: flex',
     'flex-wrap: wrap',
     'align-items: center',
-    'gap: var(--lo-space-sm)'
+    'gap: var(--lo-space-sm)',
+    'margin-top: var(--lo-space-xs)'
   ]));
   rules.push(formatRule(scope, '.lo-action', [
     'display: inline-flex',
@@ -478,11 +483,17 @@ export function generateScopedCss(options = {}) {
     formatRule(scope, [
       '.lo-grid',
       '.lo-columns',
-      '.lo-hero-split',
-      '.lo-about-split',
       '.lo-footer-columns'
     ], [
       'grid-template-columns: repeat(2, minmax(0, 1fr))'
+    ]),
+    // Split sections wrap a nested .lo-columns grid; keep the outer section one
+    // column so the content column is not squeezed to half the row.
+    formatRule(scope, [
+      '.lo-hero-split',
+      '.lo-about-split'
+    ], [
+      'grid-template-columns: minmax(0, 1fr)'
     ])
   ]));
   rules.push(formatMedia('(min-width: ' + BREAKPOINTS.wideMinPx + 'px)', [

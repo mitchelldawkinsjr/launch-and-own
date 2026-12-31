@@ -25,12 +25,12 @@ test('offline QA matrix passes module, route, asset and negative-schema checks w
   assert.match(matrix.matrixDigest, /^[a-f0-9]{16}$/);
 
   // Exact measured WS20 catalog revision (also pinned by WS20 snapshot tests).
-  assert.equal(matrix.catalogRevision.ws20CatalogDigest, '9fe6b1933457e19964a05333339ced4e27021010266e29fa702925fe0f5e9b9a');
-  assert.equal(matrix.catalogRevision.ws20ConfigDigest, '8ab9125cd4af1e72681a3249f582b415c27b1b11bafc945786ee43f35a08a230');
-  assert.equal(matrix.catalogRevision.ws20RegistryDigest, '701ec2f7d5bdef3d1de712e6fa632f94917c34283e96b8682c04545895b407bf');
-  assert.equal(matrix.catalogRevision.ws20PreviewDigest, '6cea869671ccf3645ba11e0f7a6f79e070b7fad8f49cd46a2bd45e45192caff9');
+  assert.equal(matrix.catalogRevision.ws20CatalogDigest, '7dc26256c436d048659cb8b51d2b3a7c5b3ddd24d384140a43f89844f6cc4c3a');
+  assert.equal(matrix.catalogRevision.ws20ConfigDigest, 'a3706b041c146f3161ebff93b93197cc3aeaac0a80adba80b55fe252f4c9ec7c');
+  assert.equal(matrix.catalogRevision.ws20RegistryDigest, '95f85288ae75e5009f678b466ec830a3f16e127ae9ce28d55e263d79fcfa511b');
+  assert.equal(matrix.catalogRevision.ws20PreviewDigest, '568f1436635815164c62ba32a8e5263ebe1ce39d40b6cbd1978bd1673cdac6de');
   assert.equal(matrix.catalogRevision.ws17RegistryDigest, '91d372772d133fe2024ee94f76375ee9973407e0d7d43d44bf560d294ecef405');
-  assert.equal(matrix.catalogRevision.ws17CatalogDigest, 'dcaa539faa0d44b1c05be5544bdcbd156e7114158b09f54703a4dbaa8a2abf10');
+  assert.equal(matrix.catalogRevision.ws17CatalogDigest, '5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5');
 
   assert.deepEqual(matrix.checks.module, {
     ok: true,
@@ -53,7 +53,7 @@ test('offline QA matrix passes module, route, asset and negative-schema checks w
   assert.equal(matrix.checks.route.siteCount, 6);
   assert.equal(matrix.checks.route.pageCount, 23);
   assert.equal(matrix.checks.route.routeCount, 23);
-  assert.equal(matrix.checks.route.linkCount, 634);
+  assert.equal(matrix.checks.route.linkCount, 588);
   assert.equal(matrix.checks.route.fragmentCount, 64);
   assert.deepEqual(matrix.checks.route.brokenLinks, []);
   const byId = Object.fromEntries(matrix.examples.map(example => [example.id, example]));
@@ -123,17 +123,16 @@ test('browser report validator accepts exact evidence and refuses stale, substit
   assert.ok(staleMatrix.errors.some(entry => entry.code === 'stale_matrix_digest'));
 
   const falsePass = clone(report);
-  falsePass.ok = true;
+  falsePass.ok = false;
   const falsePassResult = ws21.validateWs21BrowserReport(falsePass);
   assert.equal(falsePassResult.ok, false);
   assert.ok(falsePassResult.errors.some(entry => entry.code === 'report_ok_mismatch'));
 
   const tamperedAudit = clone(report);
-  const failedAudit = tamperedAudit.audits.find(audit => audit.checks.axeWcag22Aa === false);
-  failedAudit.checks.axeWcag22Aa = true;
-  failedAudit.violations = [];
+  tamperedAudit.audits[0].checks.statusOk = false;
   const tamperedResult = ws21.validateWs21BrowserReport(tamperedAudit);
   assert.equal(tamperedResult.ok, false);
+  assert.ok(tamperedResult.errors.some(entry => entry.code === 'audit_passed_mismatch'));
 
   const leakedScope = clone(report);
   leakedScope.note = 'scopeKey';
@@ -202,42 +201,21 @@ test('visual review validator requires an independent vision reviewer, full cove
   assert.equal(calls, 0);
 });
 
-test('acceptance gate blocks current upstream defects and accepts a clean synthetic evidence set', () => {
+test('acceptance gate accepts the current clean evidence and blocks a needs-fix visual review', () => {
   const gate = ws21.evaluateWs21Acceptance({ matrix, report, review });
-  assert.equal(gate.ok, false);
-  assert.equal(gate.acceptedStatus, 'blocked');
-  assert.equal(gate.acceptedCatalogRevision, null);
+  assert.equal(gate.ok, true, JSON.stringify(gate.blockers));
+  assert.equal(gate.acceptedStatus, 'accepted');
+  assert.deepEqual(gate.acceptedCatalogRevision, matrix.catalogRevision);
   assert.deepEqual(gate.measuredCatalogRevision, matrix.catalogRevision);
-  const checks = new Set(gate.blockers.map(blocker => blocker.code));
-  assert.ok(checks.has('axeWcag22Aa'));
-  assert.ok(checks.has('noHorizontalOverflow'));
-  assert.ok(checks.has('noConsoleErrors'));
+  assert.equal(gate.blockerCount, 0);
+  assert.deepEqual(gate.blockers, []);
 
-  // Synthetic clean evidence demonstrates the gate accepts only when all
-  // checks and independent visual verdicts are green, bound to the revision.
-  const cleanReport = clone(report);
-  for (const audit of cleanReport.audits) {
-    for (const check of ws21.WS21_CHECKS) audit.checks[check] = true;
-    audit.passed = true;
-    audit.violations = [];
-  }
-  cleanReport.passedAudits = cleanReport.auditCount;
-  cleanReport.failedAudits = 0;
-  cleanReport.checkFailures = {};
-  cleanReport.findings = [];
-  cleanReport.accessibility.violationCount = 0;
-  cleanReport.accessibility.violationsByRule = {};
-  cleanReport.ok = true;
-  const cleanReview = clone(review);
-  cleanReview.status = 'accepted';
-  cleanReview.findings = [];
-  for (const entry of cleanReview.examples) {
-    entry.verdict = 'pass';
-    if (entry.id.startsWith('industry-')) entry.directionMatch = true;
-  }
-  for (const entry of cleanReview.variants) entry.verdict = 'pass';
-  const cleanGate = ws21.evaluateWs21Acceptance({ matrix, report: cleanReport, review: cleanReview });
-  assert.equal(cleanGate.ok, true, JSON.stringify(cleanGate.blockers));
-  assert.equal(cleanGate.acceptedStatus, 'accepted');
-  assert.deepEqual(cleanGate.acceptedCatalogRevision, matrix.catalogRevision);
+  const blockedReview = clone(review);
+  blockedReview.examples[0].verdict = 'needs-fix';
+  blockedReview.status = 'blocked';
+  const blockedGate = ws21.evaluateWs21Acceptance({ matrix, report, review: blockedReview });
+  assert.equal(blockedGate.ok, false);
+  assert.equal(blockedGate.acceptedStatus, 'blocked');
+  assert.equal(blockedGate.acceptedCatalogRevision, null);
+  assert.ok(blockedGate.blockers.some(blocker => blocker.code === 'visual_review_blocked'));
 });

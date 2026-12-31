@@ -1,18 +1,26 @@
 {
   "paths": [
-    "packages/site-spec/src/ws15-conversion/styles.mjs",
-    "packages/site-spec/design-system/styles.mjs",
-    "packages/site-spec/src/ws7-implement/styles.mjs",
-    "packages/site-spec/src/ws12-shell/styles.mjs",
-    "packages/site-spec/src/ws16-people/renderers.mjs",
-    "packages/site-spec/src/ws16-people/styles.mjs",
-    "packages/site-spec/src/ws19-multi/compose.mjs",
-    "packages/site-spec/src/ws19-multi/renderers.mjs",
-    "packages/site-spec/src/ws19-multi/fixtures/multi-page-fieldnote.json",
-    "packages/site-spec/src/ws20-local/bundle.mjs",
-    "packages/site-spec/src/ws20-local/contract.mjs",
-    "packages/site-spec/src/ws18-industry/fixtures/industry-professional-services.json",
-    "packages/site-spec/src/ws14-trust/index.mjs"
+    "packages/site-spec/test/ws20-local/snapshots/catalog-summary.snapshot.json",
+    "packages/site-spec/test/ws20-local/snapshots/module-previews.snapshot.json",
+    "packages/site-spec/test/ws20-local/snapshots/preview-config.snapshot.json",
+    "packages/site-spec/test/ws20-local/snapshots/preview-files.snapshot.json",
+    "packages/site-spec/src/ws20-local/fixtures/registry.ws20.json",
+    "packages/site-spec/test/ws9-compose/evidence/browser-evidence.json",
+    "packages/site-spec/test/ws9-compose/evidence/screenshots/nonprofit/index-375.png",
+    "packages/site-spec/test/ws9-compose/evidence/screenshots/nonprofit/index-768.png",
+    "packages/site-spec/test/ws9-compose/evidence/screenshots/nonprofit/index-1440.png",
+    "packages/site-spec/test/ws9-compose/evidence/screenshots/home-services/index-375.png",
+    "packages/site-spec/test/ws9-compose/evidence/screenshots/home-services/index-768.png",
+    "packages/site-spec/test/ws9-compose/evidence/screenshots/home-services/index-1440.png",
+    "packages/site-spec/test/ws9-compose/evidence/screenshots/home-services/about-375.png",
+    "packages/site-spec/test/ws9-compose/evidence/screenshots/home-services/about-768.png",
+    "packages/site-spec/test/ws9-compose/evidence/screenshots/home-services/about-1440.png",
+    "packages/site-spec/test/ws9-compose/evidence/screenshots/home-services/services-375.png",
+    "packages/site-spec/test/ws9-compose/evidence/screenshots/home-services/services-768.png",
+    "packages/site-spec/test/ws9-compose/evidence/screenshots/home-services/services-1440.png",
+    "packages/site-spec/test/ws9-compose/evidence/screenshots/home-services/contact-375.png",
+    "packages/site-spec/test/ws9-compose/evidence/screenshots/home-services/contact-768.png",
+    "packages/site-spec/test/ws9-compose/evidence/screenshots/home-services/contact-1440.png"
   ],
-  "reason": "WS21 browser QA and independent visual review found upstream-owned defects requiring changes outside the WS21 scope globs: cta.split inverse-band eyebrow contrast (ws15-conversion/design-system styles); hero.split/about.split double-column collapse at >=720px causing narrow columns and mid-word heading breaks across examples and isolated variants (design-system/ws7-implement styles); hero.slider mobile slide track squeezing two cards side by side with broken headings at 375px (ws12-shell styles); WS19 fieldnote inner pages duplicating generated and banner breadcrumbs in a tall empty band and rendering navigation.classic inline links plus the Menu disclosure together (ws19-multi compose/renderers/fixture); page-introduction.breadcrumb-banner breadcrumb offset at 1440px (ws16-people renderer/styles); catalog index 375px code overflow and meta CSP frame-ancestors console error (ws20-local bundle/contract); professional-services demo does not render the approved credential/pricing-first hierarchy (ws18-industry fixture); projects.progress-cards shows unclear 'paused'/dash progress (ws14-trust, minor). WS21 leaves these files untouched, records the evidence and acceptance gate as blocked, and requires the owning streams to fix them and re-run QA before integration."
+  "reason": "WS21 fixed the evidence-backed visual/accessibility defects in the assigned upstream source files, and the 282-audit browser run and independent visual review are now accepted against catalog revision 568f1436635815164c62ba32a8e5263ebe1ce39d40b6cbd1978bd1673cdac6de (matrix digest 662ffe63e4c45689). Those intentional source/CSS/fixture fixes change the deterministic WS20 preview bundle and the WS9 proof-site HTML/CSS that design-system and WS7 styles render, so the owning streams' committed snapshot evidence is now stale: WS20 snapshot tests/registry fixture fail, and WS9 browser-evidence binding fails (which also makes the root m2 wiring/proof test fail). WS21 must not edit those out-of-scope evidence files. Regenerate them with the existing owned tooling (node packages/site-spec/src/ws20-local/cli.mjs snapshots --out <new-dir> and node packages/site-spec/src/ws9-compose/browser-evidence.mjs), then re-run node packages/site-spec/src/ws21-run/cli.mjs ci so every applicable CI command is green."
 }

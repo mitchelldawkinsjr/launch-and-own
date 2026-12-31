@@ -30,7 +30,7 @@ acceptance.
     `fieldnote`/`signal` isolated previews.
   - **Route**: 6 bundled examples / 23 pages / 23 routes, exact page-file
     digests, single-page `/` only, multi-page WS19 diagram with all seven page
-    types, and 634 internal links + 64 fragment links resolving to emitted
+    types, and 588 internal links + 64 fragment links resolving to emitted
     files/anchors with no external or scheme hrefs.
   - **Asset**: 108 preview files, 94 HTML files scanned for scripts, active/
     remote elements, `src`, inline styles/events, `javascript:`, `url(`,
@@ -96,42 +96,45 @@ the 375px catalog index screenshot; `--keep-all-screenshots` keeps all 282
 full-page screenshots. `--no-screenshots` skips screenshot/contact-sheet
 capture for fast local runs.
 
-## Current evidence and upstream-owned defects
+## Current evidence and resolved upstream defects
 
 The committed run is pinned to the measured catalog revision:
 
-- WS20 catalog `9fe6b1933457e19964a05333339ced4e27021010266e29fa702925fe0f5e9b9a`
-- WS20 config `8ab9125cd4af1e72681a3249f582b415c27b1b11bafc945786ee43f35a08a230`
-- WS20 registry `701ec2f7d5bdef3d1de712e6fa632f94917c34283e96b8682c04545895b407bf`
-- WS20 preview `6cea869671ccf3645ba11e0f7a6f79e070b7fad8f49cd46a2bd45e45192caff9`
-- Matrix digest `7ef348d150861441`
+- WS20 catalog `7dc26256c436d048659cb8b51d2b3a7c5b3ddd24d384140a43f89844f6cc4c3a`
+- WS20 config `a3706b041c146f3161ebff93b93197cc3aeaac0a80adba80b55fe252f4c9ec7c`
+- WS20 registry `95f85288ae75e5009f678b466ec830a3f16e127ae9ce28d55e263d79fcfa511b`
+- WS20 preview `568f1436635815164c62ba32a8e5263ebe1ce39d40b6cbd1978bd1673cdac6de`
+- Matrix digest `662ffe63e4c45689`
 
-The matrix passes all offline checks. The 282-audit browser run passes 254
-audits and fails 28. A check can fail on the same audit as another, so the
-counts below overlap. All are upstream-owned and outside WS21's globs:
+The matrix passes all offline checks. The 282-audit browser run passes all
+282 audits (0 failed, 0 axe-core WCAG 2.2 AA violations) and the independent
+visual review is `accepted` with all six examples, all 35 variants and all four
+approved industry directions matched. The defects that the earlier blocked
+run recorded were fixed in the owning source files and re-verified:
 
-1. **Color contrast (15 audits)** — the `cta.split` eyebrow keeps the accent
-   color on the inverse band (1.58:1 to 3.28:1, below 4.5:1).
-2. **Broken heading words and narrow heading columns (10 audits each)** —
-   split layouts collapse the text column at 768/1440 (`hero.split`, about
-   split), and `hero.slider` / wellness cards stay side by side at 375.
-3. **Catalog index at 375px (1 audit)** — digest strings widen the page to 496px.
-4. **Catalog index console error (3 audits)** — `frame-ancestors` in a meta CSP.
+1. **Color contrast** — the `cta.split` eyebrow on the inverse band now uses
+   the inverse text token in `design-system/styles.mjs`.
+2. **Broken heading words and narrow heading columns** — split sections keep
+   their outer section single-column while the nested `.lo-columns` grid
+   widens at 720/1024, and `hero.slider` mobile slides stay single-column.
+3. **Catalog index at 375px** — the module catalog table becomes stacked
+   labelled rows on narrow screens; digest strings wrap without widening the
+   page.
+4. **Catalog index console error** — `frame-ancestors` is omitted from the
+   meta CSP (it stays enforced as the loopback server's HTTP header).
+5. **Independent review findings** — fieldnote inner pages use one breadcrumb
+   trail and a single classic header nav, the professional-services demo leads
+   with credentials and pricing, `projects.progress-cards` uses readable state
+   labels instead of glyph markers, vertical rhythm/action spacing and CSS-only
+   art panel contrast were improved.
 
-The independent review (`evidence/visual-review.json`) is `blocked`, with 5
-serious and 10 minor findings. Beyond the items above it found the fieldnote
-multi-page header showing both the link list and "Menu", two breadcrumb trails
-on its inner pages, and the professional-services demo not matching its
-"credential/pricing-first" direction. It saw only still images, variant sheets
-have no 768px render, and contrast was judged by eye.
+The paths changed are within the WS21 scope globs or the upstream files the
+coordinator assigned for fixing these evidence-backed defects.
 
-The paths needing changes are in `.seos/scope-gap.json`.
-
-Because these files are outside the WS21 scope globs, WS21 does **not** edit
-them and records `.seos/scope-gap.json` with the required upstream paths. The
-acceptance gate therefore reports `acceptedStatus: "blocked"` and
-`acceptedCatalogRevision: null` until those upstream fixes land and the QA run
-is re-executed; no unsupported acceptance or certification claim is made.
+**No certification claim:** the accessibility evidence is automated axe-core
+plus manual keyboard/reduced-motion/overflow checks and visual review for the
+bundled offline demos. It is not WCAG certification, owner acceptance,
+deployment or live-service acceptance.
 
 ## Pure API
 
