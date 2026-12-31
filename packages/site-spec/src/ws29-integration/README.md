@@ -9,8 +9,8 @@ preview/export SHA manifest integrity, a clean-environment standalone build,
 malformed config/asset/ZIP/URL and stale-approval refusals, and that nothing
 claims a functional unauthenticated checkout or form send.
 
-Owned globs: `packages/site-spec/src/ws29-integration/**` and
-`packages/site-spec/test/ws29-integration/**`. Source files use `.js` ESM for the
+Owned globs: `packages/site-spec/src/ws29-integration/**`,
+`packages/site-spec/test/ws29-integration/**` and `tests/ws29-browser.spec.mjs`. Source files use `.js` ESM for the
 same frozen WS22 source-count reason as WS23–WS28; `WS29_WIRING_PATCH` in
 [`contract.js`](./contract.js) is proposed for the wiring stream. This slice
 edits no shared file, package manifest, Worker, Wrangler config, route, D1
@@ -18,7 +18,7 @@ migration, release matrix or existing M4/M5 entry.
 
 **No production or certification claim:** WS29 performs no deployment,
 publication, provider call, form send, Worker creation or owner acceptance. The
-harness itself launches no browser; the opt-in browser check below covers
+harness itself launches no browser; the browser spec below covers
 keyboard and overflow behavior on the generated pages.
 
 ## What it runs
@@ -88,15 +88,15 @@ npm test
 ```sh
 # From the repository root
 npm ci && npx playwright install chromium
-node packages/site-spec/test/ws29-integration/browser.test.mjs --live
+npx playwright test tests/ws29-browser.spec.mjs
 ```
 
 At 375 and 1440px, every generated WS18/WS19 page must have no horizontal
 overflow, take the skip link as the first Tab stop and continue from `main` after
 Enter, and expose its navigation to Tab. On mobile disclosure shells, Enter must
-open and close Menu. Inert-header and overflow copies must fail. Without
-`--live` this test is skipped, so the dependency-free `site-spec` CI job does not
-run it; only the static `inert` refusal runs there.
+open and close Menu. Inert-header and overflow copies must fail. The spec runs in
+the onboarding browser workflow (`npm run test:browser`); the dependency-free
+`site-spec` job runs only the static `inert` refusal.
 
 ## Wiring proposal
 
@@ -111,7 +111,7 @@ dependency, workflow, Worker, Wrangler or migration changes.
 
 ## Limitations
 
-- The browser check is opt-in, Chromium only and runs no axe-core audit; the
+- The browser check is Chromium only and runs no axe-core audit; the
   harness report itself asserts markup/CSS contracts only.
 - The clean-environment build is a local temp-directory build with a minimal
   environment, not a hosted CI rerun or independent customer acceptance.
