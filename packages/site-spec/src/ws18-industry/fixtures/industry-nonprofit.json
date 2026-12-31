@@ -1,0 +1,138 @@
+{
+  "version": 2,
+  "industry": "nonprofit",
+  "name": "Lantern Square Community Trust",
+  "tagline": "Neighbors growing shared skills, one small project at a time",
+  "about": "Lantern Square Community Trust is a fictional nonprofit demo organization. Its sample programs pair neighborhood workshops with a tool library and seasonal volunteer mornings, using clearly fictional demo data and licensed CSS-only imagery.",
+  "services": [
+    "Seasonal neighborhood workshops",
+    "Shared tool and seed library",
+    "Volunteer work mornings",
+    "Youth mentoring circles"
+  ],
+  "contactEmail": "hello@lantern-square.example",
+  "preset": "fieldnote",
+  "colorMode": "light",
+  "density": "comfortable",
+  "layout": "single-page",
+  "branding": {
+    "name": "Lantern Square Community Trust",
+    "accent": "#1f5d46",
+    "accentForeground": "#ffffff",
+    "focusRing": "#0b5cad"
+  },
+  "modules": [
+    { "id": "navigation.classic" },
+    { "id": "hero.split", "page": "index", "key": "welcome" },
+    { "id": "about.split-story", "page": "index", "key": "story" },
+    { "id": "services.list", "page": "index", "key": "programs" },
+    {
+      "id": "statistics.metrics-grid",
+      "page": "index",
+      "key": "demo-impact",
+      "props": {
+        "heading": "Demo program snapshot",
+        "intro": "Fictional figures shown only to illustrate the metrics component.",
+        "items": [
+          {
+            "value": "24",
+            "label": "Demo workshop sessions",
+            "note": "Fictional sample count",
+            "source": "Demo program notes"
+          },
+          {
+            "value": "8",
+            "label": "Sample tool library shelves",
+            "note": "Fictional sample count",
+            "source": "Demo program notes"
+          },
+          {
+            "value": "3",
+            "label": "Illustrative neighborhood partners",
+            "note": "Fictional sample count",
+            "source": "Demo program notes"
+          }
+        ]
+      }
+    },
+    {
+      "id": "trust.logo-strip",
+      "page": "index",
+      "key": "demo-partners",
+      "props": {
+        "heading": "Fictional neighborhood partners",
+        "items": [
+          {
+            "label": "Demo Library Circle",
+            "alt": "Licensed fictional demo badge for Demo Library Circle",
+            "rights": "licensed"
+          },
+          {
+            "label": "Sample Corner Bakery",
+            "alt": "Licensed fictional demo badge for Sample Corner Bakery",
+            "rights": "licensed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gallery.grid",
+      "page": "index",
+      "key": "garden-moments",
+      "props": {
+        "heading": "A fictional look at the demo garden",
+        "items": [
+          {
+            "alt": "Licensed demo illustration of raised community garden beds",
+            "label": "Beds",
+            "caption": "Licensed fictional demo panel for the garden beds."
+          },
+          {
+            "alt": "Licensed demo illustration of a timber workshop table",
+            "label": "Workshop",
+            "caption": "Licensed fictional demo panel for the learning shelter."
+          }
+        ]
+      }
+    },
+    {
+      "id": "cta.banner",
+      "page": "index",
+      "key": "primary-cta",
+      "props": {
+        "heading": "Join the next fictional volunteer morning",
+        "description": "Open the contact section to start a demo conversation with the fictional trust.",
+        "actionLabel": "Start a demo conversation"
+      }
+    },
+    {
+      "id": "faq.accordion",
+      "page": "index",
+      "key": "visiting",
+      "props": {
+        "heading": "Planning a fictional first visit",
+        "intro": "Sample answers for the nonprofit demo preset.",
+        "items": [
+          {
+            "question": "When are the demo garden beds open?",
+            "answer": "This is a fictional demo schedule: beds are open during sample volunteer mornings and weekend workshop sessions."
+          },
+          {
+            "question": "Do I need experience to join a demo workshop?",
+            "answer": "No experience is needed in this fictional scenario. Demo tools, gloves and a short orientation are provided."
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact.contact-details",
+      "page": "index",
+      "key": "contact",
+      "props": {
+        "heading": "Connect with Lantern Square",
+        "note": "Fictional demo contact address only. No phone number or street address is published."
+      }
+    },
+    { "id": "footer.simple" }
+  ]
+}

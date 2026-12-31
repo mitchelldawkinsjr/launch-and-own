@@ -1,0 +1,258 @@
+{
+  "version": 2,
+  "industry": "wellness-creator",
+  "name": "Stillwater Studio & Circle",
+  "tagline": "Slow creative rituals for calmer weeks",
+  "about": "Stillwater Studio & Circle is a fictional wellness and creator demo studio. It pairs small movement sessions with quiet writing circles, using clearly fictional demo data and licensed CSS-only imagery.",
+  "services": [
+    "Morning movement studio",
+    "Quiet writing circles",
+    "Seasonal creative retreats",
+    "One-to-one demo sessions"
+  ],
+  "contactEmail": "hello@stillwater-studio.example",
+  "preset": "fieldnote",
+  "colorMode": "dark",
+  "density": "comfortable",
+  "layout": "multi-page",
+  "branding": {
+    "name": "Stillwater Studio & Circle",
+    "accent": "#f0a8c0",
+    "accentForeground": "#1a0e14",
+    "focusRing": "#9fe0ff"
+  },
+  "modules": [
+    { "id": "navigation.centered" },
+    {
+      "id": "hero.slider",
+      "page": "index",
+      "key": "welcome",
+      "props": {
+        "heading": "A calmer creative rhythm starts here",
+        "intro": "A manual-only fictional hero slider with two sample slides.",
+        "slides": [
+          {
+            "title": "Demo morning studio",
+            "body": "Fictional gentle movement sessions designed for a calm start to the week.",
+            "alt": "Licensed fictional demo frame of a bright morning studio corner"
+          },
+          {
+            "title": "Demo writing circle",
+            "body": "Fictional quiet writing prompts shared in a small supportive circle.",
+            "alt": "Licensed fictional demo frame of a notebook on a wooden table"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cta.split",
+      "page": "index",
+      "key": "primary-cta",
+      "props": {
+        "eyebrow": "Join a circle",
+        "heading": "Reserve a fictional studio welcome call",
+        "description": "Open the contact page to ask about demo sessions and sample circle dates.",
+        "actionLabel": "Plan a demo visit"
+      }
+    },
+    {
+      "id": "trust.logo-strip",
+      "page": "index",
+      "key": "demo-partners",
+      "props": {
+        "heading": "Fictional community partners",
+        "items": [
+          {
+            "label": "Demo Arts Room",
+            "alt": "Licensed fictional demo badge for Demo Arts Room",
+            "rights": "licensed"
+          },
+          {
+            "label": "Sample Garden Hall",
+            "alt": "Licensed fictional demo badge for Sample Garden Hall",
+            "rights": "licensed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "team.featured-person",
+      "page": "about",
+      "key": "founder",
+      "props": {
+        "heading": "About the fictional studio guide",
+        "name": "Iris Bell",
+        "role": "Fictional founder and circle host",
+        "bio": "Iris is a fictional demo profile created to show the featured-person layout. The sample story focuses on gentle creative routines and approachable studio rituals.",
+        "alt": "Licensed fictional demo portrait frame for Iris Bell",
+        "highlights": [
+          "Fictional demo host profile",
+          "Sample studio ritual notes"
+        ],
+        "attribution": "Fictional licensed demo portrait",
+        "rights": "licensed"
+      }
+    },
+    {
+      "id": "blog.article-grid",
+      "page": "about",
+      "key": "studio-notes",
+      "props": {
+        "heading": "Fictional studio notes",
+        "intro": "Sample articles with licensed fictional demo imagery.",
+        "items": [
+          {
+            "title": "Demo note: building a gentle morning",
+            "summary": "A fictional short note about simple warm-up rituals before creative work.",
+            "date": "Demo date",
+            "category": "Rituals",
+            "readTime": "2 min demo",
+            "alt": "Licensed fictional demo frame for the morning rituals note",
+            "href": "/services/",
+            "linkLabel": "See the demo sessions",
+            "attribution": "Fictional licensed demo frame",
+            "rights": "licensed"
+          },
+          {
+            "title": "Demo note: writing without pressure",
+            "summary": "A fictional short note about keeping a calm notebook habit.",
+            "date": "Demo date",
+            "category": "Writing",
+            "readTime": "2 min demo",
+            "alt": "Licensed fictional demo frame for the writing note",
+            "href": "/contact/",
+            "linkLabel": "Open the demo contact page",
+            "attribution": "Fictional licensed demo frame",
+            "rights": "licensed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pricing.plan-grid",
+      "page": "services",
+      "key": "demo-plans",
+      "props": {
+        "heading": "Sample studio plans",
+        "intro": "Fictional pricing shown only to illustrate the plan grid component.",
+        "notice": "Fictional demo pricing; not a real offer. Terms are sample text only.",
+        "plans": [
+          {
+            "name": "Demo Drop-in",
+            "price": "18 demo credits",
+            "billingPeriod": "per sample session",
+            "description": "Fictional single-session option for the sample studio.",
+            "terms": "Fictional terms: sample pricing only, no real payment is collected.",
+            "features": [
+              "One sample movement session",
+              "Demo studio notes"
+            ],
+            "actionLabel": "Ask about demo drop-in"
+          },
+          {
+            "name": "Demo Circle",
+            "price": "64 demo credits",
+            "billingPeriod": "per sample month",
+            "description": "Fictional monthly circle option with movement and writing samples.",
+            "terms": "Fictional terms: sample pricing only, no real payment is collected.",
+            "features": [
+              "Weekly sample movement sessions",
+              "Two demo writing circles",
+              "Sample studio notes"
+            ],
+            "featured": true,
+            "actionLabel": "Ask about demo circle"
+          },
+          {
+            "name": "Demo Retreat",
+            "price": "120 demo credits",
+            "billingPeriod": "per sample day",
+            "description": "Fictional day-retreat option for the sample studio calendar.",
+            "terms": "Fictional terms: sample pricing only, no real payment is collected.",
+            "features": [
+              "One sample retreat day",
+              "Demo writing circle",
+              "Sample studio lunch notes"
+            ],
+            "actionLabel": "Ask about demo retreat"
+          }
+        ]
+      }
+    },
+    {
+      "id": "testimonials.carousel",
+      "page": "services",
+      "key": "demo-voices",
+      "props": {
+        "heading": "Fictional demo testimonials",
+        "items": [
+          {
+            "quote": "This fictional demo testimonial describes the calm pacing of the sample movement sessions.",
+            "attribution": "Fictional member A",
+            "context": "Demo circle"
+          },
+          {
+            "quote": "A second fictional demo testimonial checks that the manual carousel controls work clearly.",
+            "attribution": "Fictional member B",
+            "context": "Demo workshop"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gallery.project-showcase",
+      "page": "services",
+      "key": "studio-frames",
+      "props": {
+        "heading": "Sample studio atmosphere frames",
+        "items": [
+          {
+            "title": "Demo movement room",
+            "alt": "Licensed fictional demo frame of a calm movement studio",
+            "label": "Studio",
+            "caption": "Licensed fictional demo frame for the sample studio.",
+            "rights": "licensed"
+          },
+          {
+            "title": "Demo writing corner",
+            "alt": "Licensed fictional demo frame of a quiet writing corner",
+            "label": "Writing",
+            "caption": "Licensed fictional demo frame for the sample writing circle.",
+            "rights": "licensed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "faq.accordion",
+      "page": "contact",
+      "key": "demo-questions",
+      "props": {
+        "heading": "Questions about the demo studio",
+        "intro": "Sample answers for the wellness and creator preset.",
+        "items": [
+          {
+            "question": "How do the fictional studio sessions work?",
+            "answer": "Sessions are small fictional groups focused on one gentle movement or writing practice."
+          },
+          {
+            "question": "Is the demo contact form live?",
+            "answer": "No. This fictional demo has no approved form adapter, so the contact panel shows an honest unavailable notice and a sample email action."
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact.split-form",
+      "page": "contact",
+      "key": "contact",
+      "props": {
+        "heading": "Say hello to the fictional studio",
+        "intro": "Use the sample contact address for demo questions about circles and sessions.",
+        "note": "Fictional demo only. No live form submission is enabled.",
+        "submitLabel": "Send demo note"
+      }
+    },
+    { "id": "footer.multi-column" }
+  ]
+}
