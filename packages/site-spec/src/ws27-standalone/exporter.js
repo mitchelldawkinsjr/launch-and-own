@@ -7,7 +7,8 @@
 
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstat, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { lstat, mkdir, mkdtemp, open, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import {
@@ -35,7 +36,7 @@ import {
   validateStandaloneSourceFiles
 } from './validate.js';
 import { readStoreZip } from './zip.js';
-import { containsFunction, freezeDeep, isPlainObject } from '../ws23-verify/shared.js';
+import { canonicalJson, containsFunction, freezeDeep, isPlainObject } from '../ws23-verify/shared.js';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
@@ -220,6 +221,18 @@ export async function verifyCleanStandaloneBuild(options = {}) {
     throw errorFromList(sourceCheck.errors, sourceCheck.errors[0]?.code ?? EC.invalidArchive,
       'Source archive failed standalone source validation');
   }
+  // build.mjs opens every path listed here, so it must be exactly the pinned engine list.
+  let configEngineFiles;
+  try {
+    configEngineFiles = JSON.parse(sourceFiles.find(file => file.path === 'build-config.json').content)?.engineFiles;
+  } catch {
+    throw new Ws27Error(EC.invalidArchive, 'Source archive build-config.json is not valid JSON');
+  }
+  const pinnedEngineFiles = sourceCheck.files.filter(file => file.role === 'engine')
+    .map(({ path, sha256: digest, bytes }) => ({ path, sha256: digest, bytes }));
+  if (configEngineFiles === undefined || canonicalJson(configEngineFiles) !== canonicalJson(pinnedEngineFiles)) {
+    throw new Ws27Error(EC.engineSourceMismatch, 'Build config engine list does not match the reviewed engine files');
+  }
   const staticFiles = staticEntries.map(entry => ({
     path: entry.path,
     content: decodeText(entry.bytes, entry.path)
@@ -364,6 +377,40 @@ export async function verifyCleanStandaloneBuild(options = {}) {
   }
 }
 
+// Reads one export artifact without following a link and never past maxBytes.
+async function readArtifact(root, name, maxBytes, tooLargeCode) {
+  const path = join(root, name);
+  let handle;
+  try {
+    // lstat covers platforms without O_NOFOLLOW; the open flags close the race elsewhere.
+    if (!(await lstat(path)).isFile()) {
+      throw new Ws27Error(EC.unsafePath, 'Export artifact must be a regular file: ' + name);
+    }
+    handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    const stat = await handle.stat();
+    if (!stat.isFile()) throw new Ws27Error(EC.unsafePath, 'Export artifact must be a regular file: ' + name);
+    if (stat.size > maxBytes) throw new Ws27Error(tooLargeCode, 'Export artifact exceeds the size limit: ' + name);
+    // One spare byte detects a file that grew after the size check.
+    const buffer = new Uint8Array(stat.size + 1);
+    let length = 0;
+    while (length < buffer.length) {
+      const { bytesRead } = await handle.read(buffer, length, buffer.length - length);
+      if (bytesRead === 0) break;
+      length += bytesRead;
+    }
+    if (length !== stat.size) {
+      throw new Ws27Error(EC.directoryMismatch, 'Export artifact changed while it was read: ' + name);
+    }
+    return buffer.subarray(0, length);
+  } catch (error) {
+    if (error instanceof Ws27Error) throw error;
+    if (error?.code === 'ELOOP') throw new Ws27Error(EC.unsafePath, 'Export artifact must be a regular file: ' + name);
+    throw new Ws27Error(EC.directoryMismatch, 'Export directory is missing the expected artifacts');
+  } finally {
+    await handle?.close();
+  }
+}
+
 export async function verifyCleanBuildFromDirectory(directory) {
   if (typeof directory !== 'string' || directory.trim().length === 0) {
     throw new Ws27Error(EC.outputRequired, 'An export directory is required');
@@ -378,34 +425,25 @@ export async function verifyCleanBuildFromDirectory(directory) {
   if (stat.isSymbolicLink() || !stat.isDirectory()) {
     throw new Ws27Error(EC.unsafePath, 'Export directory must be a real directory');
   }
-  const manifestPath = join(root, WS27_DIRECTORY_MANIFEST_FILE);
-  const sourcePath = join(root, WS27_SOURCE_ARCHIVE_FILE);
-  const staticPath = join(root, WS27_STATIC_ARCHIVE_FILE);
-  let manifestText;
+  const manifestBytes = await readArtifact(root, WS27_DIRECTORY_MANIFEST_FILE, WS27_LIMITS.maxManifestBytes, EC.fileTooLarge);
+  const sourceZipBytes = await readArtifact(root, WS27_SOURCE_ARCHIVE_FILE, WS27_LIMITS.maxSourceZipBytes, EC.archiveTooLarge);
+  const staticZipBytes = await readArtifact(root, WS27_STATIC_ARCHIVE_FILE, WS27_LIMITS.maxZipBytes, EC.archiveTooLarge);
   let manifest;
-  let sourceZipBytes;
-  let staticZipBytes;
   try {
-    manifestText = await readFile(manifestPath, 'utf8');
-    manifest = JSON.parse(manifestText);
-    sourceZipBytes = await readFile(sourcePath);
-    staticZipBytes = await readFile(staticPath);
+    manifest = JSON.parse(decodeText(manifestBytes, WS27_DIRECTORY_MANIFEST_FILE));
   } catch {
-    throw new Ws27Error(EC.directoryMismatch, 'Export directory is missing the expected artifacts');
+    throw new Ws27Error(EC.directoryMismatch, 'Standalone manifest is not valid JSON');
   }
   if (!isPlainObject(manifest) || manifest.source !== 'site-spec' ||
     manifest.importedZipSeparate !== true || manifest.publication !== false ||
     manifest.approvalRecorded !== false) {
     throw new Ws27Error(EC.manifestMismatch, 'Standalone manifest is missing required offline export fields');
   }
-  if (manifest.sourceArchive?.sha256 !== sha256(new Uint8Array(sourceZipBytes)) ||
-    manifest.staticArchive?.sha256 !== sha256(new Uint8Array(staticZipBytes))) {
+  if (manifest.sourceArchive?.sha256 !== sha256(sourceZipBytes) ||
+    manifest.staticArchive?.sha256 !== sha256(staticZipBytes)) {
     throw new Ws27Error(EC.manifestMismatch, 'Standalone archive hashes do not match the manifest');
   }
-  const clean = await verifyCleanStandaloneBuild({
-    sourceZipBytes: new Uint8Array(sourceZipBytes),
-    staticZipBytes: new Uint8Array(staticZipBytes)
-  });
+  const clean = await verifyCleanStandaloneBuild({ sourceZipBytes, staticZipBytes });
   return freezeDeep({
     ...clean,
     manifestFile: WS27_DIRECTORY_MANIFEST_FILE,

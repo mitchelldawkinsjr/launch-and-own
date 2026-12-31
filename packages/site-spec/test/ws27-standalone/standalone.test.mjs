@@ -178,6 +178,15 @@ test('reviewed engine source allowlist equals the WS6 transitive import closure'
   );
 });
 
+test('pinned engine hashes match the reviewed checkout', () => {
+  // After a reviewed engine change, update WS27_ENGINE_SOURCE_SHA256 in contract.js.
+  assert.deepEqual(
+    Object.fromEntries(collectEngineSourceFiles().map(file =>
+      [file.path, createHash('sha256').update(file.content).digest('hex')])),
+    { ...ws27.WS27_ENGINE_SOURCE_SHA256 }
+  );
+});
+
 test('creates deterministic standalone source and exact static archives from approved preview', async () => {
   const host = makeHost();
   const approved = approvedOutput();
@@ -235,6 +244,20 @@ test('creates deterministic standalone source and exact static archives from app
     host, approvedOutput: approved, preview, engineSources, bundle: tamperedBundle
   });
   assert.equal(tamperedVerify.ok, false);
+
+  // F-002: substituted ZIP bytes behind the original archive metadata are refused.
+  for (const key of ['sourcePackage', 'staticBuild']) {
+    const flipped = bundle[key].archive.bytes.slice();
+    flipped[Math.floor(flipped.length / 2)] ^= 1;
+    for (const bytes of [flipped, bundle[key].archive.bytes.slice(0, -1), undefined]) {
+      const result = ws27.verifyStandaloneExport({
+        host, approvedOutput: approved, preview, engineSources,
+        bundle: { ...bundle, [key]: { ...bundle[key], archive: { ...bundle[key].archive, bytes } } }
+      });
+      assert.equal(result.ok, false, key);
+      assert.deepEqual(result.errors.map(error => error.path), ['bundle.' + key + '.archive.bytes']);
+    }
+  }
 
   // Static archive round-trips through the existing static ZIP contract.
   const extracted = await extractWebsiteZip(bundle.staticBuild.archive.bytes);
@@ -399,14 +422,14 @@ test('output/source validation refuses path traversal, malicious links, secrets,
   assert.throws(() => ws27.writeStoreZip([{ path: 'a//b.txt', content: 'x' }]), TypeError);
 
   // Source validator: missing/extra/traversal/secret/customer data/oversize.
-  const completeSource = collectEngineSourceFiles().map(file => ({ ...file }));
-  for (const fixed of ws27.WS27_SOURCE_FIXED_FILES) {
-    completeSource.push({ path: fixed, content: 'placeholder\n' });
-  }
+  const exported = new Map(ws27.readStoreZip(ws27.createStandaloneExport({
+    host: makeHost(), approvedOutput: approvedOutput(), engineSources: collectEngineSourceFiles()
+  }).sourcePackage.archive.bytes).map(entry => [entry.path, Buffer.from(entry.bytes).toString('utf8')]));
+  const completeSource = [...ws27.WS27_ENGINE_SOURCE_PATHS, ...ws27.WS27_SOURCE_FIXED_FILES]
+    .map(path => ({ path, content: exported.get(path) }));
   assert.equal(ws27.validateStandaloneSourceFiles(completeSource).ok, true);
   const sourceInvalid = (mutator, code) => {
-    const copy = collectEngineSourceFiles().map(file => ({ ...file }));
-    for (const fixed of ws27.WS27_SOURCE_FIXED_FILES) copy.push({ path: fixed, content: 'placeholder\n' });
+    const copy = completeSource.map(file => ({ ...file }));
     mutator(copy);
     const result = ws27.validateStandaloneSourceFiles(copy);
     assert.equal(result.ok, false);
@@ -596,6 +619,18 @@ test('only exact approved evidence reaches the standalone export sink; every sta
       sink: bundle => sinkCalls.push(bundle)
     }));
     assert.equal(sinkCalls.length, 0);
+  }
+  // F-003: allowlisted paths with substituted contents never reach packaging or the sink.
+  for (const suffix of ['\n// ghp_' + 'a'.repeat(36) + '\n', '\nconsole.log(123);\n']) {
+    const substituted = engineSources.map((file, index) =>
+      index === 0 ? { ...file, content: file.content + suffix } : file);
+    const options = { host: trusted, approvedOutput: approved, preview, engineSources: substituted };
+    sinkCalls.length = 0;
+    assert.throws(() => ws27.exportApprovedStandalone({
+      ...options, sink: bundle => sinkCalls.push(bundle)
+    }), { code: 'engine_source_mismatch' });
+    assert.equal(sinkCalls.length, 0);
+    assert.throws(() => ws27.createStandaloneExport(options), { code: 'engine_source_mismatch' });
   }
 
   let callbackCalls = 0;

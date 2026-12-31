@@ -6,16 +6,26 @@ import { sha256Hex } from '../../../../src/ws2-define/index.mjs';
 import {
   WS27_ERROR_CODES as EC,
   WS27_ENGINE_SOURCE_PATHS,
+  WS27_ENGINE_SOURCE_SHA256,
   WS27_LIMITS,
   WS27_SOURCE_FIXED_FILES,
   WS27_SOURCE_ROLE_BY_FILE,
   WS27_STATIC_OUTPUT_EXTENSIONS
 } from './contract.js';
 import { formatWs27Errors, makeWs27Error, Ws27Error, errorFromList } from './errors.js';
+import { buildScriptSource, packageJsonSource, packageLockSource } from './templates.js';
 import { containsFunction, freezeDeep, isPlainObject } from '../ws23-verify/shared.js';
 
 const encoder = new TextEncoder();
 const byteLength = value => encoder.encode(value).length;
+
+// Every file Node or npm executes or takes commands from, pinned to reviewed bytes.
+const EXECUTABLE_SOURCE_SHA256 = new Map([
+  ...Object.entries(WS27_ENGINE_SOURCE_SHA256),
+  ['build.mjs', sha256Hex(buildScriptSource())],
+  ['package.json', sha256Hex(packageJsonSource())],
+  ['package-lock.json', sha256Hex(packageLockSource())]
+]);
 
 const SECRET_PATTERNS = Object.freeze([
   Object.freeze({ reason: 'github_token', pattern: /gh[pousr]_[A-Za-z0-9]{20,}/ }),
@@ -331,10 +341,14 @@ export function validateStandaloneSourceFiles(files, { enginePaths = WS27_ENGINE
       if (!isEngine) {
         for (const finding of scanStandaloneContent(path, file.content)) errors.push(finding);
       }
+      const digest = sha256Hex(file.content);
+      if ((isEngine || EXECUTABLE_SOURCE_SHA256.has(path)) && EXECUTABLE_SOURCE_SHA256.get(path) !== digest) {
+        pushError(errors, EC.engineSourceMismatch, path, 'Executable source does not match its reviewed SHA-256 pin');
+      }
       records.push(Object.freeze({
         path,
         role: WS27_SOURCE_ROLE_BY_FILE[path] ?? (isEngine ? 'engine' : 'source'),
-        sha256: sha256Hex(file.content),
+        sha256: digest,
         bytes
       }));
     }

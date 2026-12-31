@@ -193,6 +193,11 @@ function normalizeEngineSources(engineSources) {
   return normalized;
 }
 
+function bytesEqual(left, right) {
+  return left instanceof Uint8Array && left.length === right.length &&
+    right.every((byte, index) => byte === left[index]);
+}
+
 function filesExactlyEqual(left, right) {
   if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
   for (let index = 0; index < left.length; index += 1) {
@@ -536,6 +541,11 @@ export function verifyStandaloneExport(options = {}) {
   }
   if (bundle.staticBuild?.archive?.sha256 !== fresh.staticBuild.archive.sha256) {
     push(EC.manifestMismatch, 'bundle.staticBuild.archive.sha256', 'Static archive digest does not match fresh deterministic output');
+  }
+  for (const key of ['sourcePackage', 'staticBuild']) {
+    if (!bytesEqual(bundle[key]?.archive?.bytes, fresh[key].archive.bytes)) {
+      push(EC.outputMismatch, 'bundle.' + key + '.archive.bytes', 'Archive bytes do not match fresh deterministic output');
+    }
   }
   if (canonicalJson(bundle.manifest) !== canonicalJson(fresh.manifest)) {
     push(EC.manifestMismatch, 'bundle.manifest', 'Bundle manifest is stale or substituted');

@@ -39,6 +39,15 @@ same frozen-WS22 source-count reason as WS23–WS26; `WS27_WIRING_PATCH` in
   --out <new-dir>`. The Node exporter's clean-build verifier extracts the source
   ZIP into a fresh temp directory, runs the build with a minimal environment and
   compares built bytes to the static ZIP.
+- **Authenticated executable source**: engine modules are pinned by
+  `WS27_ENGINE_SOURCE_SHA256`; `build.mjs`, `package.json` and
+  `package-lock.json` must equal the local templates. Export and clean build
+  refuse other bytes with `engine_source_mismatch` before the sink runs or Node
+  is spawned, whatever hashes the archive or manifest declares. A reviewed
+  engine change must update its pin in `contract.js`.
+- **Bounded directory verification**: the manifest (256 KiB) and both ZIPs
+  (6 MiB each) must be regular files, are opened without following links and are
+  size-checked before reading.
 - **Self-contained static artifact**: deterministic store-only ZIP containing
   only exact WS26 preview static files whose local paths are in the output
   allowlist (`html`/`xml`/`txt`; `index.html` required). CSS-only artwork is
@@ -76,7 +85,7 @@ Pure core (`index.js`):
   `staticBuild` (files, archive bytes/hash, allowlist extensions), `manifest`
   and hashes; no Node built-ins/network/writes.
 - `verifyStandaloneExport(options)` → `{ ok, errors, matches, ... }` regenerates
-  and compares bundle preview/files/manifest/archive hashes.
+  and compares bundle preview/files/manifest/archive hashes and actual ZIP bytes.
 - `exportApprovedStandalone(options)` → delegates to WS26/WS24 approved export
   and calls only the explicit `sink(bundle)` after every gate passes.
 - `toStaticZipImportFiles(bundle)` → `{path, bytes}` entries for existing

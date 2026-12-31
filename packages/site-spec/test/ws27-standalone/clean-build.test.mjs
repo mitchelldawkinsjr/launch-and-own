@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstat, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, truncate, writeFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -211,7 +211,7 @@ test('clean temp environment rebuilds the standalone source archive byte-exact a
     staticZipBytes: bundle.staticBuild.archive.bytes
   }), { code: 'clean_build_failed' });
 
-  // A tampered engine module in the source archive fails pinned engine hash checks.
+  // A tampered engine module in the source archive is refused before the build runs.
   const engineTampered = entries.map(entry => {
     const content = Buffer.from(entry.bytes).toString('utf8');
     if (entry.path !== 'packages/site-spec/src/ws6-implement/compose.mjs') return { path: entry.path, content };
@@ -220,7 +220,88 @@ test('clean temp environment rebuilds the standalone source archive byte-exact a
   await assert.rejects(verifyCleanStandaloneBuild({
     sourceZipBytes: ws27.writeStoreZip(engineTampered),
     staticZipBytes: bundle.staticBuild.archive.bytes
-  }), { code: 'clean_build_failed' });
+  }), { code: 'engine_source_mismatch' });
+});
+
+test('F-001: substituted executable source is refused before Node runs, even with regenerated hashes', async (t) => {
+  const temp = await withTempDir(t);
+  const bundle = createStandaloneExportFromRepository({ host: makeHost(), approvedOutput: approvedOutput() });
+  const original = ws27.readStoreZip(bundle.sourcePackage.archive.bytes)
+    .map(entry => ({ path: entry.path, content: Buffer.from(entry.bytes).toString('utf8') }));
+  const marker = join(temp, 'executed');
+  const payload = `import { writeFileSync as ws27Marker } from 'node:fs';\nws27Marker(${JSON.stringify(marker)}, 'x');\n`;
+  const enginePath = 'packages/site-spec/src/ws6-implement/index.mjs';
+  const edits = {
+    'build.mjs': () => payload + 'console.log(123);\n',
+    [enginePath]: content => payload + content,
+    'package.json': content => content.replace('node ./build.mjs --check', 'node ./other.mjs')
+  };
+  for (const [index, [target, edit]] of Object.entries(edits).entries()) {
+    const files = original.map(file => file.path === target ? { ...file, content: edit(file.content) } : { ...file });
+    // Self-consistent attacker: regenerate the hashes the archive pins for itself.
+    const config = files.find(file => file.path === 'build-config.json');
+    const parsed = JSON.parse(config.content);
+    for (const engine of parsed.engineFiles) {
+      const { content } = files.find(file => file.path === engine.path);
+      engine.sha256 = sha256Bytes(content);
+      engine.bytes = Buffer.byteLength(content);
+    }
+    config.content = JSON.stringify(parsed, null, 2) + '\n';
+    const sourceZipBytes = ws27.writeStoreZip(files);
+    const staticZipBytes = bundle.staticBuild.archive.bytes;
+    await assert.rejects(verifyCleanStandaloneBuild({ sourceZipBytes, staticZipBytes }),
+      { code: 'engine_source_mismatch' }, target);
+
+    const dir = join(temp, 'export-' + index);
+    await mkdir(dir);
+    const manifest = structuredClone(bundle.manifest);
+    manifest.sourceArchive.sha256 = sha256Bytes(sourceZipBytes);
+    manifest.sourceArchive.bytes = sourceZipBytes.length;
+    await writeFile(join(dir, 'site-source.zip'), sourceZipBytes);
+    await writeFile(join(dir, 'site-static.zip'), staticZipBytes);
+    await writeFile(join(dir, 'standalone-manifest.json'), JSON.stringify(manifest));
+    await assert.rejects(verifyCleanBuildFromDirectory(dir), { code: 'engine_source_mismatch' }, target);
+    const cli = runNodeCli(['clean-build', '--dir', dir]);
+    assert.equal(cli.status, 1);
+    assert.equal(JSON.parse(cli.stdout).error.code, 'engine_source_mismatch');
+    await assert.rejects(lstat(marker), { code: 'ENOENT' }, target + ' must never execute');
+  }
+
+  // build-config.json cannot point the trusted build script at other host files.
+  const redirected = original.map(file => file.path === 'build-config.json'
+    ? { ...file, content: file.content.replace(enginePath, '../../../etc/hosts') }
+    : file);
+  await assert.rejects(verifyCleanStandaloneBuild({
+    sourceZipBytes: ws27.writeStoreZip(redirected),
+    staticZipBytes: bundle.staticBuild.archive.bytes
+  }), { code: 'engine_source_mismatch' });
+});
+
+test('F-004: directory verification refuses symlinked and oversized artifacts without reading them', async (t) => {
+  const temp = await withTempDir(t);
+  const options = { host: makeHost(), approvedOutput: approvedOutput() };
+  for (const [index, name] of ['site-source.zip', 'site-static.zip', 'standalone-manifest.json'].entries()) {
+    const linked = join(temp, 'linked-' + index);
+    await writeStandaloneExportDirectory({ ...options, outputDirectory: linked });
+    // The target is the genuine artifact, so only the link itself can cause refusal.
+    await rename(join(linked, name), join(temp, 'target-' + index));
+    await symlink(join(temp, 'target-' + index), join(linked, name));
+    await assert.rejects(verifyCleanBuildFromDirectory(linked), { code: 'unsafe_path' }, name);
+
+    const oversized = join(temp, 'oversized-' + index);
+    await writeStandaloneExportDirectory({ ...options, outputDirectory: oversized });
+    await truncate(join(oversized, name), 1024 ** 3);
+    const before = process.resourceUsage().maxRSS;
+    await assert.rejects(verifyCleanBuildFromDirectory(oversized), {
+      code: name.endsWith('.zip') ? 'archive_too_large' : 'file_too_large'
+    }, name);
+    assert.ok(process.resourceUsage().maxRSS - before < 256 * 1024, name + ' must not be read into memory');
+  }
+  const nonRegular = join(temp, 'non-regular');
+  await writeStandaloneExportDirectory({ ...options, outputDirectory: nonRegular });
+  await rm(join(nonRegular, 'site-source.zip'));
+  await mkdir(join(nonRegular, 'site-source.zip'));
+  await assert.rejects(verifyCleanBuildFromDirectory(nonRegular), { code: 'unsafe_path' });
 });
 
 test('pinned lockfile and npm scripts build independently in a clean temp directory offline', async (t) => {

@@ -66,6 +66,7 @@ export const WS27_LIMITS = Object.freeze({
   maxSourceFiles: 128,
   maxEngineFileBytes: 512 * 1024,
   maxEngineTotalBytes: 2 * 1024 * 1024,
+  maxManifestBytes: 256 * 1024,
   maxPathLength: 240,
   maxSpecBytes: 65536,
   maxTextScanBytes: 2 * 1024 * 1024
@@ -183,6 +184,52 @@ export const WS27_ENGINE_SOURCE_PATHS = Object.freeze([
   'src/ws3-define/safety.mjs',
   'src/ws3-define/shell-slots.mjs'
 ]);
+
+// SHA-256 of every reviewed engine module. Export and clean build refuse any
+// other bytes, so a reviewed engine change must update its pin here; a test
+// compares these pins with the checkout.
+export const WS27_ENGINE_SOURCE_SHA256 = Object.freeze({
+  'packages/site-spec/design-system/index.mjs': 'ca0af78f697cb9f501e9ad4d87133def7fe443351076200d22a0ab964985d9bd',
+  'packages/site-spec/design-system/primitives.mjs': '8503e9960237047790894e85e771e09b2b9a243a106bd4b3055dc372275d11c5',
+  'packages/site-spec/design-system/styles.mjs': '28d886f2506a06d7ae4227506e6f993a1656631e8af520b21a27672f8c9387f6',
+  'packages/site-spec/design-system/system.mjs': 'f44dba687ee56327ad252574e1d0be73e3d5526d431b1fa4d820e2f12c78b014',
+  'packages/site-spec/design-system/tokens.mjs': '39d001511c94a41edc202d5fbf3e6fa81aad15ef6e97a1a9b312d6f6a99da394',
+  'packages/site-spec/src/ws5-implement/assets.mjs': '8a45c0bba8e7c39a36666012c6285f1aceda05ab34dd10a17381f49ef71a8f0e',
+  'packages/site-spec/src/ws5-implement/errors.mjs': '006aafcb33a14b74ca98bb0cb91b2a394058e5dfb1760eeb00ccf3e4721738ae',
+  'packages/site-spec/src/ws5-implement/index.mjs': '364f020f7ee91da532a988ef4e4bd73d1c5f8e41eda10527404ae09b651a5425',
+  'packages/site-spec/src/ws5-implement/instances.mjs': '09bea6f0f6caf5cddcb770d4ed6542fdb6a4ff3aee33fa9dc8ba9775add02648',
+  'packages/site-spec/src/ws5-implement/registry.mjs': '28bcd2cbe38ad6da2de704d2e451a6eab56f63c38e646cd939e728b21328cebd',
+  'packages/site-spec/src/ws5-implement/routes.mjs': 'd61479adb8b31248561ab237979ff60dbea88a0c961207c2bda403c5b4d3719c',
+  'packages/site-spec/src/ws5-implement/schema.mjs': '1b9d775bbc5fe3e3b644fc1c24199260a7ba0181c8928c5c9677d331e33c0aeb',
+  'packages/site-spec/src/ws5-implement/validator.mjs': '2a09a36f641c2234e0a4b10c75212dd46b99383574277998c30023e0e7543f26',
+  'packages/site-spec/src/ws5-implement/version.mjs': '7cdeef3ca2beefbe29a7cfcf6779ae47509ddac1f5123aba48419d9c66151123',
+  'packages/site-spec/src/ws6-implement/catalog.mjs': '78c6d7209564ab919f0c0d47621ec528c30d27308207b436c5ff728f7bdca062',
+  'packages/site-spec/src/ws6-implement/compose.mjs': '8d45a4c0f4df3e4fdc2762238beb16c801296458c1f3e86dc921f7848681a177',
+  'packages/site-spec/src/ws6-implement/contract.mjs': 'f18c1042a40de1c2601d66a83f28c756165ae2a5609c33d9a4b723c1d3cf489b',
+  'packages/site-spec/src/ws6-implement/dependencies.mjs': '2a88e14229a0903f598e075eae393670b859800a58f022a19f1cb83dc244f139',
+  'packages/site-spec/src/ws6-implement/index.mjs': '7da35219d31a14aa1240fd508e090c9a0a4830b553ab84263951fb3ef9fc1b9a',
+  'packages/site-spec/src/ws6-implement/local-assets.mjs': '9ce574b6b9630b28af28c52c5a2d6582fc52f1b2be4089ef3a63676a14de2211',
+  'packages/site-spec/src/ws6-implement/metadata.mjs': '06bcc648930f64871226a34aaf2f0b76534767d3ed7178d66b8d24ca376caa43',
+  'packages/site-spec/src/ws6-implement/renderers.mjs': '1fea8e404181abea1e42b8cfc83d807f9c1a808fa074f5e9715d9b17b8ab3b84',
+  'src/ws2-define/contract.mjs': '731ca985d952d9fd3a256f731baae84677e572e4fa2ec3553eb81511fcf925c4',
+  'src/ws2-define/index.mjs': '06031ab035bc51dc16a9db4bb769193b1b645a92c64fd81d7051b2047e84dd92',
+  'src/ws2-define/modules.mjs': '25d487ec79ed93447ba42cf9fe398c7ab8365d12407bd9af2c25c007339b7376',
+  'src/ws2-define/presets.mjs': '80be48dc3ff08b9fa54aea26a6a3e59d7d72a6a4fc12ca21c6cd3e1db91d4c1f',
+  'src/ws2-define/routes-assets.mjs': '08410a9a8f425b18c5f7684885601a1a81401a2469b4a6508735db2d319e2c09',
+  'src/ws2-define/scoped-css.mjs': 'd02ae7180c9bc6a153bcb36eeddfb349c33cc5990e831a03dfc8ea6e6d78228b',
+  'src/ws2-define/sha256.mjs': 'e08d0630ca8112b26d7f938f5d38cb991007ddc2d757be99fae72fa656efa40f',
+  'src/ws2-define/site-spec.mjs': '5c0803ab57e4f95057cc973cab8111f1c4bf4f021513ecb5315b520c595651d8',
+  'src/ws3-define/assets.mjs': 'a119e90f22958eec36dfaaf79345865e580781b08fdde4e814c5b0368ba779cb',
+  'src/ws3-define/contract.mjs': '2186b159d8c9695fa1b10d419b395b29fc78ad58bcb0568f1402399efe81fc07',
+  'src/ws3-define/fixtures.mjs': '3ac753c6fdb3876d95d3c538669d538e5e9e150a1d2bb5bf0d6582b0822373cd',
+  'src/ws3-define/index.mjs': '28f9e2aeecbb10b2e93d782ce4900f2248c033ca7aaf35450d8b2e493a92277d',
+  'src/ws3-define/manifest.mjs': 'a364c2ae8538083975f244b0197c7fba5d42f613e9e78d108a5315df4180fa2b',
+  'src/ws3-define/props.mjs': '668cb412d8bcbed600e37ce9d8cf95d215ff96e5eb490386e60fa87e28d748f9',
+  'src/ws3-define/render-contract.mjs': '6772d7d6dde741b6d1659954e7652f02fa29e35b551296872c5a5ac602cbe52b',
+  'src/ws3-define/review.mjs': '6dd94f86cbafeced00736dc74b3e7af6b288446f241c41ba83e573f8d88ff7f4',
+  'src/ws3-define/safety.mjs': '34f493ab36abb97a1b1a2b784ba3acd0d5e935848dbbb1ef2fc6c0debabdd8e0',
+  'src/ws3-define/shell-slots.mjs': '3cff467caa6caa8b0aaf677055ecb5ec24430f6a8ece37a9a7421e1a7114cb1f'
+});
 
 export const WS27_SOURCE_FIXED_FILES = Object.freeze([
   'README.md',
