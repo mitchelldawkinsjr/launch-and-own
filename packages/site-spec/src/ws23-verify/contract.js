@@ -353,7 +353,7 @@ export const WS23_M2_ACCEPTANCE_POLICY = Object.freeze({
   committedAcceptancePath: null,
   liveStatusWithoutRecord: 'pending-owner-acceptance',
   policy:
-    'No WS10 integration proof or owner acceptance record is committed to this repository. Live verification conservatively reports pending-owner-acceptance and never fabricates owner approval. When a proof and separate owner acceptance record are supplied, verification delegates to the live WS10 validators and refuses stale/substituted commits, digests, non-approval decisions, secrets and callback-like fields.',
+    'No WS10 integration proof or owner acceptance record is committed to this repository. Live verification conservatively reports pending-owner-acceptance and never fabricates owner approval. When a proof and separate owner acceptance record are supplied, verification delegates to the live WS10 validators and refuses stale/substituted commits, digests, non-approval decisions, secrets and callback-like fields. Acceptance also requires the reviewed commit and proof digest to be supplied separately, and the verification report does not pass until it is recorded.',
   acceptanceRequiresSeparateOwnerRecord: true,
   callbackPolicy: 'Verification accepts no provider, export, file-write or mutation callback and invokes no callback-like fields.'
 });
@@ -369,8 +369,13 @@ export const WS23_M4_ACCEPTANCE_POLICY = Object.freeze({
   handoffVersion: 1,
   evidenceDir: 'packages/site-spec/test/ws22-independent/evidence',
   expectedStatus: 'ready-for-owner-release-review',
+  ownerApprovalSchema: 'launch-and-own/ws23-m4-owner-release-approval',
+  ownerApprovalVersion: 1,
+  ownerApprovalFields: Object.freeze([
+    'schema', 'version', 'reviewer', 'role', 'decision', 'recordedAt', 'handoffDigest', 'catalogRevision', 'notes'
+  ]),
   policy:
-    'M4 acceptance evidence is verified against the live WS20 preview, WS21 matrix and recomputed WS22 review/performance/handoff digests. The handoff must remain ready-for-owner-release-review with selfApproved=false, acceptanceRecorded=false and ownerReleaseApprovalRequired=true; stale, substituted, tampered or self-approving evidence is refused.'
+    'M4 acceptance evidence is verified against the live WS20 preview, WS21 matrix and recomputed WS22 review/performance/handoff digests. The handoff must remain ready-for-owner-release-review with selfApproved=false, acceptanceRecorded=false and ownerReleaseApprovalRequired=true; stale, substituted, tampered or self-approving evidence is refused. M4 is accepted only with a separate owner release approval record bound to the pinned handoff digest and catalog revision; none is committed and the automated WS22 reviewer cannot sign it.'
 });
 
 // Recorded existing boundaries and their exact baseline file SHA-256 digests.
@@ -999,7 +1004,6 @@ export const WS23_ROLLBACK_PLAN = Object.freeze({
   ]),
   verificationCommands: Object.freeze([
     'node --test packages/site-spec/test/ws23-verify/*.test.mjs',
-    'node packages/site-spec/src/ws23-verify/cli.js verify',
     'node packages/site-spec/src/ws23-verify/cli.js map',
     'node packages/site-spec/src/ws23-verify/cli.js adapter',
     'node packages/site-spec/src/ws23-verify/cli.js rollback',

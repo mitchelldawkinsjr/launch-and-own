@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import * as ws23 from '../../src/ws23-verify/index.js';
 import * as ws10 from '../../src/ws10-independent/index.mjs';
 import { collectRepositorySnapshot, proofInputsFromSnapshot } from '../../src/ws10-independent/repository.mjs';
 
@@ -75,11 +76,12 @@ test('CLI help, verify, summary, map, adapter and rollback run offline with stru
   assert.match(help.stdout, /never records owner acceptance|no provider/i);
 
   const verify = runCli(['verify']);
-  assert.equal(verify.status, 0, verify.stderr + verify.stdout);
+  assert.equal(verify.status, 1, verify.stderr + verify.stdout);
   const report = JSON.parse(verify.stdout);
   assert.equal(report.schema, 'launch-and-own/ws23-verification-report');
-  assert.equal(report.ok, true);
-  assert.equal(report.status, 'verified-offline');
+  assert.equal(report.ok, false);
+  assert.equal(report.diagnosticsOk, true);
+  assert.equal(report.status, 'pending-acceptance');
   assert.equal(report.contractVersions.ok, true);
   assert.equal(report.contractVersions.checkedStreams, 22);
   assert.equal(report.contractVersions.checkedConstants, 67);
@@ -100,8 +102,8 @@ test('CLI help, verify, summary, map, adapter and rollback run offline with stru
   assert.match(report.verificationDigest, /^[a-f0-9]{64}$/);
 
   const summary = runCli(['verify', '--summary']);
-  assert.equal(summary.status, 0, summary.stderr + summary.stdout);
-  assert.match(summary.stdout, /WS23 verification PASS/);
+  assert.equal(summary.status, 1, summary.stderr + summary.stdout);
+  assert.match(summary.stdout, /WS23 verification PENDING ACCEPTANCE/);
   assert.match(summary.stdout, /contract versions: 22 streams \/ 67 constants/);
   assert.match(summary.stdout, /M2 acceptance: pending-owner-acceptance/);
   assert.match(summary.stdout, /M4 acceptance: ready-for-owner-release-review/);
@@ -177,9 +179,10 @@ test('CLI verify accepts exact separate M2 proof/acceptance and refuses stale or
       '--commit', COMMIT,
       '--digest', proof.proofDigest
     ]);
-    assert.equal(accepted.status, 0, accepted.stderr + accepted.stdout);
+    // M2 alone does not open the gate; M4 approval is still missing.
+    assert.equal(accepted.status, 1, accepted.stderr + accepted.stdout);
     const acceptedReport = JSON.parse(accepted.stdout);
-    assert.equal(acceptedReport.ok, true);
+    assert.equal(acceptedReport.status, 'pending-acceptance');
     assert.equal(acceptedReport.acceptance.m2.status, 'owner-accepted');
     assert.equal(acceptedReport.acceptance.m2.accepted, true);
     assert.equal(acceptedReport.acceptance.m2.acceptanceRecorded, true);
@@ -234,6 +237,81 @@ test('CLI verify accepts exact separate M2 proof/acceptance and refuses stale or
     const missing = runCli(['verify', '--m2-proof', join(dir, 'missing.json')]);
     assert.equal(missing.status, 1);
     assert.match(missing.stderr, /Cannot read M2 proof file/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('F-001: CLI verify passes only with exact M2 and M4 owner records', () => {
+  const proof = m2Proof();
+  const m4 = {
+    schema: 'launch-and-own/ws23-m4-owner-release-approval',
+    version: 1,
+    reviewer: 'Synthetic Test Owner',
+    role: 'Repository owner (test fixture)',
+    decision: 'approved',
+    recordedAt: '2026-12-31',
+    handoffDigest: ws23.WS23_M4_ACCEPTED_BASELINE.handoffDigest,
+    catalogRevision: ws23.WS23_M4_ACCEPTED_BASELINE.catalogRevision,
+    notes: 'Test-only synthetic approval fixture; not a real owner approval.'
+  };
+  const dir = mkdtempSync(join(tmpdir(), 'ws23-f001-'));
+  let count = 0;
+  const file = value => {
+    const path = join(dir, (count += 1) + '.json');
+    writeFileSync(path, JSON.stringify(value), 'utf8');
+    return path;
+  };
+  try {
+    const binding = ['--commit', COMMIT, '--digest', proof.proofDigest];
+    const m2Args = ['--m2-proof', file(proof), '--m2-acceptance', file(validAcceptance(proof))];
+    const m4Args = record => ['--m4-approval', file(record)];
+    const verify = (label, args) => {
+      const run = runCli(['verify', ...args]);
+      assert.ok(run.stdout.startsWith('{'), label + ': ' + run.stderr);
+      const report = JSON.parse(run.stdout);
+      assert.equal(ws23.validateWs23VerificationReport(report).ok, true, label);
+      return { exit: run.status, report };
+    };
+
+    const pending = {
+      'no records': [],
+      'M2 only': [...m2Args, ...binding],
+      'M4 only': m4Args(m4)
+    };
+    for (const [label, args] of Object.entries(pending)) {
+      const { exit, report } = verify(label, args);
+      assert.equal(exit, 1, label);
+      assert.equal(report.ok, false, label);
+      assert.equal(report.status, 'pending-acceptance', label);
+      assert.equal(report.diagnosticsOk, true, label);
+      assert.equal(report.prerequisitesAccepted, false, label);
+    }
+
+    const refused = {
+      'M2 without expected binding': [...m2Args, ...m4Args(m4)],
+      'stale M2 commit': [...m2Args, '--commit', OTHER_COMMIT, '--digest', proof.proofDigest, ...m4Args(m4)],
+      'substituted M2 digest': [...m2Args, '--commit', COMMIT, '--digest', 'f'.repeat(64), ...m4Args(m4)],
+      'substituted handoff digest': [...m2Args, ...binding, ...m4Args({ ...m4, handoffDigest: 'f'.repeat(64) })],
+      'stale catalog revision': [...m2Args, ...binding, ...m4Args({ ...m4, catalogRevision: { ...m4.catalogRevision, ws20PreviewDigest: '0'.repeat(64) } })],
+      'rejected M4': [...m2Args, ...binding, ...m4Args({ ...m4, decision: 'rejected' })],
+      'automated self-approval': [...m2Args, ...binding, ...m4Args({ ...m4, reviewer: 'ws22-independent-integration-reviewer (automated read-only gate)' })],
+      'unknown field': [...m2Args, ...binding, ...m4Args({ ...m4, onApprove: 'x' })]
+    };
+    for (const [label, args] of Object.entries(refused)) {
+      const { exit, report } = verify(label, args);
+      assert.equal(exit, 1, label);
+      assert.equal(report.ok, false, label);
+      assert.equal(report.prerequisitesAccepted, false, label);
+    }
+
+    const { exit, report } = verify('both records', [...m2Args, ...binding, ...m4Args(m4)]);
+    assert.equal(exit, 0, JSON.stringify(report.acceptance));
+    assert.equal(report.ok, true);
+    assert.equal(report.status, 'verified-offline');
+    assert.equal(report.prerequisitesAccepted, true);
+    assert.equal(report.acceptance.m4.status, 'owner-accepted');
+    assert.equal(report.acceptance.m4.accepted, true);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

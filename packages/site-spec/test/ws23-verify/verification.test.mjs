@@ -73,8 +73,10 @@ test('live verification verifies exact M0-M4 contract versions, M2/M4 acceptance
   const report = liveReport();
   assert.equal(report.schema, ws23.WS23_VERIFICATION_SCHEMA);
   assert.equal(report.version, ws23.WS23_VERIFICATION_VERSION);
-  assert.equal(report.status, 'verified-offline');
-  assert.equal(report.ok, true, JSON.stringify({
+  assert.equal(report.status, 'pending-acceptance');
+  assert.equal(report.ok, false);
+  assert.equal(report.prerequisitesAccepted, false);
+  assert.equal(report.diagnosticsOk, true, JSON.stringify({
     contract: report.contractVersions.errors,
     boundaries: report.boundaries.errors,
     m2: report.acceptance.m2.errors,
@@ -137,7 +139,7 @@ test('live verification verifies exact M0-M4 contract versions, M2/M4 acceptance
   assert.equal(report.nativeAdapter.importedZipStatus, 'refused');
   assert.equal(report.nativeAdapter.productionWired, false);
   assert.equal(report.rollback.ok, true);
-  assert.equal(report.summary.ok, true);
+  assert.equal(report.summary.ok, false);
   assert.equal(report.summary.m4Accepted, false);
   assert.equal(report.summary.m4AcceptanceRecorded, false);
 
@@ -146,7 +148,7 @@ test('live verification verifies exact M0-M4 contract versions, M2/M4 acceptance
   assert.equal(validation.verificationDigest, report.verificationDigest);
 
   const summary = ws23.formatWs23VerificationSummary(report);
-  assert.match(summary, /WS23 verification PASS/);
+  assert.match(summary, /WS23 verification PENDING ACCEPTANCE/);
   assert.match(summary, /contract versions: 22 streams \/ 67 constants/);
   assert.match(summary, /M2 acceptance: pending-owner-acceptance/);
   assert.match(summary, /M4 acceptance: ready-for-owner-release-review/);

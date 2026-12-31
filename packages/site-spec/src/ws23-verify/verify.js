@@ -460,7 +460,10 @@ export function verifyM2Acceptance(input) {
   } else {
     errors.push(...(proofValidation.errors ?? []).map(entry => makeError(entry)));
   }
-  const accepted = ownerPresent ? ownerValidation.ok === true : false;
+  if (ownerPresent && (expectedCommit === null || expectedProofDigest === null)) {
+    errors.push(makeError({ code: 'missing_expected_binding', path: 'expectedProofDigest', message: 'Owner acceptance requires the expected reviewed commit and proof digest' }));
+  }
+  const accepted = ownerPresent && ownerValidation.ok === true && errors.length === 0;
   const ok = ownerPresent ? accepted : proofValidation.ok === true;
   return freezeDeep({
     ...base,
@@ -476,11 +479,50 @@ export function verifyM2Acceptance(input) {
   });
 }
 
+// The record is bound to the pinned baseline, never to caller-supplied evidence.
+function ownerApprovalErrors(record) {
+  const errors = [];
+  const push = (code, path, message) => errors.push(makeError({ code, path: 'ownerApproval' + path, message }));
+  if (!isPlainObject(record)) {
+    push('invalid_owner_approval', '', 'Owner release approval must be an object');
+    return errors;
+  }
+  const policy = WS23_M4_ACCEPTANCE_POLICY;
+  const fields = policy.ownerApprovalFields;
+  for (const key of Object.keys(record)) {
+    if (!fields.includes(key)) push('unknown_approval_field', '.' + key, 'Unknown owner approval field');
+  }
+  for (const key of ['reviewer', 'role', 'notes']) {
+    if (typeof record[key] !== 'string' || record[key].trim().length === 0 || record[key].length > 1000) {
+      push('invalid_approval_text', '.' + key, key + ' must be a non-empty string');
+    }
+  }
+  if (record.schema !== policy.ownerApprovalSchema || record.version !== policy.ownerApprovalVersion) {
+    push('invalid_approval_schema', '.schema', 'Owner approval schema/version mismatch');
+  }
+  if (record.decision !== 'approved') push('owner_not_approved', '.decision', 'Owner decision is not approved');
+  if (typeof record.recordedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(record.recordedAt)) {
+    push('invalid_approval_date', '.recordedAt', 'Owner approval date must be YYYY-MM-DD');
+  }
+  const automated = [ws22.WS22_REVIEWER.identity, ws22.WS22_REVIEWER.role];
+  if (automated.includes(record.reviewer) || automated.includes(record.role)) {
+    push('handoff_self_approval', '.reviewer', 'The automated WS22 reviewer cannot approve its own handoff');
+  }
+  if (record.handoffDigest !== WS23_M4_ACCEPTED_BASELINE.handoffDigest) {
+    push('stale_or_substituted_handoff_digest', '.handoffDigest', 'Owner approval is not bound to the pinned WS22 handoff');
+  }
+  if (canonicalJson(record.catalogRevision) !== canonicalJson(WS23_M4_ACCEPTED_BASELINE.catalogRevision)) {
+    push('stale_or_substituted_catalog_revision', '.catalogRevision', 'Owner approval is not bound to the pinned catalog revision');
+  }
+  return errors;
+}
+
 export function verifyM4Acceptance(input) {
   const opts = checkOptions(input, 'verifyM4Acceptance', [
     'performanceReport', 'reviewReport', 'handoff', 'handoffMarkdown', 'ws22Snapshot',
-    'expectedCatalogRevision', 'expectedMatrixDigest'
+    'expectedCatalogRevision', 'expectedMatrixDigest', 'ownerApproval'
   ]);
+  const ownerApproval = opts.ownerApproval === undefined ? null : opts.ownerApproval;
   const performanceReport = opts.performanceReport === undefined ? null : opts.performanceReport;
   const reviewReport = opts.reviewReport === undefined ? null : opts.reviewReport;
   const handoff = opts.handoff === undefined ? null : opts.handoff;
@@ -498,6 +540,7 @@ export function verifyM4Acceptance(input) {
       ok: false,
       status: 'missing-evidence',
       evidencePresent: false,
+      ownerApprovalPresent: ownerApproval !== null,
       accepted: false,
       acceptanceRecorded: false,
       selfApproved: false,
@@ -645,18 +688,22 @@ export function verifyM4Acceptance(input) {
     reviewValidation?.ok === true &&
     handoffValidation?.ok === true &&
     liveReview?.ok === true;
-  const ok = errors.length === 0 && validationsOk && liveFresh && handoffFresh && markdownFresh;
+  const evidenceValid = errors.length === 0 && validationsOk && liveFresh && handoffFresh && markdownFresh;
+  if (ownerApproval !== null) errors.push(...ownerApprovalErrors(ownerApproval));
+  const ok = evidenceValid && errors.length === 0;
+  const accepted = ok && ownerApproval !== null;
   return freezeDeep({
     ...base,
     ok,
-    status: ok ? WS23_M4_ACCEPTED_BASELINE.status : 'refused',
+    status: !ok ? 'refused' : accepted ? 'owner-accepted' : WS23_M4_ACCEPTED_BASELINE.status,
     handoffStatus: handoff?.status ?? null,
     evidencePresent: performanceReport !== null || reviewReport !== null || handoff !== null,
-    evidenceValid: validationsOk && liveFresh && handoffFresh && markdownFresh && errors.length === 0,
-    accepted: false,
-    acceptanceRecorded: false,
+    evidenceValid,
+    ownerApprovalPresent: ownerApproval !== null,
+    accepted,
+    acceptanceRecorded: accepted,
     selfApproved: false,
-    readyForOwnerReleaseReview: ok && handoff?.status === WS23_M4_ACCEPTED_BASELINE.status,
+    readyForOwnerReleaseReview: evidenceValid && handoff?.status === WS23_M4_ACCEPTED_BASELINE.status,
     reviewDigest: reviewReport?.reviewDigest ?? null,
     performanceDigest: performanceReport?.performanceDigest ?? null,
     handoffDigest: handoff?.handoffDigest ?? null,
@@ -833,16 +880,22 @@ export function buildWs23VerificationReport(input) {
   if (snapshot?.m4?.handoff !== undefined) m4Input.handoff = snapshot.m4.handoff;
   if (snapshot?.m4?.handoffMarkdown !== undefined) m4Input.handoffMarkdown = snapshot.m4.handoffMarkdown;
   if (snapshot?.ws22Snapshot !== undefined) m4Input.ws22Snapshot = snapshot.ws22Snapshot;
+  if (snapshot?.m4?.ownerApproval !== undefined) m4Input.ownerApproval = snapshot.m4.ownerApproval;
   const m4 = verifyM4Acceptance(m4Input);
   const nativeAdapter = evaluateNativeAdapterPosture();
   const rollback = evaluateRollbackPlan(WS23_ROLLBACK_PLAN);
-  const ok = contractVersions.ok && boundaries.ok && m2.ok && m4.ok && nativeAdapter.ok && rollback.ok;
+  // Valid offline evidence is not dependency acceptance; `ok` needs both.
+  const diagnosticsOk = contractVersions.ok && boundaries.ok && m2.ok && m4.ok && nativeAdapter.ok && rollback.ok;
+  const prerequisitesAccepted = m2.accepted === true && m4.accepted === true;
+  const ok = diagnosticsOk && prerequisitesAccepted;
   const body = {
     schema: WS23_VERIFICATION_SCHEMA,
     version: WS23_VERIFICATION_VERSION,
     notice: WS23_NOTICE,
-    status: ok ? 'verified-offline' : 'blocked',
+    status: ok ? 'verified-offline' : diagnosticsOk ? 'pending-acceptance' : 'blocked',
     ok,
+    diagnosticsOk,
+    prerequisitesAccepted,
     contractVersions,
     boundaries,
     acceptance: {
@@ -907,27 +960,40 @@ export function validateWs23VerificationReport(report, options) {
       push('section_ok_mismatch', 'acceptance.' + part, 'acceptance.' + part + ' ok must match its error state');
     }
   }
-  if (sections.m4) {
-    if (report.acceptance.m4.accepted !== false || report.acceptance.m4.acceptanceRecorded !== false || report.acceptance.m4.selfApproved !== false) {
-      push('acceptance_claim_not_allowed', 'acceptance.m4', 'M4 verification must never claim owner acceptance');
+  for (const [part, presentKey] of [['m2', 'ownerAcceptancePresent'], ['m4', 'ownerApprovalPresent']]) {
+    if (!sections[part]) continue;
+    const section = report.acceptance[part];
+    const claimed = section.accepted !== false || section.acceptanceRecorded !== false;
+    const backed = section.accepted === true && section.acceptanceRecorded === true &&
+      section.ok === true && section.status === 'owner-accepted' && section[presentKey] === true;
+    if ((claimed && !backed) || (!claimed && section.status === 'owner-accepted') ||
+      (part === 'm4' && section.selfApproved !== false)) {
+      push('acceptance_claim_not_allowed', 'acceptance.' + part, part + ' acceptance claim is not backed by an owner record');
     }
   }
-  const recomputedOk = Object.values(sections).every(Boolean) &&
+  const diagnosticsOk = Object.values(sections).every(Boolean) &&
     report.contractVersions?.ok === true &&
     report.boundaries?.ok === true &&
     report.acceptance?.m2?.ok === true &&
     report.acceptance?.m4?.ok === true &&
     report.nativeAdapter?.ok === true &&
     report.rollback?.ok === true;
+  const prerequisitesAccepted = report.acceptance?.m2?.accepted === true && report.acceptance?.m4?.accepted === true;
+  const recomputedOk = diagnosticsOk && prerequisitesAccepted;
   if (report.ok !== recomputedOk) push('verification_ok_mismatch', 'ok', 'Verification ok flag must match the recomputed section state');
-  const expectedStatus = recomputedOk ? 'verified-offline' : 'blocked';
+  if (report.diagnosticsOk !== diagnosticsOk || report.prerequisitesAccepted !== prerequisitesAccepted) {
+    push('verification_ok_mismatch', 'prerequisitesAccepted', 'Diagnostics and acceptance flags must match the sections');
+  }
+  const expectedStatus = recomputedOk ? 'verified-offline' : diagnosticsOk ? 'pending-acceptance' : 'blocked';
   if (report.status !== expectedStatus) push('verification_status_mismatch', 'status', 'Verification status must match the recomputed state');
   if (!isPlainObject(report.summary)) {
     push('missing_verification_summary', 'summary', 'Verification summary is required');
   } else {
     if (report.summary.ok !== recomputedOk) push('verification_summary_mismatch', 'summary.ok', 'Summary ok must match recomputed state');
-    if (report.summary.m4Accepted !== false || report.summary.m4AcceptanceRecorded !== false) {
-      push('acceptance_claim_not_allowed', 'summary', 'Summary must not claim M4 owner acceptance');
+    if (report.summary.m2Accepted !== report.acceptance?.m2?.accepted ||
+      report.summary.m4Accepted !== report.acceptance?.m4?.accepted ||
+      report.summary.m4AcceptanceRecorded !== report.acceptance?.m4?.acceptanceRecorded) {
+      push('acceptance_claim_not_allowed', 'summary', 'Summary acceptance flags must match the sections');
     }
     if (sections.contractVersions && report.summary.contractStreams !== report.contractVersions.checkedStreams) {
       push('verification_summary_mismatch', 'summary.contractStreams', 'Summary contract stream count is inconsistent');
@@ -959,7 +1025,8 @@ export function validateWs23VerificationReport(report, options) {
 
 export function formatWs23VerificationSummary(report) {
   return [
-    'WS23 verification ' + (report.ok ? 'PASS' : 'BLOCKED'),
+    'WS23 verification ' + (report.ok ? 'PASS' : report.diagnosticsOk ? 'PENDING ACCEPTANCE' : 'BLOCKED'),
+    'offline diagnostics: ' + (report.diagnosticsOk ? 'ok' : 'failed'),
     'contract versions: ' + report.contractVersions.checkedStreams + ' streams / ' + report.contractVersions.checkedConstants + ' constants',
     'boundaries: ' + report.boundaries.boundaryCount + ' boundaries / ' + report.boundaries.boundaryFileCount + ' pinned files',
     'M2 acceptance: ' + report.acceptance.m2.status,

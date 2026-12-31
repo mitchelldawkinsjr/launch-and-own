@@ -197,7 +197,9 @@ test('rollback plan is non-destructive, allowed-path only and refuses tampering'
   ]);
   assert.ok(plan.steps.every(step => step.destroysData === false));
   assert.ok(plan.verificationCommands.includes('npm test'));
-  assert.ok(plan.verificationCommands.includes('node packages/site-spec/src/ws23-verify/cli.js verify'));
+  // `verify` is the acceptance gate, so it cannot be a rollback health check.
+  assert.ok(plan.verificationCommands.includes('node packages/site-spec/src/ws23-verify/cli.js rollback'));
+  assert.ok(!plan.verificationCommands.includes('node packages/site-spec/src/ws23-verify/cli.js verify'));
 
   const baseline = ws23.evaluateRollbackPlan(plan);
   assert.equal(baseline.ok, true, baseline.formattedErrors.join('\n'));

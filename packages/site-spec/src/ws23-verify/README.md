@@ -49,7 +49,8 @@ committed to this repository, so live verification truthfully reports
 `pending-owner-acceptance` (`accepted: false`, `acceptanceRecorded: false`) and
 never fabricates owner approval. When a proof and separate owner acceptance
 record are supplied, only an exact matching `approved` record for the exact
-commit and proof digest is accepted; stale/substituted commits or digests,
+commit and proof digest (both also supplied as `--commit` / `--digest`) is
+accepted; stale/substituted commits or digests,
 non-approval decisions, secrets and callback-like fields are refused without
 invoking callbacks.
 
@@ -65,6 +66,34 @@ catalog revision digests). The handoff must stay
 `ready-for-owner-release-review` with `selfApproved: false`,
 `ownerReleaseApprovalRequired: true` and `acceptanceRecorded: false`.
 Tampered, stale, missing, substituted or self-approving evidence is refused.
+
+M4 is **accepted** only with a separate owner release approval supplied as
+`--m4-approval <file>`:
+
+```json
+{
+  "schema": "launch-and-own/ws23-m4-owner-release-approval",
+  "version": 1,
+  "reviewer": "<owner>",
+  "role": "<owner role>",
+  "decision": "approved",
+  "recordedAt": "YYYY-MM-DD",
+  "handoffDigest": "<WS23_M4_ACCEPTED_BASELINE.handoffDigest>",
+  "catalogRevision": { "...": "exact WS23_M4_ACCEPTED_BASELINE.catalogRevision" },
+  "notes": "<what was reviewed>"
+}
+```
+
+No such record is committed, the automated WS22 reviewer cannot sign it, and the
+handoff itself still never self-approves. The record is not signed, so who wrote
+the file must be checked by the person or process that supplies it.
+
+### Diagnostics versus readiness
+
+`diagnosticsOk` means the offline evidence is valid. `prerequisitesAccepted`
+means both M2 and M4 owner records are exact. `ok` (and exit code 0 from
+`verify`) requires both; otherwise `status` is `pending-acceptance` or
+`blocked`. `map`, `adapter` and `rollback` remain diagnostics only.
 
 ### Existing boundaries map
 
@@ -157,7 +186,7 @@ node packages/site-spec/src/ws23-verify/cli.js verify --summary
 # Supply optional separate M2 proof/acceptance evidence for exact validation
 node packages/site-spec/src/ws23-verify/cli.js verify \
   --m2-proof <proof.json> --m2-acceptance <acceptance.json> \
-  --commit <40-hex> --digest <64-hex>
+  --commit <40-hex> --digest <64-hex> --m4-approval <approval.json>
 
 # Print the mapped boundary verification report
 node packages/site-spec/src/ws23-verify/cli.js map

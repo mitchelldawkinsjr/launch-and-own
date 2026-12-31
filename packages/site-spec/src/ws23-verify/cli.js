@@ -33,7 +33,7 @@ const EVIDENCE_RELATIVE = 'packages/site-spec/test/ws22-independent/evidence';
 export const WS23_CLI_COMMANDS = Object.freeze(['verify', 'map', 'adapter', 'rollback']);
 
 export const WS23_CLI_USAGE = Object.freeze({
-  verify: 'node packages/site-spec/src/ws23-verify/cli.js verify [--m2-proof <file> --m2-acceptance <file> --commit <40-hex> --digest <64-hex>] [--summary]',
+  verify: 'node packages/site-spec/src/ws23-verify/cli.js verify [--m2-proof <file> --m2-acceptance <file> --commit <40-hex> --digest <64-hex>] [--m4-approval <file>] [--summary]',
   map: 'node packages/site-spec/src/ws23-verify/cli.js map',
   adapter: 'node packages/site-spec/src/ws23-verify/cli.js adapter [--enable] [--source site-spec|imported-zip]',
   rollback: 'node packages/site-spec/src/ws23-verify/cli.js rollback'
@@ -48,7 +48,7 @@ export class Ws23CliError extends Error {
 
 function parseArgs(argv) {
   const args = { _: [] };
-  const valueFlags = new Set(['--source', '--m2-proof', '--m2-acceptance', '--commit', '--digest']);
+  const valueFlags = new Set(['--source', '--m2-proof', '--m2-acceptance', '--m4-approval', '--commit', '--digest']);
   for (let index = 0; index < argv.length; index += 1) {
     const raw = argv[index];
     if (raw === '--help' || raw === '-h') {
@@ -186,6 +186,7 @@ export function collectWs23Snapshot(root = WS23_ROOT, options = {}) {
     handoff: readJsonFile(join(evidenceDir, 'release-handoff.json')),
     handoffMarkdown: readTextFile(join(evidenceDir, 'release-handoff.md'))
   };
+  if (options.approvalPath !== undefined) m4.ownerApproval = loadRequiredJsonFlag(options.approvalPath, 'M4 owner approval');
   const m2 = {};
   if (options.proofPath !== undefined) m2.proof = loadRequiredJsonFlag(options.proofPath, 'M2 proof');
   if (options.acceptancePath !== undefined) m2.ownerAcceptance = loadRequiredJsonFlag(options.acceptancePath, 'M2 owner acceptance');
@@ -224,6 +225,7 @@ export function runWs23Command(argv = process.argv.slice(2)) {
     const snapshot = collectWs23Snapshot(WS23_ROOT, {
       proofPath: args['m2-proof'],
       acceptancePath: args['m2-acceptance'],
+      approvalPath: args['m4-approval'],
       expectedCommit: args.commit,
       expectedProofDigest: args.digest
     });
