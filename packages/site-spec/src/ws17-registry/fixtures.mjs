@@ -30,7 +30,7 @@ function fixtureError(code, path, message, moduleId = null) {
     code,
     path,
     message,
-    moduleId: typeof moduleId === 'string' ? moduleId : null
+    moduleId: WS17_VARIANT_SET.has(moduleId) ? moduleId : null
   });
 }
 
@@ -50,7 +50,7 @@ export function validateWs17ModuleFixtures(fixtureSet) {
   }
   for (const key of Object.keys(fixtureSet)) {
     if (!TOP_LEVEL_FIELDS.includes(key)) {
-      push('unknown_module_fixture_field', key, 'Unknown WS17 module fixture field: ' + key);
+      push('unknown_module_fixture_field', '$', 'Unknown WS17 module fixture field');
     }
   }
   if (fixtureSet.schema !== WS17_FIXTURE_SCHEMA) {
@@ -61,7 +61,7 @@ export function validateWs17ModuleFixtures(fixtureSet) {
   }
   if (!Array.isArray(fixtureSet.cases) || fixtureSet.cases.length === 0) {
     push('module_fixture_cases_required', 'cases', 'Module fixtures require a non-empty cases array');
-    return finalize(errors, [], { schema: fixtureSet.schema ?? null, version: fixtureSet.version ?? null });
+    return finalize(errors, [], fixtureSet);
   }
   const expectedByPreset = Object.fromEntries(WS17_PRESET_APPEARANCES.map(entry => [entry.preset, entry]));
   const seenCaseIds = new Set();
@@ -78,14 +78,14 @@ export function validateWs17ModuleFixtures(fixtureSet) {
     }
     for (const key of Object.keys(entry)) {
       if (!CASE_FIELDS.includes(key)) {
-        push('unknown_module_fixture_case_field', path + '.' + key, 'Unknown fixture case field: ' + key);
+        push('unknown_module_fixture_case_field', path, 'Unknown fixture case field');
       }
     }
     const moduleId = typeof entry.moduleId === 'string' ? entry.moduleId : null;
     if (typeof entry.id !== 'string' || !CASE_ID_PATTERN.test(entry.id)) {
       push('invalid_fixture_id', path + '.id', 'Fixture case id must be a bounded lowercase identifier', moduleId);
     } else if (seenCaseIds.has(entry.id)) {
-      push('duplicate_fixture_id', path + '.id', 'Duplicate fixture case id: ' + entry.id, moduleId);
+      push('duplicate_fixture_id', path + '.id', 'Duplicate fixture case id', moduleId);
     } else {
       seenCaseIds.add(entry.id);
     }
@@ -121,7 +121,8 @@ export function validateWs17ModuleFixtures(fixtureSet) {
     });
     if (!propsCheck.ok) {
       for (const validationError of propsCheck.errors) {
-        push(validationError.code, validationError.path, validationError.message, moduleId);
+        // Slice validator paths and messages can quote rejected prop names, so only the code is reported.
+        push(validationError.code, path + '.props', 'Fixture props failed validation', moduleId);
       }
     }
     for (const fieldName of descriptor.requires.contentFields ?? []) {
@@ -160,10 +161,7 @@ export function validateWs17ModuleFixtures(fixtureSet) {
     }
   }
 
-  return finalize(errors, sanitizedCases, {
-    schema: fixtureSet.schema ?? null,
-    version: fixtureSet.version ?? null
-  }, {
+  return finalize(errors, sanitizedCases, fixtureSet, {
     countsByVariant,
     countsByPreset,
     expectedVariants: WS17_TOTAL_VARIANT_COUNT,
@@ -176,8 +174,9 @@ function finalize(errors, sanitizedCases, header, extra = {}) {
   const countsByPreset = extra.countsByPreset ?? {};
   const includeCases = errors.length === 0 && Array.isArray(sanitizedCases);
   return Object.freeze({
-    schema: header.schema,
-    version: header.version,
+    // Only recognized header constants are echoed; anything else is rejected input.
+    schema: header.schema === WS17_FIXTURE_SCHEMA ? WS17_FIXTURE_SCHEMA : null,
+    version: header.version === WS17_FIXTURE_VERSION ? WS17_FIXTURE_VERSION : null,
     ok: errors.length === 0,
     errors: Object.freeze(errors),
     caseCount: Array.isArray(sanitizedCases) ? sanitizedCases.length : 0,

@@ -216,3 +216,27 @@ test('invalid fixtures produce a failing report and duplicate helpers detect cop
   assert.deepEqual(duplicateLayouts[0].moduleIds, ['a.one', 'b.two']);
   assert.equal(duplicateLayouts[0].preset, 'fieldnote');
 });
+
+test('failed reports never echo rejected fixture metadata', () => {
+  const secret = 'ghp_' + 'SyntheticNotARealToken0123456789';
+  const mutations = {
+    header: doc => { doc.schema = secret; doc.version = secret; },
+    headerWithoutCases: doc => { doc.schema = secret; doc.version = secret; doc.cases = []; },
+    nonArrayCases: doc => { doc.schema = { token: secret }; doc.version = [secret]; doc.cases = secret; },
+    topLevelKey: doc => { doc[secret] = true; },
+    caseKey: doc => { doc.cases[0][secret] = true; },
+    moduleId: doc => { doc.cases[0].moduleId = secret; },
+    caseId: doc => { doc.cases[0].id = secret; doc.cases[1].id = secret; doc.cases[0].props = {}; },
+    propKey: doc => { doc.cases[0].props[secret] = true; },
+    preset: doc => { doc.cases[0].preset = secret; }
+  };
+  for (const [name, mutate] of Object.entries(mutations)) {
+    const doc = clone(fixtures);
+    mutate(doc);
+    const failed = ws17.buildWs17ReconciliationReport(doc);
+    assert.equal(failed.ok, false, name);
+    assert.equal(failed.summary.isolatedRenderCount, 0, name + ': rejected fixtures must not render');
+    assert.equal(JSON.stringify(failed).includes(secret), false, name + ' leaked');
+    assert.equal(JSON.stringify(ws17.validateWs17ModuleFixtures(doc)).includes(secret), false, name + ' leaked from validator');
+  }
+});

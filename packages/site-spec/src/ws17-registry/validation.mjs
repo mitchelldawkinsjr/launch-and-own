@@ -357,7 +357,7 @@ function dependenciesSection(fixtureSet) {
         const value = entry.props && Object.hasOwn(entry.props, field) ? entry.props[field] : undefined;
         const present = Array.isArray(value) ? value.length > 0 : typeof value === 'string' && value.trim().length > 0;
         if (!present) {
-          errors.push(error('missing_declared_content_field', 'fixtures.' + (entry.id ?? descriptor.id), 'Fixture must supply declared content dependency ' + field, descriptor.id));
+          errors.push(error('missing_declared_content_field', 'fixtures.cases[' + fixtureSet.cases.indexOf(entry) + ']', 'Fixture must supply declared content dependency ' + field, descriptor.id));
         }
       }
     }
@@ -488,7 +488,7 @@ function versioningSection(fixtureSet) {
       contractVersion: WS17_MODULE_REGISTRY.contractVersion
     }),
     descriptors: Object.freeze(descriptors),
-    fixtureSchemaVersion: fixtureSet?.version ?? null
+    fixtureSchemaVersion: fixtureSet?.version === WS17_FIXTURE_VERSION ? WS17_FIXTURE_VERSION : null
   });
 }
 
@@ -731,7 +731,7 @@ function duplicationSection(fixtureSet, renderResults) {
     : [];
   const duplicateFixtureIds = fixtureIds.filter((id, index) => fixtureIds.indexOf(id) !== index);
   if (duplicateFixtureIds.length > 0) {
-    errors.push(error('duplicate_fixture_id', 'fixtures', 'Duplicate fixture case ids: ' + [...new Set(duplicateFixtureIds)].join(', ')));
+    errors.push(error('duplicate_fixture_id', 'fixtures', 'Duplicate fixture case ids: ' + new Set(duplicateFixtureIds).size));
   }
   return section(errors.length === 0, errors, {
     rendererCount: Object.keys(WS17_RENDERERS).length,
