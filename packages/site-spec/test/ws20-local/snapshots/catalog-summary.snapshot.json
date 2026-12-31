@@ -1,0 +1,1371 @@
+{
+  "schema": "launch-and-own/ws20-catalog-snapshot",
+  "version": 1,
+  "notice": "WS20 snapshots pin deterministic catalog, generated config, module preview and preview file evidence for offline review; they are not owner or visual acceptance.",
+  "catalogSchema": "launch-and-own/ws20-local-catalog",
+  "catalogVersion": 1,
+  "catalogDigest": "9fe6b1933457e19964a05333339ced4e27021010266e29fa702925fe0f5e9b9a",
+  "registryDigest": "73d2760c43f3c81ef5d9ad71ba65311ade95562acfde04725c3159bbe36f783a",
+  "variantCount": 35,
+  "familyCount": 18,
+  "deviceWidths": [
+    {
+      "id": "mobile",
+      "label": "Mobile",
+      "width": 375,
+      "height": 900
+    },
+    {
+      "id": "tablet",
+      "label": "Tablet",
+      "width": 768,
+      "height": 1024
+    },
+    {
+      "id": "desktop",
+      "label": "Desktop",
+      "width": 1440,
+      "height": 1000
+    }
+  ],
+  "breakpoints": {
+    "narrowMaxPx": 640,
+    "mediumMinPx": 720,
+    "wideMinPx": 1024
+  },
+  "brandControls": {
+    "schema": "launch-and-own/ws20-brand-controls",
+    "version": 1,
+    "presetIds": [
+      "fieldnote",
+      "signal"
+    ],
+    "colorModes": [
+      "light",
+      "dark"
+    ],
+    "densities": [
+      "comfortable",
+      "compact"
+    ],
+    "brandingFields": [
+      "name",
+      "accent",
+      "accentForeground",
+      "focusRing"
+    ],
+    "tokenCount": 63,
+    "contrastStandard": "WCAG 2.2 AA",
+    "contrastPairCount": 12
+  },
+  "fixtures": {
+    "schema": "launch-and-own/ws17-module-fixtures",
+    "version": 1,
+    "caseCount": 70,
+    "countsByPreset": {
+      "fieldnote": 35,
+      "signal": 35
+    }
+  },
+  "configSummary": {
+    "configDigest": "8ab9125cd4af1e72681a3249f582b415c27b1b11bafc945786ee43f35a08a230",
+    "siteIds": [
+      "industry-nonprofit",
+      "industry-home-services",
+      "industry-wellness-creator",
+      "industry-professional-services",
+      "site-multi-page-fieldnote",
+      "site-single-page-signal"
+    ],
+    "siteCount": 6,
+    "pageCount": 23,
+    "routeCount": 23,
+    "modulePreviews": {
+      "schema": "launch-and-own/ws20-module-preview",
+      "version": 1,
+      "variantCount": 35,
+      "familyCount": 18,
+      "caseCount": 70,
+      "presetIds": [
+        "fieldnote",
+        "signal"
+      ],
+      "pathTemplate": "modules/<variant-id>/<preset>/index.html"
+    }
+  },
+  "variants": [
+    {
+      "id": "navigation.classic",
+      "family": "navigation",
+      "kind": "shell",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "spec-bound",
+      "fieldNames": [
+        "name"
+      ],
+      "requiredFields": [
+        "name"
+      ],
+      "descriptorDigest": "272acea564b846ed3a0972c947737a363e8ac2188cd2c8efca250d2ee092d7db",
+      "fixtureCases": [
+        {
+          "id": "navigation-classic-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/navigation.classic/fieldnote/index.html",
+          "propsDigest": "b965736dda11abe3c4f1a4ce452c0b29508fd5eb3a3bd458c9c2e8e25fc66125"
+        },
+        {
+          "id": "navigation-classic-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/navigation.classic/signal/index.html",
+          "propsDigest": "b965736dda11abe3c4f1a4ce452c0b29508fd5eb3a3bd458c9c2e8e25fc66125"
+        }
+      ]
+    },
+    {
+      "id": "footer.simple",
+      "family": "footer",
+      "kind": "shell",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "spec-bound",
+      "fieldNames": [
+        "name"
+      ],
+      "requiredFields": [
+        "name"
+      ],
+      "descriptorDigest": "189550a7318beb43d02f59959f145be470d22eb82ab89ea5deb00563ca5a8ca2",
+      "fixtureCases": [
+        {
+          "id": "footer-simple-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/footer.simple/fieldnote/index.html",
+          "propsDigest": "6a16f7cd2783e462fadcf05a46bbcfa22fe5f37833cb4066aac1d2d0ffff9e6c"
+        },
+        {
+          "id": "footer-simple-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/footer.simple/signal/index.html",
+          "propsDigest": "6a16f7cd2783e462fadcf05a46bbcfa22fe5f37833cb4066aac1d2d0ffff9e6c"
+        }
+      ]
+    },
+    {
+      "id": "hero.split",
+      "family": "hero",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "spec-bound",
+      "fieldNames": [
+        "name",
+        "tagline",
+        "about"
+      ],
+      "requiredFields": [
+        "name"
+      ],
+      "descriptorDigest": "c410f62614272351c994149b19958314605e6f1f81496b488d4ed51c951fa9c7",
+      "fixtureCases": [
+        {
+          "id": "hero-split-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/hero.split/fieldnote/index.html",
+          "propsDigest": "878d57709fcda8a9d23643f9c97b4d3370ee27fc19996a243ea4d3bd48bdc758"
+        },
+        {
+          "id": "hero-split-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/hero.split/signal/index.html",
+          "propsDigest": "878d57709fcda8a9d23643f9c97b4d3370ee27fc19996a243ea4d3bd48bdc758"
+        }
+      ]
+    },
+    {
+      "id": "about.split-story",
+      "family": "about",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "spec-bound",
+      "fieldNames": [
+        "name",
+        "about"
+      ],
+      "requiredFields": [
+        "name"
+      ],
+      "descriptorDigest": "f756f09d818a2adc92670764653af6c59d644bdbdd9542f0a365f9b97cdffdc0",
+      "fixtureCases": [
+        {
+          "id": "about-split-story-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/about.split-story/fieldnote/index.html",
+          "propsDigest": "1d148becf92759054b52f1ae10e6b0976bb37244e5f3dd93a4846e751a3a45b1"
+        },
+        {
+          "id": "about-split-story-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/about.split-story/signal/index.html",
+          "propsDigest": "1d148becf92759054b52f1ae10e6b0976bb37244e5f3dd93a4846e751a3a45b1"
+        }
+      ]
+    },
+    {
+      "id": "services.icon-grid",
+      "family": "services",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "spec-bound",
+      "fieldNames": [
+        "services"
+      ],
+      "requiredFields": [
+        "services"
+      ],
+      "descriptorDigest": "36e6c59ac979414c318167ce79cb375a7b699a8b12b8b459ff0e6af522a0ff38",
+      "fixtureCases": [
+        {
+          "id": "services-icon-grid-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/services.icon-grid/fieldnote/index.html",
+          "propsDigest": "5101491ab02fce055024bb39ee0b2ae8078ded864ca484d693e08758aa0a873a"
+        },
+        {
+          "id": "services-icon-grid-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/services.icon-grid/signal/index.html",
+          "propsDigest": "5101491ab02fce055024bb39ee0b2ae8078ded864ca484d693e08758aa0a873a"
+        }
+      ]
+    },
+    {
+      "id": "cta.banner",
+      "family": "cta",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "module-props",
+      "fieldNames": [
+        "heading",
+        "description",
+        "actionLabel"
+      ],
+      "requiredFields": [],
+      "descriptorDigest": "222fc03a4a1d105fc1d846b243fe6d492f68927fbef6c27c0b591571a26e3fbf",
+      "fixtureCases": [
+        {
+          "id": "cta-banner-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/cta.banner/fieldnote/index.html",
+          "propsDigest": "72c16677d2087ff04db0704d4585b470019eab23e753d6df9849d6a32788a524"
+        },
+        {
+          "id": "cta-banner-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/cta.banner/signal/index.html",
+          "propsDigest": "72c16677d2087ff04db0704d4585b470019eab23e753d6df9849d6a32788a524"
+        }
+      ]
+    },
+    {
+      "id": "faq.accordion",
+      "family": "faq",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "module-props",
+      "fieldNames": [
+        "heading",
+        "intro",
+        "items"
+      ],
+      "requiredFields": [
+        "items"
+      ],
+      "descriptorDigest": "c14af72507a7f066d946c37ba4b09944c5cb76dc2faa6acc98db6200e3493052",
+      "fixtureCases": [
+        {
+          "id": "faq-accordion-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/faq.accordion/fieldnote/index.html",
+          "propsDigest": "65e71b25f8d06e338f78551677332dad20d38ae485f4d411d3c0dba8dfad5f8b"
+        },
+        {
+          "id": "faq-accordion-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/faq.accordion/signal/index.html",
+          "propsDigest": "65e71b25f8d06e338f78551677332dad20d38ae485f4d411d3c0dba8dfad5f8b"
+        }
+      ]
+    },
+    {
+      "id": "testimonials.quote-grid",
+      "family": "testimonials",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "module-props",
+      "fieldNames": [
+        "heading",
+        "items"
+      ],
+      "requiredFields": [
+        "items"
+      ],
+      "descriptorDigest": "74a27b0f5067bcc51d64d4a897449a811df0d47037b3ad3f2db937ad0c043c57",
+      "fixtureCases": [
+        {
+          "id": "testimonials-quote-grid-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/testimonials.quote-grid/fieldnote/index.html",
+          "propsDigest": "4de7d860b50180856311a9fb4ea5a9cc792e2852902b2c769ff70b6f4236b51d"
+        },
+        {
+          "id": "testimonials-quote-grid-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/testimonials.quote-grid/signal/index.html",
+          "propsDigest": "4de7d860b50180856311a9fb4ea5a9cc792e2852902b2c769ff70b6f4236b51d"
+        }
+      ]
+    },
+    {
+      "id": "gallery.grid",
+      "family": "gallery",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "module-props",
+      "fieldNames": [
+        "heading",
+        "items"
+      ],
+      "requiredFields": [
+        "items"
+      ],
+      "descriptorDigest": "7e4d49946e0293916f54c75cc2ae58d99e070cb7d085af1630bfa14f9d183cb9",
+      "fixtureCases": [
+        {
+          "id": "gallery-grid-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/gallery.grid/fieldnote/index.html",
+          "propsDigest": "aef64594ea8d870e8f46c3d9269961fa2139e18734a79da7bbfef62b8abfc69a"
+        },
+        {
+          "id": "gallery-grid-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/gallery.grid/signal/index.html",
+          "propsDigest": "aef64594ea8d870e8f46c3d9269961fa2139e18734a79da7bbfef62b8abfc69a"
+        }
+      ]
+    },
+    {
+      "id": "contact.contact-details",
+      "family": "contact",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "module-props",
+      "fieldNames": [
+        "heading",
+        "note"
+      ],
+      "requiredFields": [],
+      "descriptorDigest": "1b2277b53b10ba15ef6f022ffed7df25583d74bf0cbbe6970003c5aff3b8824f",
+      "fixtureCases": [
+        {
+          "id": "contact-contact-details-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/contact.contact-details/fieldnote/index.html",
+          "propsDigest": "aa1250821e20a632d8aab242a5dd84589f06315e5e1e72eddc94d131286cf0d5"
+        },
+        {
+          "id": "contact-contact-details-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/contact.contact-details/signal/index.html",
+          "propsDigest": "aa1250821e20a632d8aab242a5dd84589f06315e5e1e72eddc94d131286cf0d5"
+        }
+      ]
+    },
+    {
+      "id": "navigation.centered",
+      "family": "navigation",
+      "kind": "shell",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "spec-bound",
+      "fieldNames": [
+        "name"
+      ],
+      "requiredFields": [
+        "name"
+      ],
+      "descriptorDigest": "765982a54a5fe5ce29ff0d459a3df225fe28af5a43388272fae60888d9b4db8c",
+      "fixtureCases": [
+        {
+          "id": "navigation-centered-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/navigation.centered/fieldnote/index.html",
+          "propsDigest": "b965736dda11abe3c4f1a4ce452c0b29508fd5eb3a3bd458c9c2e8e25fc66125"
+        },
+        {
+          "id": "navigation-centered-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/navigation.centered/signal/index.html",
+          "propsDigest": "b965736dda11abe3c4f1a4ce452c0b29508fd5eb3a3bd458c9c2e8e25fc66125"
+        }
+      ]
+    },
+    {
+      "id": "navigation.overlay",
+      "family": "navigation",
+      "kind": "shell",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "spec-bound",
+      "fieldNames": [
+        "name"
+      ],
+      "requiredFields": [
+        "name"
+      ],
+      "descriptorDigest": "a2ff23fbb151884a08491094247e832167bee6bf37c03c7321ae81afd6fe87a8",
+      "fixtureCases": [
+        {
+          "id": "navigation-overlay-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/navigation.overlay/fieldnote/index.html",
+          "propsDigest": "6a16f7cd2783e462fadcf05a46bbcfa22fe5f37833cb4066aac1d2d0ffff9e6c"
+        },
+        {
+          "id": "navigation-overlay-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/navigation.overlay/signal/index.html",
+          "propsDigest": "6a16f7cd2783e462fadcf05a46bbcfa22fe5f37833cb4066aac1d2d0ffff9e6c"
+        }
+      ]
+    },
+    {
+      "id": "footer.multi-column",
+      "family": "footer",
+      "kind": "shell",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "spec-bound",
+      "fieldNames": [
+        "name"
+      ],
+      "requiredFields": [
+        "name"
+      ],
+      "descriptorDigest": "c985ed3d86de454b15486775b5eca7e6b4e37c6e4e45fea4287ef2d56b12e765",
+      "fixtureCases": [
+        {
+          "id": "footer-multi-column-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/footer.multi-column/fieldnote/index.html",
+          "propsDigest": "6a16f7cd2783e462fadcf05a46bbcfa22fe5f37833cb4066aac1d2d0ffff9e6c"
+        },
+        {
+          "id": "footer-multi-column-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/footer.multi-column/signal/index.html",
+          "propsDigest": "6a16f7cd2783e462fadcf05a46bbcfa22fe5f37833cb4066aac1d2d0ffff9e6c"
+        }
+      ]
+    },
+    {
+      "id": "hero.centered",
+      "family": "hero",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "spec-bound",
+      "fieldNames": [
+        "name",
+        "tagline",
+        "about"
+      ],
+      "requiredFields": [
+        "name"
+      ],
+      "descriptorDigest": "806753314260a02072779232735319e3d367645fee1370c1d754c15035d05a65",
+      "fixtureCases": [
+        {
+          "id": "hero-centered-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/hero.centered/fieldnote/index.html",
+          "propsDigest": "f5614329948e5692ca6ef5e458c4309447f387a3241f16ab76370cd2bb09187c"
+        },
+        {
+          "id": "hero-centered-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/hero.centered/signal/index.html",
+          "propsDigest": "f5614329948e5692ca6ef5e458c4309447f387a3241f16ab76370cd2bb09187c"
+        }
+      ]
+    },
+    {
+      "id": "hero.slider",
+      "family": "hero",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "module-props",
+      "fieldNames": [
+        "heading",
+        "intro",
+        "slides"
+      ],
+      "requiredFields": [
+        "slides"
+      ],
+      "descriptorDigest": "cc4047450e595468b2037b88d6a1502457188e425463f398c990300956b8de7f",
+      "fixtureCases": [
+        {
+          "id": "hero-slider-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/hero.slider/fieldnote/index.html",
+          "propsDigest": "d2d6aedb00baed21d9a16c1cd089920aab2ece25513a6152ae33a54389e1fd15"
+        },
+        {
+          "id": "hero-slider-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/hero.slider/signal/index.html",
+          "propsDigest": "d2d6aedb00baed21d9a16c1cd089920aab2ece25513a6152ae33a54389e1fd15"
+        }
+      ]
+    },
+    {
+      "id": "about.editorial",
+      "family": "about",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "spec-bound",
+      "fieldNames": [
+        "name",
+        "about"
+      ],
+      "requiredFields": [
+        "name"
+      ],
+      "descriptorDigest": "72b1af96a264adfbada4f529109b1ef5e2ed96180892c4bf88e28c6ecbbb358a",
+      "fixtureCases": [
+        {
+          "id": "about-editorial-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/about.editorial/fieldnote/index.html",
+          "propsDigest": "57108c8fd2a835b1fe86951de79e3c73b9721934565492d85c6f1da815be156b"
+        },
+        {
+          "id": "about-editorial-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/about.editorial/signal/index.html",
+          "propsDigest": "57108c8fd2a835b1fe86951de79e3c73b9721934565492d85c6f1da815be156b"
+        }
+      ]
+    },
+    {
+      "id": "services.image-grid",
+      "family": "services",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "spec-bound",
+      "fieldNames": [
+        "services"
+      ],
+      "requiredFields": [
+        "services"
+      ],
+      "descriptorDigest": "90e760e4fea2bb9b83edbdc9e63a17290e2a40c6b104d6f429e07fdeede6b9d9",
+      "fixtureCases": [
+        {
+          "id": "services-image-grid-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/services.image-grid/fieldnote/index.html",
+          "propsDigest": "fb7b4f4dbf3791de8cca270ac3b34c708d442ed78de484552167a4a4520205a4"
+        },
+        {
+          "id": "services-image-grid-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/services.image-grid/signal/index.html",
+          "propsDigest": "fb7b4f4dbf3791de8cca270ac3b34c708d442ed78de484552167a4a4520205a4"
+        }
+      ]
+    },
+    {
+      "id": "services.list",
+      "family": "services",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "spec-bound",
+      "fieldNames": [
+        "services"
+      ],
+      "requiredFields": [
+        "services"
+      ],
+      "descriptorDigest": "d2f97dbad24b87ed36a481825bf1b6b82dcfeb7eba86ec5397c8e50d7376906e",
+      "fixtureCases": [
+        {
+          "id": "services-list-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/services.list/fieldnote/index.html",
+          "propsDigest": "a11e68a0778072e4375458f7c56219f216219253ae19c3e878ee2dc7ad10a958"
+        },
+        {
+          "id": "services-list-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/services.list/signal/index.html",
+          "propsDigest": "a11e68a0778072e4375458f7c56219f216219253ae19c3e878ee2dc7ad10a958"
+        }
+      ]
+    },
+    {
+      "id": "features.card-grid",
+      "family": "features",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "module-props",
+      "fieldNames": [
+        "heading",
+        "intro",
+        "items"
+      ],
+      "requiredFields": [
+        "items"
+      ],
+      "descriptorDigest": "c055cad1bb318686cb07b9821c283c20661491df05624b36e7d450092e1e5ec2",
+      "fixtureCases": [
+        {
+          "id": "features-card-grid-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/features.card-grid/fieldnote/index.html",
+          "propsDigest": "db7fcca3f5ad3a11e42b4b074a89437ad82639b949fbfedaad3ed72a58a5c228"
+        },
+        {
+          "id": "features-card-grid-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/features.card-grid/signal/index.html",
+          "propsDigest": "db7fcca3f5ad3a11e42b4b074a89437ad82639b949fbfedaad3ed72a58a5c228"
+        }
+      ]
+    },
+    {
+      "id": "features.alternating",
+      "family": "features",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "module-props",
+      "fieldNames": [
+        "heading",
+        "intro",
+        "items"
+      ],
+      "requiredFields": [
+        "items"
+      ],
+      "descriptorDigest": "d0687c6d1022a839e324561f4b8129a7dbb9e1ce2a56333ba1138c4a9c9ebdad",
+      "fixtureCases": [
+        {
+          "id": "features-alternating-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/features.alternating/fieldnote/index.html",
+          "propsDigest": "86a33e9f3c43d937fc4daeb31486cd651c87d85f9e6fe58d7331a500d3ff430a"
+        },
+        {
+          "id": "features-alternating-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/features.alternating/signal/index.html",
+          "propsDigest": "86a33e9f3c43d937fc4daeb31486cd651c87d85f9e6fe58d7331a500d3ff430a"
+        }
+      ]
+    },
+    {
+      "id": "trust.logo-strip",
+      "family": "trust",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "module-props",
+      "fieldNames": [
+        "heading",
+        "items"
+      ],
+      "requiredFields": [
+        "items"
+      ],
+      "descriptorDigest": "1de8dde2d490570d669fcfd12066754cfaa35ccbc2f387e020fe4886ec8868c0",
+      "fixtureCases": [
+        {
+          "id": "trust-logo-strip-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/trust.logo-strip/fieldnote/index.html",
+          "propsDigest": "96c1de5581fce46a7be5408831ee7c2e6941562c18f85a739eef093b29a8dcad"
+        },
+        {
+          "id": "trust-logo-strip-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/trust.logo-strip/signal/index.html",
+          "propsDigest": "96c1de5581fce46a7be5408831ee7c2e6941562c18f85a739eef093b29a8dcad"
+        }
+      ]
+    },
+    {
+      "id": "trust.credentials",
+      "family": "trust",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "module-props",
+      "fieldNames": [
+        "heading",
+        "intro",
+        "items"
+      ],
+      "requiredFields": [
+        "items"
+      ],
+      "descriptorDigest": "feb59c4b7caad58fc36fc7e79bbdca23143b12d598b65ba27d1a1d13f195c68b",
+      "fixtureCases": [
+        {
+          "id": "trust-credentials-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/trust.credentials/fieldnote/index.html",
+          "propsDigest": "f1a538ba6412c737e6213f88050ae7cd216aadfce0c59f103cd64328973b0e72"
+        },
+        {
+          "id": "trust-credentials-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/trust.credentials/signal/index.html",
+          "propsDigest": "f1a538ba6412c737e6213f88050ae7cd216aadfce0c59f103cd64328973b0e72"
+        }
+      ]
+    },
+    {
+      "id": "statistics.metrics-grid",
+      "family": "statistics",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "module-props",
+      "fieldNames": [
+        "heading",
+        "intro",
+        "items"
+      ],
+      "requiredFields": [
+        "items"
+      ],
+      "descriptorDigest": "f610c4c76b8abaace84aec9e3951452951306d046d0eae6d369d7b97915fdbc7",
+      "fixtureCases": [
+        {
+          "id": "statistics-metrics-grid-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/statistics.metrics-grid/fieldnote/index.html",
+          "propsDigest": "5cd22291b965813fc531e2062b13c84c0141ffc5740b8df638bbe03f4ebc9da1"
+        },
+        {
+          "id": "statistics-metrics-grid-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/statistics.metrics-grid/signal/index.html",
+          "propsDigest": "5cd22291b965813fc531e2062b13c84c0141ffc5740b8df638bbe03f4ebc9da1"
+        }
+      ]
+    },
+    {
+      "id": "gallery.project-showcase",
+      "family": "gallery",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "module-props",
+      "fieldNames": [
+        "heading",
+        "items"
+      ],
+      "requiredFields": [
+        "items"
+      ],
+      "descriptorDigest": "cfe4fbb14970af9a621cc29a9d4904e3a165f5a01e2eac275d20d4803e652430",
+      "fixtureCases": [
+        {
+          "id": "gallery-project-showcase-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/gallery.project-showcase/fieldnote/index.html",
+          "propsDigest": "529f172dcc8d089daf238eaac15adefe7d1e39064d184ddc4da7d8da7d4d6dab"
+        },
+        {
+          "id": "gallery-project-showcase-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/gallery.project-showcase/signal/index.html",
+          "propsDigest": "529f172dcc8d089daf238eaac15adefe7d1e39064d184ddc4da7d8da7d4d6dab"
+        }
+      ]
+    },
+    {
+      "id": "projects.project-grid",
+      "family": "projects",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "module-props",
+      "fieldNames": [
+        "heading",
+        "intro",
+        "items"
+      ],
+      "requiredFields": [
+        "items"
+      ],
+      "descriptorDigest": "973c3fd9ad0c121621467a989c83fb762e6a4b3f748c61888ec627c7f16810de",
+      "fixtureCases": [
+        {
+          "id": "projects-project-grid-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/projects.project-grid/fieldnote/index.html",
+          "propsDigest": "f426c0e8b85446b68e7edd64e477f325d4cfaaabfc17770e1b98f2b5908b1005"
+        },
+        {
+          "id": "projects-project-grid-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/projects.project-grid/signal/index.html",
+          "propsDigest": "f426c0e8b85446b68e7edd64e477f325d4cfaaabfc17770e1b98f2b5908b1005"
+        }
+      ]
+    },
+    {
+      "id": "projects.progress-cards",
+      "family": "projects",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "module-props",
+      "fieldNames": [
+        "heading",
+        "intro",
+        "items"
+      ],
+      "requiredFields": [
+        "items"
+      ],
+      "descriptorDigest": "69c67d292bc62deb2a9554766b6a2837057c6bde05b3da66d3248e4b1af555a8",
+      "fixtureCases": [
+        {
+          "id": "projects-progress-cards-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/projects.progress-cards/fieldnote/index.html",
+          "propsDigest": "46828e986ae0f41f482dcdf86e7411df4d9dd96228c9adfca1f33578bb2fe36b"
+        },
+        {
+          "id": "projects-progress-cards-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/projects.progress-cards/signal/index.html",
+          "propsDigest": "46828e986ae0f41f482dcdf86e7411df4d9dd96228c9adfca1f33578bb2fe36b"
+        }
+      ]
+    },
+    {
+      "id": "testimonials.carousel",
+      "family": "testimonials",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "module-props",
+      "fieldNames": [
+        "heading",
+        "items"
+      ],
+      "requiredFields": [
+        "items"
+      ],
+      "descriptorDigest": "20f617a965c48c094e01330f3d88797afbfcb1af5ee06538f063ba65ec360e2f",
+      "fixtureCases": [
+        {
+          "id": "testimonials-carousel-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/testimonials.carousel/fieldnote/index.html",
+          "propsDigest": "c60af7d3fd6875997b22dd0ef4f7ef14ef96e653c270508e48d1efd602745ebc"
+        },
+        {
+          "id": "testimonials-carousel-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/testimonials.carousel/signal/index.html",
+          "propsDigest": "c60af7d3fd6875997b22dd0ef4f7ef14ef96e653c270508e48d1efd602745ebc"
+        }
+      ]
+    },
+    {
+      "id": "cta.split",
+      "family": "cta",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "module-props",
+      "fieldNames": [
+        "eyebrow",
+        "heading",
+        "description",
+        "actionLabel"
+      ],
+      "requiredFields": [],
+      "descriptorDigest": "ca5c0c33e3e96253c5646d628915612f272cbb89e25d7f45eca2595596430457",
+      "fixtureCases": [
+        {
+          "id": "cta-split-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/cta.split/fieldnote/index.html",
+          "propsDigest": "a9950f035abb6f5fb99782d1851ca36f20f391a20836696385836886f601b630"
+        },
+        {
+          "id": "cta-split-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/cta.split/signal/index.html",
+          "propsDigest": "a9950f035abb6f5fb99782d1851ca36f20f391a20836696385836886f601b630"
+        }
+      ]
+    },
+    {
+      "id": "pricing.plan-grid",
+      "family": "pricing",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "module-props",
+      "fieldNames": [
+        "heading",
+        "intro",
+        "notice",
+        "plans"
+      ],
+      "requiredFields": [
+        "plans"
+      ],
+      "descriptorDigest": "1b9ca0aec86e3d39767be8c945a8adc67bafcf26865d3e75d1dafab3ac9da0fe",
+      "fixtureCases": [
+        {
+          "id": "pricing-plan-grid-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/pricing.plan-grid/fieldnote/index.html",
+          "propsDigest": "ba0640be8db16251b19352e473393f9c3fb4a480e8b6151e529c05c14b4832f6"
+        },
+        {
+          "id": "pricing-plan-grid-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/pricing.plan-grid/signal/index.html",
+          "propsDigest": "ba0640be8db16251b19352e473393f9c3fb4a480e8b6151e529c05c14b4832f6"
+        }
+      ]
+    },
+    {
+      "id": "contact.split-form",
+      "family": "contact",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "module-props",
+      "fieldNames": [
+        "heading",
+        "intro",
+        "note",
+        "submitLabel"
+      ],
+      "requiredFields": [],
+      "descriptorDigest": "c7acbe2d2cfbb748ac06fa71d9818572497d3fb1a7614596b55bbe99f15cc1b3",
+      "fixtureCases": [
+        {
+          "id": "contact-split-form-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/contact.split-form/fieldnote/index.html",
+          "propsDigest": "6fc073a38b061d4379d6b6a3d1fd6de2d3c6b3e1012e2c4aa2044d46dbc68851"
+        },
+        {
+          "id": "contact-split-form-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/contact.split-form/signal/index.html",
+          "propsDigest": "6fc073a38b061d4379d6b6a3d1fd6de2d3c6b3e1012e2c4aa2044d46dbc68851"
+        }
+      ]
+    },
+    {
+      "id": "team.people-grid",
+      "family": "team",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "module-props",
+      "fieldNames": [
+        "heading",
+        "intro",
+        "items"
+      ],
+      "requiredFields": [
+        "items"
+      ],
+      "descriptorDigest": "95f76fc74d5be7361fbda458b8f2f1519df75dc232eaadf03715041126299d8d",
+      "fixtureCases": [
+        {
+          "id": "team-people-grid-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/team.people-grid/fieldnote/index.html",
+          "propsDigest": "72baec29c3c553899d875c427e78a9d7dfee40964bd8b4991eb0ebc489a7a95b"
+        },
+        {
+          "id": "team-people-grid-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/team.people-grid/signal/index.html",
+          "propsDigest": "72baec29c3c553899d875c427e78a9d7dfee40964bd8b4991eb0ebc489a7a95b"
+        }
+      ]
+    },
+    {
+      "id": "team.featured-person",
+      "family": "team",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "module-props",
+      "fieldNames": [
+        "heading",
+        "name",
+        "role",
+        "bio",
+        "alt",
+        "highlights",
+        "attribution",
+        "rights"
+      ],
+      "requiredFields": [
+        "name",
+        "role",
+        "bio",
+        "alt"
+      ],
+      "descriptorDigest": "21c0c1345bfbc7311590d1583a2bf2727f43238dda682208001b6aa0cca896b4",
+      "fixtureCases": [
+        {
+          "id": "team-featured-person-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/team.featured-person/fieldnote/index.html",
+          "propsDigest": "d3215c2d8b0fc406bc54c3af040a59a8a3998aaa1ce26ee8e79a70b52e1d1d82"
+        },
+        {
+          "id": "team-featured-person-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/team.featured-person/signal/index.html",
+          "propsDigest": "d3215c2d8b0fc406bc54c3af040a59a8a3998aaa1ce26ee8e79a70b52e1d1d82"
+        }
+      ]
+    },
+    {
+      "id": "blog.article-grid",
+      "family": "blog",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "module-props",
+      "fieldNames": [
+        "heading",
+        "intro",
+        "items"
+      ],
+      "requiredFields": [
+        "items"
+      ],
+      "descriptorDigest": "e755aa91e5b43e6a63b625bbda8b2c6c879f231bf924e91006f04188482d0232",
+      "fixtureCases": [
+        {
+          "id": "blog-article-grid-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/blog.article-grid/fieldnote/index.html",
+          "propsDigest": "3a8af03fda7cd849d54e34d6a629324cfed947fb8e06f2da769b27d5c781c924"
+        },
+        {
+          "id": "blog-article-grid-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/blog.article-grid/signal/index.html",
+          "propsDigest": "3a8af03fda7cd849d54e34d6a629324cfed947fb8e06f2da769b27d5c781c924"
+        }
+      ]
+    },
+    {
+      "id": "blog.article-list",
+      "family": "blog",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "module-props",
+      "fieldNames": [
+        "heading",
+        "items"
+      ],
+      "requiredFields": [
+        "items"
+      ],
+      "descriptorDigest": "c3364ce7ccc03f63a7f518f20e15d47229cccf66acf20fb1bd488d422cf9c41c",
+      "fixtureCases": [
+        {
+          "id": "blog-article-list-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/blog.article-list/fieldnote/index.html",
+          "propsDigest": "67d546112128b00936921b2189d6644195b4096b0535277be994092bd0ee67e9"
+        },
+        {
+          "id": "blog-article-list-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/blog.article-list/signal/index.html",
+          "propsDigest": "67d546112128b00936921b2189d6644195b4096b0535277be994092bd0ee67e9"
+        }
+      ]
+    },
+    {
+      "id": "page-introduction.breadcrumb-banner",
+      "family": "page-introduction",
+      "kind": "content",
+      "version": 1,
+      "contractVersion": 1,
+      "descriptorVersion": 1,
+      "schemaVersion": 1,
+      "propsMode": "module-props",
+      "fieldNames": [
+        "eyebrow",
+        "heading",
+        "intro",
+        "bannerLabel",
+        "bannerAlt"
+      ],
+      "requiredFields": [],
+      "descriptorDigest": "9ae90ea7e6ebed502ecaa2f19e00d2c6867ba5cdc8462b07a79e92b03019a85c",
+      "fixtureCases": [
+        {
+          "id": "page-introduction-breadcrumb-banner-fieldnote",
+          "preset": "fieldnote",
+          "colorMode": "light",
+          "density": "comfortable",
+          "previewPath": "modules/page-introduction.breadcrumb-banner/fieldnote/index.html",
+          "propsDigest": "1d21fac049c4191cbc1fc82d0cdc861b385a702d3b0ff25e217dd6fe6c75d771"
+        },
+        {
+          "id": "page-introduction-breadcrumb-banner-signal",
+          "preset": "signal",
+          "colorMode": "dark",
+          "density": "compact",
+          "previewPath": "modules/page-introduction.breadcrumb-banner/signal/index.html",
+          "propsDigest": "1d21fac049c4191cbc1fc82d0cdc861b385a702d3b0ff25e217dd6fe6c75d771"
+        }
+      ]
+    }
+  ]
+}
