@@ -1,0 +1,15 @@
+{
+  "schema": "launch-and-own/onboarding-business-brief",
+  "version": 1,
+  "name": "Alder & Rye",
+  "description": "A fictional neighborhood bakery sharing small-batch pastries, seasonal loaves and local catering boxes.",
+  "tagline": "Slow meals, baked in the neighborhood",
+  "about": "Alder & Rye is a fictional neighborhood bakery used to demonstrate the approved offline brief-to-site-spec adapter. We bake small batches each morning and keep a short, seasonal menu.",
+  "services": [
+    "Morning pastries",
+    "Seasonal loaves",
+    "Catering boxes"
+  ],
+  "contactEmail": "hello@alder-rye.example",
+  "theme": "forest"
+}
