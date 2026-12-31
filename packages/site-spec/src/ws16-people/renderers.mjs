@@ -228,7 +228,9 @@ function pageLabel(page, navPages) {
 }
 
 function breadcrumbMarkup(context) {
-  const current = typeof context.page === 'string' ? context.page : 'index';
+  const current = typeof context.routePageId === 'string'
+    ? context.routePageId
+    : (typeof context.page === 'string' ? context.page : 'index');
   let emitted = Array.isArray(context.pages) ? context.pages : [];
   if (emitted.length === 0 && Array.isArray(context.navPages)) {
     emitted = context.navPages.map(entry => ({
@@ -240,26 +242,34 @@ function breadcrumbMarkup(context) {
   const seen = new Set();
   for (const entry of emitted) {
     if (!entry || typeof entry.page !== 'string') continue;
-    if (seen.has(entry.page)) continue;
+    const key = typeof entry.pageId === 'string' ? entry.pageId : entry.page;
+    if (seen.has(key)) continue;
     if (typeof entry.urlPath !== 'string' || !entry.urlPath.startsWith('/')) continue;
     if (entry.urlPath.startsWith('//') || entry.urlPath.includes('..') || entry.urlPath.includes('\\')) continue;
-    seen.add(entry.page);
-    unique.push(entry);
+    seen.add(key);
+    unique.push({ ...entry, key });
   }
   if (unique.length === 0) return '';
-  const currentEntry = unique.find(entry => entry.page === current);
+  const currentEntry = unique.find(entry => entry.key === current || entry.page === current);
   if (!currentEntry) return '';
-  const home = unique.find(entry => entry.page === 'index');
+  const home = unique.find(entry => entry.key === 'index' || entry.key === 'home' ||
+    entry.page === 'index' || entry.pageId === 'home');
   const trail = [];
-  if (home && home.page !== current) {
+  if (home && home.key !== currentEntry.key) {
     trail.push(
       '<li><a href="' + escapeHtml(home.urlPath) + '">' +
       escapeHtml(pageLabel('index', context.navPages)) + '</a></li>'
     );
   }
+  const metadataHeading = typeof context.routePageId === 'string' && typeof context.metadata?.heading === 'string'
+    ? context.metadata.heading.trim()
+    : '';
+  const currentLabel = metadataHeading.length > 0
+    ? metadataHeading
+    : pageLabel(current, context.navPages);
   trail.push(
     '<li><span aria-current="page">' +
-    escapeHtml(pageLabel(current, context.navPages)) + '</span></li>'
+    escapeHtml(currentLabel) + '</span></li>'
   );
   return '<nav class="lo-nav" aria-label="Breadcrumb"><ul class="lo-list">' +
     trail.join('') + '</ul></nav>';

@@ -696,6 +696,8 @@ function renderPage({
   const layout = model.site.layout;
   const previewPages = expanded.map(entry => Object.freeze({
     page: moduleContextPage(entry.pageType),
+    pageId: entry.pageId,
+    pageType: entry.pageType,
     path: entry.filePath,
     urlPath: entry.urlPath
   }));
@@ -807,6 +809,9 @@ function renderPage({
       }
       const ownsH1 = section.module === 'page-introduction.breadcrumb-banner' &&
         !hasHero && !isDetail && section.position - 1 === firstBannerIndex;
+      // A banner only knows home and the current page; detail routes need the generated trail.
+      const hideTrail = section.module === 'page-introduction.breadcrumb-banner' &&
+        (isDetail || section.position - 1 !== firstBannerIndex);
       const moduleContext = Object.freeze({
         spec: normalizedForModules,
         normalized: normalizedForModules,
@@ -816,6 +821,8 @@ function renderPage({
         variant: section.variant,
         kind: 'content',
         page: moduleContextPage(route.pageType),
+        routePageId: route.pageId,
+        routePageType: route.pageType,
         slot: section.slot,
         instanceId: section.instanceId,
         index: section.position - 1,
@@ -827,8 +834,8 @@ function renderPage({
         appearance,
         contactForm: contactForm ?? null,
         metadata: route.metadata,
-        navPages: moduleNavPages,
-        pages: previewPages,
+        navPages: hideTrail ? [] : moduleNavPages,
+        pages: hideTrail ? [] : previewPages,
         destinations,
         sectionAnchors,
         hasHero,
@@ -869,7 +876,8 @@ function renderPage({
     sectionMarkup.push(wrapSection(result, section.kind, section.instanceId, context));
   }
 
-  const breadcrumbMarkup = renderWs19Breadcrumbs(route.breadcrumbs);
+  const bannerHasTrail = !isDetail && firstBannerIndex !== -1;
+  const breadcrumbMarkup = bannerHasTrail ? '' : renderWs19Breadcrumbs(route.breadcrumbs);
   const headingMarkup = injectsHeading ? renderWs19PageHeading(route.metadata.heading) : '';
   const mainMarkup = [breadcrumbMarkup, headingMarkup, ...sectionMarkup]
     .filter(part => typeof part === 'string' && part.length > 0)

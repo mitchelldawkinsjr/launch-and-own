@@ -171,6 +171,19 @@ export function buildVariantSupplementalCss({ instanceId }) {
       'max-width: none'
     ])
   ]));
+  // Keep the composed classic header compact on phones: wrap links under the
+  // brand instead of stacking a tall full-width link column.
+  blocks.push(media('(max-width: ' + WS7_BREAKPOINTS.narrowMaxPx + 'px)', [
+    rule(scope, '.lo-header-bar .lo-nav', [
+      'flex-direction: row',
+      'flex-wrap: wrap',
+      'align-items: center',
+      'gap: var(--lo-space-xs)'
+    ]),
+    rule(scope, '.lo-header-bar .lo-nav a', [
+      'width: auto'
+    ])
+  ]));
   blocks.push(media('(min-width: ' + WS7_BREAKPOINTS.mediumMinPx + 'px)', [
     rule(scope, [
       '.lo-hero-split .lo-columns',

@@ -220,7 +220,7 @@ export function buildWs12SupplementalCss({ instanceId }) {
     'display: grid',
     'grid-template-columns: none',
     'grid-auto-flow: column',
-    'grid-auto-columns: minmax(0, 100%)',
+    'grid-auto-columns: 100%',
     'gap: var(--lo-density-grid-gap)',
     'overflow-x: auto',
     'scroll-snap-type: x mandatory',
@@ -251,7 +251,7 @@ export function buildWs12SupplementalCss({ instanceId }) {
       'width: 100%'
     ]),
     rule(scope, '.lo-hero .lo-grid', [
-      'grid-auto-columns: minmax(0, 100%)'
+      'grid-auto-columns: 100%'
     ])
   ]));
   blocks.push(media('(min-width: ' + WS12_BREAKPOINTS.mediumMinPx + 'px)', [

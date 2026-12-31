@@ -1,6 +1,7 @@
 import {
   DEFAULT_MODULE_REGISTRY, defineModuleDescriptor, extendModuleRegistry, validateSchemaValue
 } from '../ws5-implement/index.mjs';
+import { escapeHtml } from '../../../../src/ws3-define/index.mjs';
 import { renderHeading, renderCopy, renderMedia, resolveInstanceId, generateScopedCss } from '../../design-system/index.mjs';
 
 const optional = maxChars => ({ type: 'text', allowEmpty: true, maxChars });
@@ -154,12 +155,13 @@ const title = (text, level = 3) => renderHeading({ text, level });
 const card = html => '<article class="lo-card">' + html + '</article>';
 const grid = items => '<div class="lo-grid">' + items.join('') + '</div>';
 
-// Categorical markers convey state without implying a completion fraction.
-const markers = {
-  planned: '┄┄┄┄┄┄',
-  'in-progress': '━━━━━━',
-  paused: '━━ ║ ━━',
-  complete: '━━━━ ✓'
+// Categorical labels convey state without implying a completion fraction or
+// exposing raw glyph sequences as broken body text.
+const stateLabels = {
+  planned: 'Planned',
+  'in-progress': 'In progress',
+  paused: 'Paused',
+  complete: 'Complete'
 };
 
 const layouts = {
@@ -181,7 +183,10 @@ const layouts = {
     media({ alt: item.alt }) + title(item.title) + copy(item.status) + copy(item.summary)
   ))),
   'projects.progress-cards': (items, media) => grid(items.map(item => card(
-    title(item.title) + copy(item.statusLabel) + copy(item.progressState + ' ' + markers[item.progressState]) +
+    title(item.title) +
+    '<div class="lo-stack" role="status" aria-label="Progress state: ' + escapeHtml(item.progressState) + '">' +
+    copy(stateLabels[item.progressState]) + copy(item.statusLabel) +
+    '</div>' +
     copy(item.detail) + (item.alt ? media({ alt: item.alt }) : '')
   )))
 };

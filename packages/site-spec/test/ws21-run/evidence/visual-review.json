@@ -1,0 +1,441 @@
+{
+  "schema": "launch-and-own/ws21-visual-review",
+  "version": 1,
+  "notice": "WS21 QA evidence is automated and independent-review evidence for the bundled offline demos. It is not accessibility certification, owner acceptance, deployment or live-service acceptance.",
+  "reviewer": {
+    "identity": "independent-vision-subagent (DeepSeek V4.1 Flash)",
+    "independent": true,
+    "capabilities": [
+      "vision"
+    ]
+  },
+  "method": "Re-inspected current evidence visually: all 6 example contact sheets, all 7 variant contact sheets (35 variants), all 18 example index screenshots at 375/768/1440, and the regenerated 375px catalog index (375x20142) in 13 zoomed 2x crops spanning the full page including the Module catalog section.",
+  "catalogRevision": {
+    "ws17RegistryId": "launch-and-own/ws17-reconciled-registry",
+    "ws17RegistrySchema": "launch-and-own/module-registry",
+    "ws17RegistryVersion": 1,
+    "ws17RegistryDigest": "91d372772d133fe2024ee94f76375ee9973407e0d7d43d44bf560d294ecef405",
+    "ws17CatalogDigest": "5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5",
+    "variantCount": 35,
+    "familyCount": 18,
+    "ws20CatalogDigest": "7211be0f6d9916890d470408a940c621ed3ac62a74bd32146696f3684b75da2f",
+    "ws20ConfigDigest": "1d5c38f0d12305f781f6d96435f67e5d591f1e76c1dbdee1c701275ba0cbb32c",
+    "ws20RegistryDigest": "b30f1500eaf8138607346e2b133d60c674ecc70c3a7fc4dbb5bfb42f2cccebfa",
+    "ws20PreviewDigest": "116c3040c4d31d9ad1f454b957e0bb7c47a8190e090be065e6be3691597ad5a8",
+    "bundledSiteIds": [
+      "industry-nonprofit",
+      "industry-home-services",
+      "industry-wellness-creator",
+      "industry-professional-services",
+      "site-multi-page-fieldnote",
+      "site-single-page-signal"
+    ],
+    "deviceWidths": [
+      {
+        "id": "mobile",
+        "label": "Mobile",
+        "width": 375,
+        "height": 900
+      },
+      {
+        "id": "tablet",
+        "label": "Tablet",
+        "width": 768,
+        "height": 1024
+      },
+      {
+        "id": "desktop",
+        "label": "Desktop",
+        "width": 1440,
+        "height": 1000
+      }
+    ],
+    "breakpoints": {
+      "narrowMaxPx": 640,
+      "mediumMinPx": 720,
+      "wideMinPx": 1024
+    }
+  },
+  "matrixDigest": "f9c3e56540bef53d",
+  "inspection": {
+    "contactSheets": [
+      {
+        "path": "contact-sheets/examples/industry-nonprofit.jpg",
+        "sha256": "8045597796e3ac33fdc3349250fd255c7a063e8628239c563e30c6e86895d8a3"
+      },
+      {
+        "path": "contact-sheets/examples/industry-home-services.jpg",
+        "sha256": "8b808039161c109ee25b7cecad601b61149e1e47bb43769480d49404913baa3d"
+      },
+      {
+        "path": "contact-sheets/examples/industry-wellness-creator.jpg",
+        "sha256": "e1e2debe8a94a5d9930cedef13a4a7e95f7e5d99cb30001f433e1a417f61d01b"
+      },
+      {
+        "path": "contact-sheets/examples/industry-professional-services.jpg",
+        "sha256": "d7c0f69c4157a4b155c59750dfd000823f5c1536710453c312de8272d1619dcc"
+      },
+      {
+        "path": "contact-sheets/examples/site-multi-page-fieldnote.jpg",
+        "sha256": "46790a50dd16901256fa9677ab5a8aee325c3bfea411379e50a0db07a26c151c"
+      },
+      {
+        "path": "contact-sheets/examples/site-single-page-signal.jpg",
+        "sha256": "e0f362f70c7b5cc6d18af1fa9acc3d58dc56936be682d776c3f40d6160978db5"
+      },
+      {
+        "path": "contact-sheets/variants/sheet-01.jpg",
+        "sha256": "0f5d5a5335f5cd014c50efe67baf280b7ba018d04baafd5dc97c71e8ffa46a22"
+      },
+      {
+        "path": "contact-sheets/variants/sheet-02.jpg",
+        "sha256": "95ce581d3fd831bdbd4e9ef2e422a38d60662120adf31bd27838bff6c2f07289"
+      },
+      {
+        "path": "contact-sheets/variants/sheet-03.jpg",
+        "sha256": "7d798501c400aa8c5be37f8729b0fb9ea2990205efe0d36524c2102b4f35d949"
+      },
+      {
+        "path": "contact-sheets/variants/sheet-04.jpg",
+        "sha256": "68c07e532513f305b39e510d2a39cb2f236054d04a98a3fff776dcd2331422b0"
+      },
+      {
+        "path": "contact-sheets/variants/sheet-05.jpg",
+        "sha256": "be91f9e39b280558474905b60479a176642cdc540e13db2a1e581592bc329bc1"
+      },
+      {
+        "path": "contact-sheets/variants/sheet-06.jpg",
+        "sha256": "bda216eeb867e9b74e2c788329de8f6fc45113faf677707865cffd0e3d175612"
+      },
+      {
+        "path": "contact-sheets/variants/sheet-07.jpg",
+        "sha256": "8b37fe8d7d0c3c3d47d6e9d3159ae8d0dc3833b3db8201320c6db39d5e1a5e55"
+      }
+    ]
+  },
+  "examples": [
+    {
+      "id": "industry-nonprofit",
+      "verdict": "pass",
+      "notes": "375/768/1440 remain clean: warm cream paper, bookish serif display, green accent, calm single-page story-first order. Art panels visible; 375 nav wraps legibly; no broken words, clipping or overflow.",
+      "directionMatch": true,
+      "direction": "Warm editorial community journal: paper surfaces, bookish serif display, green accent, calm single-page narrative with story before programs."
+    },
+    {
+      "id": "industry-home-services",
+      "verdict": "pass",
+      "notes": "375/768/1440 remain clean: dark graphite/mineral surfaces, geometric sans, orange accent, compact service grids and technical metadata. Hero/card art bands visible; headings wrap cleanly; no clipping or crushed columns.",
+      "directionMatch": true,
+      "direction": "Dark precision studio: mineral surfaces, geometric sans, compact grids, orange action accent and technical service/project metadata."
+    },
+    {
+      "id": "industry-wellness-creator",
+      "verdict": "pass",
+      "notes": "375/768/1440 remain clean: deep green paper field, serif display, rose accent, manual controls. 375 slider is single-column stacked with readable 'Demo morning studio' card and explicit Slide 01/Slide 02/Next slide controls; 768/1440 two readable side-by-side cards. Arc art panels visible.",
+      "directionMatch": true,
+      "direction": "Dark warm editorial studio: deep green paper field, serif display, rose accent, generous prose measure and manual-only slider/carousel controls."
+    },
+    {
+      "id": "industry-professional-services",
+      "verdict": "pass",
+      "notes": "375/768/1440 remain clean: light cool mineral surfaces, geometric sans, navy accent, structured grids. Order is hero -> Sample demo credentials -> Sample advisory plans -> Services (credential/pricing-first). Nav wraps legibly; art blocks visible; no clipping.",
+      "directionMatch": true,
+      "direction": "Light precision studio: cool mineral surfaces, geometric sans, compact structured grids, navy accent and credential/pricing-first hierarchy."
+    },
+    {
+      "id": "site-multi-page-fieldnote",
+      "verdict": "pass",
+      "notes": "375/768/1440 remain clean: cream editorial paper, serif hero, terracotta buttons, dark green CTA band. Header shows only links with no redundant Menu; inner-page contact sheet shows a single breadcrumb trail with eyebrow; split layouts balanced."
+    },
+    {
+      "id": "site-single-page-signal",
+      "verdict": "pass",
+      "notes": "375/768/1440 remain clean: dark navy workshop palette, geometric sans, blue accent, centered nav/hero. Dark navy art panels retain visible border, gradient and labels; no overflow or clipped headings."
+    }
+  ],
+  "variants": [
+    {
+      "id": "navigation.classic",
+      "verdict": "pass",
+      "notes": "375 fieldnote/signal wrap brand and links legibly across rows without redundant Menu; 1440 horizontal nav clean. No overlap or clipping."
+    },
+    {
+      "id": "footer.simple",
+      "verdict": "pass",
+      "notes": "375 stacks full-width footer buttons readably; 1440 compacts to a row; contrast and spacing fine in both presets."
+    },
+    {
+      "id": "hero.split",
+      "verdict": "pass",
+      "notes": "375 stacks heading/copy above art; 1440 fieldnote/signal keep readable two-column widths with no crushed columns or mid-word heading breaks."
+    },
+    {
+      "id": "about.split-story",
+      "verdict": "pass",
+      "notes": "375 stacks story copy and art cleanly; 1440 balanced text/art split in both presets with intact headings."
+    },
+    {
+      "id": "services.icon-grid",
+      "verdict": "pass",
+      "notes": "375 service cards stack with readable numbers/titles; 1440 compact grid; art tiles visible."
+    },
+    {
+      "id": "cta.banner",
+      "verdict": "pass",
+      "notes": "375/1440 full-width band has readable heading, copy and button in both presets; no clipping."
+    },
+    {
+      "id": "faq.accordion",
+      "verdict": "pass",
+      "notes": "375 heading/intro/question cards read cleanly; 1440 compact list visible; disclosure arrows present."
+    },
+    {
+      "id": "testimonials.quote-grid",
+      "verdict": "pass",
+      "notes": "375 quote card wraps cleanly; 1440 balanced two-card grid; quotes and attributions legible."
+    },
+    {
+      "id": "gallery.grid",
+      "verdict": "pass",
+      "notes": "375 cards stack with word-boundary heading wrap; 1440 two-card grid with visible art and labels."
+    },
+    {
+      "id": "contact.contact-details",
+      "verdict": "pass",
+      "notes": "375 card with Fixture Studio, Email us button and note wraps normally; 1440 compact and legible."
+    },
+    {
+      "id": "navigation.centered",
+      "verdict": "pass",
+      "notes": "375 brand plus centered Menu button; 1440 centered nav links; legible in both presets without overlap."
+    },
+    {
+      "id": "navigation.overlay",
+      "verdict": "pass",
+      "notes": "375 brand and right-aligned Menu clear; 1440 inline nav clean; no clipping or collision."
+    },
+    {
+      "id": "footer.multi-column",
+      "verdict": "pass",
+      "notes": "375 footer columns stack with readable headings/links; 1440 multi-column row balanced in both light/dark presets."
+    },
+    {
+      "id": "hero.centered",
+      "verdict": "pass",
+      "notes": "375 centered display heading wraps at words; 1440 centered heading/copy/art tile balanced."
+    },
+    {
+      "id": "hero.slider",
+      "verdict": "pass",
+      "notes": "375 single-column slide content with explicit manual controls and no side-by-side breakage; 1440 readable two-card slides with unbroken titles."
+    },
+    {
+      "id": "about.editorial",
+      "verdict": "pass",
+      "notes": "375 eyebrow/heading/body stack cleanly; 1440 text-and-art spread balanced in both presets."
+    },
+    {
+      "id": "services.image-grid",
+      "verdict": "pass",
+      "notes": "375 image cards stack with readable labels; 1440 three-column grid with visible art tiles and captions."
+    },
+    {
+      "id": "services.list",
+      "verdict": "pass",
+      "notes": "375 numbered list rows readable; 1440 compact centered list clean with no clipped labels."
+    },
+    {
+      "id": "features.card-grid",
+      "verdict": "pass",
+      "notes": "375 feature card eyebrow/title/copy reads cleanly; 1440 two-card rows have clear borders, accents and text."
+    },
+    {
+      "id": "features.alternating",
+      "verdict": "pass",
+      "notes": "375 stacks heading/copy/art; 1440 alternating text/art rows balanced with no overflow."
+    },
+    {
+      "id": "trust.logo-strip",
+      "verdict": "pass",
+      "notes": "375/1440 logo tiles show visible bordered panels with SAMPLE LABEL in fieldnote and signal; not blank-looking."
+    },
+    {
+      "id": "trust.credentials",
+      "verdict": "pass",
+      "notes": "375 credential card fields stack legibly; 1440 compact card readable in both presets."
+    },
+    {
+      "id": "statistics.metrics-grid",
+      "verdict": "pass",
+      "notes": "375/1440 metric card shows number, label and detail cleanly with no clipping."
+    },
+    {
+      "id": "gallery.project-showcase",
+      "verdict": "pass",
+      "notes": "375 featured study card readable; 1440 large and secondary art tiles bordered/labeled with visible signal gradient."
+    },
+    {
+      "id": "projects.project-grid",
+      "verdict": "pass",
+      "notes": "375 project card stacks cleanly; 1440 compact grid shows legible art, title and metadata."
+    },
+    {
+      "id": "projects.progress-cards",
+      "verdict": "pass",
+      "notes": "375 shows 'Paused' and 'Awaiting feedback' cleanly with no stray dash/glyph after status; 1440 card reads normally."
+    },
+    {
+      "id": "testimonials.carousel",
+      "verdict": "pass",
+      "notes": "375 manual Quote 1/Quote 2 buttons and quote text readable; 1440 side-by-side cards with no clipped quotes."
+    },
+    {
+      "id": "cta.split",
+      "verdict": "pass",
+      "notes": "375 stacked band and 1440 split heading/action intact; eyebrow text keeps readable contrast on dark green fieldnote band and signal band; buttons clear."
+    },
+    {
+      "id": "pricing.plan-grid",
+      "verdict": "pass",
+      "notes": "375 intro and plan card stack legibly; 1440 two-column plan cards show readable badges, terms and buttons with no clipping."
+    },
+    {
+      "id": "contact.split-form",
+      "verdict": "pass",
+      "notes": "375 heading/copy/note stack cleanly; 1440 text and form card split balanced with legible labels."
+    },
+    {
+      "id": "team.people-grid",
+      "verdict": "pass",
+      "notes": "375 heading/intro and card readable; 1440 two person cards show visible art, names and roles without overlap."
+    },
+    {
+      "id": "team.featured-person",
+      "verdict": "pass",
+      "notes": "375 heading plus large art card; 1440 art-left/text-right layout balanced with legible bio text."
+    },
+    {
+      "id": "blog.article-grid",
+      "verdict": "pass",
+      "notes": "375 intro and card display cleanly; 1440 two article cards show visible art panels, metadata and buttons without clipping."
+    },
+    {
+      "id": "blog.article-list",
+      "verdict": "pass",
+      "notes": "375 list entry title/date/category/author and button readable; 1440 compact list rows show no overflow."
+    },
+    {
+      "id": "page-introduction.breadcrumb-banner",
+      "verdict": "pass",
+      "notes": "375 breadcrumb (Home), eyebrow, heading and intro wrap cleanly; 1440 heading-left/art-right banner balanced; no duplicate breadcrumb or clipping."
+    }
+  ],
+  "findings": [
+    {
+      "severity": "serious",
+      "target": "hero.split, about.split-story (split layouts at 768/1440)",
+      "observation": "Text column is squeezed narrow while much of the row stays empty. Headings break mid-word: \"Neighb/ors growin/g\", \"Neighbor/s\", \"Thoug/htful printm/aking\", \"neighborho/od\", \"Communit/y\". Professional-services hero runs one or two words per line.",
+      "evidence": "screenshots/examples/industry-nonprofit/index-768.jpg, index-1440.jpg; screenshots/examples/site-multi-page-fieldnote/index-768.jpg, index-1440.jpg; screenshots/examples/industry-professional-services/index-768.jpg; contact-sheets/variants/sheet-01.jpg",
+      "status": "resolved"
+    },
+    {
+      "severity": "serious",
+      "target": "industry-wellness-creator / hero.slider at 375",
+      "observation": "Both slide cards stay side by side on a phone, so titles and body break mid-word (\"Dem/o morn/ing studi/o\", \"movemen/t\", \"supportiv/e\"), and slide labels and buttons are crushed.",
+      "evidence": "screenshots/examples/industry-wellness-creator/index-375.jpg",
+      "status": "resolved"
+    },
+    {
+      "severity": "serious",
+      "target": "site-multi-page-fieldnote header (all widths)",
+      "observation": "The full link list and a separate \"Menu\" disclosure both show at once. At 375 the links stack in a column beside the brand with Menu below; at 768 and 1440 Menu sits redundantly under or beside the inline links.",
+      "evidence": "screenshots/examples/site-multi-page-fieldnote/index-375.jpg, index-768.jpg, index-1440.jpg",
+      "status": "resolved"
+    },
+    {
+      "severity": "serious",
+      "target": "site-multi-page-fieldnote inner pages",
+      "observation": "Two breadcrumb trails appear on about, services, contact and blog pages: an unstyled vertical list, then a second horizontal \"Home / page\" row under a divider, with large dead space between.",
+      "evidence": "contact-sheets/examples/site-multi-page-fieldnote.jpg (768 and 1440 rows)",
+      "status": "resolved"
+    },
+    {
+      "severity": "serious",
+      "target": "cta.split eyebrow (wellness dark; fieldnote and signal fixtures)",
+      "observation": "Accent eyebrow on the inverse band is barely legible: pale rose \"JOIN A CIRCLE\" on cream, rust \"NEIGHBORHOOD PICKUP\" on dark green, light blue on near-white.",
+      "evidence": "screenshots/examples/industry-wellness-creator/index-768.jpg, index-1440.jpg; contact-sheets/variants/sheet-06.jpg",
+      "status": "resolved"
+    },
+    {
+      "severity": "minor",
+      "target": "industry-professional-services direction",
+      "observation": "Direction asks for a credential/pricing-first hierarchy. Home leads with hero, services and features, with credentials fourth and no pricing; the services page puts the service list before plans.",
+      "evidence": "screenshots/examples/industry-professional-services/index-1440.jpg; contact-sheets/examples/industry-professional-services.jpg",
+      "status": "resolved"
+    },
+    {
+      "severity": "minor",
+      "target": "section vertical rhythm (services, FAQ, CTA, features, gallery)",
+      "observation": "Headings and buttons touch the adjacent content with no gap (\"Services\" on cards, \"Ask a question\" on the last accordion, CTA title on body copy).",
+      "evidence": "screenshots/examples/industry-home-services/index-1440.jpg; screenshots/examples/industry-nonprofit/index-1440.jpg",
+      "status": "resolved"
+    },
+    {
+      "severity": "minor",
+      "target": "section container alignment",
+      "observation": "services.list and the features grid sit in narrower centered columns while neighbouring sections are full width and left aligned; dividers have inconsistent lengths.",
+      "evidence": "screenshots/examples/site-multi-page-fieldnote/index-1440.jpg; screenshots/examples/industry-professional-services/index-1440.jpg",
+      "status": "resolved"
+    },
+    {
+      "severity": "minor",
+      "target": "card grids at desktop",
+      "observation": "Four items wrap 3+1 and two-item grids leave about a third of the row empty.",
+      "evidence": "screenshots/examples/industry-home-services/index-1440.jpg; screenshots/examples/industry-professional-services/index-1440.jpg",
+      "status": "resolved"
+    },
+    {
+      "severity": "minor",
+      "target": "CSS-only art panels (signal dark and fieldnote light)",
+      "observation": "Panels without a pattern read as empty boxes, very faint on signal dark, so they look like missing images.",
+      "evidence": "screenshots/examples/site-single-page-signal/index-1440.jpg; screenshots/examples/site-multi-page-fieldnote/index-1440.jpg",
+      "status": "resolved"
+    },
+    {
+      "severity": "minor",
+      "target": "navigation.classic composed pages at 375",
+      "observation": "Links stack as a tall vertical list with no menu toggle, pushing content down (professional services, nonprofit).",
+      "evidence": "screenshots/examples/industry-professional-services/index-375.jpg; screenshots/examples/industry-nonprofit/index-375.jpg",
+      "status": "resolved"
+    },
+    {
+      "severity": "minor",
+      "target": "projects.progress-cards",
+      "observation": "Progress renders as the word \"paused\" followed by dashes and a bar glyph, which reads as broken text rather than a status indicator.",
+      "evidence": "contact-sheets/variants/sheet-06.jpg",
+      "status": "resolved"
+    },
+    {
+      "severity": "minor",
+      "target": "team.featured-person on wellness about page",
+      "observation": "Section heading crowds the portrait and the name column with no spacing.",
+      "evidence": "contact-sheets/examples/industry-wellness-creator.jpg (about 768/1440)",
+      "status": "resolved"
+    },
+    {
+      "severity": "minor",
+      "target": "catalog index at 375",
+      "observation": "Capture is 496px wide at a 375 viewport, so the page scrolls sideways; the module table is squeezed into very narrow columns.",
+      "evidence": "screenshots/catalog/index-375.jpg",
+      "status": "resolved"
+    },
+    {
+      "severity": "serious",
+      "target": "catalog index at 375 (Module catalog table)",
+      "observation": "The Module catalog table was squeezed into five narrow columns within 375px, forcing mid-word breaks in headers and cells ('Varian t ID', 'naviga tion.c lassic').",
+      "evidence": "screenshots/catalog/index-375.jpg; old evidence captured before the stacked mobile table fix.",
+      "status": "resolved"
+    }
+  ],
+  "status": "accepted"
+}

@@ -22,34 +22,13 @@
     "focusRing": "#0b5cad"
   },
   "modules": [
-    { "id": "navigation.classic" },
-    { "id": "hero.split", "page": "index", "key": "welcome" },
-    { "id": "services.icon-grid", "page": "index", "key": "services" },
     {
-      "id": "features.card-grid",
+      "id": "navigation.classic"
+    },
+    {
+      "id": "hero.split",
       "page": "index",
-      "key": "process",
-      "props": {
-        "heading": "A simple fictional planning rhythm",
-        "intro": "Sample cards that illustrate the features grid without real client claims.",
-        "items": [
-          {
-            "eyebrow": "Demo 01",
-            "title": "Listen and map",
-            "description": "A fictional first step gathers goals, constraints and current workflow notes."
-          },
-          {
-            "eyebrow": "Demo 02",
-            "title": "Draft a calm plan",
-            "description": "A sample planning brief turns notes into a short, ordered set of next actions."
-          },
-          {
-            "eyebrow": "Demo 03",
-            "title": "Review together",
-            "description": "A fictional review session checks priorities before the team commits to work."
-          }
-        ]
-      }
+      "key": "welcome"
     },
     {
       "id": "trust.credentials",
@@ -74,6 +53,75 @@
             "note": "Sample credential for the professional-services demo.",
             "alt": "Abstract demo artwork badge for the operations workshop",
             "rights": "owned"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pricing.plan-grid",
+      "page": "index",
+      "key": "index-plans",
+      "props": {
+        "heading": "Sample advisory plans",
+        "intro": "Fictional pricing shown only to illustrate the plan grid component.",
+        "notice": "Fictional demo pricing; not a real offer. Terms are sample text only.",
+        "plans": [
+          {
+            "name": "Demo Check-in",
+            "price": "90 demo credits",
+            "billingPeriod": "per sample session",
+            "description": "Fictional single review session for a sample team.",
+            "terms": "Fictional terms: sample pricing only, no real payment is collected.",
+            "features": [
+              "One sample review session",
+              "Demo notes summary"
+            ],
+            "actionLabel": "Ask about demo check-in"
+          },
+          {
+            "name": "Demo Sprint",
+            "price": "340 demo credits",
+            "billingPeriod": "per sample sprint",
+            "description": "Fictional planning sprint with two sample working sessions.",
+            "terms": "Fictional terms: sample pricing only, no real payment is collected.",
+            "features": [
+              "Two sample planning sessions",
+              "Demo action plan",
+              "Sample follow-up note"
+            ],
+            "featured": true,
+            "actionLabel": "Ask about demo sprint"
+          }
+        ]
+      }
+    },
+    {
+      "id": "services.icon-grid",
+      "page": "index",
+      "key": "services"
+    },
+    {
+      "id": "features.card-grid",
+      "page": "index",
+      "key": "process",
+      "props": {
+        "heading": "A simple fictional planning rhythm",
+        "intro": "Sample cards that illustrate the features grid without real client claims.",
+        "items": [
+          {
+            "eyebrow": "Demo 01",
+            "title": "Listen and map",
+            "description": "A fictional first step gathers goals, constraints and current workflow notes."
+          },
+          {
+            "eyebrow": "Demo 02",
+            "title": "Draft a calm plan",
+            "description": "A sample planning brief turns notes into a short, ordered set of next actions."
+          },
+          {
+            "eyebrow": "Demo 03",
+            "title": "Review together",
+            "description": "A fictional review session checks priorities before the team commits to work."
           }
         ]
       }
@@ -120,7 +168,11 @@
         "bannerAlt": "Abstract demo artwork frame of a tidy planning desk"
       }
     },
-    { "id": "about.editorial", "page": "about", "key": "story" },
+    {
+      "id": "about.editorial",
+      "page": "about",
+      "key": "story"
+    },
     {
       "id": "team.featured-person",
       "page": "about",
@@ -139,11 +191,10 @@
         "rights": "owned"
       }
     },
-    { "id": "services.list", "page": "services", "key": "services-page" },
     {
       "id": "pricing.plan-grid",
       "page": "services",
-      "key": "demo-plans",
+      "key": "services-plans",
       "props": {
         "heading": "Sample advisory plans",
         "intro": "Fictional pricing shown only to illustrate the plan grid component.",
@@ -177,6 +228,11 @@
           }
         ]
       }
+    },
+    {
+      "id": "services.list",
+      "page": "services",
+      "key": "services-page"
     },
     {
       "id": "projects.project-grid",
@@ -254,6 +310,8 @@
         "submitLabel": "Send demo enquiry"
       }
     },
-    { "id": "footer.simple" }
+    {
+      "id": "footer.simple"
+    }
   ]
 }
