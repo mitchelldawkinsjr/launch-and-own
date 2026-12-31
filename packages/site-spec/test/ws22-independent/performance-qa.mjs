@@ -89,11 +89,6 @@ function scrub(value) {
     .slice(0, 320);
 }
 
-function roundTo(value, decimals) {
-  const factor = 10 ** decimals;
-  return Math.round(value * factor) / factor;
-}
-
 function contentTypeFor(filePath) {
   const ext = extname(filePath).toLowerCase();
   if (ext === '.html') return 'text/html; charset=utf-8';
@@ -250,11 +245,11 @@ function runLighthouse({ url, outputPath, chromePath, lighthouseVersion }) {
           fetchTime: report.fetchTime,
           lighthouseVersion: report.lighthouseVersion,
           lighthousePerformanceScore: numeric.lighthousePerformanceScore,
-          lcpMs: roundTo(numeric.lcpMs, 2),
-          cls: roundTo(numeric.cls, 4),
-          fcpMs: roundTo(numeric.fcpMs, 2),
-          totalBlockingTimeMs: roundTo(numeric.totalBlockingTimeMs, 2),
-          speedIndexMs: roundTo(numeric.speedIndexMs, 2),
+          lcpMs: numeric.lcpMs,
+          cls: numeric.cls,
+          fcpMs: numeric.fcpMs,
+          totalBlockingTimeMs: numeric.totalBlockingTimeMs,
+          speedIndexMs: numeric.speedIndexMs,
           totalByteWeight: Math.round(numeric.totalByteWeight),
           benchmarkIndex
         },

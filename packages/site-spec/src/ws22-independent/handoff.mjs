@@ -34,7 +34,8 @@ import {
   isHex16,
   isHex64,
   isPlainObject,
-  makeError
+  makeError,
+  roundTo
 } from './shared.mjs';
 
 export const WS22_HANDOFF_LIMITATIONS = Object.freeze([
@@ -320,6 +321,21 @@ export function validateWs22ReleaseHandoff(handoff, options) {
       errors.push(makeError({ code: 'handoff_evidence_digest_mismatch', path: 'releaseSections.evidence.performanceDigest', message: 'Handoff evidence performance digest must match the performance summary' }));
     }
   }
+  if (isPlainObject(sections) && Array.isArray(handoff.reviewedAreas)) {
+    const rows = handoff.reviewedAreas.map(entry => ({
+      area: entry?.id, title: entry?.title, ok: entry?.ok, passed: entry?.passed, checkCount: entry?.checkCount
+    }));
+    if (canonicalJson(sections.verified) !== canonicalJson(rows)) {
+      errors.push(makeError({ code: 'handoff_verified_mismatch', path: 'releaseSections.verified', message: 'Verified rows must match the reviewed areas' }));
+    }
+  }
+  if (isPlainObject(sections?.evidence)) {
+    for (const key of Object.keys(sections.evidence).filter(name => /^ws(17|20)/.test(name))) {
+      if (sections.evidence[key] !== handoff.measuredCatalogRevision?.[key]) {
+        errors.push(makeError({ code: 'handoff_evidence_digest_mismatch', path: 'releaseSections.evidence.' + key, message: 'Handoff catalog pin must match the measured catalog revision' }));
+      }
+    }
+  }
   if (!isPlainObject(handoff.performance)) {
     errors.push(makeError({ code: 'missing_handoff_performance', path: 'performance', message: 'Handoff requires the performance summary' }));
   } else if (handoff.performance.targets?.lighthousePerformanceMin !== WS22_PERFORMANCE_TARGETS.lighthousePerformanceMin ||
@@ -370,6 +386,10 @@ export function validateWs22ReleaseHandoff(handoff, options) {
       if (canonicalJson(handoff.blockers) !== canonicalJson(expectedBlockers)) {
         errors.push(makeError({ code: 'handoff_blockers_mismatch', path: 'blockers', message: 'Handoff blockers must match the recomputed review and performance state' }));
       }
+      if (reviewValidation.ok && canonicalJson(handoff.releaseSections) !==
+        canonicalJson(buildWs22ReleaseHandoff({ review, performanceReport }).releaseSections)) {
+        errors.push(makeError({ code: 'handoff_release_sections_mismatch', path: 'releaseSections', message: 'Handoff release sections must match the supplied review and performance evidence' }));
+      }
       const expectedAccepted = expectedReady ? review.catalogRevision : null;
       if (canonicalJson(handoff.acceptedCatalogRevision) !== canonicalJson(expectedAccepted)) {
         errors.push(makeError({ code: 'handoff_accepted_revision_mismatch', path: 'acceptedCatalogRevision', message: 'Handoff accepted revision must match the recomputed readiness state' }));
@@ -408,8 +428,8 @@ function performanceLine(page) {
   if (!page.measured || !page.metrics) {
     return '| `' + page.id + '` | unmeasured | — | — | — | ' + (page.exceptions?.[0]?.reason ?? 'unmeasured') + ' |';
   }
-  return '| `' + page.id + '` | ' + page.metrics.lighthousePerformanceScore +
-    ' | ' + page.metrics.lcpMs + ' ms | ' + page.metrics.cls +
+  return '| `' + page.id + '` | ' + roundTo(page.metrics.lighthousePerformanceScore, 2) +
+    ' | ' + roundTo(page.metrics.lcpMs, 2) + ' ms | ' + roundTo(page.metrics.cls, 4) +
     ' | ' + page.metrics.totalByteWeight + ' B | ' + page.status + ' |';
 }
 

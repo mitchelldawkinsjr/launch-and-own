@@ -211,6 +211,22 @@ test('valid measured report passes validation and digest is deterministic', () =
   assert.match(ws22.formatWs22PerformanceSummary(report), /TARGET MET/);
 });
 
+test('medians just past a target are never rounded into a pass', () => {
+  const runs = [
+    makeRun({ lighthousePerformanceScore: 89, lcpMs: 2500, cls: 0.1 }),
+    makeRun({ lighthousePerformanceScore: 90, lcpMs: 2500.008, cls: 0.10008 })
+  ];
+  const report = makeReport({
+    pages: landingPages.map(landing => makePage(landing, { runs })),
+    conditions: makeConditions({ runs: 2 })
+  });
+  const validation = ws22.validateWs22PerformanceReport(report);
+  assert.equal(validation.ok, true, validation.formattedErrors.join('\n'));
+  assert.equal(validation.targetMet, false);
+  assert.deepEqual(report.pages[0].checks, { lighthousePerformance: false, lcp: false, cls: false });
+  assert.equal(report.pages[0].metrics.lighthousePerformanceScore, 89.5);
+});
+
 test('valid report with measured exceptions is honest and never target-met', () => {
   const slow = [makeRun({ lighthousePerformanceScore: 72, lcpMs: 3200, cls: 0.18 })];
   const report = makeReport({

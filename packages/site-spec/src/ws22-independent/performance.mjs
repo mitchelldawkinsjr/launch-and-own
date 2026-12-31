@@ -94,15 +94,8 @@ export function summarizePerformanceRuns(runs) {
     }
     return run[key];
   });
-  return freezeDeep({
-    lighthousePerformanceScore: Math.round(median(pick('lighthousePerformanceScore'))),
-    lcpMs: roundTo(median(pick('lcpMs')), 2),
-    cls: roundTo(median(pick('cls')), 4),
-    fcpMs: roundTo(median(pick('fcpMs')), 2),
-    totalBlockingTimeMs: roundTo(median(pick('totalBlockingTimeMs')), 2),
-    speedIndexMs: roundTo(median(pick('speedIndexMs')), 2),
-    totalByteWeight: Math.round(median(pick('totalByteWeight')))
-  });
+  // Unrounded on purpose: targets are compared against these; round only for display.
+  return freezeDeep(Object.fromEntries(METRIC_KEYS.map(key => [key, median(pick(key))])));
 }
 
 export function computePerformanceChecks(metrics) {
@@ -534,8 +527,8 @@ export function formatWs22PerformanceSummary(reportOrValidation) {
   if (Array.isArray(pages)) {
     for (const page of pages) {
       if (page.measured && page.metrics) {
-        lines.push('- ' + page.id + ': score ' + page.metrics.lighthousePerformanceScore +
-          ' · LCP ' + page.metrics.lcpMs + ' ms · CLS ' + page.metrics.cls + ' · ' + page.status);
+        lines.push('- ' + page.id + ': score ' + roundTo(page.metrics.lighthousePerformanceScore, 2) +
+          ' · LCP ' + roundTo(page.metrics.lcpMs, 2) + ' ms · CLS ' + roundTo(page.metrics.cls, 4) + ' · ' + page.status);
       } else {
         lines.push('- ' + page.id + ': unmeasured (' + page.unmeasuredReason + ')');
       }

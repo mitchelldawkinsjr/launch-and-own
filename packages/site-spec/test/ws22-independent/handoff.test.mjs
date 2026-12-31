@@ -167,6 +167,32 @@ test('unmeasured performance records exceptions and blocks handoff without accep
   assert.match(markdown, /unmeasured/);
 });
 
+test('handoff validator refuses verified rows and catalog pins that contradict the review', () => {
+  const options = {
+    review,
+    performanceReport,
+    expectedCatalogRevision: matrix.catalogRevision,
+    expectedMatrixDigest: matrix.matrixDigest
+  };
+  // The first two are self-contradictions, so they are refused with no options too.
+  const cases = [
+    ['handoff_verified_mismatch', [options, undefined], draft => { draft.releaseSections.verified[0].ok = false; }],
+    ['handoff_evidence_digest_mismatch', [options, undefined], draft => { draft.releaseSections.evidence.ws20CatalogDigest = '0'.repeat(64); }],
+    ['handoff_release_sections_mismatch', [options], draft => { draft.releaseSections.limitations.pop(); }]
+  ];
+  for (const [code, suppliedList, mutate] of cases) {
+    const draft = clone(handoff);
+    mutate(draft);
+    draft.handoffDigest = ws22.computeWs22HandoffDigest(draft);
+    for (const supplied of suppliedList) {
+      const result = ws22.validateWs22ReleaseHandoff(draft, supplied);
+      assert.equal(result.ok, false, code);
+      assert.ok(result.errors.some(entry => entry.code === code), code);
+    }
+  }
+  assert.equal(ws22.validateWs22ReleaseHandoff(handoff, options).ok, true);
+});
+
 test('handoff validator refuses self-approval, acceptance claims, stale revisions and tampering', () => {
   const selfApproved = clone(handoff);
   selfApproved.selfApproved = true;
