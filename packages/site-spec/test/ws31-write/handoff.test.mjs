@@ -12,8 +12,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { mkdtemp, readFile, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { canonicalJson } from '../../src/ws23-verify/shared.js';
 import * as ws25 from '../../src/ws25-approved/index.js';
@@ -26,14 +26,7 @@ import {
   WS27_SOURCE_PATHS,
   WS27_SOURCE_ROLE_BY_FILE
 } from '../../src/ws27-standalone/contract.js';
-import {
-  computeWs31HandoffDigest,
-  renderWs31HandoffMarkdown,
-  validateWs31Handoff
-} from '../../src/ws31-write/handoff.js';
-import { writeWs31HandoffBundle } from '../../src/ws31-write/exporter.js';
-import { formatWs31HandoffSummary, runWs31Handoff } from '../../src/ws31-write/runner.js';
-import { verifyWs31Bundle } from '../../src/ws31-write/verify.js';
+import { cleanSnapshot } from './snapshot.mjs';
 import {
   WS31_EXTERNAL_INTEGRATIONS,
   WS31_FEATURE_FLAGS,
@@ -50,7 +43,12 @@ import {
   WS31_VERSION
 } from '../../src/ws31-write/contract.js';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
+const ROOT = cleanSnapshot();
+const load = name => import(pathToFileURL(join(ROOT, 'packages/site-spec/src/ws31-write', name)));
+const { computeWs31HandoffDigest, renderWs31HandoffMarkdown, validateWs31Handoff } = await load('handoff.js');
+const { writeWs31HandoffBundle } = await load('exporter.js');
+const { formatWs31HandoffSummary, runWs31Handoff } = await load('runner.js');
+const { verifyWs31Bundle } = await load('verify.js');
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const clone = value => JSON.parse(JSON.stringify(value));
 const MATRIX_BYTES = readFileSync(join(ROOT, WS31_RELEASE_MATRIX_PATH));
@@ -115,7 +113,7 @@ test('WS31 generates a complete, digest-bound owner review handoff from live evi
   assert.equal(handoff.commit.sha, HEAD);
   assert.equal(handoff.commit.short, HEAD.slice(0, 7));
   assert.match(handoff.exactCommit, /^[a-f0-9]{40}$/);
-  assert.equal(typeof handoff.commit.worktreeClean, 'boolean');
+  assert.equal(handoff.commit.worktreeClean, true);
   assert.equal(handoff.releaseMatrix.path, WS31_RELEASE_MATRIX_PATH);
   assert.equal(handoff.releaseMatrix.sha256, MATRIX_SHA256);
   assert.equal(handoff.releaseMatrix.bytes, MATRIX_BYTES.byteLength);
@@ -595,4 +593,36 @@ test('WS31 bundle writer and verifier read-only enforce examples, digest, commit
   assert.equal(verifiedAgain.ok, true, verifiedAgain.formattedErrors.join('\n'));
   assert.equal(sha256(readFileSync(join(ROOT, WS31_RELEASE_MATRIX_PATH))), MATRIX_SHA256);
   assert.deepEqual(readFileSync(join(ROOT, WS31_RELEASE_MATRIX_PATH)), matrixBefore);
+});
+
+test('WS31 refuses dirty checkouts for exact-commit readiness before writing anything', async (t) => {
+  const dirty = clone(await getHandoff());
+  dirty.commit.worktreeClean = false;
+  dirty.handoffDigest = computeWs31HandoffDigest(dirty);
+  assert.match(validateWs31Handoff(dirty).formattedErrors.join('\n'), /dirty_worktree/);
+
+  const temp = await withTemp(t);
+  const output = join(temp, 'bundle');
+  const fixture = clonePreviewFixture();
+  await assert.rejects(writeWs31HandoffBundle({
+    handoff: dirty,
+    outputDirectory: output,
+    preview: fixture.preview,
+    standaloneBundle: fixture.standaloneBundle
+  }), { code: 'invalid_handoff' });
+
+  // Tracked edit, then untracked file, in the checkout that runs the generator.
+  const tracked = join(ROOT, 'packages/site-spec/src/ws31-write/README.md');
+  const original = await readFile(tracked);
+  const untracked = join(ROOT, 'packages/site-spec/src/ws31-write/untracked.js');
+  await writeFile(tracked, Buffer.concat([original, Buffer.from('dirty\n')]));
+  await assert.rejects(runWs31Handoff({ root: ROOT, outputDirectory: output }), { code: 'dirty_worktree' });
+  // A clean --root must not launder a dirty generator checkout.
+  const otherRoot = cleanSnapshot();
+  await assert.rejects(runWs31Handoff({ root: otherRoot, outputDirectory: output }), { code: 'dirty_worktree' });
+  await writeFile(tracked, original);
+  await writeFile(untracked, 'export {};\n');
+  await assert.rejects(runWs31Handoff({ root: ROOT, outputDirectory: output }), { code: 'dirty_worktree' });
+  await rm(untracked);
+  assert.equal(existsSync(output), false);
 });

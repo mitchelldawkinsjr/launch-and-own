@@ -122,6 +122,7 @@ export const WS31_ERROR_CODES = Object.freeze({
   bundleFileMismatch: 'bundle_file_mismatch',
   bundleEffectsRefused: 'bundle_effects_refused',
   gitCommitUnavailable: 'git_commit_unavailable',
+  dirtyWorktree: 'dirty_worktree',
   unexpectedError: 'unexpected_error'
 });
 

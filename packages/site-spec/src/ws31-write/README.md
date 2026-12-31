@@ -29,7 +29,7 @@ field itself:
 
 | Section | Live evidence |
 | --- | --- |
-| **Exact commit** | `git rev-parse HEAD` 40-character SHA, short SHA, commit timestamp, branch and worktree-clean observation, bound into the digest. Stale/mismatched commits are refused on verification. |
+| **Exact commit** | `git rev-parse HEAD` 40-character SHA, short SHA, commit timestamp, branch and worktree-clean flag, bound into the digest. `run` refuses a dirty checkout (tracked or untracked changes, in `--root` or in the checkout running the generator) with `dirty_worktree`, so commit first; validation and verification reject dirty evidence and stale/mismatched commits. |
 | **Registry** | Live 35-variant / 18-family WS17 registry, frozen 14-module default registry, four WS18 vertical presets, WS19 route fixtures/page types, WS20 devices/breakpoints/limits, M0–M6 stream posture, CLI entry points and docs list. Registry digest is pinned separately. |
 | **CLI/docs** | This README plus deterministic `renderWs31HandoffMarkdown()` output (`handoff.md`) and CLI usage/exit contract. |
 | **WS29 evidence** | Full live `runWs29Integration()` result summarized: 15 groups, check counts, negative probe ids/counts, positive-control sink calls (`ws26-approved-export-valid`, `ws27-approved-export-valid` = 1 each), zero refusal side effects, zero fetch calls, preview/export SHA manifest comparison and full-report digest. |

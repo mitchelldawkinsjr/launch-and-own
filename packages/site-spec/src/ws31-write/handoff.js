@@ -839,6 +839,9 @@ export function validateWs31Handoff(handoff, options = {}) {
     !isNonEmptyString(commit.branch) || commit.branch.length > 200) {
     push('invalid_commit_metadata', 'commit', 'Handoff commit metadata must match the exact commit SHA');
   }
+  if (commit?.worktreeClean !== true) {
+    push('dirty_worktree', 'commit.worktreeClean', 'Exact-commit readiness requires evidence generated from a clean checkout');
+  }
   if (isNonEmptyString(options.expectedCommit) && handoff.exactCommit !== options.expectedCommit) {
     push('stale_commit', 'exactCommit', 'Handoff exact commit does not match the expected commit');
   }

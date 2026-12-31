@@ -9,8 +9,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import {
   WS31_CLI_SCHEMA,
@@ -18,14 +18,18 @@ import {
   WS31_SCHEMA,
   WS31_VALIDATION_SCHEMA
 } from '../../src/ws31-write/contract.js';
+import { cleanSnapshot } from './snapshot.mjs';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
+const ROOT = cleanSnapshot();
+const { computeWs31HandoffDigest } = await import(
+  pathToFileURL(join(ROOT, 'packages/site-spec/src/ws31-write/handoff.js')));
 const CLI = resolve(ROOT, 'packages/site-spec/src/ws31-write/cli.js');
 const MATRIX_PATH = join(ROOT, WS31_RELEASE_MATRIX_PATH);
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 
 function cleanEnv() {
-  const env = { PATH: process.env.PATH ?? '' };
+  // node:sqlite prints an ExperimentalWarning on Node 22 (CI).
+  const env = { PATH: process.env.PATH ?? '', NODE_NO_WARNINGS: '1' };
   if (process.platform === 'win32' && process.env.SystemRoot) env.SystemRoot = process.env.SystemRoot;
   return env;
 }
@@ -187,6 +191,15 @@ test('CLI run writes a brand-new owner review bundle and verify enforces exact e
   const badFile = runCli(['verify', '--handoff', badHandoffPath]);
   assert.equal(badFile.status, 1);
   assert.match(JSON.parse(badFile.stdout).formattedErrors.join('\n'), /owner_acceptance_recorded|handoff_digest_mismatch/);
+
+  // A re-signed handoff generated from a dirty checkout is not exact-commit evidence.
+  const dirty = JSON.parse(bundleHandoffText);
+  dirty.commit.worktreeClean = false;
+  dirty.handoffDigest = computeWs31HandoffDigest(dirty);
+  await writeFile(badHandoffPath, JSON.stringify(dirty, null, 2) + '\n');
+  const dirtyFile = runCli(['verify', '--handoff', badHandoffPath]);
+  assert.equal(dirtyFile.status, 1);
+  assert.match(JSON.parse(dirtyFile.stdout).formattedErrors.join('\n'), /dirty_worktree/);
 
   // Non-existent bundle directory fails cleanly.
   await mkdir(join(temp, 'empty-dir'));

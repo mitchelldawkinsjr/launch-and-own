@@ -107,7 +107,7 @@ function readGitCommit(root) {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe']
   }).trim() || 'HEAD';
-  const status = execFileSync('git', ['status', '--porcelain'], {
+  const status = execFileSync('git', ['status', '--porcelain', '--untracked-files=normal'], {
     cwd: root,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe']
@@ -122,6 +122,18 @@ function readGitCommit(root) {
       worktreeClean: status.trim().length === 0
     }
   };
+}
+
+// Generator code loads from ROOT and inputs from root: both must be exactly the named commit.
+function readCleanGitCommit(root) {
+  const result = readGitCommit(root);
+  const generator = root === ROOT ? result : readGitCommit(ROOT);
+  if (!result.commit.worktreeClean || !generator.commit.worktreeClean ||
+    generator.exactCommit !== result.exactCommit) {
+    throw makeError(WS31_ERROR_CODES.dirtyWorktree,
+      'Commit or remove local changes first: the handoff must be generated from a clean checkout of the named commit');
+  }
+  return result;
 }
 
 function buildPreviewExample({ root, host, approvedOutput, preview, previewVerification }) {
@@ -596,7 +608,7 @@ export async function runWs31Handoff(options = {}) {
     const registry = buildWs31OwnerReviewRegistry();
     const registryMs = Math.max(0, performance.now() - registryStart);
 
-    const { exactCommit, commit } = readGitCommit(root);
+    const { exactCommit, commit } = readCleanGitCommit(root);
     const matrixBytes = readFileSync(join(root, WS31_RELEASE_MATRIX_PATH));
     const releaseMatrix = {
       sha256: sha256Hex(matrixBytes),
@@ -676,6 +688,10 @@ export async function runWs31Handoff(options = {}) {
       throw makeError('performance_report_failed', 'WS31 performance report has failing assertions');
     }
 
+    // Re-check: the checkout may have moved while the evidence was generated.
+    if (readCleanGitCommit(root).exactCommit !== exactCommit) {
+      throw makeError(WS31_ERROR_CODES.dirtyWorktree, 'HEAD changed while the handoff was being generated');
+    }
     const handoff = buildWs31Handoff({
       exactCommit,
       commit,
