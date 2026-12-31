@@ -1,6 +1,6 @@
 # `packages/site-spec/src/`
 
-Source layout for the site-spec package (M2/M3/M4/M5, hub
+Source layout for the site-spec package (M2/M3/M4/M5/M6, hub
 [#313](https://github.com/mitchelldawkinsjr/launch-and-own/issues/313)).
 
 - Feature slices are added as `src/<area>/` (`index.mjs` plus sibling modules; Node-only CLI/demo
@@ -17,7 +17,10 @@ Source layout for the site-spec package (M2/M3/M4/M5, hub
   ([docs/M4_WEBSITE_WIRING.md](../../../docs/M4_WEBSITE_WIRING.md)). The M5 slices are
   `ws23-verify`, `ws24-security`, `ws25-approved`, `ws26-deterministic`, `ws27-standalone` and
   `ws28-contact`, using `.js` ESM sources to keep the frozen WS22 source-file-count evidence
-  exact ([docs/M5_WEBSITE_WIRING.md](../../../docs/M5_WEBSITE_WIRING.md)).
+  exact ([docs/M5_WEBSITE_WIRING.md](../../../docs/M5_WEBSITE_WIRING.md)). The M6 slices are
+  `ws29-integration`, `ws30-independent` (Node-only adversarial review module), `ws31-write` and
+  `ws32-owner`, also using `.js` ESM sources
+  ([docs/M6_WEBSITE_WIRING.md](../../../docs/M6_WEBSITE_WIRING.md)).
 - [`router.mjs`](router.mjs) stays empty with no routed mounts; package config lives in
   [`../config.mjs`](../config.mjs).
 

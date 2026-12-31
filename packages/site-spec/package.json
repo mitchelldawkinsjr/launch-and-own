@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Owned Launch & Own site-spec package (M2/M3/M4/M5, hub #313): config/router, the M1 WS4 design system and the WS5-WS28 implementation slices",
+  "description": "Owned Launch & Own site-spec package (M2/M3/M4/M5/M6, hub #313): config/router, the M1 WS4 design system and the WS5-WS32 implementation slices",
   "engines": {
     "node": ">=22.5.0"
   },
@@ -34,7 +34,11 @@
     "./ws25": "./src/ws25-approved/index.js",
     "./ws26": "./src/ws26-deterministic/index.js",
     "./ws27": "./src/ws27-standalone/index.js",
-    "./ws28": "./src/ws28-contact/index.js"
+    "./ws28": "./src/ws28-contact/index.js",
+    "./ws29": "./src/ws29-integration/index.js",
+    "./ws30": "./src/ws30-independent/review.js",
+    "./ws31": "./src/ws31-write/index.js",
+    "./ws32": "./src/ws32-owner/index.js"
   },
   "scripts": {
     "start": "node ./start.mjs",
@@ -62,6 +66,9 @@
     "ws25": "node ./src/ws25-approved/cli.js",
     "ws26": "node ./src/ws26-deterministic/cli.js",
     "ws27": "node ./src/ws27-standalone/cli.js",
-    "ws28": "node ./src/ws28-contact/cli.js"
+    "ws28": "node ./src/ws28-contact/cli.js",
+    "ws29": "node ./src/ws29-integration/cli.js",
+    "ws31": "node ./src/ws31-write/cli.js",
+    "ws32": "node ./src/ws32-owner/cli.js"
   }
 }

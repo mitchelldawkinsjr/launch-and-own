@@ -1,6 +1,6 @@
 # `packages/site-spec/test/`
 
-Test layout for the site-spec package (M2/M3/M4/M5, hub
+Test layout for the site-spec package (M2/M3/M4/M5/M6, hub
 [#313](https://github.com/mitchelldawkinsjr/launch-and-own/issues/313)).
 
 - Tests for a feature slice live in `test/<area>/` matching its `src/<area>/` directory:
@@ -13,7 +13,8 @@ Test layout for the site-spec package (M2/M3/M4/M5, hub
   `ws21-run/` (with committed browser/visual/CI evidence and screenshots) and
   `ws22-independent/` (with committed performance/review/handoff evidence), plus the M5 suites
   `ws23-verify/`, `ws24-security/`, `ws25-approved/`, `ws26-deterministic/`, `ws27-standalone/`
-  and `ws28-contact/`.
+  and `ws28-contact/`, plus the M6 suites `ws29-integration/` (with the static browser-check helper
+  used by `tests/ws29-browser.spec.mjs`), `ws30-independent/`, `ws31-write/` and `ws32-owner/`.
 - Run the package tests from `packages/site-spec/` with `npm test` (or `node --test`); the existing
   `site-spec` CI job runs the same commands with no install step. M3 catalog wiring is recorded in
   [docs/M3_CATALOG_WIRING.md](../../../docs/M3_CATALOG_WIRING.md) and guarded by
@@ -21,6 +22,8 @@ Test layout for the site-spec package (M2/M3/M4/M5, hub
   is recorded in [docs/M4_WEBSITE_WIRING.md](../../../docs/M4_WEBSITE_WIRING.md) and guarded by
   [tests/m4-website-wiring-check.mjs](../../../tests/m4-website-wiring-check.mjs). M5 website wiring
   is recorded in [docs/M5_WEBSITE_WIRING.md](../../../docs/M5_WEBSITE_WIRING.md) and guarded by
-  [tests/m5-website-wiring-check.mjs](../../../tests/m5-website-wiring-check.mjs).
+  [tests/m5-website-wiring-check.mjs](../../../tests/m5-website-wiring-check.mjs). M6 website wiring
+  is recorded in [docs/M6_WEBSITE_WIRING.md](../../../docs/M6_WEBSITE_WIRING.md) and guarded by
+  [tests/m6-website-wiring-check.mjs](../../../tests/m6-website-wiring-check.mjs).
 - [`scaffold/skeleton.test.mjs`](scaffold/skeleton.test.mjs) checks the manifest, config, entry
   point, wired slice exports, router and start command.
