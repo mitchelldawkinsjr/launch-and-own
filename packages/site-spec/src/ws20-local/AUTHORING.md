@@ -161,4 +161,5 @@ evidence is refused by the pure validators.
   payment endpoints, remote fonts/images or credentials/secrets.
 - No new tokens or raw colors outside the frozen 63-token WS4 vocabulary.
 - No shared entry-point, package, workflow, Worker, Wrangler or migration edits
-  from this slice; the wiring stream applies `WS20_WIRING_PATCH`.
+  from this slice; the wiring stream applied `WS20_WIRING_PATCH` in
+  [docs/M4_WEBSITE_WIRING.md](../../../../docs/M4_WEBSITE_WIRING.md).

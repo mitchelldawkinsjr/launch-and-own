@@ -10,9 +10,11 @@ fixtures with isolated WS17 module previews.
 
 > Scope note: owned globs are `packages/site-spec/src/ws20-local/**` and
 > `packages/site-spec/test/ws20-local/**`. Shared entry points, package metadata
-> and docs indexes are owned by the wiring stream; see `WS20_WIRING_PATCH` in
-> `contract.mjs` for the exact proposed `./ws20` export, `ws20` CLI script and
-> `src/index.mjs` re-export. WS20 edits no shared file.
+> and docs indexes are owned by the wiring stream; `WS20_WIRING_PATCH` in
+> `contract.mjs` was applied in
+> [docs/M4_WEBSITE_WIRING.md](../../../../docs/M4_WEBSITE_WIRING.md) (`./ws20`
+> export, `ws20` CLI script and `src/index.mjs` re-export). WS20 itself edited no
+> shared file.
 
 ## What it provides
 
@@ -59,7 +61,7 @@ fixtures with isolated WS17 module previews.
   stale or substituted digests are refused before writing output. The policy
   scanner validates every generated file and the preview server has no script
   execution path.
-- **Snapshot tests**: [`../../../test/ws20-local/snapshots/`](../../../test/ws20-local/snapshots)
+- **Snapshot tests**: [`../../test/ws20-local/snapshots/`](../../test/ws20-local/snapshots)
   pin a readable catalog summary, the full generated preview config, all 70
   module preview digests/checks and the exact 108-file preview manifest. Stale
   or substituted snapshot/config/catalog/bundle evidence is refused by the pure

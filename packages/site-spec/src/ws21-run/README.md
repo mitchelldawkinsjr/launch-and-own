@@ -11,9 +11,10 @@ independent visual reviewer record and a digest-bound acceptance gate.
 
 > Scope note: owned globs are `packages/site-spec/src/ws21-run/**` and
 > `packages/site-spec/test/ws21-run/**`. Shared entry points and package
-> metadata are owned by the wiring stream; see `WS21_WIRING_PATCH` for the
-> proposed `./ws21` export, `ws21` CLI script and `src/index.mjs` re-export.
-> WS21 edits no shared file.
+> metadata are owned by the wiring stream; `WS21_WIRING_PATCH` was applied in
+> [docs/M4_WEBSITE_WIRING.md](../../../../docs/M4_WEBSITE_WIRING.md) (`./ws21`
+> export, `ws21` CLI script and `src/index.mjs` re-export). WS21 itself edited no
+> shared wiring file; evidence-backed visual fixes are recorded above.
 
 **No certification claim:** axe-core and the manual keyboard/reduced-motion/
 visual checks target WCAG 2.2 AA for the bundled offline demos. They do not

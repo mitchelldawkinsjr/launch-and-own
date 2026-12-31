@@ -17,10 +17,11 @@ owner's behalf: the handoff always stops at
 
 > Scope note: owned globs are `packages/site-spec/src/ws22-independent/**` and
 > `packages/site-spec/test/ws22-independent/**`. Shared entry points, package
-> metadata and CI remain owned by the wiring stream; see `WS22_WIRING_PATCH` in
-> `contract.mjs` and the handoff integration steps for the proposed `./ws22`
-> export, `ws22` CLI script and `src/index.mjs` re-export. WS22 edits no shared
-> file.
+> metadata and CI remain owned by the wiring stream; `WS22_WIRING_PATCH` in
+> `contract.mjs` was applied in
+> [docs/M4_WEBSITE_WIRING.md](../../../../docs/M4_WEBSITE_WIRING.md) (`./ws22`
+> export, `ws22` CLI script and `src/index.mjs` re-export). WS22 itself edited no
+> shared wiring file.
 
 ## Contract and boundaries
 

@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Owned Launch & Own site-spec package (M2/M3, hub #313): config/router, the M1 WS4 design system and the WS5-WS17 implementation slices",
+  "description": "Owned Launch & Own site-spec package (M2/M3/M4, hub #313): config/router, the M1 WS4 design system and the WS5-WS22 implementation slices",
   "engines": {
     "node": ">=22.5.0"
   },
@@ -23,7 +23,12 @@
     "./ws14": "./src/ws14-trust/index.mjs",
     "./ws15": "./src/ws15-conversion/index.mjs",
     "./ws16": "./src/ws16-people/index.mjs",
-    "./ws17": "./src/ws17-registry/index.mjs"
+    "./ws17": "./src/ws17-registry/index.mjs",
+    "./ws18": "./src/ws18-industry/index.mjs",
+    "./ws19": "./src/ws19-multi/index.mjs",
+    "./ws20": "./src/ws20-local/index.mjs",
+    "./ws21": "./src/ws21-run/index.mjs",
+    "./ws22": "./src/ws22-independent/index.mjs"
   },
   "scripts": {
     "start": "node ./start.mjs",
@@ -40,6 +45,11 @@
     "ws14": "node ./src/ws14-trust/demo.mjs",
     "ws15": "node ./src/ws15-conversion/cli.mjs",
     "ws16": "node ./src/ws16-people/cli.mjs",
-    "ws17": "node ./src/ws17-registry/cli.mjs"
+    "ws17": "node ./src/ws17-registry/cli.mjs",
+    "ws18": "node ./src/ws18-industry/cli.mjs",
+    "ws19": "node ./src/ws19-multi/cli.mjs",
+    "ws20": "node ./src/ws20-local/cli.mjs",
+    "ws21": "node ./src/ws21-run/cli.mjs",
+    "ws22": "node ./src/ws22-independent/cli.mjs"
   }
 }
