@@ -12,9 +12,10 @@ until a separate owner approval record matches the exact `planDigest`.
 
 It adds no route, Worker import, Wrangler key, binding, migration, dependency,
 provider call, release-matrix surface or second publishing path. It edits no
-shared file. `WS11_WIRING_PATCH` proposes the pure `./ws11` re-export and CLI
-script for the wiring stream; the existing site-spec CI job already discovers
-`test/ws11-confirm/*.test.mjs` through `node --test`.
+shared file. `WS11_WIRING_PATCH` proposed the pure `./ws11` re-export and CLI
+script, applied by the wiring stream in
+[docs/M3_CATALOG_WIRING.md](../../../../docs/M3_CATALOG_WIRING.md); the existing
+site-spec CI job discovers `test/ws11-confirm/*.test.mjs` through `node --test`.
 
 ## What it confirms and records
 
@@ -155,10 +156,12 @@ approval record.
   DOM, network or callbacks).
 - Node-only adapters: `repository.mjs`, `cli.mjs`, `demo.mjs`.
 - Owned globs: `packages/site-spec/src/ws11-confirm/**` and
-  `packages/site-spec/test/ws11-confirm/**`; no shared file edited.
-- `WS11_WIRING_PATCH` proposes only the `src/index.mjs` re-export and
-  `package.json` `./ws11` export + `ws11` script; CI needs no edit because the
-  existing `site-spec` job runs `node --test` from `packages/site-spec`.
+  `packages/site-spec/test/ws11-confirm/**`; no shared file edited by WS11.
+- `WS11_WIRING_PATCH` proposed only the `src/index.mjs` re-export and
+  `package.json` `./ws11` export + `ws11` script; the wiring stream applied it
+  ([docs/M3_CATALOG_WIRING.md](../../../../docs/M3_CATALOG_WIRING.md)). CI needs
+  no edit because the existing `site-spec` job runs `node --test` from
+  `packages/site-spec`.
 
 ## CLI, demo and verification
 

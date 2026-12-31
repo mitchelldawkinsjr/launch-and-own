@@ -1,14 +1,18 @@
 # `packages/site-spec/src/`
 
-Source layout for the site-spec package (M2, hub
+Source layout for the site-spec package (M2/M3, hub
 [#313](https://github.com/mitchelldawkinsjr/launch-and-own/issues/313)).
 
 - Feature slices are added as `src/<area>/` (`index.mjs` plus sibling modules; Node-only CLI/demo
   adapters stay outside the pure core).
 - Implemented slices are re-exported from [`index.mjs`](index.mjs) and mapped in
   [`../package.json`](../package.json). The M2 slices are `ws5-implement`, `ws6-implement`,
-  `ws7-implement`, `ws8-implement`, `ws9-compose` and `ws10-independent`; see
-  [`../../../docs/M2_ENGINE_WIRING.md`](../../../docs/M2_ENGINE_WIRING.md).
+  `ws7-implement`, `ws8-implement`, `ws9-compose` and `ws10-independent`
+  ([docs/M2_ENGINE_WIRING.md](../../../docs/M2_ENGINE_WIRING.md)); the M3 catalog slices are
+  `ws11-confirm`, `ws12-shell`, `ws13-service`, `ws14-trust`, `ws15-conversion`, `ws16-people` and
+  `ws17-registry` ([docs/M3_CATALOG_WIRING.md](../../../docs/M3_CATALOG_WIRING.md)), with thin
+  WS11 plan-path aliases (`ws12-shell-hero`, `ws13-service-story`, `ws14-trust-projects`,
+  `ws16-people-editorial`, `ws17-reconcile`).
 - [`router.mjs`](router.mjs) stays empty with no routed mounts; package config lives in
   [`../config.mjs`](../config.mjs).
 

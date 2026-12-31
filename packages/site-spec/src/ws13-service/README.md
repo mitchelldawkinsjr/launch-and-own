@@ -46,7 +46,11 @@ components for the shared site-spec engine:
   rules, WS6 shell renderers, metadata, dependency plan, local asset recorder
   and SEO helpers, WS4 design system and WS3 safety/export validation. It is an
   offline composition adapter only, not a route, Worker import, publishing
-  stack or deployment; shared entry wiring is proposed in `WS13_WIRING_PATCH`.
+  stack or deployment; shared entry wiring was proposed in `WS13_WIRING_PATCH`
+  and applied by the wiring stream
+  ([docs/M3_CATALOG_WIRING.md](../../../../docs/M3_CATALOG_WIRING.md)). The
+  `src/ws13-service-story/` and `test/ws13-service-story/` path aliases
+  re-export this slice without duplicating implementation.
 
 ## Files
 

@@ -45,15 +45,23 @@ test('package manifest declares a private zero-dependency ESM package with start
     './ws7': './src/ws7-implement/index.mjs',
     './ws8': './src/ws8-implement/index.mjs',
     './ws9': './src/ws9-compose/index.mjs',
-    './ws10': './src/ws10-independent/index.mjs'
+    './ws10': './src/ws10-independent/index.mjs',
+    './ws11': './src/ws11-confirm/index.mjs',
+    './ws12': './src/ws12-shell/index.mjs',
+    './ws13': './src/ws13-service/index.mjs',
+    './ws14': './src/ws14-trust/index.mjs',
+    './ws15': './src/ws15-conversion/index.mjs',
+    './ws16': './src/ws16-people/index.mjs',
+    './ws17': './src/ws17-registry/index.mjs'
   });
   assert.equal(manifest.engines.node, '>=22.5.0');
   assert.equal(manifest.scripts.start, 'node ./start.mjs');
   assert.equal(manifest.scripts.test, 'node --test');
   assert.equal(manifest.scripts.ws5, 'node ./src/ws5-implement/demo.mjs');
-  for (const slice of ['ws6', 'ws7', 'ws8', 'ws9', 'ws10']) {
+  for (const slice of ['ws6', 'ws7', 'ws8', 'ws9', 'ws10', 'ws11', 'ws12', 'ws13', 'ws15', 'ws16', 'ws17']) {
     assert.match(manifest.scripts[slice], new RegExp('^node \\./src/ws' + slice.slice(2) + '-[a-z]+/cli\\.mjs$'));
   }
+  assert.equal(manifest.scripts.ws14, 'node ./src/ws14-trust/demo.mjs');
   assert.equal(Object.hasOwn(manifest, 'dependencies'), false);
   assert.equal(Object.hasOwn(manifest, 'workspaces'), false);
 });
@@ -73,7 +81,11 @@ test('config and entry point expose the empty scaffold boundary with no feature 
   assert.strictEqual(entry.PACKAGE_CONFIG, PACKAGE_CONFIG);
   assert.equal(typeof entry.router.resolve, 'function');
   assert.equal(typeof entry.createDesignSystem, 'function');
-  for (const exported of ['validateSiteSpec', 'composeSite', 'composeVariantSite', 'composeWs8Site', 'composeWs9Site', 'buildReviewReport']) {
+  for (const exported of [
+    'validateSiteSpec', 'composeSite', 'composeVariantSite', 'composeWs8Site', 'composeWs9Site', 'buildReviewReport',
+    'verifyOwnerApproval', 'validateWs12Spec', 'validateWs13Spec', 'renderWs14Module', 'validateWs15Spec',
+    'composeWs16Site', 'reconcileWs17Registry'
+  ]) {
     assert.equal(typeof entry[exported], 'function', 'package entry must expose wired slice export ' + exported);
   }
 

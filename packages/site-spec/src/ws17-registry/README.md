@@ -10,8 +10,9 @@ registry, copying templates, or duplicating implementation.
 > Scope note: the task scope globs for this workstream are
 > `packages/site-spec/src/ws17-registry/**` and
 > `packages/site-spec/test/ws17-registry/**`. The WS11 confirmation plan names
-> the stream slug `ws17-reconcile`; the wiring stream owns any alias to that
-> plan path.
+> the stream slug `ws17-reconcile`; the wiring stream owns the `src/ws17-reconcile/`
+> and `test/ws17-reconcile/` path aliases, which re-export this slice without
+> duplicating implementation ([docs/M3_CATALOG_WIRING.md](../../../../docs/M3_CATALOG_WIRING.md)).
 
 ## Reconciled catalog
 
@@ -101,10 +102,12 @@ registry, copying templates, or duplicating implementation.
   the M3 slices and is owned by the wiring stream.
 - Node-only adapters: `cli.mjs`, `demo.mjs`.
 - Owned globs: `packages/site-spec/src/ws17-registry/**` and
-  `packages/site-spec/test/ws17-registry/**`; no shared file edited.
-- `WS17_WIRING_PATCH` proposes only the `src/index.mjs` re-export and
-  `package.json` `./ws17` export + `ws17` script; CI needs no edit because the
-  existing `site-spec` job runs `node --test` from `packages/site-spec`.
+  `packages/site-spec/test/ws17-registry/**`; no shared file edited by WS17.
+- `WS17_WIRING_PATCH` proposed only the `src/index.mjs` re-export and
+  `package.json` `./ws17` export + `ws17` script; the wiring stream applied it
+  ([docs/M3_CATALOG_WIRING.md](../../../../docs/M3_CATALOG_WIRING.md)). CI needs
+  no edit because the existing `site-spec` job runs `node --test` from
+  `packages/site-spec`.
 
 ## Verification
 

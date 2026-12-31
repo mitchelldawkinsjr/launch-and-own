@@ -7,7 +7,8 @@ It implements the four WS15 conversion variants on top of the frozen WS2/WS3
 contracts, the WS4 design system, the WS5 typed registry/validator and the WS6
 shell renderers/metadata/SEO helpers. It adds no route, Worker import, Wrangler
 key, binding, migration, provider call, dependency or release-matrix surface,
-and it edits no shared file (the wiring stream links the slice).
+and it edited no shared file (the wiring stream links the slice in
+[docs/M3_CATALOG_WIRING.md](../../../../docs/M3_CATALOG_WIRING.md)).
 
 ## Variants
 
@@ -94,8 +95,10 @@ adapter:
 - The bundle/manifest schemas are WS15-specific (`launch-and-own/ws15-*`)
   rather than pretending to satisfy the frozen WS3 render/export validators,
   which cannot validate WS15 module ids until the owner/wiring stream extends
-  the frozen manifest. `WS15_WIRING_PATCH` records the exact minimal shared-file
-  edits for the wiring stream; WS15 itself edits no shared file.
+  the frozen manifest. `WS15_WIRING_PATCH` recorded the exact minimal
+  shared-file edits and the wiring stream applied them in
+  [docs/M3_CATALOG_WIRING.md](../../../../docs/M3_CATALOG_WIRING.md); WS15
+  itself edits no shared file.
 
 ## Usage
 
@@ -168,5 +171,7 @@ reduced-motion CSS, deterministic single/multi-page composition,
 canonical origin sitemap/robots, renderer override safety, stale/substituted
 evidence refusal, callback isolation, no network, CLI build/validate/catalog
 refusal paths and the runnable demo. The slice is re-exported once wired from
-`packages/site-spec/src/index.mjs` and mapped to `./ws15` by the wiring stream;
-the existing site-spec CI job discovers `test/ws15-conversion/*.test.mjs`.
+`packages/site-spec/src/index.mjs` and mapped to the `./ws15` export and `ws15`
+script by the wiring stream
+([docs/M3_CATALOG_WIRING.md](../../../../docs/M3_CATALOG_WIRING.md)); the existing
+site-spec CI job discovers `test/ws15-conversion/*.test.mjs`.
