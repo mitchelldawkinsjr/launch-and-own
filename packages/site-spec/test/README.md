@@ -1,6 +1,6 @@
 # `packages/site-spec/test/`
 
-Test layout for the site-spec package (M2/M3, hub
+Test layout for the site-spec package (M2/M3/M4, hub
 [#313](https://github.com/mitchelldawkinsjr/launch-and-own/issues/313)).
 
 - Tests for a feature slice live in `test/<area>/` matching its `src/<area>/` directory:
@@ -8,10 +8,15 @@ Test layout for the site-spec package (M2/M3, hub
   committed browser evidence under `evidence/`), `ws10-independent/`, the M3 catalog suites
   `ws11-confirm/`, `ws12-shell/`, `ws13-service/`, `ws14-trust/`, `ws15-conversion/`, `ws16-people/`
   and `ws17-registry/`, plus the WS11 plan-path alias suites `ws12-shell-hero/`,
-  `ws13-service-story/`, `ws14-trust-projects/`, `ws16-people-editorial/` and `ws17-reconcile/`.
+  `ws13-service-story/`, `ws14-trust-projects/`, `ws16-people-editorial/` and `ws17-reconcile/`,
+  plus the M4 suites `ws18-industry/`, `ws19-multi/`, `ws20-local/` (with committed snapshots),
+  `ws21-run/` (with committed browser/visual/CI evidence and screenshots) and
+  `ws22-independent/` (with committed performance/review/handoff evidence).
 - Run the package tests from `packages/site-spec/` with `npm test` (or `node --test`); the existing
   `site-spec` CI job runs the same commands with no install step. M3 catalog wiring is recorded in
   [docs/M3_CATALOG_WIRING.md](../../../docs/M3_CATALOG_WIRING.md) and guarded by
-  [tests/m3-catalog-wiring-check.mjs](../../../tests/m3-catalog-wiring-check.mjs).
+  [tests/m3-catalog-wiring-check.mjs](../../../tests/m3-catalog-wiring-check.mjs). M4 website wiring
+  is recorded in [docs/M4_WEBSITE_WIRING.md](../../../docs/M4_WEBSITE_WIRING.md) and guarded by
+  [tests/m4-website-wiring-check.mjs](../../../tests/m4-website-wiring-check.mjs).
 - [`scaffold/skeleton.test.mjs`](scaffold/skeleton.test.mjs) checks the manifest, config, entry
   point, wired slice exports, router and start command.

@@ -129,9 +129,11 @@ npm test
 
 The existing `site-spec` CI job runs `node --test` in `packages/site-spec` and
 automatically discovers `test/ws18-industry/*.test.mjs`; no CI edit is needed.
-This stream edits no shared file. `WS18_WIRING_PATCH` proposes the
-`src/index.mjs` re-export and `package.json` `./ws18` export + `ws18` script
-for the wiring stream to apply.
+WS18 edited no shared file. `WS18_WIRING_PATCH` was applied by the M4 wiring
+stream in [docs/M4_WEBSITE_WIRING.md](../../../../docs/M4_WEBSITE_WIRING.md):
+`src/index.mjs` re-exports this slice and `package.json` maps `./ws18` with the
+`ws18` CLI script. The existing site-spec CI job discovers
+`test/ws18-industry/*.test.mjs` through `node --test`.
 
 Owned globs: `packages/site-spec/src/ws18-industry/**` and
 `packages/site-spec/test/ws18-industry/**`. Output is offline editable demo

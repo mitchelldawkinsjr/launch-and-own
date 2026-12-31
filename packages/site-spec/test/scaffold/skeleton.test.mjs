@@ -52,14 +52,19 @@ test('package manifest declares a private zero-dependency ESM package with start
     './ws14': './src/ws14-trust/index.mjs',
     './ws15': './src/ws15-conversion/index.mjs',
     './ws16': './src/ws16-people/index.mjs',
-    './ws17': './src/ws17-registry/index.mjs'
+    './ws17': './src/ws17-registry/index.mjs',
+    './ws18': './src/ws18-industry/index.mjs',
+    './ws19': './src/ws19-multi/index.mjs',
+    './ws20': './src/ws20-local/index.mjs',
+    './ws21': './src/ws21-run/index.mjs',
+    './ws22': './src/ws22-independent/index.mjs'
   });
   assert.equal(manifest.engines.node, '>=22.5.0');
   assert.equal(manifest.scripts.start, 'node ./start.mjs');
   assert.equal(manifest.scripts.test, 'node --test');
   assert.equal(manifest.scripts.ws5, 'node ./src/ws5-implement/demo.mjs');
-  for (const slice of ['ws6', 'ws7', 'ws8', 'ws9', 'ws10', 'ws11', 'ws12', 'ws13', 'ws15', 'ws16', 'ws17']) {
-    assert.match(manifest.scripts[slice], new RegExp('^node \\./src/ws' + slice.slice(2) + '-[a-z]+/cli\\.mjs$'));
+  for (const slice of ['ws6', 'ws7', 'ws8', 'ws9', 'ws10', 'ws11', 'ws12', 'ws13', 'ws15', 'ws16', 'ws17', 'ws18', 'ws19', 'ws20', 'ws21', 'ws22']) {
+    assert.match(manifest.scripts[slice], new RegExp('^node \\./src/ws' + slice.slice(2) + '-[a-z-]+/cli\\.mjs$'));
   }
   assert.equal(manifest.scripts.ws14, 'node ./src/ws14-trust/demo.mjs');
   assert.equal(Object.hasOwn(manifest, 'dependencies'), false);
@@ -84,7 +89,9 @@ test('config and entry point expose the empty scaffold boundary with no feature 
   for (const exported of [
     'validateSiteSpec', 'composeSite', 'composeVariantSite', 'composeWs8Site', 'composeWs9Site', 'buildReviewReport',
     'verifyOwnerApproval', 'validateWs12Spec', 'validateWs13Spec', 'renderWs14Module', 'validateWs15Spec',
-    'composeWs16Site', 'reconcileWs17Registry'
+    'composeWs16Site', 'reconcileWs17Registry', 'validateWs18Spec', 'composeWs18Site',
+    'validateWs19Spec', 'composeWs19Site', 'buildWs20Catalog', 'composeWs20Preview',
+    'buildWs21Matrix', 'evaluateWs21Acceptance', 'buildWs22Review', 'validateWs22ReleaseHandoff'
   ]) {
     assert.equal(typeof entry[exported], 'function', 'package entry must expose wired slice export ' + exported);
   }

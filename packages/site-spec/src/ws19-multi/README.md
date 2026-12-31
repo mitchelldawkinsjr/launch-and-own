@@ -11,9 +11,10 @@ binding, D1 migration, provider call or release-matrix surface.
 
 > Scope note: owned globs are `packages/site-spec/src/ws19-multi/**` and
 > `packages/site-spec/test/ws19-multi/**`. Shared entry points, package metadata
-> and docs indexes are owned by the wiring stream; see `WS19_WIRING_PATCH` for
-> the exact proposed exports (`./ws19` export + `ws19` CLI script + index
-> re-export). No shared file is edited by WS19.
+> and docs indexes are owned by the wiring stream; `WS19_WIRING_PATCH` was
+> applied in [docs/M4_WEBSITE_WIRING.md](../../../../docs/M4_WEBSITE_WIRING.md)
+> (`./ws19` export + `ws19` CLI script + index re-export). WS19 itself edited no
+> shared file.
 
 ## What it implements
 
