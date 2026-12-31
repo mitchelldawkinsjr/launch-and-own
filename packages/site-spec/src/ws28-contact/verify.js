@@ -43,11 +43,6 @@ export function isVerificationFor(result, integration) {
     bound.sitekey === integration.contactForm?.sitekey;
 }
 
-export function carryVerification(from, to) {
-  if (issued.has(from)) issued.set(to, issued.get(from));
-  return to;
-}
-
 function validateIntegration(integration) {
   if (!isPlainObject(integration) ||
       integration.schema !== WS28_INTEGRATION_SCHEMA ||
@@ -83,7 +78,8 @@ function failure(code, problems, submissionId = null, simulated = true, status =
   });
 }
 
-export function verifyContactSubmission(options = {}) {
+// annotations: the toolkit bridge's labels, added only to a result that passed every check here.
+export function verifyContactSubmission(options = {}, { verifiedBy, toolkitVerdict } = {}) {
   if (!isPlainObject(options)) {
     throw new Ws28ContactError(EC.invalidOptions, 'Verification options must be a plain object');
   }
@@ -199,6 +195,7 @@ export function verifyContactSubmission(options = {}) {
     return failure(problems[0], problems, record.id, record.simulated === true);
   }
   const result = freezeDeep({
+    ...(verifiedBy && { verifiedBy, toolkitVerdict }),
     schema: WS28_VERIFICATION_SCHEMA,
     version: WS28_VERIFICATION_VERSION,
     ok: true,

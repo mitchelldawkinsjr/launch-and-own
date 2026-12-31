@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 
 import * as ws28 from '../../src/ws28-contact/index.js';
 import * as ws28Toolkit from '../../src/ws28-contact/toolkit.js';
+import * as ws28Verify from '../../src/ws28-contact/verify.js';
 import { verifyFormsLiveEvidence } from '../../../../onboarding/ws7-forms/proof.mjs';
 import {
   NOW,
@@ -402,4 +403,23 @@ test('verification metadata and errors never echo caller-controlled values', () 
   assert.equal(refused.schema, ws28.WS28_VERIFICATION_SCHEMA);
   assert.equal(refused.verified, false);
   assert.equal(refused.status, 'submitted');
+});
+
+test('F-003: no verify.js export turns a caller-supplied object into a verified result', () => {
+  const { live, submitted, bundle } = setup();
+  const options = { integration: live, submission: submitted, ...bundle, now: NOW };
+  const genuine = ws28.verifyContactSubmission(options);
+  const refused = submission => assert.throws(
+    () => ws28.renderContactPage({ integration: live, view: 'verified', submission }),
+    error => error.code === 'invalid_view'
+  );
+  for (const [name, fn] of Object.entries(ws28Verify)) {
+    const target = {};
+    try { fn(genuine, target); } catch { /* refusing the call is fine */ }
+    assert.doesNotThrow(() => refused(target), name);
+  }
+  // Extra metadata never issues a result for failing evidence or rewrites the verdict.
+  const extra = { ok: true, status: 'verified', verified: true, simulated: false };
+  refused(ws28Verify.verifyContactSubmission({ ...options, evidence: {} }, extra));
+  assert.equal(ws28Verify.verifyContactSubmission(options, extra).simulated, true);
 });
