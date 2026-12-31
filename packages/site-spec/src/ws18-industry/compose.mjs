@@ -35,7 +35,10 @@ import {
   validateRenderedHtml
 } from '../../../../src/ws3-define/index.mjs';
 import {
+  ARTWORK_RIGHTS,
+  DEMO_ARTWORK,
   generateScopedCss,
+  renderArtworkCss,
   renderMedia,
   renderSkipLink,
   resolveAppearance
@@ -156,7 +159,7 @@ function unique(values) {
   return result;
 }
 
-function buildPageCss({ appearance, rootId, modules }) {
+function buildPageCss({ appearance, rootId, modules, artworkId }) {
   const libraries = new Set(modules.map(entry => WS17_LIBRARY_BY_ID[entry.moduleId]));
   const parts = [generateScopedCss({ appearance, instanceId: rootId })];
   if (libraries.has('ws7-implement')) {
@@ -187,6 +190,7 @@ function buildPageCss({ appearance, rootId, modules }) {
       .map(entry => ({ moduleId: entry.moduleId, instanceId: entry.instanceId }));
     parts.push(buildWs16StyleCss({ rootId, modules: ws16Modules }));
   }
+  parts.push(renderArtworkCss({ artworkId, scope: '[data-lo-scope="' + rootId + '"]' }));
   const css = parts.filter(part => typeof part === 'string' && part.length > 0).join('\n');
   const cssCheck = validateScopedCss(css, {
     instanceId: rootId,
@@ -724,62 +728,33 @@ export function validateWs18RenderResult(result, { spec, scopeKey } = {}) {
   return Object.freeze({ ok: errors.length === 0, errors: Object.freeze(errors) });
 }
 
-function collectAssetRights(validation) {
-  const items = [];
-  for (const moduleEntry of validation.modules) {
-    const props = moduleEntry.props ?? {};
-    if (moduleEntry.id === 'team.featured-person') {
-      items.push(Object.freeze({
-        page: moduleEntry.page,
-        moduleId: moduleEntry.id,
-        index: 0,
-        label: typeof props.name === 'string' ? props.name : null,
-        alt: props.alt ?? null,
-        attribution: props.attribution ?? null,
-        rights: props.rights ?? 'owned'
-      }));
-      continue;
-    }
-    if (!Array.isArray(props.items)) continue;
-    const mediaBearing = [
-      'trust.logo-strip',
-      'trust.credentials',
-      'gallery.project-showcase',
-      'projects.project-grid',
-      'projects.progress-cards',
-      'team.people-grid',
-      'blog.article-grid'
-    ].includes(moduleEntry.id);
-    if (!mediaBearing) continue;
-    props.items.forEach((item, index) => {
-      const label = item.label ?? item.title ?? item.name ?? null;
-      const alt = typeof item.alt === 'string' && item.alt.trim().length > 0 ? item.alt : null;
-      const rights = item.rights ?? (mediaBearing ? 'owned' : null);
-      if (!alt && !rights) return;
-      items.push(Object.freeze({
-        page: moduleEntry.page,
-        moduleId: moduleEntry.id,
-        index,
-        label,
-        alt,
-        attribution: item.attribution ?? null,
-        rights
-      }));
-    });
-  }
-  const licensedCount = items.filter(item => item.rights === 'licensed').length;
+// One entry per painted frame: what is reported is what the page actually draws.
+function collectAssetRights(industry, frames) {
+  const css = renderArtworkCss({ artworkId: industry, scope: '[data-lo-scope="SCOPE"]' });
+  const items = frames.map(frame => Object.freeze({
+    page: frame.page,
+    instanceId: frame.instanceId,
+    alt: frame.alt,
+    label: frame.label ?? null,
+    artworkId: industry,
+    attribution: ARTWORK_RIGHTS.attribution,
+    rights: ARTWORK_RIGHTS.rights
+  }));
   return Object.freeze({
     schema: 'launch-and-own/ws18-asset-rights',
     version: 1,
     policy: WS18_ASSET_POLICY,
+    artwork: Object.freeze({
+      id: industry,
+      title: DEMO_ARTWORK[industry].title,
+      ...ARTWORK_RIGHTS,
+      css,
+      sha256: sha256Hex(css)
+    }),
     items: Object.freeze(items),
     count: items.length,
-    licensedCount,
-    rightsCounts: Object.freeze(items.reduce((counts, item) => {
-      const key = String(item.rights);
-      counts[key] = (counts[key] ?? 0) + 1;
-      return counts;
-    }, {}))
+    ownedCount: items.length,
+    rightsCounts: Object.freeze({ [ARTWORK_RIGHTS.rights]: items.length })
   });
 }
 
@@ -877,7 +852,7 @@ export function composeWs18Site(input, options = {}) {
         props: footerModule.props
       }
     ];
-    const rootCss = buildPageCss({ appearance, rootId, modules: cssModules });
+    const rootCss = buildPageCss({ appearance, rootId, modules: cssModules, artworkId: normalized.industry });
     const hasHero = pageSlot.slots.some(slot => {
       const descriptor = WS17_MODULE_REGISTRY.get(slot.moduleId);
       return descriptor && (descriptor.family === 'hero' || descriptor.order === 'first-content');
@@ -1118,7 +1093,7 @@ export function composeWs18Site(input, options = {}) {
     items: recorder.list(),
     count: recorder.count
   });
-  const assetRights = collectAssetRights(validated);
+  const assetRights = collectAssetRights(normalized.industry, localAssets.items);
   const dependencies = Object.freeze({
     schema: checked.dependencies.schema,
     version: checked.dependencies.version,
@@ -1175,7 +1150,7 @@ export function composeWs18Site(input, options = {}) {
       fileCount: files.length,
       moduleCount: validated.modules.length,
       localAssetCount: recorder.count,
-      licensedAssetCount: assetRights.licensedCount,
+      ownedAssetCount: assetRights.ownedCount,
       approvalDigest: renderResult.digest,
       specDigest: exportManifest.specDigest,
       variantCount: usedVariants.length,

@@ -3,7 +3,7 @@
   "industry": "nonprofit",
   "name": "Lantern Square Community Trust",
   "tagline": "Neighbors growing shared skills, one small project at a time",
-  "about": "Lantern Square Community Trust is a fictional nonprofit demo organization. Its sample programs pair neighborhood workshops with a tool library and seasonal volunteer mornings, using clearly fictional demo data and licensed CSS-only imagery.",
+  "about": "Lantern Square Community Trust is a fictional nonprofit demo organization. Its sample programs pair neighborhood workshops with a tool library and seasonal volunteer mornings, using clearly fictional demo data and original CSS artwork.",
   "services": [
     "Seasonal neighborhood workshops",
     "Shared tool and seed library",
@@ -64,13 +64,13 @@
         "items": [
           {
             "label": "Demo Library Circle",
-            "alt": "Licensed fictional demo badge for Demo Library Circle",
-            "rights": "licensed"
+            "alt": "Abstract demo artwork badge for Demo Library Circle",
+            "rights": "owned"
           },
           {
             "label": "Sample Corner Bakery",
-            "alt": "Licensed fictional demo badge for Sample Corner Bakery",
-            "rights": "licensed"
+            "alt": "Abstract demo artwork badge for Sample Corner Bakery",
+            "rights": "owned"
           }
         ]
       }
@@ -83,14 +83,14 @@
         "heading": "A fictional look at the demo garden",
         "items": [
           {
-            "alt": "Licensed demo illustration of raised community garden beds",
+            "alt": "Abstract demo artwork for raised community garden beds",
             "label": "Beds",
-            "caption": "Licensed fictional demo panel for the garden beds."
+            "caption": "Abstract demo artwork panel for the garden beds."
           },
           {
-            "alt": "Licensed demo illustration of a timber workshop table",
+            "alt": "Abstract demo artwork for a timber workshop table",
             "label": "Workshop",
-            "caption": "Licensed fictional demo panel for the learning shelter."
+            "caption": "Abstract demo artwork panel for the learning shelter."
           }
         ]
       }

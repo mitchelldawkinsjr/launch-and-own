@@ -2,7 +2,7 @@
 // WS18 offline runnable demo (Node-only adapter, M4 hub #313).
 // Validates and composes all four editable industry presets, checks
 // determinism, responsive navigation, accessible primary CTA, fictional demo
-// data, licensed asset metadata and 35/35 catalog coverage, and optionally
+// data, owned artwork metadata and 35/35 catalog coverage, and optionally
 // writes static output to a new --out directory.
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -126,7 +126,7 @@ function checkPreset(preset, spec) {
       noHorizontalOverflowCss: html.includes('min-width: 0') && html.includes('prefers-reduced-motion: reduce')
     };
   });
-  const licensedRights = bundle.assetRights.items.filter(item => item.rights === 'licensed');
+  const ownedRights = bundle.assetRights.items.filter(item => item.rights === 'owned');
   const emails = [...new Set(htmls.flatMap(html =>
     [...html.matchAll(/mailto:([^"]+)/g)].map(match => match[1])
   ))];
@@ -143,7 +143,7 @@ function checkPreset(preset, spec) {
     accessiblePrimaryCta: hasAccessiblePrimaryCta(indexHtml, bundle, preset, spec),
     fictionalDemoData: emails.length > 0 && emails.every(email => email.endsWith('.example')) &&
       bundle.brandName.length > 0 && htmls.some(html => /fictional/i.test(html)),
-    licensedAssets: licensedRights.length > 0 &&
+    ownedAssets: ownedRights.length > 0 &&
       bundle.localAssets.items.every(item => item.remote === false && item.src === null && item.file === null && item.networkRequired === false),
     contrastPasses: bundle.appearance.contrastPasses === true,
     seoOriginEmitted: bundle.seo.origin === preset.origin &&
@@ -167,7 +167,7 @@ function checkPreset(preset, spec) {
     variantCount: bundle.summary.variantCount,
     variants: bundle.variants,
     localAssetCount: bundle.summary.localAssetCount,
-    licensedAssetCount: bundle.summary.licensedAssetCount,
+    ownedAssetCount: bundle.summary.ownedAssetCount,
     approvalDigest: bundle.summary.approvalDigest,
     specDigest: bundle.summary.specDigest,
     pages: pageChecks,
@@ -213,7 +213,7 @@ async function main() {
       'modules=' + String(result.moduleCount).padStart(2),
       'variants=' + String(result.variantCount).padStart(2),
       'assets=' + String(result.localAssetCount).padStart(2),
-      'licensed=' + String(result.licensedAssetCount).padStart(2),
+      'owned=' + String(result.ownedAssetCount).padStart(2),
       'ok=' + result.ok
     ].join(' '));
   }
@@ -241,8 +241,8 @@ async function main() {
         missing: missingCatalog
       },
       industries: results.map(({ bundle, spec, assetRights, ...rest }) => rest),
-      assetLicenses: {
-        schema: 'launch-and-own/ws18-demo-asset-licenses',
+      assetRightsReport: {
+        schema: 'launch-and-own/ws18-demo-asset-rights',
         version: 1,
         policy: results[0]?.bundle?.assetPolicy ?? null,
         demoDataPolicy: results[0]?.bundle?.demoDataPolicy ?? null,
@@ -253,7 +253,7 @@ async function main() {
       }
     };
     await writeFile(join(root, 'demo-summary.json'), JSON.stringify(summary, null, 2) + '\n', { encoding: 'utf8', flag: 'wx' });
-    await writeFile(join(root, 'asset-licenses.json'), JSON.stringify(summary.assetLicenses, null, 2) + '\n', { encoding: 'utf8', flag: 'wx' });
+    await writeFile(join(root, 'asset-rights.json'), JSON.stringify(summary.assetRightsReport, null, 2) + '\n', { encoding: 'utf8', flag: 'wx' });
     console.log('wrote: ' + root);
   }
   return allOk ? 0 : 1;

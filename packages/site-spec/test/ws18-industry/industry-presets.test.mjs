@@ -83,7 +83,7 @@ test('each industry demo has responsive navigation and an accessible primary CTA
   }
 });
 
-test('industry demos use clearly fictional demo data and licensed asset metadata', () => {
+test('industry demos use clearly fictional demo data and owned asset metadata', () => {
   for (const preset of ws18.WS18_INDUSTRY_PRESETS) {
     const spec = fixtures[preset.id];
     const bundle = bundles[preset.id];
@@ -98,9 +98,9 @@ test('industry demos use clearly fictional demo data and licensed asset metadata
     }
     assert.doesNotMatch(pagesText, /tel:/i);
     assert.doesNotMatch(pagesText, /\b\d{3}[-.\s]\d{3}[-.\s]\d{4}\b/);
-    assert.equal(bundle.assetRights.licensedCount > 0, true, preset.id + ' must include licensed demo assets');
-    assert.ok(bundle.assetRights.items.some(item => item.rights === 'licensed' && /fictional/i.test(item.alt + ' ' + (item.attribution ?? ''))));
-    assert.equal(bundle.assetRights.policy.licensedRightsValue, 'licensed');
+    assert.equal(bundle.assetRights.ownedCount > 0, true, preset.id + ' must include owned demo assets');
+    assert.ok(bundle.assetRights.items.some(item => item.rights === 'owned' && /demo artwork/i.test(item.alt)));
+    assert.equal(bundle.assetRights.policy.requiredRightsValue, 'owned');
     assert.ok(bundle.localAssets.items.every(item =>
       item.remote === false && item.src === null && item.file === null && item.networkRequired === false
     ));

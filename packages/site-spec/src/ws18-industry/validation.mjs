@@ -285,6 +285,19 @@ function deriveSpecBoundProps(descriptor, contentValues) {
 }
 
 function validateMediaPairing(moduleId, props, path, context, push) {
+  // Demo frames are only ever painted with the project's own artwork.
+  const claims = [props, ...(Array.isArray(props?.items) ? props.items : [])];
+  if (claims.some(entry => entry?.rights !== undefined && entry.rights !== 'owned')) {
+    push(makeError({
+      code: 'unsupported_media_rights',
+      message: 'WS18 demo media rights must be "owned" for ' + moduleId,
+      path,
+      field: 'rights',
+      page: context.page ?? null,
+      moduleIndex: context.moduleIndex ?? null,
+      moduleId
+    }));
+  }
   if (!WS14_MEDIA_MODULES.has(moduleId)) return;
   const items = Array.isArray(props?.items) ? props.items : [];
   items.forEach((item, index) => {

@@ -29,21 +29,18 @@ Across the four demos all **35 WS17 catalog variants** are rendered at least
 once (checked by the demo and tests), while the four specs themselves remain
 ordinary editable `version: 2` JSON documents.
 
-## Fictional demo data and licensed assets
+## Fictional demo data and owned artwork
 
 - All organizations, people, quotes, metrics, prices and emails are clearly
   fictional demo data. Emails and origins use reserved `.example` domains
   (`hello@lantern-square.example`, `bookings@copper-latch.example`, etc.).
-- Media-bearing variants with explicit rights metadata (`trust.logo-strip`,
-  `trust.credentials`, `gallery.project-showcase`, `projects.project-grid`,
-  `projects.progress-cards`, `team.people-grid`, `team.featured-person`,
-  `blog.article-grid`) use `rights: "licensed"` with fictional attribution and
-  accessible alt text. `WS18_ASSET_POLICY` records this policy.
-- Because the frozen asset pipeline remains disabled, licensed demo imagery is
-  represented by **local CSS-only responsive frames** through the WS4 media
-  primitive. No `<img>`, `<picture>`, `<script>`, `<iframe>`, `src`, `url()` or
-  remote request is emitted; the local-asset recorder keeps `remote: false`,
-  `src: null` and `file: null`.
+- Every media frame is painted with original CSS artwork defined in
+  `design-system/primitives.mjs` (`DEMO_ARTWORK`, one motif per industry, drawn
+  with brand tokens). Rights are `owned`; no third-party license is claimed,
+  and any other `rights` value is refused (`unsupported_media_rights`).
+- The bundle's `assetRights` report lists each painted frame plus the artwork
+  CSS and its SHA-256. No `<img>`, `<picture>`, `<script>`, `<iframe>`, `src`,
+  `url()` or remote request is emitted.
 - `contact.split-form` is composed without an approved adapter, so it renders
   the honest unavailable notice and a validated `.example` `mailto:` action —
   never a form or fake success state.
@@ -79,7 +76,7 @@ ordinary editable `version: 2` JSON documents.
 - `composeWs18Site(spec, { scopeKey, origin?, renderers? })` — deterministic
   static bundle: pages, CSP, inline scoped CSS (per-page WS7/WS12/WS13/WS15/WS16
   supplemental styles built by the owning slice), provenance, export manifest,
-  SEO/sitemap/robots with explicit origin, local assets, licensed asset-rights
+  SEO/sitemap/robots with explicit origin, local assets, owned asset-rights
   report, dependency plan, composition summary and byte-ready files.
 - `validateWs18RenderResult(result, { spec, scopeKey })` and
   `validateWs18ExportManifest(manifest, { spec, pages })` — refuse stale,
@@ -119,8 +116,8 @@ node packages/site-spec/src/ws18-industry/demo.mjs --out <new-dir>
 
 `demo.mjs --out` writes each demo's static pages/SEO files plus
 `design-export.json` and `site-spec.json`, a `demo-summary.json` with checks,
-page sizes and digests, and an `asset-licenses.json` manifest of fictional
-licensed asset metadata.
+page sizes and digests, and an `asset-rights.json` manifest of owned
+artwork metadata.
 
 ## Tests, wiring and boundaries
 

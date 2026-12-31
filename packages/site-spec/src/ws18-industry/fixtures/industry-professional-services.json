@@ -3,7 +3,7 @@
   "industry": "professional-services",
   "name": "Northline Advisory Collective",
   "tagline": "Clear planning for small teams and steady growth",
-  "about": "Northline Advisory Collective is a fictional professional-services demo practice. The sample scope covers practical planning, bookkeeping reviews and operations advice for small teams, using clearly fictional demo data and licensed CSS-only imagery.",
+  "about": "Northline Advisory Collective is a fictional professional-services demo practice. The sample scope covers practical planning, bookkeeping reviews and operations advice for small teams, using clearly fictional demo data and original CSS artwork.",
   "services": [
     "Sample operations review",
     "Fictional bookkeeping check-in",
@@ -64,16 +64,16 @@
             "issuer": "Fictional Practice Institute",
             "year": "2026",
             "note": "Sample credential for the professional-services demo.",
-            "alt": "Licensed fictional demo badge for the planning certificate",
-            "rights": "licensed"
+            "alt": "Abstract demo artwork badge for the planning certificate",
+            "rights": "owned"
           },
           {
             "title": "Sample operations workshop",
             "issuer": "Demo Operations Guild",
             "year": "2025",
             "note": "Sample credential for the professional-services demo.",
-            "alt": "Licensed fictional demo badge for the operations workshop",
-            "rights": "licensed"
+            "alt": "Abstract demo artwork badge for the operations workshop",
+            "rights": "owned"
           }
         ]
       }
@@ -117,7 +117,7 @@
         "heading": "A fictional advisory collective",
         "intro": "Sample background for the professional-services preset.",
         "bannerLabel": "Demo practice",
-        "bannerAlt": "Licensed fictional demo frame of a tidy planning desk"
+        "bannerAlt": "Abstract demo artwork frame of a tidy planning desk"
       }
     },
     { "id": "about.editorial", "page": "about", "key": "story" },
@@ -130,13 +130,13 @@
         "name": "Elena Marsh",
         "role": "Fictional principal advisor",
         "bio": "Elena is a fictional demo profile created for the professional-services preset. The sample bio focuses on clear planning notes and measured follow-through for small teams.",
-        "alt": "Licensed fictional demo portrait frame for Elena Marsh",
+        "alt": "Abstract demo artwork portrait frame for Elena Marsh",
         "highlights": [
           "Fictional demo advisor profile",
           "Sample planning workshop host"
         ],
-        "attribution": "Fictional licensed demo portrait",
-        "rights": "licensed"
+        "attribution": "Original demo artwork portrait",
+        "rights": "owned"
       }
     },
     { "id": "services.list", "page": "services", "key": "services-page" },
@@ -184,21 +184,21 @@
       "key": "sample-cases",
       "props": {
         "heading": "Fictional sample engagements",
-        "intro": "Sample projects with licensed fictional demo frames.",
+        "intro": "Sample projects with abstract demo artwork frames.",
         "items": [
           {
             "title": "Demo workflow map",
             "summary": "Fictional sample project mapping a small team intake process.",
-            "alt": "Licensed fictional demo frame for the workflow map",
+            "alt": "Abstract demo artwork frame for the workflow map",
             "status": "Sample project",
-            "rights": "licensed"
+            "rights": "owned"
           },
           {
             "title": "Demo planning brief",
             "summary": "Fictional sample brief turning workshop notes into ordered next steps.",
-            "alt": "Licensed fictional demo frame for the planning brief",
+            "alt": "Abstract demo artwork frame for the planning brief",
             "status": "Sample project",
-            "rights": "licensed"
+            "rights": "owned"
           }
         ]
       }

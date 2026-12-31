@@ -119,7 +119,7 @@ test('WS18 CLI build writes static pages, SEO files, export manifest and editabl
     assert.equal(built.writtenTo, outDir);
     assert.equal(built.summary.industry, 'home-services');
     assert.equal(built.summary.pageCount, 4);
-    assert.equal(built.assetRights.licensedCount > 0, true);
+    assert.equal(built.assetRights.ownedCount > 0, true);
     assert.equal(existsSync(join(outDir, 'index.html')), true);
     assert.equal(existsSync(join(outDir, 'about/index.html')), true);
     assert.equal(existsSync(join(outDir, 'services/index.html')), true);
@@ -183,7 +183,7 @@ test('WS18 offline demo validates and composes all four demos with 35/35 catalog
   const industryLines = result.stdout.split('\n').filter(line => line.startsWith('industry: '));
   assert.equal(industryLines.length, 4);
   assert.equal(industryLines.every(line => line.endsWith('ok=true')), true);
-  assert.ok(industryLines.some(line => line.includes('nonprofit') && line.includes('layout=single-page') && line.includes('licensed= 2')));
+  assert.ok(industryLines.some(line => line.includes('nonprofit') && line.includes('layout=single-page') && line.includes('owned= 6')));
   assert.ok(industryLines.some(line => line.includes('home-services') && line.includes('layout=multi-page')));
   assert.ok(industryLines.some(line => line.includes('wellness-creator') && line.includes('layout=multi-page')));
   assert.ok(industryLines.some(line => line.includes('professional-services') && line.includes('layout=multi-page')));
@@ -198,7 +198,7 @@ test('WS18 offline demo validates and composes all four demos with 35/35 catalog
     });
     assert.equal(wrote.status, 0, wrote.stderr + '\n' + wrote.stdout);
     assert.equal(existsSync(join(outDir, 'demo-summary.json')), true);
-    assert.equal(existsSync(join(outDir, 'asset-licenses.json')), true);
+    assert.equal(existsSync(join(outDir, 'asset-rights.json')), true);
     for (const preset of ws18.WS18_INDUSTRY_PRESETS) {
       const siteDir = join(outDir, preset.id);
       assert.equal(existsSync(join(siteDir, 'index.html')), true);
@@ -217,16 +217,16 @@ test('WS18 offline demo validates and composes all four demos with 35/35 catalog
       assert.equal(industry.checks.responsiveNavigation, true);
       assert.equal(industry.checks.accessiblePrimaryCta, true);
       assert.equal(industry.checks.fictionalDemoData, true);
-      assert.equal(industry.checks.licensedAssets, true);
+      assert.equal(industry.checks.ownedAssets, true);
       assert.equal(industry.checks.contrastPasses, true);
       assert.equal(industry.checks.deterministic, true);
       assert.equal(industry.pages.every(page => page.withinLimit && page.oneH1), true);
     }
-    const licenses = JSON.parse(readFileSync(join(outDir, 'asset-licenses.json'), 'utf8'));
-    assert.equal(licenses.schema, 'launch-and-own/ws18-demo-asset-licenses');
-    assert.equal(licenses.items.some(item => item.rights === 'licensed'), true);
+    const report = JSON.parse(readFileSync(join(outDir, 'asset-rights.json'), 'utf8'));
+    assert.equal(report.schema, 'launch-and-own/ws18-demo-asset-rights');
+    assert.equal(report.items.every(item => item.rights === 'owned'), true);
     for (const id of ws18.WS18_INDUSTRY_IDS) {
-      assert.ok(licenses.items.some(item => item.industry === id && item.rights === 'licensed'), id + ' needs licensed asset metadata');
+      assert.ok(report.items.some(item => item.industry === id), id + ' needs owned asset metadata');
     }
 
     const existing = spawnSync(process.execPath, [DEMO, '--out', outDir], {

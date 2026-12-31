@@ -3,8 +3,8 @@
 // Four editable industry demo specs (nonprofit, home services,
 // wellness/creator and professional services) composed from the same
 // reconciled 35-variant catalog (WS17) and the frozen 63-token WS4 brand token
-// system. Every demo uses clearly fictional demo data, licensed local
-// CSS-only media metadata and no remote/uploaded assets, routes, Worker
+// system. Every demo uses clearly fictional demo data, original local
+// CSS-only artwork and no remote/uploaded assets, routes, Worker
 // imports, bindings, migrations or release-matrix changes.
 
 export const WS18_SCHEMA = 'launch-and-own/ws18-industry';
@@ -155,7 +155,7 @@ export const WS18_ACCESSIBILITY_CONTRACT = Object.freeze({
   reducedMotion:
     'The shared scoped stylesheet includes prefers-reduced-motion: reduce rules forcing 0ms/linear transitions and removing transforms; hero.slider and testimonials.carousel are manual-only with no autoplay.',
   noRemoteAssets:
-    'No img, picture, script, iframe, link, src attribute, url() or external request is emitted. Media is CSS-only local responsive framing.',
+    'No img, picture, script, iframe, link, src attribute, url() or external request is emitted. Media is original CSS-only local artwork.',
   noOverflow: 'Mobile-first layouts use min-width: 0, wrapping and media queries at 640px, 720px and 1024px for 375/768/1440 viewports.'
 });
 
@@ -163,12 +163,11 @@ export const WS18_ASSET_POLICY = Object.freeze({
   schema: 'launch-and-own/ws18-asset-policy',
   version: 1,
   assetPipeline: 'disabled-pending-asset-contract',
-  representation: 'css-only-local-responsive-frames',
-  licensedRightsValue: 'licensed',
-  rightsValues: Object.freeze(['owned', 'licensed', 'permission-granted']),
-  demoLicense: 'fictional-demo-license',
+  representation: 'css-only-local-artwork',
+  requiredRightsValue: 'owned',
+  rightsValues: Object.freeze(['owned']),
   requirement:
-    'Every demo includes clearly fictional licensed media metadata (rights: "licensed" with fictional attribution and alt text) on media-bearing catalog variants; frames are local CSS-only placeholders and never reference remote or uploaded files.',
+    'Every demo media frame is painted with original CSS artwork from design-system/primitives.mjs (one per industry, rights "owned", reported with its CSS and SHA-256); no third-party license is claimed and no remote or uploaded file is referenced.',
   noRemoteFiles: true,
   noUploadedFiles: true
 });
@@ -192,7 +191,7 @@ export const WS18_COMPOSITION_RULES = Object.freeze({
     'Single-page emits only the index route with section anchors; multi-page emits index/about/services/contact routes with route navigation. Every page keeps one header, one main, one footer, one h1 and validated internal links.',
   shell: 'Exactly one WS17 header shell first and one WS17 footer shell last.',
   media:
-    'Media-bearing modules use local CSS-only frames with accessible alt text; explicit rights metadata on WS14/WS16 variants uses "licensed" for fictional demo assets.',
+    'Media frames are painted with original CSS artwork and carry accessible alt text; any rights metadata must be "owned".',
   noContactFormSubmission:
     'contact.split-form is composed without an approved contact adapter: it renders the honest unavailable notice and a validated mailto link for the fictional .example address, never a form or fake success text.'
 });
@@ -202,7 +201,7 @@ export const WS18_CONTRACT = Object.freeze({
   version: WS18_VERSION,
   status: 'implemented-offline-slice',
   requirement:
-    'Industry presets for nonprofit, home services, wellness/creator and professional services with distinct original visual directions using the same 35-variant catalog and brand tokens, clearly fictional demo data and licensed assets, responsive navigation, accessible primary CTA and editable site specs.',
+    'Industry presets for nonprofit, home services, wellness/creator and professional services with distinct original visual directions using the same 35-variant catalog and brand tokens, clearly fictional demo data and project-owned assets, responsive navigation, accessible primary CTA and editable site specs.',
   industryIds: WS18_INDUSTRY_IDS,
   presets: WS18_INDUSTRY_PRESETS,
   compositionRules: WS18_COMPOSITION_RULES,
@@ -212,6 +211,7 @@ export const WS18_CONTRACT = Object.freeze({
   boundaries: Object.freeze({
     sharedFilesEdited: false,
     ownedGlobs: Object.freeze([
+      'packages/site-spec/design-system/primitives.mjs',
       'packages/site-spec/src/ws18-industry/**',
       'packages/site-spec/test/ws18-industry/**'
     ]),

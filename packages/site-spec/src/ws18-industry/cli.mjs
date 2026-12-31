@@ -284,7 +284,7 @@ async function runBuild(args) {
     exportManifest: bundle.exportManifest,
     assetRights: {
       count: bundle.assetRights.count,
-      licensedCount: bundle.assetRights.licensedCount,
+      ownedCount: bundle.assetRights.ownedCount,
       rightsCounts: bundle.assetRights.rightsCounts
     }
   };

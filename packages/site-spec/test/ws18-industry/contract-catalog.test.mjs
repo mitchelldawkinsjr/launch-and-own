@@ -106,7 +106,7 @@ test('WS18 contract exposes four distinct industry presets, policies and truthfu
   assert.equal(ws18.WS18_INDUSTRY_PRESETS.length, 4);
   assert.deepEqual(ws18.WS18_VIEWPORTS.map(entry => entry.width), [375, 768, 1440]);
   assert.deepEqual(ws18.WS18_ACCESSIBILITY_CONTRACT.widths, [375, 768, 1440]);
-  assert.equal(ws18.WS18_ASSET_POLICY.licensedRightsValue, 'licensed');
+  assert.equal(ws18.WS18_ASSET_POLICY.requiredRightsValue, 'owned');
   assert.equal(ws18.WS18_ASSET_POLICY.noRemoteFiles, true);
   assert.equal(ws18.WS18_DEMO_DATA_POLICY.fictional, true);
   assert.equal(ws18.WS18_DEMO_DATA_POLICY.reservedEmailDomain, '.example');
@@ -176,7 +176,7 @@ test('WS18 core files are pure ESM and Node-only adapters stay isolated', () => 
   const readme = read('packages/site-spec/src/ws18-industry/README.md');
   for (const phrase of [
     'nonprofit', 'home services', 'wellness', 'professional services',
-    '35-variant catalog', 'fictional', 'licensed', 'editable', 'responsive',
+    '35-variant catalog', 'fictional', 'owned artwork', 'editable', 'responsive',
     'primary CTA', 'npm --prefix packages/site-spec test', 'demo.mjs', 'cli.mjs'
   ]) {
     assert.match(readme, new RegExp(phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), 'README must document ' + phrase);
@@ -295,8 +295,8 @@ test('all four editable industry specs validate and compose into clean determini
       item.remote === false && item.src === null && item.file === null && item.networkRequired === false
     ));
     assert.ok(bundle.assetRights.count > 0);
-    assert.ok(bundle.assetRights.licensedCount > 0, preset.id + ' must include licensed demo asset metadata');
-    assert.ok(bundle.assetRights.items.some(item => item.rights === 'licensed'));
+    assert.ok(bundle.assetRights.ownedCount > 0, preset.id + ' must include owned demo asset metadata');
+    assert.ok(bundle.assetRights.items.every(item => item.rights === 'owned'));
     for (const item of bundle.assetRights.items) {
       assert.ok(ws18.WS18_ASSET_POLICY.rightsValues.includes(item.rights), 'rights must be a known value');
       assert.ok(item.alt && item.alt.length > 0, 'licensed demo asset must include alt text');

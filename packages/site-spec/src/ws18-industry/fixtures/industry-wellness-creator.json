@@ -3,7 +3,7 @@
   "industry": "wellness-creator",
   "name": "Stillwater Studio & Circle",
   "tagline": "Slow creative rituals for calmer weeks",
-  "about": "Stillwater Studio & Circle is a fictional wellness and creator demo studio. It pairs small movement sessions with quiet writing circles, using clearly fictional demo data and licensed CSS-only imagery.",
+  "about": "Stillwater Studio & Circle is a fictional wellness and creator demo studio. It pairs small movement sessions with quiet writing circles, using clearly fictional demo data and original CSS artwork.",
   "services": [
     "Morning movement studio",
     "Quiet writing circles",
@@ -34,12 +34,12 @@
           {
             "title": "Demo morning studio",
             "body": "Fictional gentle movement sessions designed for a calm start to the week.",
-            "alt": "Licensed fictional demo frame of a bright morning studio corner"
+            "alt": "Abstract demo artwork frame of a bright morning studio corner"
           },
           {
             "title": "Demo writing circle",
             "body": "Fictional quiet writing prompts shared in a small supportive circle.",
-            "alt": "Licensed fictional demo frame of a notebook on a wooden table"
+            "alt": "Abstract demo artwork frame of a notebook on a wooden table"
           }
         ]
       }
@@ -64,13 +64,13 @@
         "items": [
           {
             "label": "Demo Arts Room",
-            "alt": "Licensed fictional demo badge for Demo Arts Room",
-            "rights": "licensed"
+            "alt": "Abstract demo artwork badge for Demo Arts Room",
+            "rights": "owned"
           },
           {
             "label": "Sample Garden Hall",
-            "alt": "Licensed fictional demo badge for Sample Garden Hall",
-            "rights": "licensed"
+            "alt": "Abstract demo artwork badge for Sample Garden Hall",
+            "rights": "owned"
           }
         ]
       }
@@ -84,13 +84,13 @@
         "name": "Iris Bell",
         "role": "Fictional founder and circle host",
         "bio": "Iris is a fictional demo profile created to show the featured-person layout. The sample story focuses on gentle creative routines and approachable studio rituals.",
-        "alt": "Licensed fictional demo portrait frame for Iris Bell",
+        "alt": "Abstract demo artwork portrait frame for Iris Bell",
         "highlights": [
           "Fictional demo host profile",
           "Sample studio ritual notes"
         ],
-        "attribution": "Fictional licensed demo portrait",
-        "rights": "licensed"
+        "attribution": "Original demo artwork portrait",
+        "rights": "owned"
       }
     },
     {
@@ -99,7 +99,7 @@
       "key": "studio-notes",
       "props": {
         "heading": "Fictional studio notes",
-        "intro": "Sample articles with licensed fictional demo imagery.",
+        "intro": "Sample articles with abstract demo artwork imagery.",
         "items": [
           {
             "title": "Demo note: building a gentle morning",
@@ -107,11 +107,11 @@
             "date": "Demo date",
             "category": "Rituals",
             "readTime": "2 min demo",
-            "alt": "Licensed fictional demo frame for the morning rituals note",
+            "alt": "Abstract demo artwork frame for the morning rituals note",
             "href": "/services/",
             "linkLabel": "See the demo sessions",
-            "attribution": "Fictional licensed demo frame",
-            "rights": "licensed"
+            "attribution": "Original demo artwork frame",
+            "rights": "owned"
           },
           {
             "title": "Demo note: writing without pressure",
@@ -119,11 +119,11 @@
             "date": "Demo date",
             "category": "Writing",
             "readTime": "2 min demo",
-            "alt": "Licensed fictional demo frame for the writing note",
+            "alt": "Abstract demo artwork frame for the writing note",
             "href": "/contact/",
             "linkLabel": "Open the demo contact page",
-            "attribution": "Fictional licensed demo frame",
-            "rights": "licensed"
+            "attribution": "Original demo artwork frame",
+            "rights": "owned"
           }
         ]
       }
@@ -208,17 +208,17 @@
         "items": [
           {
             "title": "Demo movement room",
-            "alt": "Licensed fictional demo frame of a calm movement studio",
+            "alt": "Abstract demo artwork frame of a calm movement studio",
             "label": "Studio",
-            "caption": "Licensed fictional demo frame for the sample studio.",
-            "rights": "licensed"
+            "caption": "Abstract demo artwork frame for the sample studio.",
+            "rights": "owned"
           },
           {
             "title": "Demo writing corner",
-            "alt": "Licensed fictional demo frame of a quiet writing corner",
+            "alt": "Abstract demo artwork frame of a quiet writing corner",
             "label": "Writing",
-            "caption": "Licensed fictional demo frame for the sample writing circle.",
-            "rights": "licensed"
+            "caption": "Abstract demo artwork frame for the sample writing circle.",
+            "rights": "owned"
           }
         ]
       }
