@@ -130,7 +130,8 @@ test('composed local preview bundle includes exact site files, module previews, 
   const pageFiles = bundle.files.filter(file => file.kind === 'page');
   assert.equal(pageFiles.length, 23);
   for (const file of pageFiles) {
-    const normalizedHtml = file.content.replace(/href="(\/[^"]*)"/g, (match, href) =>
+    // Page links are relative in the viewing copy; review-fixes.test.mjs proves they resolve.
+    const normalizedHtml = file.content.replace(/href="(\/[^"]*|[^"#:]*index\.html(?:#[^"]*)?)"/g, (match, href) =>
       ['/', '/about/', '/services/', '/contact/'].includes(href) ? match : 'href="/"'
     );
     const check = validateRenderedHtml(normalizedHtml, {

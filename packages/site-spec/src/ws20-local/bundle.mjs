@@ -49,6 +49,16 @@ function fileEntry(localPath, kind, contentType, content, extra = {}) {
   };
 }
 
+// Composed pages link from the site root, but the preview nests them, so the viewing
+// copy gets relative file links that work over loopback and from disk.
+function relativeLinks(html, localPath, targetFor) {
+  const up = '../'.repeat(localPath.split('/').length - 1);
+  return html.replace(/(<a\b[^>]*?\shref=")(\/[^"#?]*)/g, (match, start, urlPath) => {
+    const target = targetFor(urlPath);
+    return target === undefined ? match : start + up + target;
+  });
+}
+
 function renderVariantTable(catalog) {
   const rows = catalog.variants.map(variant => {
     const fields = variant.props.fieldNames.length > 0
@@ -226,7 +236,8 @@ function modulePreviewFiles() {
       preview.previewPath,
       'module-preview',
       'text/html; charset=utf-8',
-      preview.html,
+      // An isolated module has no other pages: its page links stay on the module.
+      relativeLinks(preview.html, 'index.html', () => 'index.html'),
       {
         moduleId: preview.moduleId,
         preset: preview.preset,
@@ -237,6 +248,8 @@ function modulePreviewFiles() {
 }
 
 function siteFiles(sitePreview) {
+  const pages = new Map(sitePreview.routes.flatMap(route =>
+    [route.urlPath, ...route.urlAliases].map(urlPath => [urlPath, route.localPath])));
   return sitePreview.files.map(file => {
     const localPath = sitePreview.previewRoot + file.localPath;
     const extra = {
@@ -249,7 +262,10 @@ function siteFiles(sitePreview) {
       extra.urlPath = file.urlPath;
     }
     if (file.page !== undefined) extra.page = file.page;
-    return fileEntry(localPath, file.kind, file.contentType, file.content, extra);
+    const content = file.contentType.startsWith('text/html')
+      ? relativeLinks(file.content, file.localPath, urlPath => pages.get(urlPath))
+      : file.content;
+    return fileEntry(localPath, file.kind, file.contentType, content, extra);
   });
 }
 

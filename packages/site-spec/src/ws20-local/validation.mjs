@@ -830,6 +830,33 @@ const HTML_FORBIDDEN = Object.freeze([
   ['dangerous_import', /\bimport\s*\(/i]
 ]);
 
+// Judge URLs as a browser reads them: character references decoded, then ASCII
+// whitespace and controls dropped. Only these named references can shape a scheme.
+const NAMED_REFERENCES = Object.freeze({ colon: ':', sol: '/', tab: '\t', newline: '\n' });
+
+function decodeAttribute(value) {
+  return value.replace(/&(?:#x([0-9a-f]+);?|#([0-9]+);?|(colon|sol|tab|newline);)/gi, (match, hex, decimal, name) => {
+    if (name) return NAMED_REFERENCES[name.toLowerCase()];
+    const code = hex ? parseInt(hex, 16) : Number(decimal);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : match;
+  }).replace(/[\u0000-\u0020]/g, '');
+}
+
+function encodedUrlFindings(html) {
+  const codes = new Set();
+  for (const [, name, raw] of html.matchAll(/\b(href|src|action|formaction|http-equiv)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi)) {
+    const value = decodeAttribute(raw.replace(/^["']|["']$/g, ''));
+    if (name.toLowerCase() === 'http-equiv') {
+      if (/^refresh$/i.test(value)) codes.add('meta_refresh');
+    } else if (/^(?:javascript|vbscript|data):/i.test(value)) {
+      codes.add('script_url');
+    } else if (/^(?:https?:)?\/\//i.test(value)) {
+      codes.add('external_href');
+    }
+  }
+  return codes;
+}
+
 const TEXT_FORBIDDEN = Object.freeze([
   ['script_element', /<script\b/i],
   ['iframe_or_embed', /<(?:iframe|object|embed)\b/i],
@@ -926,8 +953,9 @@ export function validateWs20PreviewPolicy(preview, options) {
     }
     if (extension === '.html') {
       counts.html += 1;
+      const encoded = encodedUrlFindings(file.content);
       for (const [code, pattern] of HTML_FORBIDDEN) {
-        if (pattern.test(file.content)) {
+        if (encoded.has(code) || pattern.test(file.content)) {
           errors.push(makeError({ code: 'policy_' + code, path: basePath + '.content', message: 'HTML preview file contains forbidden executable or remote content: ' + code }));
           if (code === 'external_href' || code === 'remote_css_url' || code === 'src_attribute' || code === 'media_or_image') counts.forbiddenRemote += 1;
           else counts.forbiddenExecutable += 1;

@@ -111,7 +111,10 @@ Files written:
   site links).
 - `preview-config.json` — generated preview config with `configDigest`.
 - `registry.json` — machine-readable registry with AI guide and full catalog.
-- `sites/<site-id>/...` — exact composed pages, `sitemap.xml` and `robots.txt`.
+- `sites/<site-id>/...` — composed pages, `sitemap.xml` and `robots.txt`. Page
+  links are rewritten from root-relative to relative so navigation works over
+  `--serve` and from disk; page digests in the config describe the export bytes.
+  Module preview page links point back at the module itself.
 - `modules/<variant-id>/<preset>/index.html` — isolated module fixtures.
 
 ## 5. AI authoring workflow
