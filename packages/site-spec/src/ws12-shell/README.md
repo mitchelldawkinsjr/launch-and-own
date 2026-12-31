@@ -8,8 +8,9 @@ provider call, release-matrix surface or second publishing path.
 
 > Scope note: the task scope globs for this workstream are
 > `packages/site-spec/src/ws12-shell/**` and `packages/site-spec/test/ws12-shell/**`. The WS11
-> confirmation plan names the stream slug `ws12-shell-hero`; the wiring/WS17 reconciliation stream
-> owns any path alias to that plan path.
+> confirmation plan names the stream slug `ws12-shell-hero`; the wiring stream owns the
+> `src/ws12-shell-hero/` and `test/ws12-shell-hero/` path aliases, which re-export this slice
+> without duplicating implementation ([docs/M3_CATALOG_WIRING.md](../../../../docs/M3_CATALOG_WIRING.md)).
 
 ## Variants in scope
 
@@ -66,9 +67,9 @@ base variants are outside this slice and are refused with `unknown_module_id` or
   and write nothing when validation fails; no network is used.
 - **Contract and wiring proposal** (`contract.mjs`, `catalog.mjs`): `WS12_CONTRACT`,
   `WS12_DEPENDENCIES`, `WS12_WIRING_PATCH` and `WS12_CI_INTEGRATION`. Shared files
-  (`packages/site-spec/src/index.mjs`, `package.json`, `.github/**`, docs) are wired by the wiring
-  stream; no workflow edit is required because the existing `site-spec` CI job discovers
-  `test/ws12-shell/*.test.mjs`.
+  (`packages/site-spec/src/index.mjs`, `package.json`, `.github/**`, docs) were wired by the wiring
+  stream in [docs/M3_CATALOG_WIRING.md](../../../../docs/M3_CATALOG_WIRING.md); no workflow edit is
+  required because the existing `site-spec` CI job discovers `test/ws12-shell/*.test.mjs`.
 
 ## Slider accessibility and motion policy
 

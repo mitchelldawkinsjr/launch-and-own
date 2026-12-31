@@ -112,7 +112,7 @@ test('WS12 contract, dependency metadata, purity and Node-only adapter boundary 
   ]);
 });
 
-test('scoped wiring proposal is valid against the current shared files without editing them', () => {
+test('scoped wiring proposal was applied to the shared package entry, manifest and existing CI', () => {
   const patch = ws12.WS12_WIRING_PATCH;
   assert.ok(Array.isArray(patch));
   assert.ok(patch.length >= 3);
@@ -124,11 +124,6 @@ test('scoped wiring proposal is valid against the current shared files without e
     if (entry.action === 'replace') {
       assert.equal(typeof entry.before, 'string');
       assert.equal(typeof entry.after, 'string');
-      const current = read(entry.file);
-      assert.ok(
-        current.includes(entry.after) || current.includes(entry.before),
-        entry.file + ' must contain either the before or already-applied after text'
-      );
       replaceFiles.add(entry.file);
     } else {
       assert.equal(entry.action, 'none-required');
@@ -138,11 +133,15 @@ test('scoped wiring proposal is valid against the current shared files without e
   }
   assert.ok(replaceFiles.has('packages/site-spec/src/index.mjs'));
   assert.ok(replaceFiles.has('packages/site-spec/package.json'));
+  const sharedIndex = read('packages/site-spec/src/index.mjs');
+  assert.equal(sharedIndex.split("export * from './ws12-shell/index.mjs';").length, 2);
   const workflow = read('.github/workflows/test.yml');
   assert.match(workflow, /site-spec:/);
   assert.match(workflow, /working-directory: packages\/site-spec/);
   assert.match(workflow, /run: npm test/);
   const packageManifest = readJson('packages/site-spec/package.json');
+  assert.equal(packageManifest.exports['./ws12'], './src/ws12-shell/index.mjs');
+  assert.equal(packageManifest.scripts.ws12, 'node ./src/ws12-shell/cli.mjs');
   assert.equal(packageManifest.scripts.test, 'node --test');
   assert.equal(Object.hasOwn(packageManifest, 'dependencies'), false);
   assert.equal(Object.hasOwn(packageManifest, 'workspaces'), false);

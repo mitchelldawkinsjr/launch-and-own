@@ -105,9 +105,12 @@ contributions and variant renderers. Output is an immutable offline bundle with
 `renderResult`, `exportManifest`, `seo`, `localAssets`, `dependencies`,
 `files`, `ws16` (variant/style/media metadata) and deterministic digests. The
 bundle schemas are WS16-specific (`launch-and-own/ws16-*`) rather than
-pretending to satisfy frozen WS3 validators. `WS16_WIRING_PATCH` records the
-exact minimal shared-file edits for the wiring stream; WS16 edits no shared
-file.
+pretending to satisfy frozen WS3 validators. `WS16_WIRING_PATCH` recorded the
+exact minimal shared-file edits, applied by the wiring stream in
+[docs/M3_CATALOG_WIRING.md](../../../../docs/M3_CATALOG_WIRING.md); WS16 edits
+no shared file. The `src/ws16-people-editorial/` and
+`test/ws16-people-editorial/` path aliases re-export this slice without
+duplicating implementation.
 
 ## Usage
 

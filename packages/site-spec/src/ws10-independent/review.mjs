@@ -74,7 +74,7 @@ function sourceImportSpecifiers(source) {
   return [...source.matchAll(/^(?:import|export)\s+[^;]*?\bfrom\s+['"]([^'"]+)['"]/gm)].map(match => match[1]);
 }
 
-const CORE_ALLOWED_SPECIFIER = /^(?:\.\/[a-z0-9-]+\.mjs|\.\/src\/index\.mjs|\.\/design-system\/index\.mjs|\.\/ws(?:5|6|7|8)-implement\/index\.mjs|\.\/ws9-compose\/index\.mjs|\.\/ws10-independent\/index\.mjs|\.\.\/ws(?:5|6|7|8|9)-implement\/index\.mjs|\.\.\/ws9-compose\/index\.mjs|\.\.\/ws10-independent\/index\.mjs|\.\.\/\.\.\/design-system\/index\.mjs|\.\.\/\.\.\/\.\.\/\.\.\/src\/ws[123]-(?:define|read)\/index\.mjs|\.\.\/\.\.\/\.\.\/src\/ws[123]-(?:define|read)\/index\.mjs|\.\.\/config\.mjs)$/;
+const CORE_ALLOWED_SPECIFIER = /^(?:\.\/[a-z0-9-]+\.mjs|\.\/src\/index\.mjs|\.\/design-system\/index\.mjs|\.\/ws(?:5|6|7|8)-implement\/index\.mjs|\.\/ws9-compose\/index\.mjs|\.\/ws10-independent\/index\.mjs|\.\/ws(?:11-confirm|12-shell|13-service|14-trust|15-conversion|16-people|17-registry)\/index\.mjs|\.\.\/ws(?:5|6|7|8|9)-implement\/index\.mjs|\.\.\/ws9-compose\/index\.mjs|\.\.\/ws10-independent\/index\.mjs|\.\.\/ws(?:11-confirm|12-shell|13-service|14-trust|15-conversion|16-people|17-registry)\/index\.mjs|\.\.\/\.\.\/design-system\/index\.mjs|\.\.\/\.\.\/\.\.\/\.\.\/src\/ws[123]-(?:define|read)\/index\.mjs|\.\.\/\.\.\/\.\.\/src\/ws[123]-(?:define|read)\/index\.mjs|\.\.\/config\.mjs)$/;
 const CONTRACT_ALLOWED_SPECIFIER = /^(?:\.\/[a-z0-9-]+\.mjs|\.\.\/ws[123]-(?:define|read)\/index\.mjs)$/;
 const NODE_BUILTIN = /\bfrom\s+['"]node:|\bimport\s*\(\s*['"]node:/;
 const DOM_GLOBAL = /\b(?:window|globalThis)\s*\.|\bdocument\.(?:querySelector|querySelectorAll|createElement|createTextNode|getElementById|body|head|addEventListener|documentElement|write)\b/;
