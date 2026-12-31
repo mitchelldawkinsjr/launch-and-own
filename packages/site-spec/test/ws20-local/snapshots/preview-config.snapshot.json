@@ -1,0 +1,1470 @@
+{
+  "schema": "launch-and-own/ws20-preview-config",
+  "version": 1,
+  "notice": "This local website preview serves exact offline composed files from loopback only. No scripts, remote assets, paid services or live provider calls are used.",
+  "catalogRevision": {
+    "ws17RegistryId": "launch-and-own/ws17-reconciled-registry",
+    "ws17RegistrySchema": "launch-and-own/module-registry",
+    "ws17RegistryVersion": 1,
+    "ws17RegistryDigest": "91d372772d133fe2024ee94f76375ee9973407e0d7d43d44bf560d294ecef405",
+    "ws17CatalogDigest": "dcaa539faa0d44b1c05be5544bdcbd156e7114158b09f54703a4dbaa8a2abf10",
+    "ws18Schema": "launch-and-own/ws18-industry",
+    "ws18Version": 1,
+    "ws19Schema": "launch-and-own/ws19-multi",
+    "ws19Version": 1,
+    "multiPageSpecSchema": "launch-and-own/multi-page-site",
+    "multiPageSpecVersion": 1,
+    "variantCount": 35,
+    "familyCount": 18,
+    "industryPresetIds": [
+      "nonprofit",
+      "home-services",
+      "wellness-creator",
+      "professional-services"
+    ],
+    "pageTypes": [
+      "home",
+      "about",
+      "services",
+      "service-detail",
+      "contact",
+      "blog",
+      "article-detail"
+    ],
+    "deviceWidths": [
+      {
+        "id": "mobile",
+        "label": "Mobile",
+        "width": 375,
+        "height": 900
+      },
+      {
+        "id": "tablet",
+        "label": "Tablet",
+        "width": 768,
+        "height": 1024
+      },
+      {
+        "id": "desktop",
+        "label": "Desktop",
+        "width": 1440,
+        "height": 1000
+      }
+    ],
+    "breakpoints": {
+      "narrowMaxPx": 640,
+      "mediumMinPx": 720,
+      "wideMinPx": 1024
+    }
+  },
+  "deviceWidths": [
+    {
+      "id": "mobile",
+      "label": "Mobile",
+      "width": 375,
+      "height": 900
+    },
+    {
+      "id": "tablet",
+      "label": "Tablet",
+      "width": 768,
+      "height": 1024
+    },
+    {
+      "id": "desktop",
+      "label": "Desktop",
+      "width": 1440,
+      "height": 1000
+    }
+  ],
+  "breakpoints": {
+    "narrowMaxPx": 640,
+    "mediumMinPx": 720,
+    "wideMinPx": 1024
+  },
+  "brandControls": {
+    "schema": "launch-and-own/ws20-brand-controls",
+    "version": 1,
+    "appearanceFields": [
+      "preset",
+      "colorMode",
+      "density",
+      "branding"
+    ],
+    "brandingFields": [
+      "name",
+      "accent",
+      "accentForeground",
+      "focusRing"
+    ],
+    "brandingLimits": {
+      "nameMaxChars": 80,
+      "colorFormat": "#rrggbb"
+    },
+    "brandingContract": {
+      "fields": [
+        "name",
+        "accent",
+        "accentForeground",
+        "focusRing"
+      ],
+      "nameToken": "branding.name",
+      "colorOverrides": {
+        "accent": [
+          "text.accent",
+          "action.background"
+        ],
+        "accentForeground": [
+          "action.foreground"
+        ],
+        "focusRing": [
+          "focus.ring"
+        ]
+      },
+      "requiresContrast": true,
+      "note": "Branding can name the business and override accent/foreground/focus-ring colors only. Overrides stay in the closed --lo-* token vocabulary and must keep all WCAG 2.2 AA pairs passing."
+    },
+    "colorOverrides": {
+      "accent": [
+        "text.accent",
+        "action.background"
+      ],
+      "accentForeground": [
+        "action.foreground"
+      ],
+      "focusRing": [
+        "focus.ring"
+      ]
+    },
+    "requiresContrast": true,
+    "contrastStandard": "WCAG 2.2 AA",
+    "contrastPairCount": 12,
+    "contrastPairs": [
+      {
+        "id": "text.primary/surface.page",
+        "foreground": "text.primary",
+        "background": "surface.page",
+        "min": 4.5
+      },
+      {
+        "id": "text.primary/surface.card",
+        "foreground": "text.primary",
+        "background": "surface.card",
+        "min": 4.5
+      },
+      {
+        "id": "text.secondary/surface.page",
+        "foreground": "text.secondary",
+        "background": "surface.page",
+        "min": 4.5
+      },
+      {
+        "id": "text.secondary/surface.card",
+        "foreground": "text.secondary",
+        "background": "surface.card",
+        "min": 4.5
+      },
+      {
+        "id": "text.accent/surface.page",
+        "foreground": "text.accent",
+        "background": "surface.page",
+        "min": 4.5
+      },
+      {
+        "id": "text.accent/surface.card",
+        "foreground": "text.accent",
+        "background": "surface.card",
+        "min": 4.5
+      },
+      {
+        "id": "action.foreground/action.background",
+        "foreground": "action.foreground",
+        "background": "action.background",
+        "min": 4.5
+      },
+      {
+        "id": "text.inverse/surface.inverse",
+        "foreground": "text.inverse",
+        "background": "surface.inverse",
+        "min": 4.5
+      },
+      {
+        "id": "border.strong/surface.page",
+        "foreground": "border.strong",
+        "background": "surface.page",
+        "min": 3
+      },
+      {
+        "id": "border.strong/surface.card",
+        "foreground": "border.strong",
+        "background": "surface.card",
+        "min": 3
+      },
+      {
+        "id": "focus.ring/surface.page",
+        "foreground": "focus.ring",
+        "background": "surface.page",
+        "min": 3
+      },
+      {
+        "id": "focus.ring/surface.card",
+        "foreground": "focus.ring",
+        "background": "surface.card",
+        "min": 3
+      }
+    ],
+    "tokenCount": 63,
+    "tokenNames": [
+      "surface.page",
+      "surface.canvas",
+      "surface.card",
+      "surface.inverse",
+      "border.subtle",
+      "border.strong",
+      "text.primary",
+      "text.secondary",
+      "text.accent",
+      "text.inverse",
+      "action.background",
+      "action.foreground",
+      "focus.ring",
+      "space.2xs",
+      "space.xs",
+      "space.sm",
+      "space.md",
+      "space.lg",
+      "space.xl",
+      "space.2xl",
+      "space.3xl",
+      "space.4xl",
+      "spacing.containerMax",
+      "spacing.proseMeasure",
+      "type.displayFamily",
+      "type.bodyFamily",
+      "type.monoFamily",
+      "type.labelFamily",
+      "type.displaySize",
+      "type.h2Size",
+      "type.h3Size",
+      "type.bodySize",
+      "type.smallSize",
+      "type.eyebrowSize",
+      "type.displayWeight",
+      "type.headingWeight",
+      "type.bodyWeight",
+      "type.strongWeight",
+      "type.lineHeightTight",
+      "type.lineHeightBody",
+      "type.trackingDisplay",
+      "type.trackingBody",
+      "type.trackingEyebrow",
+      "motion.durationFast",
+      "motion.durationBase",
+      "motion.durationSlow",
+      "motion.easeStandard",
+      "motion.easeEmphasized",
+      "motion.reducedDuration",
+      "motion.reducedEase",
+      "radius.none",
+      "radius.xs",
+      "radius.sm",
+      "radius.md",
+      "radius.lg",
+      "radius.pill",
+      "density.controlHeight",
+      "density.touchTarget",
+      "density.sectionPad",
+      "density.cardPad",
+      "density.stackGap",
+      "density.gridGap",
+      "density.gutter"
+    ],
+    "colorModes": [
+      "light",
+      "dark"
+    ],
+    "densities": [
+      "comfortable",
+      "compact"
+    ],
+    "presetIds": [
+      "fieldnote",
+      "signal"
+    ],
+    "presets": [
+      {
+        "id": "fieldnote",
+        "name": "Fieldnote",
+        "direction": "Warm editorial journal: paper surfaces, bookish serif display type, generous line height, soft corners and calm spacing. Reads like a well-set neighborhood publication.",
+        "keywords": [
+          "editorial",
+          "tactile",
+          "warm",
+          "patient",
+          "human"
+        ],
+        "signatureMoves": [
+          "Serif display headings paired with a humanist system sans body.",
+          "Warm paper and clay palette with strong ink contrast.",
+          "Soft 14px card radius, 1px rules and roomy vertical rhythm.",
+          "Centered header and stacked service list; editorial hero."
+        ],
+        "avoid": [
+          "Neon gradients, glassmorphism or glossy 3D effects.",
+          "All-caps display blocks or tight compressed tracking.",
+          "Generic stock-photo hero collages or remote font loading."
+        ],
+        "defaultColorMode": "light",
+        "defaultDensity": "comfortable",
+        "palettes": {
+          "light": {
+            "surface.page": "#f7f1e5",
+            "surface.canvas": "#efe6d4",
+            "surface.card": "#fffaf0",
+            "surface.inverse": "#1f2a24",
+            "border.subtle": "#d8ccb6",
+            "border.strong": "#7a6a54",
+            "text.primary": "#1e2620",
+            "text.secondary": "#4e5a4f",
+            "text.accent": "#8a3b1f",
+            "text.inverse": "#f7f1e5",
+            "action.background": "#8a3b1f",
+            "action.foreground": "#fffaf0",
+            "focus.ring": "#2d5f7a"
+          },
+          "dark": {
+            "surface.page": "#151b17",
+            "surface.canvas": "#1c241f",
+            "surface.card": "#222c26",
+            "surface.inverse": "#f2ead9",
+            "border.subtle": "#38453d",
+            "border.strong": "#8a9a8d",
+            "text.primary": "#f4eee1",
+            "text.secondary": "#bcc7b9",
+            "text.accent": "#f0a67c",
+            "text.inverse": "#1b241f",
+            "action.background": "#f0a67c",
+            "action.foreground": "#1b130d",
+            "focus.ring": "#9fd0f0"
+          }
+        }
+      },
+      {
+        "id": "signal",
+        "name": "Signal",
+        "direction": "Precision studio: cool mineral surfaces, crisp geometric sans display type, tight tracking, small radii and compact rhythm. Reads like a confident technical workshop.",
+        "keywords": [
+          "precise",
+          "structural",
+          "cool",
+          "direct",
+          "engineered"
+        ],
+        "signatureMoves": [
+          "Geometric system sans display with compact 1.04 line height.",
+          "Mono eyebrow/labels and a cool cobalt accent with high contrast.",
+          "Tight 6px card radius, thin rules and dense grid.",
+          "Left-aligned bar header and split hero; grid services."
+        ],
+        "avoid": [
+          "Serif display type, hand-drawn squiggles or scrapbook textures.",
+          "Pastel gradients or oversized pill everything.",
+          "Motion longer than 300ms or decorative looping animation."
+        ],
+        "defaultColorMode": "dark",
+        "defaultDensity": "compact",
+        "palettes": {
+          "light": {
+            "surface.page": "#f4f7fb",
+            "surface.canvas": "#e8eef6",
+            "surface.card": "#ffffff",
+            "surface.inverse": "#0c1424",
+            "border.subtle": "#d3dce8",
+            "border.strong": "#5a6b82",
+            "text.primary": "#101a2b",
+            "text.secondary": "#43526a",
+            "text.accent": "#0b4fd6",
+            "text.inverse": "#f4f7fb",
+            "action.background": "#1457e0",
+            "action.foreground": "#ffffff",
+            "focus.ring": "#0a5bd3"
+          },
+          "dark": {
+            "surface.page": "#0b1019",
+            "surface.canvas": "#111827",
+            "surface.card": "#151d2b",
+            "surface.inverse": "#f2f5fa",
+            "border.subtle": "#263247",
+            "border.strong": "#7d8da6",
+            "text.primary": "#f5f8fc",
+            "text.secondary": "#b3bfd1",
+            "text.accent": "#7fb2ff",
+            "text.inverse": "#0b1019",
+            "action.background": "#7fb2ff",
+            "action.foreground": "#07101f",
+            "focus.ring": "#ffcf5c"
+          }
+        }
+      }
+    ],
+    "defaultBrandNames": {
+      "fieldnote": "Alder & Rye",
+      "signal": "Northline Works"
+    },
+    "overrideKeys": [
+      "preset",
+      "colorMode",
+      "density",
+      "branding"
+    ],
+    "validationRules": [
+      "Only preset, colorMode, density and branding override keys are accepted.",
+      "branding accepts name, accent, accentForeground and focusRing only.",
+      "Colors must be #rrggbb hex and names are bounded safe text.",
+      "accentForeground requires a valid accent.",
+      "Every resolved appearance must pass all WCAG 2.2 AA token contrast pairs; failures are refused with branding_contrast_failed.",
+      "Overrides stay inside the frozen 63-token --lo-* vocabulary; no raw colors or new tokens are added."
+    ],
+    "note": "Brand controls list valid preset, mode, density and branding override fields for authors and AI tools; apply them through validated specs or preview --brand-* flags."
+  },
+  "securityPolicy": {
+    "schema": "launch-and-own/ws20-preview-policy",
+    "version": 1,
+    "noArbitraryExecutableContent": true,
+    "noScripts": true,
+    "noInlineEventHandlers": true,
+    "noIframesOrEmbeds": true,
+    "noForms": true,
+    "noRemoteAssets": true,
+    "noNetworkRequests": true,
+    "noProviderCalls": true,
+    "noPaidServices": true,
+    "noLiveServices": true,
+    "noCredentialsOrSecrets": true,
+    "noScopeKeyLeak": true,
+    "bindsLoopbackOnly": true,
+    "readOnlyServer": true,
+    "allowedMethods": [
+      "GET",
+      "HEAD"
+    ],
+    "allowedFileExtensions": [
+      ".html",
+      ".xml",
+      ".txt",
+      ".json"
+    ],
+    "allowedContentTypes": [
+      "text/html; charset=utf-8",
+      "application/xml; charset=utf-8",
+      "text/plain; charset=utf-8",
+      "application/json; charset=utf-8"
+    ],
+    "csp": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "inputPolicy": "Only closed, typed WS18 version:2 industry specs and WS19 multi-page-site version:1 specs are accepted. Arbitrary HTML, JavaScript, CSS, URLs, executable values, remote assets, forms and third-party service payloads are refused before composition.",
+    "serverPolicy": "The local preview server binds 127.0.0.1 only, accepts GET and HEAD only, serves exact precomposed files from an explicit route map, sends no-store/nosniff/referrer/no-script CSP headers and performs no network or provider calls."
+  },
+  "preview": {
+    "host": "127.0.0.1",
+    "methods": [
+      "GET",
+      "HEAD"
+    ],
+    "readOnly": true,
+    "exact": true,
+    "network": false,
+    "maxPreviewFileBytes": 524288,
+    "csp": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+  },
+  "modulePreviews": {
+    "schema": "launch-and-own/ws20-module-preview",
+    "version": 1,
+    "variantCount": 35,
+    "familyCount": 18,
+    "caseCount": 70,
+    "presetIds": [
+      "fieldnote",
+      "signal"
+    ],
+    "pathTemplate": "modules/<variant-id>/<preset>/index.html"
+  },
+  "sites": [
+    {
+      "id": "industry-nonprofit",
+      "kind": "industry",
+      "source": "ws18-industry",
+      "label": "Nonprofit - Lantern Square Community Trust",
+      "editableSpecSchema": "launch-and-own/ws18-industry",
+      "editableSpecVersion": 2,
+      "fixturePath": "packages/site-spec/src/ws18-industry/fixtures/industry-nonprofit.json",
+      "layout": "single-page",
+      "appearance": {
+        "preset": "fieldnote",
+        "presetName": "Fieldnote",
+        "direction": "Warm editorial journal: paper surfaces, bookish serif display type, generous line height, soft corners and calm spacing. Reads like a well-set neighborhood publication.",
+        "colorMode": "light",
+        "density": "comfortable",
+        "brandName": "Lantern Square Community Trust",
+        "branding": {
+          "name": "Lantern Square Community Trust",
+          "accent": "#1f5d46",
+          "accentForeground": "#ffffff",
+          "focusRing": "#0b5cad"
+        },
+        "contrastPasses": true
+      },
+      "origin": "https://lantern-square.example",
+      "specDigest": "8a8260e225d54092c78f513b323083439ba3fa6452933b9a1ed76167433c3bbd",
+      "approvalDigest": "fc5bd4253ff3b1fe15b091c5d98a591c1f4b64065fc5e75624073d32597cda65",
+      "previewDigest": "26ccb650ffa9fb4e9f5efdaf0e58f0bbb82a7e184d727fbfff7e846483d1463a",
+      "filesDigest": "26ccb650ffa9fb4e9f5efdaf0e58f0bbb82a7e184d727fbfff7e846483d1463a",
+      "pageCount": 1,
+      "routeCount": 1,
+      "fileCount": 3,
+      "previewRoot": "sites/industry-nonprofit/",
+      "pages": [
+        {
+          "pageId": "index",
+          "pageType": "index",
+          "parentPageId": null,
+          "collection": null,
+          "slug": null,
+          "urlPath": "/",
+          "urlAliases": [],
+          "path": "public/index.html",
+          "localPath": "index.html",
+          "title": null,
+          "description": null,
+          "sha256": "e76fba7aec7730b6eca0abbf5c5fdac9cc315deb473a49caa302690f950ff2c2",
+          "bytes": 28859
+        }
+      ],
+      "routes": [
+        {
+          "pageId": "index",
+          "pageType": "index",
+          "urlPath": "/",
+          "filePath": "public/index.html",
+          "localPath": "index.html",
+          "urlAliases": []
+        }
+      ],
+      "usedModules": [
+        "navigation.classic",
+        "footer.simple",
+        "hero.split",
+        "about.split-story",
+        "cta.banner",
+        "faq.accordion",
+        "gallery.grid",
+        "contact.contact-details",
+        "services.list",
+        "trust.logo-strip",
+        "statistics.metrics-grid"
+      ],
+      "usedCatalogVariants": [
+        "navigation.classic",
+        "footer.simple",
+        "hero.split",
+        "about.split-story",
+        "cta.banner",
+        "faq.accordion",
+        "gallery.grid",
+        "contact.contact-details",
+        "services.list",
+        "trust.logo-strip",
+        "statistics.metrics-grid"
+      ]
+    },
+    {
+      "id": "industry-home-services",
+      "kind": "industry",
+      "source": "ws18-industry",
+      "label": "Home services - Copper Latch Home Services",
+      "editableSpecSchema": "launch-and-own/ws18-industry",
+      "editableSpecVersion": 2,
+      "fixturePath": "packages/site-spec/src/ws18-industry/fixtures/industry-home-services.json",
+      "layout": "multi-page",
+      "appearance": {
+        "preset": "signal",
+        "presetName": "Signal",
+        "direction": "Precision studio: cool mineral surfaces, crisp geometric sans display type, tight tracking, small radii and compact rhythm. Reads like a confident technical workshop.",
+        "colorMode": "dark",
+        "density": "compact",
+        "brandName": "Copper Latch Home Services",
+        "branding": {
+          "name": "Copper Latch Home Services",
+          "accent": "#d9652b",
+          "accentForeground": "#141414",
+          "focusRing": "#7fd4ff"
+        },
+        "contrastPasses": true
+      },
+      "origin": "https://copper-latch.example",
+      "specDigest": "f2118d51a9d381c026d640803fd5abd1d1c2911d22fbdff870f5a22a1ba5c3e9",
+      "approvalDigest": "a502672bb2105eff0832398f9e27716eb48a243256e7020db1dcbf2135be40ce",
+      "previewDigest": "07c4561b661a84d66c42a33054f62f0cfcbe38635c8f37dfd6cc9791f86273eb",
+      "filesDigest": "07c4561b661a84d66c42a33054f62f0cfcbe38635c8f37dfd6cc9791f86273eb",
+      "pageCount": 4,
+      "routeCount": 4,
+      "fileCount": 6,
+      "previewRoot": "sites/industry-home-services/",
+      "pages": [
+        {
+          "pageId": "index",
+          "pageType": "index",
+          "parentPageId": null,
+          "collection": null,
+          "slug": null,
+          "urlPath": "/",
+          "urlAliases": [],
+          "path": "public/index.html",
+          "localPath": "index.html",
+          "title": null,
+          "description": null,
+          "sha256": "e9d2cb7d3462f4b6bd076ec07b1189ef7766604a1aeec46526306a9fa559ea21",
+          "bytes": 29908
+        },
+        {
+          "pageId": "about",
+          "pageType": "about",
+          "parentPageId": null,
+          "collection": null,
+          "slug": null,
+          "urlPath": "/about/",
+          "urlAliases": [],
+          "path": "public/about/index.html",
+          "localPath": "about/index.html",
+          "title": null,
+          "description": null,
+          "sha256": "9ea42cf9fb1995cecef95b0951b3962e64a5aaabfb51d3e1cb225f1918db20a0",
+          "bytes": 30423
+        },
+        {
+          "pageId": "services",
+          "pageType": "services",
+          "parentPageId": null,
+          "collection": null,
+          "slug": null,
+          "urlPath": "/services/",
+          "urlAliases": [],
+          "path": "public/services/index.html",
+          "localPath": "services/index.html",
+          "title": null,
+          "description": null,
+          "sha256": "8a967193d012f2949c35bb0436de0bd049d31134e8b0a8f63f627010eb76e2ce",
+          "bytes": 30866
+        },
+        {
+          "pageId": "contact",
+          "pageType": "contact",
+          "parentPageId": null,
+          "collection": null,
+          "slug": null,
+          "urlPath": "/contact/",
+          "urlAliases": [],
+          "path": "public/contact/index.html",
+          "localPath": "contact/index.html",
+          "title": null,
+          "description": null,
+          "sha256": "07a352301bd7e34edaaf5ac6783783e192b8c441b266a69401d686e443b5c4ff",
+          "bytes": 27944
+        }
+      ],
+      "routes": [
+        {
+          "pageId": "index",
+          "pageType": "index",
+          "urlPath": "/",
+          "filePath": "public/index.html",
+          "localPath": "index.html",
+          "urlAliases": []
+        },
+        {
+          "pageId": "about",
+          "pageType": "about",
+          "urlPath": "/about/",
+          "filePath": "public/about/index.html",
+          "localPath": "about/index.html",
+          "urlAliases": []
+        },
+        {
+          "pageId": "services",
+          "pageType": "services",
+          "urlPath": "/services/",
+          "filePath": "public/services/index.html",
+          "localPath": "services/index.html",
+          "urlAliases": []
+        },
+        {
+          "pageId": "contact",
+          "pageType": "contact",
+          "urlPath": "/contact/",
+          "filePath": "public/contact/index.html",
+          "localPath": "contact/index.html",
+          "urlAliases": []
+        }
+      ],
+      "usedModules": [
+        "faq.accordion",
+        "contact.contact-details",
+        "navigation.overlay",
+        "footer.multi-column",
+        "hero.centered",
+        "about.editorial",
+        "services.image-grid",
+        "features.alternating",
+        "projects.project-grid",
+        "projects.progress-cards",
+        "cta.split",
+        "team.people-grid",
+        "blog.article-list",
+        "page-introduction.breadcrumb-banner"
+      ],
+      "usedCatalogVariants": [
+        "faq.accordion",
+        "contact.contact-details",
+        "navigation.overlay",
+        "footer.multi-column",
+        "hero.centered",
+        "about.editorial",
+        "services.image-grid",
+        "features.alternating",
+        "projects.project-grid",
+        "projects.progress-cards",
+        "cta.split",
+        "team.people-grid",
+        "blog.article-list",
+        "page-introduction.breadcrumb-banner"
+      ]
+    },
+    {
+      "id": "industry-wellness-creator",
+      "kind": "industry",
+      "source": "ws18-industry",
+      "label": "Wellness / creator - Stillwater Studio & Circle",
+      "editableSpecSchema": "launch-and-own/ws18-industry",
+      "editableSpecVersion": 2,
+      "fixturePath": "packages/site-spec/src/ws18-industry/fixtures/industry-wellness-creator.json",
+      "layout": "multi-page",
+      "appearance": {
+        "preset": "fieldnote",
+        "presetName": "Fieldnote",
+        "direction": "Warm editorial journal: paper surfaces, bookish serif display type, generous line height, soft corners and calm spacing. Reads like a well-set neighborhood publication.",
+        "colorMode": "dark",
+        "density": "comfortable",
+        "brandName": "Stillwater Studio & Circle",
+        "branding": {
+          "name": "Stillwater Studio & Circle",
+          "accent": "#f0a8c0",
+          "accentForeground": "#1a0e14",
+          "focusRing": "#9fe0ff"
+        },
+        "contrastPasses": true
+      },
+      "origin": "https://stillwater-studio.example",
+      "specDigest": "e1529363a669c058efa26680c6ecc3bd2e5896c042d661c973b49c054cacee54",
+      "approvalDigest": "d3f5cd789a18a7e40125ed09dcbf6abc7c2b8910c719ad760dcf65f103147c80",
+      "previewDigest": "5b17ef66986dc4369049b66dd535510fb56cf67e87f7ddd0b438cf6dca29c6c0",
+      "filesDigest": "5b17ef66986dc4369049b66dd535510fb56cf67e87f7ddd0b438cf6dca29c6c0",
+      "pageCount": 4,
+      "routeCount": 4,
+      "fileCount": 6,
+      "previewRoot": "sites/industry-wellness-creator/",
+      "pages": [
+        {
+          "pageId": "index",
+          "pageType": "index",
+          "parentPageId": null,
+          "collection": null,
+          "slug": null,
+          "urlPath": "/",
+          "urlAliases": [],
+          "path": "public/index.html",
+          "localPath": "index.html",
+          "title": null,
+          "description": null,
+          "sha256": "909de3e9e0ec7e8a77f7c40a58a6b26e0632e1e06b6f5311f2bef1ea2dd8d16c",
+          "bytes": 27910
+        },
+        {
+          "pageId": "about",
+          "pageType": "about",
+          "parentPageId": null,
+          "collection": null,
+          "slug": null,
+          "urlPath": "/about/",
+          "urlAliases": [],
+          "path": "public/about/index.html",
+          "localPath": "about/index.html",
+          "title": null,
+          "description": null,
+          "sha256": "bf1c81c4837dcb585f3d2a6e3d572875c2a8fb9594103912f381034585922d65",
+          "bytes": 28417
+        },
+        {
+          "pageId": "services",
+          "pageType": "services",
+          "parentPageId": null,
+          "collection": null,
+          "slug": null,
+          "urlPath": "/services/",
+          "urlAliases": [],
+          "path": "public/services/index.html",
+          "localPath": "services/index.html",
+          "title": null,
+          "description": null,
+          "sha256": "cb16ff98f61477c991cc99d20f05235a9ba4a0c6f72ed0ad34afe1883361e38e",
+          "bytes": 30923
+        },
+        {
+          "pageId": "contact",
+          "pageType": "contact",
+          "parentPageId": null,
+          "collection": null,
+          "slug": null,
+          "urlPath": "/contact/",
+          "urlAliases": [],
+          "path": "public/contact/index.html",
+          "localPath": "contact/index.html",
+          "title": null,
+          "description": null,
+          "sha256": "d272f32a4b394ec17a492bbacd2491410a27f0c966ff055ffc4a76992286cd4c",
+          "bytes": 28117
+        }
+      ],
+      "routes": [
+        {
+          "pageId": "index",
+          "pageType": "index",
+          "urlPath": "/",
+          "filePath": "public/index.html",
+          "localPath": "index.html",
+          "urlAliases": []
+        },
+        {
+          "pageId": "about",
+          "pageType": "about",
+          "urlPath": "/about/",
+          "filePath": "public/about/index.html",
+          "localPath": "about/index.html",
+          "urlAliases": []
+        },
+        {
+          "pageId": "services",
+          "pageType": "services",
+          "urlPath": "/services/",
+          "filePath": "public/services/index.html",
+          "localPath": "services/index.html",
+          "urlAliases": []
+        },
+        {
+          "pageId": "contact",
+          "pageType": "contact",
+          "urlPath": "/contact/",
+          "filePath": "public/contact/index.html",
+          "localPath": "contact/index.html",
+          "urlAliases": []
+        }
+      ],
+      "usedModules": [
+        "faq.accordion",
+        "navigation.centered",
+        "footer.multi-column",
+        "hero.slider",
+        "trust.logo-strip",
+        "gallery.project-showcase",
+        "testimonials.carousel",
+        "cta.split",
+        "pricing.plan-grid",
+        "contact.split-form",
+        "team.featured-person",
+        "blog.article-grid"
+      ],
+      "usedCatalogVariants": [
+        "faq.accordion",
+        "navigation.centered",
+        "footer.multi-column",
+        "hero.slider",
+        "trust.logo-strip",
+        "gallery.project-showcase",
+        "testimonials.carousel",
+        "cta.split",
+        "pricing.plan-grid",
+        "contact.split-form",
+        "team.featured-person",
+        "blog.article-grid"
+      ]
+    },
+    {
+      "id": "industry-professional-services",
+      "kind": "industry",
+      "source": "ws18-industry",
+      "label": "Professional services - Northline Advisory Collective",
+      "editableSpecSchema": "launch-and-own/ws18-industry",
+      "editableSpecVersion": 2,
+      "fixturePath": "packages/site-spec/src/ws18-industry/fixtures/industry-professional-services.json",
+      "layout": "multi-page",
+      "appearance": {
+        "preset": "signal",
+        "presetName": "Signal",
+        "direction": "Precision studio: cool mineral surfaces, crisp geometric sans display type, tight tracking, small radii and compact rhythm. Reads like a confident technical workshop.",
+        "colorMode": "light",
+        "density": "compact",
+        "brandName": "Northline Advisory Collective",
+        "branding": {
+          "name": "Northline Advisory Collective",
+          "accent": "#0b3a67",
+          "accentForeground": "#ffffff",
+          "focusRing": "#0b5cad"
+        },
+        "contrastPasses": true
+      },
+      "origin": "https://northline-advisory.example",
+      "specDigest": "b771f655d05754bc7ec4d34b58685f6f2b36d906ab0db72c00a3f61a17279fbe",
+      "approvalDigest": "9acc06ab7f1d0e7dd855af7435384fed1c89ebe895b64ce6b3084d66706b0ec6",
+      "previewDigest": "5083a173287bbfe9451e5cad45f0e2e045245a1b4523930c7abf0e7264c301e5",
+      "filesDigest": "5083a173287bbfe9451e5cad45f0e2e045245a1b4523930c7abf0e7264c301e5",
+      "pageCount": 4,
+      "routeCount": 4,
+      "fileCount": 6,
+      "previewRoot": "sites/industry-professional-services/",
+      "pages": [
+        {
+          "pageId": "index",
+          "pageType": "index",
+          "parentPageId": null,
+          "collection": null,
+          "slug": null,
+          "urlPath": "/",
+          "urlAliases": [],
+          "path": "public/index.html",
+          "localPath": "index.html",
+          "title": null,
+          "description": null,
+          "sha256": "a03cf16d6adb70dbc83fc19e2cd7700df87aea6b8ccf6a5202c8906f2f0e1acb",
+          "bytes": 26691
+        },
+        {
+          "pageId": "about",
+          "pageType": "about",
+          "parentPageId": null,
+          "collection": null,
+          "slug": null,
+          "urlPath": "/about/",
+          "urlAliases": [],
+          "path": "public/about/index.html",
+          "localPath": "about/index.html",
+          "title": null,
+          "description": null,
+          "sha256": "f4a441e0c2d93e6075bd11c260b1cf31c4ed910007c9aacaba432edea85b8e70",
+          "bytes": 26292
+        },
+        {
+          "pageId": "services",
+          "pageType": "services",
+          "parentPageId": null,
+          "collection": null,
+          "slug": null,
+          "urlPath": "/services/",
+          "urlAliases": [],
+          "path": "public/services/index.html",
+          "localPath": "services/index.html",
+          "title": null,
+          "description": null,
+          "sha256": "7ae7684ff077089b9dc2fd69592a4382cc3a1d93d785e3072a65465eed77e808",
+          "bytes": 27975
+        },
+        {
+          "pageId": "contact",
+          "pageType": "contact",
+          "parentPageId": null,
+          "collection": null,
+          "slug": null,
+          "urlPath": "/contact/",
+          "urlAliases": [],
+          "path": "public/contact/index.html",
+          "localPath": "contact/index.html",
+          "title": null,
+          "description": null,
+          "sha256": "2172d5f16c745db7a9182ad9e2d1f082baece8f0997f1c7a12fec14b57741920",
+          "bytes": 25607
+        }
+      ],
+      "routes": [
+        {
+          "pageId": "index",
+          "pageType": "index",
+          "urlPath": "/",
+          "filePath": "public/index.html",
+          "localPath": "index.html",
+          "urlAliases": []
+        },
+        {
+          "pageId": "about",
+          "pageType": "about",
+          "urlPath": "/about/",
+          "filePath": "public/about/index.html",
+          "localPath": "about/index.html",
+          "urlAliases": []
+        },
+        {
+          "pageId": "services",
+          "pageType": "services",
+          "urlPath": "/services/",
+          "filePath": "public/services/index.html",
+          "localPath": "services/index.html",
+          "urlAliases": []
+        },
+        {
+          "pageId": "contact",
+          "pageType": "contact",
+          "urlPath": "/contact/",
+          "filePath": "public/contact/index.html",
+          "localPath": "contact/index.html",
+          "urlAliases": []
+        }
+      ],
+      "usedModules": [
+        "navigation.classic",
+        "footer.simple",
+        "hero.split",
+        "services.icon-grid",
+        "cta.banner",
+        "faq.accordion",
+        "testimonials.quote-grid",
+        "about.editorial",
+        "services.list",
+        "features.card-grid",
+        "trust.credentials",
+        "projects.project-grid",
+        "cta.split",
+        "pricing.plan-grid",
+        "contact.split-form",
+        "team.featured-person",
+        "page-introduction.breadcrumb-banner"
+      ],
+      "usedCatalogVariants": [
+        "navigation.classic",
+        "footer.simple",
+        "hero.split",
+        "services.icon-grid",
+        "cta.banner",
+        "faq.accordion",
+        "testimonials.quote-grid",
+        "about.editorial",
+        "services.list",
+        "features.card-grid",
+        "trust.credentials",
+        "projects.project-grid",
+        "cta.split",
+        "pricing.plan-grid",
+        "contact.split-form",
+        "team.featured-person",
+        "page-introduction.breadcrumb-banner"
+      ]
+    },
+    {
+      "id": "site-multi-page-fieldnote",
+      "kind": "site",
+      "source": "ws19-multi",
+      "label": "Multi-page - Cedar & Lane Studio",
+      "editableSpecSchema": "launch-and-own/multi-page-site",
+      "editableSpecVersion": 1,
+      "fixturePath": "packages/site-spec/src/ws19-multi/fixtures/multi-page-fieldnote.json",
+      "layout": "multi-page",
+      "appearance": {
+        "preset": "fieldnote",
+        "presetName": "Fieldnote",
+        "direction": "Warm editorial journal: paper surfaces, bookish serif display type, generous line height, soft corners and calm spacing. Reads like a well-set neighborhood publication.",
+        "colorMode": "light",
+        "density": "comfortable",
+        "brandName": "Alder & Rye",
+        "branding": {},
+        "contrastPasses": true
+      },
+      "origin": "https://cedar-lane.example",
+      "specDigest": "7f3a6ba2e6fb443e519fbcc986616b4426559d4871bc3c178fc1fab4ffe3b9d1",
+      "approvalDigest": "7a5d42993d89e7fddd2d49b2a4027f289f2f6a41bc92484a20aae4b1e49e4946",
+      "previewDigest": "549bbbf102b5f2f5cb9e4d0a491c4891dc67cebb95ad090673a419dcfdb5f2b0",
+      "filesDigest": "cce8b83d945ec8c527d596e6a45255fc445366b7e04e315aa299444fecfc3328",
+      "pageCount": 9,
+      "routeCount": 9,
+      "fileCount": 11,
+      "previewRoot": "sites/site-multi-page-fieldnote/",
+      "pages": [
+        {
+          "pageId": "home",
+          "pageType": "home",
+          "parentPageId": null,
+          "collection": null,
+          "slug": null,
+          "urlPath": "/",
+          "urlAliases": [
+            "/index.html"
+          ],
+          "path": "public/index.html",
+          "localPath": "index.html",
+          "title": "Cedar & Lane Studio | Print studio",
+          "description": "Fictional print studio demonstrating multi-page composition with reusable modules.",
+          "sha256": "d0a3d64a957c160016e35fa98393346a0cbcb87b377db536c77fc4e80b77cc7b",
+          "bytes": 20809
+        },
+        {
+          "pageId": "about",
+          "pageType": "about",
+          "parentPageId": null,
+          "collection": null,
+          "slug": null,
+          "urlPath": "/about/",
+          "urlAliases": [
+            "/about/index.html"
+          ],
+          "path": "public/about/index.html",
+          "localPath": "about/index.html",
+          "title": "Cedar & Lane Studio | About",
+          "description": "Cedar & Lane Studio is a fictional neighborhood print studio used to demonstrate the WS19 multi-page composition contract.",
+          "sha256": "c9492f379be27f9b8d9e657892716da3e4528beffb95a58b997d25298e9ce036",
+          "bytes": 18457
+        },
+        {
+          "pageId": "services",
+          "pageType": "services",
+          "parentPageId": null,
+          "collection": null,
+          "slug": null,
+          "urlPath": "/services/",
+          "urlAliases": [
+            "/services/index.html"
+          ],
+          "path": "public/services/index.html",
+          "localPath": "services/index.html",
+          "title": "Cedar & Lane Studio | Services",
+          "description": "Services from Cedar & Lane Studio: Printmaking workshops, Custom print runs",
+          "sha256": "9fb9b6cabcf9edb9ed034ef78f8c2d4958e4de55fb565ec6d7d5c403518f48bf",
+          "bytes": 18466
+        },
+        {
+          "pageId": "service-detail:workshops",
+          "pageType": "service-detail",
+          "parentPageId": "services",
+          "collection": "services",
+          "slug": "workshops",
+          "urlPath": "/services/workshops/",
+          "urlAliases": [
+            "/services/workshops/index.html"
+          ],
+          "path": "public/services/workshops/index.html",
+          "localPath": "services/workshops/index.html",
+          "title": "Printmaking workshops | Cedar & Lane Studio",
+          "description": "Hands-on studio sessions for small groups.",
+          "sha256": "4cf3d79cbc8f984b69bbf80dc52dcf0c6824c819d4fe1ff6c85618774850e436",
+          "bytes": 17507
+        },
+        {
+          "pageId": "service-detail:custom-print",
+          "pageType": "service-detail",
+          "parentPageId": "services",
+          "collection": "services",
+          "slug": "custom-print",
+          "urlPath": "/services/custom-print/",
+          "urlAliases": [
+            "/services/custom-print/index.html"
+          ],
+          "path": "public/services/custom-print/index.html",
+          "localPath": "services/custom-print/index.html",
+          "title": "Custom print runs | Cedar & Lane Studio",
+          "description": "Short-run letterpress and relief printing.",
+          "sha256": "83fbab4b3f9ec708b819086da19407d621ae80472336d6b8617752fd6dfb4405",
+          "bytes": 17504
+        },
+        {
+          "pageId": "contact",
+          "pageType": "contact",
+          "parentPageId": null,
+          "collection": null,
+          "slug": null,
+          "urlPath": "/contact/",
+          "urlAliases": [
+            "/contact/index.html"
+          ],
+          "path": "public/contact/index.html",
+          "localPath": "contact/index.html",
+          "title": "Cedar & Lane Studio | Contact",
+          "description": "Contact Cedar & Lane Studio at hello@cedar-lane.example.",
+          "sha256": "db47a249d270874db24f3a59f88c778a667d0d5d0945379629aefc07c60fdc89",
+          "bytes": 17766
+        },
+        {
+          "pageId": "blog",
+          "pageType": "blog",
+          "parentPageId": null,
+          "collection": null,
+          "slug": null,
+          "urlPath": "/blog/",
+          "urlAliases": [
+            "/blog/index.html"
+          ],
+          "path": "public/blog/index.html",
+          "localPath": "blog/index.html",
+          "title": "Cedar & Lane Studio | Blog",
+          "description": "Articles from Cedar & Lane Studio: Notes on choosing paper, A week in the studio",
+          "sha256": "16f7506af7d9c3b4019e913a2954227641c290932ecefd1b13db9feff9bf34b8",
+          "bytes": 19541
+        },
+        {
+          "pageId": "article-detail:paper-notes",
+          "pageType": "article-detail",
+          "parentPageId": "blog",
+          "collection": "articles",
+          "slug": "paper-notes",
+          "urlPath": "/blog/paper-notes/",
+          "urlAliases": [
+            "/blog/paper-notes/index.html"
+          ],
+          "path": "public/blog/paper-notes/index.html",
+          "localPath": "blog/paper-notes/index.html",
+          "title": "Notes on choosing paper | Cedar & Lane Studio",
+          "description": "A short fictional journal entry about paper weights and texture.",
+          "sha256": "0fbdb191e9ad69d4a1f6c0530506bedf7930bf794151722c9fe553d0cf6f7e1f",
+          "bytes": 16803
+        },
+        {
+          "pageId": "article-detail:studio-rhythm",
+          "pageType": "article-detail",
+          "parentPageId": "blog",
+          "collection": "articles",
+          "slug": "studio-rhythm",
+          "urlPath": "/blog/studio-rhythm/",
+          "urlAliases": [
+            "/blog/studio-rhythm/index.html"
+          ],
+          "path": "public/blog/studio-rhythm/index.html",
+          "localPath": "blog/studio-rhythm/index.html",
+          "title": "A week in the studio | Cedar & Lane Studio",
+          "description": "A fictional journal entry about planning a print week.",
+          "sha256": "4e91a7688c6b77503ee6f649ad8626da755d2a92b7aabfb27f285465f05fc68e",
+          "bytes": 16776
+        }
+      ],
+      "routes": [
+        {
+          "pageId": "home",
+          "pageType": "home",
+          "urlPath": "/",
+          "filePath": "public/index.html",
+          "localPath": "index.html",
+          "urlAliases": [
+            "/index.html"
+          ]
+        },
+        {
+          "pageId": "about",
+          "pageType": "about",
+          "urlPath": "/about/",
+          "filePath": "public/about/index.html",
+          "localPath": "about/index.html",
+          "urlAliases": [
+            "/about/index.html"
+          ]
+        },
+        {
+          "pageId": "services",
+          "pageType": "services",
+          "urlPath": "/services/",
+          "filePath": "public/services/index.html",
+          "localPath": "services/index.html",
+          "urlAliases": [
+            "/services/index.html"
+          ]
+        },
+        {
+          "pageId": "service-detail:workshops",
+          "pageType": "service-detail",
+          "urlPath": "/services/workshops/",
+          "filePath": "public/services/workshops/index.html",
+          "localPath": "services/workshops/index.html",
+          "urlAliases": [
+            "/services/workshops/index.html"
+          ]
+        },
+        {
+          "pageId": "service-detail:custom-print",
+          "pageType": "service-detail",
+          "urlPath": "/services/custom-print/",
+          "filePath": "public/services/custom-print/index.html",
+          "localPath": "services/custom-print/index.html",
+          "urlAliases": [
+            "/services/custom-print/index.html"
+          ]
+        },
+        {
+          "pageId": "contact",
+          "pageType": "contact",
+          "urlPath": "/contact/",
+          "filePath": "public/contact/index.html",
+          "localPath": "contact/index.html",
+          "urlAliases": [
+            "/contact/index.html"
+          ]
+        },
+        {
+          "pageId": "blog",
+          "pageType": "blog",
+          "urlPath": "/blog/",
+          "filePath": "public/blog/index.html",
+          "localPath": "blog/index.html",
+          "urlAliases": [
+            "/blog/index.html"
+          ]
+        },
+        {
+          "pageId": "article-detail:paper-notes",
+          "pageType": "article-detail",
+          "urlPath": "/blog/paper-notes/",
+          "filePath": "public/blog/paper-notes/index.html",
+          "localPath": "blog/paper-notes/index.html",
+          "urlAliases": [
+            "/blog/paper-notes/index.html"
+          ]
+        },
+        {
+          "pageId": "article-detail:studio-rhythm",
+          "pageType": "article-detail",
+          "urlPath": "/blog/studio-rhythm/",
+          "filePath": "public/blog/studio-rhythm/index.html",
+          "localPath": "blog/studio-rhythm/index.html",
+          "urlAliases": [
+            "/blog/studio-rhythm/index.html"
+          ]
+        }
+      ],
+      "usedModules": [
+        "hero.split",
+        "services.list",
+        "faq.accordion",
+        "cta.split",
+        "page-introduction.breadcrumb-banner",
+        "about.split-story",
+        "ws19.collection-index",
+        "services.icon-grid",
+        "contact.contact-details",
+        "blog.article-list",
+        "cta.banner"
+      ],
+      "usedCatalogVariants": [
+        "hero.split",
+        "services.list",
+        "faq.accordion",
+        "cta.split",
+        "page-introduction.breadcrumb-banner",
+        "about.split-story",
+        "services.icon-grid",
+        "contact.contact-details",
+        "blog.article-list",
+        "cta.banner"
+      ]
+    },
+    {
+      "id": "site-single-page-signal",
+      "kind": "site",
+      "source": "ws19-multi",
+      "label": "Single-page - Northline Works",
+      "editableSpecSchema": "launch-and-own/multi-page-site",
+      "editableSpecVersion": 1,
+      "fixturePath": "packages/site-spec/src/ws19-multi/fixtures/single-page-signal.json",
+      "layout": "single-page",
+      "appearance": {
+        "preset": "signal",
+        "presetName": "Signal",
+        "direction": "Precision studio: cool mineral surfaces, crisp geometric sans display type, tight tracking, small radii and compact rhythm. Reads like a confident technical workshop.",
+        "colorMode": "dark",
+        "density": "compact",
+        "brandName": "Northline Works",
+        "branding": {},
+        "contrastPasses": true
+      },
+      "origin": "https://northline-works.example",
+      "specDigest": "b56167e8b5bc2e8846f00994ecf47c794f50ab4fb0af19c8d277848bb9dcddc5",
+      "approvalDigest": "b7b0a8950a08a1af8f30c18931fb754e1f3cdd7d8b18c9f918bd3f0f2c94502b",
+      "previewDigest": "61443bd37762f3fecbecf599219ed30a64b84b828ab3f92b0fa2c57cb0905f91",
+      "filesDigest": "f8c7df4b6a5e3e1d6cda26d9bcd7b7f7fd41abb2220d248b5b091c4e7a2d22be",
+      "pageCount": 1,
+      "routeCount": 1,
+      "fileCount": 3,
+      "previewRoot": "sites/site-single-page-signal/",
+      "pages": [
+        {
+          "pageId": "home",
+          "pageType": "home",
+          "parentPageId": null,
+          "collection": null,
+          "slug": null,
+          "urlPath": "/",
+          "urlAliases": [
+            "/index.html"
+          ],
+          "path": "public/index.html",
+          "localPath": "index.html",
+          "title": "Northline Works | One-page demo",
+          "description": "Fictional one-page workshop site with opt-in sections and generated internal anchors.",
+          "sha256": "3a259f5bd47839216b4ff72871a0c4a2df154e94ff463c5b3b546e412c00fcae",
+          "bytes": 30067
+        }
+      ],
+      "routes": [
+        {
+          "pageId": "home",
+          "pageType": "home",
+          "urlPath": "/",
+          "filePath": "public/index.html",
+          "localPath": "index.html",
+          "urlAliases": [
+            "/index.html"
+          ]
+        }
+      ],
+      "usedModules": [
+        "hero.centered",
+        "about.split-story",
+        "services.list",
+        "ws19.collection-index",
+        "faq.accordion",
+        "gallery.grid",
+        "contact.contact-details"
+      ],
+      "usedCatalogVariants": [
+        "hero.centered",
+        "about.split-story",
+        "services.list",
+        "faq.accordion",
+        "gallery.grid",
+        "contact.contact-details"
+      ]
+    }
+  ],
+  "summary": {
+    "siteCount": 6,
+    "pageCount": 23,
+    "routeCount": 23,
+    "moduleCount": 35,
+    "moduleCaseCount": 70,
+    "siteIds": [
+      "industry-nonprofit",
+      "industry-home-services",
+      "industry-wellness-creator",
+      "industry-professional-services",
+      "site-multi-page-fieldnote",
+      "site-single-page-signal"
+    ],
+    "layouts": {
+      "single-page": 2,
+      "multi-page": 4
+    },
+    "originCount": 6,
+    "allContrastPasses": true,
+    "noExecutableContent": true,
+    "noPaidOrLiveServices": true
+  },
+  "configDigest": "8ab9125cd4af1e72681a3249f582b415c27b1b11bafc945786ee43f35a08a230"
+}
