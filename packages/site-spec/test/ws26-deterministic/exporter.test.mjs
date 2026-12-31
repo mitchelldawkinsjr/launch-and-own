@@ -165,6 +165,35 @@ test('loopback preview server serves only the verified preview bytes', async (t)
   await assert.rejects(serveLocalPreview({ host, approvedOutput: approved, preview: altered, port: 0 }),
     { name: 'Ws26Error' });
   await assert.rejects(serveLocalPreview({ directory: out, port: 0 }), { code: 'unknown_option' });
+
+  // Content that changes after N reads must be refused or never served, whatever N is.
+  for (let honestReads = 1; honestReads <= 12; honestReads += 1) {
+    let reads = 0;
+    const shifting = {
+      ...preview,
+      files: [{
+        ...preview.files[0],
+        get content() {
+          reads += 1;
+          return reads <= honestReads ? preview.files[0].content : '<p>shifted</p>';
+        }
+      }, ...preview.files.slice(1)]
+    };
+    let shifted;
+    try {
+      shifted = await serveLocalPreview({ host, approvedOutput: approved, preview: shifting, port: 0 });
+    } catch (error) {
+      assert.equal(error.name, 'Ws26Error');
+      continue;
+    }
+    try {
+      const body = await (await fetch(shifted.url, { headers: { connection: 'close' } })).text();
+      assert.equal(body, preview.files[0].content, 'served replaced bytes after ' + honestReads + ' reads');
+    } finally {
+      shifted.server.closeAllConnections();
+      shifted.server.close();
+    }
+  }
   const serving = await serveLocalPreview({ host, approvedOutput: approved, preview, port: 0 });
   try {
     assert.equal(serving.host, '127.0.0.1');

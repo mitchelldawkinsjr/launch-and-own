@@ -338,11 +338,13 @@ export async function serveLocalPreview(options = {}) {
       makeWs26Error({ code: EC.invalidPort, path: 'port', message: 'Invalid preview port' })
     ]);
   }
-  const check = verifyExactPreview(evidence);
+  // Copy once, then verify and serve that copy: caller getters cannot swap bytes in between.
+  const preview = structuredClone(evidence.preview);
+  const check = verifyExactPreview({ ...evidence, preview });
   if (!check.ok) {
     throw new Ws26Error(check.errors[0].code, 'Refusing to serve an unverified preview', check.errors);
   }
-  const server = createSnapshotServer(evidence.preview.files);
+  const server = createSnapshotServer(preview.files);
   return new Promise((resolveListen, rejectListen) => {
     const onError = error => {
       server.removeListener('listening', onListen);
