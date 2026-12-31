@@ -1,28 +1,32 @@
 # `packages/site-spec/`
 
-Owned Launch & Own `site-spec` package (milestones M2, M3 and M4, hub
+Owned Launch & Own `site-spec` package (milestones M2, M3, M4 and M5, hub
 [#313](https://github.com/mitchelldawkinsjr/launch-and-own/issues/313)).
 
 The package provides the boundary, configuration, unchanged area router, test layout and CI job
 plus the M1 WS4 design system, the M2 WS5–WS10 offline engine/variant/proof slices, the M3
-WS11–WS17 offline 35-variant component catalog and registry reconciliation, and the M4
+WS11–WS17 offline 35-variant component catalog and registry reconciliation, the M4
 WS18–WS22 industry presets, multi-page composition, local catalog/preview, visual QA and
-independent review. Wiring is recorded in
+independent review, and the M5 WS23–WS28 integration verification, security review scope, brief
+adapter, deterministic exact preview, standalone customer-owned export and opt-in contact adapter.
+Wiring is recorded in
 [docs/M2_ENGINE_WIRING.md](../../docs/M2_ENGINE_WIRING.md),
-[docs/M3_CATALOG_WIRING.md](../../docs/M3_CATALOG_WIRING.md) and
-[docs/M4_WEBSITE_WIRING.md](../../docs/M4_WEBSITE_WIRING.md), guarded by
+[docs/M3_CATALOG_WIRING.md](../../docs/M3_CATALOG_WIRING.md),
+[docs/M4_WEBSITE_WIRING.md](../../docs/M4_WEBSITE_WIRING.md) and
+[docs/M5_WEBSITE_WIRING.md](../../docs/M5_WEBSITE_WIRING.md), guarded by
 [tests/m2-engine-wiring-check.mjs](../../tests/m2-engine-wiring-check.mjs),
-[tests/m3-catalog-wiring-check.mjs](../../tests/m3-catalog-wiring-check.mjs) and
-[tests/m4-website-wiring-check.mjs](../../tests/m4-website-wiring-check.mjs).
+[tests/m3-catalog-wiring-check.mjs](../../tests/m3-catalog-wiring-check.mjs),
+[tests/m4-website-wiring-check.mjs](../../tests/m4-website-wiring-check.mjs) and
+[tests/m5-website-wiring-check.mjs](../../tests/m5-website-wiring-check.mjs).
 
 ## Layout
 
 | Path | Purpose |
 | --- | --- |
-| [`package.json`](package.json) | Private zero-dependency ESM manifest with `start`, `test`, `ws5`–`ws22` scripts and `./ws5`–`./ws22` exports |
+| [`package.json`](package.json) | Private zero-dependency ESM manifest with `start`, `test`, `ws5`–`ws28` scripts and `./ws5`–`./ws28` exports |
 | [`config.mjs`](config.mjs) | Package config and empty area registry |
 | [`index.mjs`](index.mjs) | Package entry point, re-exporting `src/` and the existing design-system slice |
-| [`src/index.mjs`](src/index.mjs) | Source entry point for package config, router and the wired M2/M3/M4 slice entry points |
+| [`src/index.mjs`](src/index.mjs) | Source entry point for package config, router and the wired M2/M3/M4/M5 slice entry points |
 | [`src/router.mjs`](src/router.mjs) | Area router with no registered feature areas or routed mounts |
 | [`start.mjs`](start.mjs) | Thin Node start adapter that prints JSON readiness |
 | [`src/ws5-implement/`](src/ws5-implement/README.md) | WS5 typed schema, registry and validator |
@@ -43,6 +47,12 @@ independent review. Wiring is recorded in
 | [`src/ws20-local/`](src/ws20-local/README.md) | WS20 local module catalog and website preview: machine-readable registry, generated config, snapshots, loopback preview and authoring docs |
 | [`src/ws21-run/`](src/ws21-run/README.md) | WS21 continuous QA and visual acceptance: module/route/asset/negative checks, Playwright at 375/768/1440, axe-core and independent visual review |
 | [`src/ws22-independent/`](src/ws22-independent/README.md) | WS22 independent integration review, measured loopback mobile performance and digest-bound release handoff |
+| [`src/ws23-verify/`](src/ws23-verify/README.md) | WS23 exact M0–M4 contract/boundary verification, default-disabled opt-in native site-spec adapter contract, allowed paths and rollback plan |
+| [`src/ws24-security/`](src/ws24-security/ADR.md) | WS24 proposed `ADR-WS24-001` security/ownership review scope, private exact preview and approval-gated export boundary |
+| [`src/ws25-approved/`](src/ws25-approved/README.md) | WS25 approved offline onboarding/business brief → site-spec adapter with optional existing AI provider reuse |
+| [`src/ws26-deterministic/`](src/ws26-deterministic/README.md) | WS26 deterministic generation and exact preview with routes/assets and content/build hash manifest |
+| [`src/ws27-standalone/`](src/ws27-standalone/README.md) | WS27 standalone customer-owned source + static build export with pinned lockfile and independent clean build |
+| [`src/ws28-contact/`](src/ws28-contact/README.md) | WS28 opt-in contact integration adapter over existing approved forms/toolkit interfaces (mock-only verification) |
 | [`test/`](test/README.md) | Matching `test/<area>/` suites discovered by `node --test`; `test/scaffold/` holds the skeleton check |
 | [`design-system/`](design-system/README.md) | Existing M1 WS4 design-system slice (unchanged) |
 
@@ -71,8 +81,9 @@ npm --prefix packages/site-spec test
 The CI job `site-spec` in [`.github/workflows/test.yml`](../../.github/workflows/test.yml) runs
 both commands on Node 22 with no install step, discovering every `test/**/*.test.mjs` suite. The
 root `npm test` run includes [tests/m2-engine-wiring-check.mjs](../../tests/m2-engine-wiring-check.mjs),
-[tests/m3-catalog-wiring-check.mjs](../../tests/m3-catalog-wiring-check.mjs) and
-[tests/m4-website-wiring-check.mjs](../../tests/m4-website-wiring-check.mjs) through the
+[tests/m3-catalog-wiring-check.mjs](../../tests/m3-catalog-wiring-check.mjs),
+[tests/m4-website-wiring-check.mjs](../../tests/m4-website-wiring-check.mjs) and
+[tests/m5-website-wiring-check.mjs](../../tests/m5-website-wiring-check.mjs) through the
 existing `tests/*-check.mjs` glob.
 
 M4 keeps the same offline boundary: no production route, Worker import, Wrangler key/binding,
@@ -81,6 +92,13 @@ accessibility evidence and WS22 performance review/handoff are offline/loopback 
 the handoff status is `ready-for-owner-release-review` with the exact accepted catalog revision
 recorded in [docs/M4_WEBSITE_WIRING.md](../../docs/M4_WEBSITE_WIRING.md), not owner approval, WCAG
 certification, deployment or live-service acceptance.
+
+M5 keeps the same offline boundary: no production route, Worker import, Wrangler key/binding,
+D1 migration, runtime dependency, npm workspace, provider call, form Worker, publication or
+release-matrix change. WS23–WS28 use `.js` ESM sources to preserve the frozen WS22 evidence;
+WS24's `ADR-WS24-001` and WS23's M2/M4 acceptance records remain proposed/owner-pending, and a
+green offline suite is not owner approval, deployment or live-service acceptance. See
+[docs/M5_WEBSITE_WIRING.md](../../docs/M5_WEBSITE_WIRING.md).
 
 ## Adding a feature slice
 
