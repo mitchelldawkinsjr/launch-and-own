@@ -1,0 +1,6 @@
+{
+  "schema": "launch-and-own/ws28-contact-config",
+  "version": 1,
+  "enabled": true,
+  "mode": "demo"
+}
