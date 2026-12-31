@@ -1,0 +1,7 @@
+[
+  {
+    "code": "email_invalid",
+    "path": "email",
+    "message": "Enter a valid email address"
+  }
+]

@@ -1,0 +1,20 @@
+{
+  "schema": "launch-and-own/ws28-contact-config",
+  "version": 1,
+  "enabled": true,
+  "mode": "live",
+  "provider": "customer-forms",
+  "contactForm": {
+    "workerUrl": "https://demo-form.acct.workers.dev",
+    "sitekey": "sitekey-12345678"
+  },
+  "limits": {
+    "retentionDays": 30,
+    "maxSubmissionsPerDay": 20,
+    "maxBodyBytes": 8192
+  },
+  "consent": {
+    "costApproved": true,
+    "privacyApproved": true
+  }
+}
