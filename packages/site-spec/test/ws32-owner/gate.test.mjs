@@ -11,7 +11,8 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import fsPromises, { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -321,6 +322,62 @@ test('WS32 refuses stale, tampered and substituted WS31 artifacts through the re
   const staleReview = validateWs32Review(review, { expectedReviewDigest: 'f'.repeat(64) });
   assert.equal(staleReview.ok, false);
   assert.match(staleReview.formattedErrors.join('\n'), /stale_review_digest/);
+});
+
+test('WS32 refuses a valid handoff swapped in after WS31 bundle verification, for review and record', async (t) => {
+  const { computeWs31HandoffDigest, validateWs31Handoff } =
+    await import(pathToFileURL(join(ROOT, 'packages/site-spec/src/ws31-write/handoff.js')));
+  const temp = await withTemp(t);
+  const bundleDir = join(temp, 'raced-bundle');
+  cpSync(await getBundleDir(), bundleDir, { recursive: true });
+  const handoffPath = join(bundleDir, 'handoff.json');
+  const original = await readFile(handoffPath, 'utf8');
+  const substituted = JSON.parse(original);
+  substituted.commit.branch = 'substituted-branch';
+  substituted.handoffDigest = computeWs31HandoffDigest(substituted);
+  assert.equal(validateWs31Handoff(substituted, { expectedCommit: HEAD }).ok, true);
+  const matrix = readFileSync(MATRIX_PATH);
+  // The review an unchecked second read would produce, so record has a matching one to accept.
+  const forged = ws32.buildWs32Review({
+    handoff: substituted,
+    artifactVerification: (await getReview()).artifactVerification,
+    liveReleaseMatrix: { sha256: sha256(matrix), bytes: matrix.byteLength }
+  });
+
+  const realReadFile = fsPromises.readFile;
+  const VERIFIER_READS = 2; // handoff parse, then its manifest hash check
+  let reads = 0;
+  let swaps = 0;
+  t.mock.method(fsPromises, 'readFile', async (path, ...rest) => {
+    const content = await realReadFile(path, ...rest);
+    if (path === handoffPath && ++reads === VERIFIER_READS) {
+      swaps += 1;
+      writeFileSync(handoffPath, JSON.stringify(substituted));
+    }
+    return content;
+  });
+  syncBuiltinESMExports();
+  t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports(); });
+
+  await assert.rejects(
+    () => reviewWs32Artifact({ root: ROOT, bundleDirectory: bundleDir }),
+    error => error.code === 'bundle_invalid'
+  );
+  assert.equal(swaps, 1);
+
+  writeFileSync(handoffPath, original);
+  reads = 0;
+  swaps = 0;
+  const outputDirectory = join(temp, 'raced-decision');
+  await assert.rejects(
+    () => recordWs32Decision({
+      root: ROOT, bundleDirectory: bundleDir, review: forged,
+      ownerDecision: ownerDecision(forged), outputDirectory
+    }),
+    error => error.code === 'bundle_invalid'
+  );
+  assert.equal(swaps, 1);
+  assert.equal(existsSync(outputDirectory), false);
 });
 
 test('WS32 review validator refuses tampered sections, callbacks and stale digests', async () => {

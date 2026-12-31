@@ -13,7 +13,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { validateWs31Handoff } from '../ws31-write/handoff.js';
+import { computeWs31HandoffDigest, validateWs31Handoff } from '../ws31-write/handoff.js';
 import { verifyWs31Bundle } from '../ws31-write/verify.js';
 import { WS32_ERROR_CODES, WS32_RELEASE_MATRIX_PATH } from './contract.js';
 import { buildWs32Review } from './gate.js';
@@ -107,6 +107,11 @@ async function verifyBundleArtifact(bundleDirectory, root, expectedCommit) {
     handoff = JSON.parse(await readFile(join(resolve(bundleDirectory), 'handoff.json'), 'utf8'));
   } catch {
     throw makeError(WS32_ERROR_CODES.bundleFileMissing, 'Could not read handoff.json from the WS31 bundle');
+  }
+  // This is a second read of the file: only the exact content WS31 verified may be reviewed.
+  if (handoff?.handoffDigest !== verification.handoffDigest ||
+    computeWs31HandoffDigest(handoff) !== verification.handoffDigest) {
+    throw makeError(WS32_ERROR_CODES.bundleInvalid, 'WS31 handoff.json changed after bundle verification');
   }
   return {
     handoff,
