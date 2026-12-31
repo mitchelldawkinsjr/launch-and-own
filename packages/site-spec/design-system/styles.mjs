@@ -389,13 +389,9 @@ export function generateScopedCss(options = {}) {
     'background: var(--lo-surface-inverse)',
     'color: var(--lo-text-inverse)'
   ]));
-  rules.push(formatRule(scope, '.lo-cta-band .lo-heading', [
-    'color: var(--lo-text-inverse)'
-  ]));
-  rules.push(formatRule(scope, '.lo-cta-band .lo-eyebrow', [
-    'color: var(--lo-text-inverse)'
-  ]));
   rules.push(formatRule(scope, [
+    '.lo-cta-band .lo-heading',
+    '.lo-cta-band .lo-eyebrow',
     '.lo-cta-band .lo-copy',
     '.lo-cta-band .lo-prose'
   ], [
