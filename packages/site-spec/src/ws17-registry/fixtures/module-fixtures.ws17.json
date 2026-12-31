@@ -1,0 +1,1230 @@
+{
+  "schema": "launch-and-own/ws17-module-fixtures",
+  "version": 1,
+  "cases": [
+    {
+      "id": "navigation-classic-fieldnote",
+      "moduleId": "navigation.classic",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "name": "Alder & Rye"
+      }
+    },
+    {
+      "id": "navigation-classic-signal",
+      "moduleId": "navigation.classic",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "name": "Alder & Rye"
+      }
+    },
+    {
+      "id": "footer-simple-fieldnote",
+      "moduleId": "footer.simple",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "name": "Northline Works"
+      }
+    },
+    {
+      "id": "footer-simple-signal",
+      "moduleId": "footer.simple",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "name": "Northline Works"
+      }
+    },
+    {
+      "id": "hero-split-fieldnote",
+      "moduleId": "hero.split",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "name": "Alder & Rye",
+        "tagline": "Slow meals, baked in the neighborhood",
+        "about": "Alder & Rye is a fictional neighborhood bakery."
+      }
+    },
+    {
+      "id": "hero-split-signal",
+      "moduleId": "hero.split",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "name": "Alder & Rye",
+        "tagline": "Slow meals, baked in the neighborhood",
+        "about": "Alder & Rye is a fictional neighborhood bakery."
+      }
+    },
+    {
+      "id": "about-split-story-fieldnote",
+      "moduleId": "about.split-story",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "name": "Northline Works",
+        "about": "Northline Works is a fictional small-batch fabrication shop."
+      }
+    },
+    {
+      "id": "about-split-story-signal",
+      "moduleId": "about.split-story",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "name": "Northline Works",
+        "about": "Northline Works is a fictional small-batch fabrication shop."
+      }
+    },
+    {
+      "id": "services-icon-grid-fieldnote",
+      "moduleId": "services.icon-grid",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "services": [
+          "Morning pastries",
+          "Seasonal loaves"
+        ]
+      }
+    },
+    {
+      "id": "services-icon-grid-signal",
+      "moduleId": "services.icon-grid",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "services": [
+          "Morning pastries",
+          "Seasonal loaves"
+        ]
+      }
+    },
+    {
+      "id": "cta-banner-fieldnote",
+      "moduleId": "cta.banner",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "heading": "Plan a neighborhood pickup",
+        "description": "Tell us what you need and we will confirm availability.",
+        "actionLabel": "Send a note"
+      }
+    },
+    {
+      "id": "cta-banner-signal",
+      "moduleId": "cta.banner",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "heading": "Plan a neighborhood pickup",
+        "description": "Tell us what you need and we will confirm availability.",
+        "actionLabel": "Send a note"
+      }
+    },
+    {
+      "id": "faq-accordion-fieldnote",
+      "moduleId": "faq.accordion",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "heading": "Questions from the counter",
+        "intro": "A few fixture details about ordering and visiting.",
+        "items": [
+          {
+            "question": "How far ahead should I order?",
+            "answer": "Fixture answer: two days ahead is plenty for a standard box."
+          },
+          {
+            "question": "Do you offer catering boxes?",
+            "answer": "Fixture answer: yes, small catering boxes are part of the sample menu."
+          }
+        ]
+      }
+    },
+    {
+      "id": "faq-accordion-signal",
+      "moduleId": "faq.accordion",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "heading": "Questions from the counter",
+        "intro": "A few fixture details about ordering and visiting.",
+        "items": [
+          {
+            "question": "How far ahead should I order?",
+            "answer": "Fixture answer: two days ahead is plenty for a standard box."
+          },
+          {
+            "question": "Do you offer catering boxes?",
+            "answer": "Fixture answer: yes, small catering boxes are part of the sample menu."
+          }
+        ]
+      }
+    },
+    {
+      "id": "testimonials-quote-grid-fieldnote",
+      "moduleId": "testimonials.quote-grid",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "heading": "Kind words from the fixture",
+        "items": [
+          {
+            "quote": "This is a fictional fixture quote used only to validate the testimonials component.",
+            "attribution": "Sample Neighbor",
+            "context": "Fixture reviewer"
+          },
+          {
+            "quote": "A second fictional fixture quote checks that the quote grid repeats cleanly.",
+            "attribution": "Fixture Team",
+            "context": "Sample organization"
+          }
+        ]
+      }
+    },
+    {
+      "id": "testimonials-quote-grid-signal",
+      "moduleId": "testimonials.quote-grid",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "heading": "Kind words from the fixture",
+        "items": [
+          {
+            "quote": "This is a fictional fixture quote used only to validate the testimonials component.",
+            "attribution": "Sample Neighbor",
+            "context": "Fixture reviewer"
+          },
+          {
+            "quote": "A second fictional fixture quote checks that the quote grid repeats cleanly.",
+            "attribution": "Fixture Team",
+            "context": "Sample organization"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gallery-grid-fieldnote",
+      "moduleId": "gallery.grid",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "heading": "Inside the fixture bakery",
+        "items": [
+          {
+            "alt": "Warm bread shelf illustration in clay tones",
+            "label": "Morning",
+            "caption": "A fictional CSS-only visual panel for the fixture."
+          },
+          {
+            "alt": "Calm counter scene illustration in paper tones",
+            "label": "Counter",
+            "caption": "A second local responsive visual frame for validation."
+          }
+        ]
+      }
+    },
+    {
+      "id": "gallery-grid-signal",
+      "moduleId": "gallery.grid",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "heading": "Inside the fixture bakery",
+        "items": [
+          {
+            "alt": "Warm bread shelf illustration in clay tones",
+            "label": "Morning",
+            "caption": "A fictional CSS-only visual panel for the fixture."
+          },
+          {
+            "alt": "Calm counter scene illustration in paper tones",
+            "label": "Counter",
+            "caption": "A second local responsive visual frame for validation."
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact-contact-details-fieldnote",
+      "moduleId": "contact.contact-details",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "heading": "Visit or write",
+        "note": "Fixture note: replies usually happen within two business days."
+      }
+    },
+    {
+      "id": "contact-contact-details-signal",
+      "moduleId": "contact.contact-details",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "heading": "Visit or write",
+        "note": "Fixture note: replies usually happen within two business days."
+      }
+    },
+    {
+      "id": "navigation-centered-fieldnote",
+      "moduleId": "navigation.centered",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "name": "Alder & Rye"
+      }
+    },
+    {
+      "id": "navigation-centered-signal",
+      "moduleId": "navigation.centered",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "name": "Alder & Rye"
+      }
+    },
+    {
+      "id": "navigation-overlay-fieldnote",
+      "moduleId": "navigation.overlay",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "name": "Northline Works"
+      }
+    },
+    {
+      "id": "navigation-overlay-signal",
+      "moduleId": "navigation.overlay",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "name": "Northline Works"
+      }
+    },
+    {
+      "id": "footer-multi-column-fieldnote",
+      "moduleId": "footer.multi-column",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "name": "Northline Works"
+      }
+    },
+    {
+      "id": "footer-multi-column-signal",
+      "moduleId": "footer.multi-column",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "name": "Northline Works"
+      }
+    },
+    {
+      "id": "hero-centered-fieldnote",
+      "moduleId": "hero.centered",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "name": "Alder & Rye",
+        "tagline": "Slow mornings, centered at the neighborhood table",
+        "about": "Alder & Rye is a fictional neighborhood bakery."
+      }
+    },
+    {
+      "id": "hero-centered-signal",
+      "moduleId": "hero.centered",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "name": "Alder & Rye",
+        "tagline": "Slow mornings, centered at the neighborhood table",
+        "about": "Alder & Rye is a fictional neighborhood bakery."
+      }
+    },
+    {
+      "id": "hero-slider-fieldnote",
+      "moduleId": "hero.slider",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "heading": "Fabrication in three passes",
+        "intro": "A manual-only slider fixture with no automatic motion.",
+        "slides": [
+          {
+            "title": "Measure",
+            "body": "We confirm dimensions and scope before any work begins.",
+            "alt": "Measured fixture diagram in mineral tones"
+          },
+          {
+            "title": "Build",
+            "body": "Short production runs are completed in the studio.",
+            "alt": "Workbench fixture arrangement in mineral tones"
+          }
+        ]
+      }
+    },
+    {
+      "id": "hero-slider-signal",
+      "moduleId": "hero.slider",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "heading": "Fabrication in three passes",
+        "intro": "A manual-only slider fixture with no automatic motion.",
+        "slides": [
+          {
+            "title": "Measure",
+            "body": "We confirm dimensions and scope before any work begins.",
+            "alt": "Measured fixture diagram in mineral tones"
+          },
+          {
+            "title": "Build",
+            "body": "Short production runs are completed in the studio.",
+            "alt": "Workbench fixture arrangement in mineral tones"
+          }
+        ]
+      }
+    },
+    {
+      "id": "about-editorial-fieldnote",
+      "moduleId": "about.editorial",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "name": "Alder & Rye",
+        "about": "A fictional neighborhood bakery fixture story used to validate the editorial about spread."
+      }
+    },
+    {
+      "id": "about-editorial-signal",
+      "moduleId": "about.editorial",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "name": "Alder & Rye",
+        "about": "A fictional neighborhood bakery fixture story used to validate the editorial about spread."
+      }
+    },
+    {
+      "id": "services-image-grid-fieldnote",
+      "moduleId": "services.image-grid",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "services": [
+          "Morning pastries",
+          "Seasonal loaves",
+          "Catering boxes"
+        ]
+      }
+    },
+    {
+      "id": "services-image-grid-signal",
+      "moduleId": "services.image-grid",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "services": [
+          "Morning pastries",
+          "Seasonal loaves",
+          "Catering boxes"
+        ]
+      }
+    },
+    {
+      "id": "services-list-fieldnote",
+      "moduleId": "services.list",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "services": [
+          "Morning pastries",
+          "Seasonal loaves",
+          "Catering boxes",
+          "Fixture delivery"
+        ]
+      }
+    },
+    {
+      "id": "services-list-signal",
+      "moduleId": "services.list",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "services": [
+          "Morning pastries",
+          "Seasonal loaves",
+          "Catering boxes",
+          "Fixture delivery"
+        ]
+      }
+    },
+    {
+      "id": "features-card-grid-fieldnote",
+      "moduleId": "features.card-grid",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "heading": "Fixture feature cards",
+        "intro": "A fictional fixture introduction for the card grid.",
+        "items": [
+          {
+            "eyebrow": "Small batch",
+            "title": "Morning bake",
+            "description": "Fixture copy: pastries are baked in small morning batches for the sample shop."
+          },
+          {
+            "eyebrow": "Seasonal",
+            "title": "Short menu",
+            "description": "Fixture copy: the fixture menu changes with the season and stays short."
+          }
+        ]
+      }
+    },
+    {
+      "id": "features-card-grid-signal",
+      "moduleId": "features.card-grid",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "heading": "Fixture feature cards",
+        "intro": "A fictional fixture introduction for the card grid.",
+        "items": [
+          {
+            "eyebrow": "Small batch",
+            "title": "Morning bake",
+            "description": "Fixture copy: pastries are baked in small morning batches for the sample shop."
+          },
+          {
+            "eyebrow": "Seasonal",
+            "title": "Short menu",
+            "description": "Fixture copy: the fixture menu changes with the season and stays short."
+          }
+        ]
+      }
+    },
+    {
+      "id": "features-alternating-fieldnote",
+      "moduleId": "features.alternating",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "heading": "Fixture alternating rows",
+        "intro": "A fictional fixture introduction for alternating rows.",
+        "items": [
+          {
+            "eyebrow": "Small batch",
+            "title": "Morning bake",
+            "description": "Fixture copy: pastries are baked in small morning batches for the sample shop.",
+            "alt": "Warm bakery shelf fixture panel in clay tones"
+          },
+          {
+            "eyebrow": "Seasonal",
+            "title": "Short menu",
+            "description": "Fixture copy: the fixture menu changes with the season and stays short.",
+            "alt": "Seasonal loaf fixture panel in paper tones"
+          }
+        ]
+      }
+    },
+    {
+      "id": "features-alternating-signal",
+      "moduleId": "features.alternating",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "heading": "Fixture alternating rows",
+        "intro": "A fictional fixture introduction for alternating rows.",
+        "items": [
+          {
+            "eyebrow": "Small batch",
+            "title": "Morning bake",
+            "description": "Fixture copy: pastries are baked in small morning batches for the sample shop.",
+            "alt": "Warm bakery shelf fixture panel in clay tones"
+          },
+          {
+            "eyebrow": "Seasonal",
+            "title": "Short menu",
+            "description": "Fixture copy: the fixture menu changes with the season and stays short.",
+            "alt": "Seasonal loaf fixture panel in paper tones"
+          }
+        ]
+      }
+    },
+    {
+      "id": "trust-logo-strip-fieldnote",
+      "moduleId": "trust.logo-strip",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "items": [
+          {
+            "label": "Sample label",
+            "alt": "Sample label on a neutral panel",
+            "rights": "owned"
+          }
+        ]
+      }
+    },
+    {
+      "id": "trust-logo-strip-signal",
+      "moduleId": "trust.logo-strip",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "items": [
+          {
+            "label": "Sample label",
+            "alt": "Sample label on a neutral panel",
+            "rights": "owned"
+          }
+        ]
+      }
+    },
+    {
+      "id": "trust-credentials-fieldnote",
+      "moduleId": "trust.credentials",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "items": [
+          {
+            "title": "Sample record",
+            "issuer": "Demo archive",
+            "year": "2024",
+            "note": "Illustrative entry"
+          }
+        ]
+      }
+    },
+    {
+      "id": "trust-credentials-signal",
+      "moduleId": "trust.credentials",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "items": [
+          {
+            "title": "Sample record",
+            "issuer": "Demo archive",
+            "year": "2024",
+            "note": "Illustrative entry"
+          }
+        ]
+      }
+    },
+    {
+      "id": "statistics-metrics-grid-fieldnote",
+      "moduleId": "statistics.metrics-grid",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "items": [
+          {
+            "value": "2",
+            "label": "Study panels",
+            "source": "Sample gallery below"
+          }
+        ]
+      }
+    },
+    {
+      "id": "statistics-metrics-grid-signal",
+      "moduleId": "statistics.metrics-grid",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "items": [
+          {
+            "value": "2",
+            "label": "Study panels",
+            "source": "Sample gallery below"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gallery-project-showcase-fieldnote",
+      "moduleId": "gallery.project-showcase",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "items": [
+          {
+            "title": "First study",
+            "alt": "Wide gradient panel",
+            "rights": "licensed",
+            "caption": "Opening panel"
+          },
+          {
+            "title": "Second study",
+            "alt": "Supporting gradient panel",
+            "rights": "permission-granted"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gallery-project-showcase-signal",
+      "moduleId": "gallery.project-showcase",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "items": [
+          {
+            "title": "First study",
+            "alt": "Wide gradient panel",
+            "rights": "licensed",
+            "caption": "Opening panel"
+          },
+          {
+            "title": "Second study",
+            "alt": "Supporting gradient panel",
+            "rights": "permission-granted"
+          }
+        ]
+      }
+    },
+    {
+      "id": "projects-project-grid-fieldnote",
+      "moduleId": "projects.project-grid",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "items": [
+          {
+            "title": "Layout study",
+            "summary": "A comparison of two panels",
+            "alt": "Gradient backdrop",
+            "rights": "owned"
+          }
+        ]
+      }
+    },
+    {
+      "id": "projects-project-grid-signal",
+      "moduleId": "projects.project-grid",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "items": [
+          {
+            "title": "Layout study",
+            "summary": "A comparison of two panels",
+            "alt": "Gradient backdrop",
+            "rights": "owned"
+          }
+        ]
+      }
+    },
+    {
+      "id": "projects-progress-cards-fieldnote",
+      "moduleId": "projects.progress-cards",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "items": [
+          {
+            "title": "Sample review",
+            "progressState": "paused",
+            "statusLabel": "Awaiting feedback",
+            "detail": "Fictional fixture detail: the review is waiting for sample feedback.",
+            "alt": "Neutral fixture panel for the paused sample review",
+            "rights": "owned"
+          }
+        ]
+      }
+    },
+    {
+      "id": "projects-progress-cards-signal",
+      "moduleId": "projects.progress-cards",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "items": [
+          {
+            "title": "Sample review",
+            "progressState": "paused",
+            "statusLabel": "Awaiting feedback",
+            "detail": "Fictional fixture detail: the review is waiting for sample feedback.",
+            "alt": "Neutral fixture panel for the paused sample review",
+            "rights": "owned"
+          }
+        ]
+      }
+    },
+    {
+      "id": "testimonials-carousel-fieldnote",
+      "moduleId": "testimonials.carousel",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "heading": "Kind words from the fixture",
+        "items": [
+          {
+            "quote": "A fictional fixture quote validates the manual testimonial carousel.",
+            "attribution": "Sample Neighbor",
+            "context": "Fixture reviewer"
+          },
+          {
+            "quote": "A second fictional fixture quote checks manual next controls.",
+            "attribution": "Fixture Team",
+            "context": "Sample organization"
+          }
+        ]
+      }
+    },
+    {
+      "id": "testimonials-carousel-signal",
+      "moduleId": "testimonials.carousel",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "heading": "Kind words from the fixture",
+        "items": [
+          {
+            "quote": "A fictional fixture quote validates the manual testimonial carousel.",
+            "attribution": "Sample Neighbor",
+            "context": "Fixture reviewer"
+          },
+          {
+            "quote": "A second fictional fixture quote checks manual next controls.",
+            "attribution": "Fixture Team",
+            "context": "Sample organization"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cta-split-fieldnote",
+      "moduleId": "cta.split",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "eyebrow": "Neighborhood pickup",
+        "heading": "Plan a fixture pickup",
+        "description": "Tell us what you need and we will confirm availability.",
+        "actionLabel": "Send a note"
+      }
+    },
+    {
+      "id": "cta-split-signal",
+      "moduleId": "cta.split",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "eyebrow": "Neighborhood pickup",
+        "heading": "Plan a fixture pickup",
+        "description": "Tell us what you need and we will confirm availability.",
+        "actionLabel": "Send a note"
+      }
+    },
+    {
+      "id": "pricing-plan-grid-fieldnote",
+      "moduleId": "pricing.plan-grid",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "heading": "Fixture bakery boxes",
+        "intro": "Sample pricing content used only to validate the plan grid.",
+        "notice": "Fixture notice: every price and term is fictional sample data.",
+        "plans": [
+          {
+            "name": "Fixture Morning Box",
+            "price": "$24",
+            "billingPeriod": "per box",
+            "description": "A fictional fixture box for morning pickup.",
+            "terms": "Fixture terms: order two days ahead; pay at pickup.",
+            "features": [
+              "Seasonal loaves",
+              "Morning pastries"
+            ],
+            "featured": true,
+            "actionLabel": "Choose the morning box"
+          },
+          {
+            "name": "Fixture Table Box",
+            "price": "$48",
+            "billingPeriod": "per box",
+            "description": "A fictional larger fixture box for a shared table.",
+            "terms": "Fixture terms: order three days ahead; balance due at pickup.",
+            "features": [
+              "Seasonal loaves",
+              "Morning pastries",
+              "Catering tray"
+            ],
+            "featured": false,
+            "actionLabel": "Choose the table box"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pricing-plan-grid-signal",
+      "moduleId": "pricing.plan-grid",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "heading": "Fixture bakery boxes",
+        "intro": "Sample pricing content used only to validate the plan grid.",
+        "notice": "Fixture notice: every price and term is fictional sample data.",
+        "plans": [
+          {
+            "name": "Fixture Morning Box",
+            "price": "$24",
+            "billingPeriod": "per box",
+            "description": "A fictional fixture box for morning pickup.",
+            "terms": "Fixture terms: order two days ahead; pay at pickup.",
+            "features": [
+              "Seasonal loaves",
+              "Morning pastries"
+            ],
+            "featured": true,
+            "actionLabel": "Choose the morning box"
+          },
+          {
+            "name": "Fixture Table Box",
+            "price": "$48",
+            "billingPeriod": "per box",
+            "description": "A fictional larger fixture box for a shared table.",
+            "terms": "Fixture terms: order three days ahead; balance due at pickup.",
+            "features": [
+              "Seasonal loaves",
+              "Morning pastries",
+              "Catering tray"
+            ],
+            "featured": false,
+            "actionLabel": "Choose the table box"
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact-split-form-fieldnote",
+      "moduleId": "contact.split-form",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "heading": "Tell us about your fixture order",
+        "intro": "Share a few details and we will reply by email.",
+        "note": "Fixture note: replies usually happen within two business days.",
+        "submitLabel": "Send fixture message"
+      }
+    },
+    {
+      "id": "contact-split-form-signal",
+      "moduleId": "contact.split-form",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "heading": "Tell us about your fixture order",
+        "intro": "Share a few details and we will reply by email.",
+        "note": "Fixture note: replies usually happen within two business days.",
+        "submitLabel": "Send fixture message"
+      }
+    },
+    {
+      "id": "team-people-grid-fieldnote",
+      "moduleId": "team.people-grid",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "heading": "Meet the studio",
+        "intro": "A fictional fixture team with supplied roles and media credits.",
+        "items": [
+          {
+            "name": "Mara Ellison",
+            "role": "Fixture baker",
+            "bio": "Leads the morning fixture bake and seasonal menu planning.",
+            "alt": "Warm illustrated portrait panel for fixture baker Mara Ellison",
+            "attribution": "Fixture Studio portrait frame",
+            "rights": "owned"
+          },
+          {
+            "name": "Theo Park",
+            "role": "Fixture counter lead",
+            "bio": "Coordinates fixture pickups and neighborhood orders.",
+            "alt": "Soft illustrated portrait panel for fixture counter lead Theo Park",
+            "attribution": "Fixture Studio portrait frame",
+            "rights": "permission-granted"
+          }
+        ]
+      }
+    },
+    {
+      "id": "team-people-grid-signal",
+      "moduleId": "team.people-grid",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "heading": "Meet the studio",
+        "intro": "A fictional fixture team with supplied roles and media credits.",
+        "items": [
+          {
+            "name": "Mara Ellison",
+            "role": "Fixture baker",
+            "bio": "Leads the morning fixture bake and seasonal menu planning.",
+            "alt": "Warm illustrated portrait panel for fixture baker Mara Ellison",
+            "attribution": "Fixture Studio portrait frame",
+            "rights": "owned"
+          },
+          {
+            "name": "Theo Park",
+            "role": "Fixture counter lead",
+            "bio": "Coordinates fixture pickups and neighborhood orders.",
+            "alt": "Soft illustrated portrait panel for fixture counter lead Theo Park",
+            "attribution": "Fixture Studio portrait frame",
+            "rights": "permission-granted"
+          }
+        ]
+      }
+    },
+    {
+      "id": "team-featured-person-fieldnote",
+      "moduleId": "team.featured-person",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "heading": "A closer look",
+        "name": "Mara Ellison",
+        "role": "Fixture founder",
+        "bio": "Mara leads the fictional fixture bakery with a focus on small morning batches and calm neighborhood service.",
+        "alt": "Editorial illustrated portrait panel for fixture founder Mara Ellison",
+        "attribution": "Fixture Studio portrait frame",
+        "rights": "owned",
+        "highlights": [
+          "Fictional fixture highlight one",
+          "Fictional fixture highlight two"
+        ]
+      }
+    },
+    {
+      "id": "team-featured-person-signal",
+      "moduleId": "team.featured-person",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "heading": "A closer look",
+        "name": "Mara Ellison",
+        "role": "Fixture founder",
+        "bio": "Mara leads the fictional fixture bakery with a focus on small morning batches and calm neighborhood service.",
+        "alt": "Editorial illustrated portrait panel for fixture founder Mara Ellison",
+        "attribution": "Fixture Studio portrait frame",
+        "rights": "owned",
+        "highlights": [
+          "Fictional fixture highlight one",
+          "Fictional fixture highlight two"
+        ]
+      }
+    },
+    {
+      "id": "blog-article-grid-fieldnote",
+      "moduleId": "blog.article-grid",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "heading": "Notes from the counter",
+        "intro": "Fictional fixture articles with supplied metadata and internal link semantics.",
+        "items": [
+          {
+            "title": "A fixture morning bake",
+            "summary": "A short fictional note about the fixture bakery morning routine.",
+            "category": "Fixture journal",
+            "date": "2026-02-02",
+            "readTime": "3 min read",
+            "alt": "Warm illustrated article frame for the fixture morning bake",
+            "href": "#main",
+            "linkLabel": "Read the fixture morning note",
+            "attribution": "Fixture Studio article frame",
+            "rights": "owned"
+          },
+          {
+            "title": "Plain heading fixture",
+            "summary": "This fictional fixture article has no supplied destination so no anchor is emitted.",
+            "alt": "Mineral illustrated article frame with no link destination"
+          }
+        ]
+      }
+    },
+    {
+      "id": "blog-article-grid-signal",
+      "moduleId": "blog.article-grid",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "heading": "Notes from the counter",
+        "intro": "Fictional fixture articles with supplied metadata and internal link semantics.",
+        "items": [
+          {
+            "title": "A fixture morning bake",
+            "summary": "A short fictional note about the fixture bakery morning routine.",
+            "category": "Fixture journal",
+            "date": "2026-02-02",
+            "readTime": "3 min read",
+            "alt": "Warm illustrated article frame for the fixture morning bake",
+            "href": "#main",
+            "linkLabel": "Read the fixture morning note",
+            "attribution": "Fixture Studio article frame",
+            "rights": "owned"
+          },
+          {
+            "title": "Plain heading fixture",
+            "summary": "This fictional fixture article has no supplied destination so no anchor is emitted.",
+            "alt": "Mineral illustrated article frame with no link destination"
+          }
+        ]
+      }
+    },
+    {
+      "id": "blog-article-list-fieldnote",
+      "moduleId": "blog.article-list",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "heading": "Editorial index",
+        "items": [
+          {
+            "title": "Fixture list entry one",
+            "summary": "A fictional fixture list entry with supplied date, category and author.",
+            "date": "2026-02-04",
+            "category": "Fixture notes",
+            "author": "Fixture Author",
+            "href": "#main",
+            "linkLabel": "Read fixture entry one"
+          },
+          {
+            "title": "Fixture list entry two",
+            "summary": "A second fictional fixture entry without a destination stays a plain heading.",
+            "author": "Fixture Author"
+          }
+        ]
+      }
+    },
+    {
+      "id": "blog-article-list-signal",
+      "moduleId": "blog.article-list",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "heading": "Editorial index",
+        "items": [
+          {
+            "title": "Fixture list entry one",
+            "summary": "A fictional fixture list entry with supplied date, category and author.",
+            "date": "2026-02-04",
+            "category": "Fixture notes",
+            "author": "Fixture Author",
+            "href": "#main",
+            "linkLabel": "Read fixture entry one"
+          },
+          {
+            "title": "Fixture list entry two",
+            "summary": "A second fictional fixture entry without a destination stays a plain heading.",
+            "author": "Fixture Author"
+          }
+        ]
+      }
+    },
+    {
+      "id": "page-introduction-breadcrumb-banner-fieldnote",
+      "moduleId": "page-introduction.breadcrumb-banner",
+      "preset": "fieldnote",
+      "colorMode": "light",
+      "density": "comfortable",
+      "props": {
+        "eyebrow": "Fixture section",
+        "heading": "A fictional fixture page introduction",
+        "intro": "This fixture banner exercises the breadcrumb trail and optional framed panel.",
+        "bannerLabel": "Fixture panel",
+        "bannerAlt": "Warm editorial fixture panel for the page introduction banner"
+      }
+    },
+    {
+      "id": "page-introduction-breadcrumb-banner-signal",
+      "moduleId": "page-introduction.breadcrumb-banner",
+      "preset": "signal",
+      "colorMode": "dark",
+      "density": "compact",
+      "props": {
+        "eyebrow": "Fixture section",
+        "heading": "A fictional fixture page introduction",
+        "intro": "This fixture banner exercises the breadcrumb trail and optional framed panel.",
+        "bannerLabel": "Fixture panel",
+        "bannerAlt": "Warm editorial fixture panel for the page introduction banner"
+      }
+    }
+  ]
+}
