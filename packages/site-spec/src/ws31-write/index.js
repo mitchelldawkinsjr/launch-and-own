@@ -1,0 +1,74 @@
+// WS31 owner review handoff slice entry point (M6 hub #313, work thread #420).
+//
+// Pure ESM core: contract, registry builder, compatibility/performance report
+// builders, handoff builder/validator and deterministic Markdown renderer.
+// Node-only adapters live in ./runner.js, ./exporter.js, ./verify.js and
+// ./cli.js and are intentionally excluded from this pure re-export.
+
+export {
+  WS31_SCHEMA,
+  WS31_VERSION,
+  WS31_REGISTRY_SCHEMA,
+  WS31_REGISTRY_VERSION,
+  WS31_COMPATIBILITY_SCHEMA,
+  WS31_COMPATIBILITY_VERSION,
+  WS31_PERFORMANCE_SCHEMA,
+  WS31_PERFORMANCE_VERSION,
+  WS31_VALIDATION_SCHEMA,
+  WS31_VALIDATION_VERSION,
+  WS31_CLI_SCHEMA,
+  WS31_CLI_VERSION,
+  WS31_PILOT_SCHEMA,
+  WS31_PILOT_VERSION,
+  WS31_ACCEPTANCE_SCHEMA,
+  WS31_ACCEPTANCE_VERSION,
+  WS31_ROLLBACK_SCHEMA,
+  WS31_ROLLBACK_VERSION,
+  WS31_NOTICE,
+  WS31_APPROVED_SCOPE,
+  WS31_SCOPE,
+  WS31_DEPENDENCIES,
+  WS31_LIMITS,
+  WS31_ERROR_CODES,
+  WS31_DELIVERABLES,
+  WS31_REQUIRED_COMPATIBILITY_CHECKS,
+  WS31_REQUIRED_PERFORMANCE_MEASUREMENTS,
+  WS31_RECORDED_M4_PERFORMANCE,
+  WS31_SOURCE_BRIEF_PATH,
+  WS31_HOST_PATH,
+  WS31_CONTACT_CONFIG_PATH,
+  WS31_CONTACT_DEMO_CONFIG_PATH,
+  WS31_CONTACT_FIELDS_PATH,
+  WS31_RELEASE_MATRIX_PATH,
+  WS31_REQUIRED_WS29_GROUPS,
+  WS31_EXTERNAL_INTEGRATIONS,
+  WS31_FEATURE_FLAGS,
+  WS31_ROLLBACK_PROCEDURE,
+  WS31_PRODUCTION_BLOCKERS,
+  WS31_PILOT_PROPOSAL,
+  WS31_INDEPENDENT_ACCEPTANCE_PROPOSAL,
+  WS31_VERIFICATION_COMMANDS,
+  WS31_LIMITATIONS,
+  WS31_CONTRACT,
+  WS31_WIRING_PATCH,
+  WS31_CI_INTEGRATION
+} from './contract.js';
+
+export {
+  WS31_STREAM_POSTURE,
+  WS31_CLI_ENTRY_POINTS,
+  WS31_DOC_ENTRY_POINTS,
+  buildWs31OwnerReviewRegistry
+} from './registry.js';
+
+export {
+  buildWs31CompatibilityReport,
+  buildWs31PerformanceReport
+} from './reports.js';
+
+export {
+  computeWs31HandoffDigest,
+  buildWs31Handoff,
+  validateWs31Handoff,
+  renderWs31HandoffMarkdown
+} from './handoff.js';
