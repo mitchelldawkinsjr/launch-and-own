@@ -1,0 +1,567 @@
+{
+  "schema": "launch-and-own/ws22-release-handoff",
+  "version": 1,
+  "notice": "WS22 release handoff records an independent integration review and measured loopback performance for the bundled offline demos. Owner release approval, deployment and live-service acceptance remain separate and are not granted by this handoff.",
+  "status": "ready-for-owner-release-review",
+  "selfApproved": false,
+  "ownerReleaseApprovalRequired": true,
+  "acceptanceRecorded": false,
+  "acceptedCatalogRevision": {
+    "ws17RegistryId": "launch-and-own/ws17-reconciled-registry",
+    "ws17RegistrySchema": "launch-and-own/module-registry",
+    "ws17RegistryVersion": 1,
+    "ws17RegistryDigest": "91d372772d133fe2024ee94f76375ee9973407e0d7d43d44bf560d294ecef405",
+    "ws17CatalogDigest": "5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5",
+    "variantCount": 35,
+    "familyCount": 18,
+    "ws20CatalogDigest": "7211be0f6d9916890d470408a940c621ed3ac62a74bd32146696f3684b75da2f",
+    "ws20ConfigDigest": "1d5c38f0d12305f781f6d96435f67e5d591f1e76c1dbdee1c701275ba0cbb32c",
+    "ws20RegistryDigest": "b30f1500eaf8138607346e2b133d60c674ecc70c3a7fc4dbb5bfb42f2cccebfa",
+    "ws20PreviewDigest": "116c3040c4d31d9ad1f454b957e0bb7c47a8190e090be065e6be3691597ad5a8",
+    "bundledSiteIds": [
+      "industry-nonprofit",
+      "industry-home-services",
+      "industry-wellness-creator",
+      "industry-professional-services",
+      "site-multi-page-fieldnote",
+      "site-single-page-signal"
+    ],
+    "deviceWidths": [
+      {
+        "id": "mobile",
+        "label": "Mobile",
+        "width": 375,
+        "height": 900
+      },
+      {
+        "id": "tablet",
+        "label": "Tablet",
+        "width": 768,
+        "height": 1024
+      },
+      {
+        "id": "desktop",
+        "label": "Desktop",
+        "width": 1440,
+        "height": 1000
+      }
+    ],
+    "breakpoints": {
+      "narrowMaxPx": 640,
+      "mediumMinPx": 720,
+      "wideMinPx": 1024
+    }
+  },
+  "measuredCatalogRevision": {
+    "ws17RegistryId": "launch-and-own/ws17-reconciled-registry",
+    "ws17RegistrySchema": "launch-and-own/module-registry",
+    "ws17RegistryVersion": 1,
+    "ws17RegistryDigest": "91d372772d133fe2024ee94f76375ee9973407e0d7d43d44bf560d294ecef405",
+    "ws17CatalogDigest": "5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5",
+    "variantCount": 35,
+    "familyCount": 18,
+    "ws20CatalogDigest": "7211be0f6d9916890d470408a940c621ed3ac62a74bd32146696f3684b75da2f",
+    "ws20ConfigDigest": "1d5c38f0d12305f781f6d96435f67e5d591f1e76c1dbdee1c701275ba0cbb32c",
+    "ws20RegistryDigest": "b30f1500eaf8138607346e2b133d60c674ecc70c3a7fc4dbb5bfb42f2cccebfa",
+    "ws20PreviewDigest": "116c3040c4d31d9ad1f454b957e0bb7c47a8190e090be065e6be3691597ad5a8",
+    "bundledSiteIds": [
+      "industry-nonprofit",
+      "industry-home-services",
+      "industry-wellness-creator",
+      "industry-professional-services",
+      "site-multi-page-fieldnote",
+      "site-single-page-signal"
+    ],
+    "deviceWidths": [
+      {
+        "id": "mobile",
+        "label": "Mobile",
+        "width": 375,
+        "height": 900
+      },
+      {
+        "id": "tablet",
+        "label": "Tablet",
+        "width": 768,
+        "height": 1024
+      },
+      {
+        "id": "desktop",
+        "label": "Desktop",
+        "width": 1440,
+        "height": 1000
+      }
+    ],
+    "breakpoints": {
+      "narrowMaxPx": 640,
+      "mediumMinPx": 720,
+      "wideMinPx": 1024
+    }
+  },
+  "reviewDigest": "e414f6b5179564b4730c782fed19fd10ec3b9b2cbaf894e471c841415f20e86d",
+  "reviewer": {
+    "identity": "ws22-independent-integration-reviewer (automated read-only gate)",
+    "independent": true,
+    "role": "independent-integration-reviewer",
+    "capabilities": [
+      "registry-audit",
+      "dependency-audit",
+      "license-provenance-audit",
+      "theme-isolation-audit",
+      "repeatability-audit",
+      "deterministic-output-audit",
+      "fixture-coverage-audit",
+      "performance-evidence-validation"
+    ],
+    "scope": "Read-only integration review of the live WS10/WS17-WS21 sources, snapshots and evidence. It never edits production files and never records owner approval on the owner's behalf."
+  },
+  "reviewedAreas": [
+    {
+      "id": "registry",
+      "title": "Registry consistency and machine-readable catalog",
+      "ok": true,
+      "checkCount": 3,
+      "passed": 3,
+      "failed": 0
+    },
+    {
+      "id": "dependencyLoading",
+      "title": "Dependency loading, purity and boundary review",
+      "ok": true,
+      "checkCount": 5,
+      "passed": 5,
+      "failed": 0
+    },
+    {
+      "id": "licenseProvenance",
+      "title": "License, asset rights and provenance review",
+      "ok": true,
+      "checkCount": 4,
+      "passed": 4,
+      "failed": 0
+    },
+    {
+      "id": "themeIsolation",
+      "title": "Theme and scope isolation review",
+      "ok": true,
+      "checkCount": 3,
+      "passed": 3,
+      "failed": 0
+    },
+    {
+      "id": "repeatability",
+      "title": "Repeatability review",
+      "ok": true,
+      "checkCount": 2,
+      "passed": 2,
+      "failed": 0
+    },
+    {
+      "id": "deterministicOutput",
+      "title": "Deterministic output review",
+      "ok": true,
+      "checkCount": 3,
+      "passed": 3,
+      "failed": 0
+    },
+    {
+      "id": "fixtureCoverage",
+      "title": "Fixture coverage review",
+      "ok": true,
+      "checkCount": 3,
+      "passed": 3,
+      "failed": 0
+    },
+    {
+      "id": "visualAccessibilityGate",
+      "title": "WS21 visual and accessibility acceptance gate",
+      "ok": true,
+      "checkCount": 2,
+      "passed": 2,
+      "failed": 0
+    },
+    {
+      "id": "performance",
+      "title": "Measured mobile performance evidence",
+      "ok": true,
+      "checkCount": 2,
+      "passed": 2,
+      "failed": 0
+    }
+  ],
+  "ws21Gate": {
+    "ok": true,
+    "acceptedStatus": "accepted",
+    "acceptedCatalogRevision": {
+      "ws17RegistryId": "launch-and-own/ws17-reconciled-registry",
+      "ws17RegistrySchema": "launch-and-own/module-registry",
+      "ws17RegistryVersion": 1,
+      "ws17RegistryDigest": "91d372772d133fe2024ee94f76375ee9973407e0d7d43d44bf560d294ecef405",
+      "ws17CatalogDigest": "5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5",
+      "variantCount": 35,
+      "familyCount": 18,
+      "ws20CatalogDigest": "7211be0f6d9916890d470408a940c621ed3ac62a74bd32146696f3684b75da2f",
+      "ws20ConfigDigest": "1d5c38f0d12305f781f6d96435f67e5d591f1e76c1dbdee1c701275ba0cbb32c",
+      "ws20RegistryDigest": "b30f1500eaf8138607346e2b133d60c674ecc70c3a7fc4dbb5bfb42f2cccebfa",
+      "ws20PreviewDigest": "116c3040c4d31d9ad1f454b957e0bb7c47a8190e090be065e6be3691597ad5a8",
+      "bundledSiteIds": [
+        "industry-nonprofit",
+        "industry-home-services",
+        "industry-wellness-creator",
+        "industry-professional-services",
+        "site-multi-page-fieldnote",
+        "site-single-page-signal"
+      ],
+      "deviceWidths": [
+        {
+          "id": "mobile",
+          "label": "Mobile",
+          "width": 375,
+          "height": 900
+        },
+        {
+          "id": "tablet",
+          "label": "Tablet",
+          "width": 768,
+          "height": 1024
+        },
+        {
+          "id": "desktop",
+          "label": "Desktop",
+          "width": 1440,
+          "height": 1000
+        }
+      ],
+      "breakpoints": {
+        "narrowMaxPx": 640,
+        "mediumMinPx": 720,
+        "wideMinPx": 1024
+      }
+    },
+    "measuredCatalogRevision": {
+      "ws17RegistryId": "launch-and-own/ws17-reconciled-registry",
+      "ws17RegistrySchema": "launch-and-own/module-registry",
+      "ws17RegistryVersion": 1,
+      "ws17RegistryDigest": "91d372772d133fe2024ee94f76375ee9973407e0d7d43d44bf560d294ecef405",
+      "ws17CatalogDigest": "5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5",
+      "variantCount": 35,
+      "familyCount": 18,
+      "ws20CatalogDigest": "7211be0f6d9916890d470408a940c621ed3ac62a74bd32146696f3684b75da2f",
+      "ws20ConfigDigest": "1d5c38f0d12305f781f6d96435f67e5d591f1e76c1dbdee1c701275ba0cbb32c",
+      "ws20RegistryDigest": "b30f1500eaf8138607346e2b133d60c674ecc70c3a7fc4dbb5bfb42f2cccebfa",
+      "ws20PreviewDigest": "116c3040c4d31d9ad1f454b957e0bb7c47a8190e090be065e6be3691597ad5a8",
+      "bundledSiteIds": [
+        "industry-nonprofit",
+        "industry-home-services",
+        "industry-wellness-creator",
+        "industry-professional-services",
+        "site-multi-page-fieldnote",
+        "site-single-page-signal"
+      ],
+      "deviceWidths": [
+        {
+          "id": "mobile",
+          "label": "Mobile",
+          "width": 375,
+          "height": 900
+        },
+        {
+          "id": "tablet",
+          "label": "Tablet",
+          "width": 768,
+          "height": 1024
+        },
+        {
+          "id": "desktop",
+          "label": "Desktop",
+          "width": 1440,
+          "height": 1000
+        }
+      ],
+      "breakpoints": {
+        "narrowMaxPx": 640,
+        "mediumMinPx": 720,
+        "wideMinPx": 1024
+      }
+    },
+    "blockerCount": 0,
+    "blockers": []
+  },
+  "performance": {
+    "ok": true,
+    "validationOk": true,
+    "targetMet": true,
+    "status": "target-met",
+    "performanceDigest": "e05581a24dc986db459602d524aac2baedee26109d4cf912b24cbe7f6b8f4b68",
+    "summary": {
+      "pageCount": 6,
+      "passCount": 6,
+      "exceptionCount": 0,
+      "unmeasuredCount": 0,
+      "targetMet": true,
+      "status": "target-met"
+    },
+    "exceptions": [],
+    "pages": [
+      {
+        "id": "industry-nonprofit:index",
+        "siteId": "industry-nonprofit",
+        "pageId": "index",
+        "urlPath": "/",
+        "localPath": "sites/industry-nonprofit/index.html",
+        "pageSha256": "bd4360f40bb174b6c31c1139ef73f3f676f2c7a76b7673c4dd9d75dc3215a1cd",
+        "status": "pass",
+        "measured": true,
+        "metrics": {
+          "lighthousePerformanceScore": 100,
+          "lcpMs": 763.61,
+          "cls": 0,
+          "fcpMs": 763.61,
+          "totalBlockingTimeMs": 2,
+          "speedIndexMs": 763.61,
+          "totalByteWeight": 29575
+        },
+        "exceptions": []
+      },
+      {
+        "id": "industry-home-services:index",
+        "siteId": "industry-home-services",
+        "pageId": "index",
+        "urlPath": "/",
+        "localPath": "sites/industry-home-services/index.html",
+        "pageSha256": "abb09e9a9c186eb0a2492891400aa3b64e855a75a66934d451cb6410bc6194f2",
+        "status": "pass",
+        "measured": true,
+        "metrics": {
+          "lighthousePerformanceScore": 100,
+          "lcpMs": 761.77,
+          "cls": 0,
+          "fcpMs": 761.77,
+          "totalBlockingTimeMs": 0,
+          "speedIndexMs": 761.77,
+          "totalByteWeight": 30421
+        },
+        "exceptions": []
+      },
+      {
+        "id": "industry-wellness-creator:index",
+        "siteId": "industry-wellness-creator",
+        "pageId": "index",
+        "urlPath": "/",
+        "localPath": "sites/industry-wellness-creator/index.html",
+        "pageSha256": "301c70378f096c140d39289b1bc2564350c7af2ab0098a3590e0d4fffaa17e8c",
+        "status": "pass",
+        "measured": true,
+        "metrics": {
+          "lighthousePerformanceScore": 100,
+          "lcpMs": 759.14,
+          "cls": 0,
+          "fcpMs": 759.14,
+          "totalBlockingTimeMs": 4,
+          "speedIndexMs": 759.14,
+          "totalByteWeight": 28423
+        },
+        "exceptions": []
+      },
+      {
+        "id": "industry-professional-services:index",
+        "siteId": "industry-professional-services",
+        "pageId": "index",
+        "urlPath": "/",
+        "localPath": "sites/industry-professional-services/index.html",
+        "pageSha256": "921f84e687dafec4c465fcac229a2e4dfa1e957f4a62977fc9822ffb5eb4cbd0",
+        "status": "pass",
+        "measured": true,
+        "metrics": {
+          "lighthousePerformanceScore": 100,
+          "lcpMs": 755.1,
+          "cls": 0,
+          "fcpMs": 755.1,
+          "totalBlockingTimeMs": 62,
+          "speedIndexMs": 755.1,
+          "totalByteWeight": 29988
+        },
+        "exceptions": []
+      },
+      {
+        "id": "site-multi-page-fieldnote:home",
+        "siteId": "site-multi-page-fieldnote",
+        "pageId": "home",
+        "urlPath": "/",
+        "localPath": "sites/site-multi-page-fieldnote/index.html",
+        "pageSha256": "d2c96be9a0cbe2d994232e074bf75a2029170e3107b026ec7e9e3d8c16fa3ba8",
+        "status": "pass",
+        "measured": true,
+        "metrics": {
+          "lighthousePerformanceScore": 100,
+          "lcpMs": 759.89,
+          "cls": 0,
+          "fcpMs": 759.89,
+          "totalBlockingTimeMs": 0,
+          "speedIndexMs": 759.89,
+          "totalByteWeight": 21072
+        },
+        "exceptions": []
+      },
+      {
+        "id": "site-single-page-signal:home",
+        "siteId": "site-single-page-signal",
+        "pageId": "home",
+        "urlPath": "/",
+        "localPath": "sites/site-single-page-signal/index.html",
+        "pageSha256": "9bb15f70821aa5e91af95eebc8066ad53c99c4b197df70ebf70aa7c63fd7388b",
+        "status": "pass",
+        "measured": true,
+        "metrics": {
+          "lighthousePerformanceScore": 100,
+          "lcpMs": 759.07,
+          "cls": 0,
+          "fcpMs": 759.07,
+          "totalBlockingTimeMs": 26,
+          "speedIndexMs": 759.07,
+          "totalByteWeight": 30490
+        },
+        "exceptions": []
+      }
+    ],
+    "targets": {
+      "tool": "Lighthouse mobile",
+      "lighthousePerformanceMin": 90,
+      "lcpMsMax": 2500,
+      "clsMax": 0.1,
+      "formFactor": "mobile",
+      "representativePageIds": [
+        "industry-nonprofit:index",
+        "industry-home-services:index",
+        "industry-wellness-creator:index",
+        "industry-professional-services:index",
+        "site-multi-page-fieldnote:home",
+        "site-single-page-signal:home"
+      ],
+      "statement": "Targets are mobile Lighthouse performance >= 90, LCP <= 2500 ms and CLS <= 0.1 on the six representative landing pages under the recorded mobile simulated-throttling test conditions. Unmeasured metrics are recorded as exceptions and are never reported as passes."
+    }
+  },
+  "blockers": [],
+  "releaseSections": {
+    "verified": [
+      {
+        "area": "registry",
+        "title": "Registry consistency and machine-readable catalog",
+        "ok": true,
+        "passed": 3,
+        "checkCount": 3
+      },
+      {
+        "area": "dependencyLoading",
+        "title": "Dependency loading, purity and boundary review",
+        "ok": true,
+        "passed": 5,
+        "checkCount": 5
+      },
+      {
+        "area": "licenseProvenance",
+        "title": "License, asset rights and provenance review",
+        "ok": true,
+        "passed": 4,
+        "checkCount": 4
+      },
+      {
+        "area": "themeIsolation",
+        "title": "Theme and scope isolation review",
+        "ok": true,
+        "passed": 3,
+        "checkCount": 3
+      },
+      {
+        "area": "repeatability",
+        "title": "Repeatability review",
+        "ok": true,
+        "passed": 2,
+        "checkCount": 2
+      },
+      {
+        "area": "deterministicOutput",
+        "title": "Deterministic output review",
+        "ok": true,
+        "passed": 3,
+        "checkCount": 3
+      },
+      {
+        "area": "fixtureCoverage",
+        "title": "Fixture coverage review",
+        "ok": true,
+        "passed": 3,
+        "checkCount": 3
+      },
+      {
+        "area": "visualAccessibilityGate",
+        "title": "WS21 visual and accessibility acceptance gate",
+        "ok": true,
+        "passed": 2,
+        "checkCount": 2
+      },
+      {
+        "area": "performance",
+        "title": "Measured mobile performance evidence",
+        "ok": true,
+        "passed": 2,
+        "checkCount": 2
+      }
+    ],
+    "limitations": [
+      "Offline bundled demos only: no production route, Worker import, Wrangler binding, D1 migration or release-matrix entry was added.",
+      "Performance was measured with Lighthouse mobile on a loopback-only static server under simulated throttling, not on production hosting, a CDN or a physical device.",
+      "WS21 visual and axe-core evidence targets WCAG 2.2 AA for the bundled demos and is not WCAG certification, owner acceptance or live-service acceptance.",
+      "Demo assets remain owned CSS-only artwork through the disabled asset pipeline; no third-party license or uploaded media is claimed.",
+      "Contact forms render the honest unavailable notice because no approved submission adapter is attached.",
+      "This handoff is ready for owner release review only: it does not record owner approval, deployment or live-service acceptance."
+    ],
+    "integrationSteps": [
+      {
+        "file": "packages/site-spec/src/index.mjs",
+        "action": "replace",
+        "what": "Re-export the pure WS22 independent review, performance validation and handoff slice from the package source entry point after the existing WS21 export."
+      },
+      {
+        "file": "packages/site-spec/package.json",
+        "action": "replace",
+        "what": "Expose the pure WS22 export and scoped CLI script without adding dependencies or workspaces."
+      },
+      {
+        "file": ".github/workflows/test.yml",
+        "action": "none-required",
+        "what": "The existing site-spec job runs node --test in packages/site-spec and automatically discovers test/ws22-independent/*.test.mjs."
+      }
+    ],
+    "commands": [
+      "node packages/site-spec/src/ws22-independent/cli.mjs review",
+      "node packages/site-spec/src/ws22-independent/cli.mjs verify",
+      "node packages/site-spec/src/ws22-independent/cli.mjs gate",
+      "node packages/site-spec/test/ws22-independent/performance-qa.mjs",
+      "node packages/site-spec/src/ws22-independent/cli.mjs handoff --out <dir>",
+      "node --test packages/site-spec/test/ws22-independent/*.test.mjs",
+      "npm --prefix packages/site-spec test",
+      "npm test",
+      "npm run qa:distribution",
+      "node packages/site-spec/src/ws22-independent/cli.mjs ci"
+    ],
+    "evidence": {
+      "reviewDigest": "e414f6b5179564b4730c782fed19fd10ec3b9b2cbaf894e471c841415f20e86d",
+      "performanceDigest": "e05581a24dc986db459602d524aac2baedee26109d4cf912b24cbe7f6b8f4b68",
+      "matrixDigest": "f9c3e56540bef53d",
+      "ws17RegistryDigest": "91d372772d133fe2024ee94f76375ee9973407e0d7d43d44bf560d294ecef405",
+      "ws17CatalogDigest": "5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5",
+      "ws20CatalogDigest": "7211be0f6d9916890d470408a940c621ed3ac62a74bd32146696f3684b75da2f",
+      "ws20ConfigDigest": "1d5c38f0d12305f781f6d96435f67e5d591f1e76c1dbdee1c701275ba0cbb32c",
+      "ws20RegistryDigest": "b30f1500eaf8138607346e2b133d60c674ecc70c3a7fc4dbb5bfb42f2cccebfa",
+      "ws20PreviewDigest": "116c3040c4d31d9ad1f454b957e0bb7c47a8190e090be065e6be3691597ad5a8"
+    },
+    "ownerReleaseChecklist": [
+      "Confirm the accepted catalog revision digests match the release target.",
+      "Confirm the review and performance evidence digests match this handoff.",
+      "Review the recorded performance conditions, target results and any exceptions.",
+      "Record a separate owner release approval bound to this exact handoff digest; deployment and live-service acceptance remain separate."
+    ]
+  },
+  "handoffDigest": "4a96f284696c465e7b30dcf408faf973060ba344995cea4bbd38f911b09655a1"
+}

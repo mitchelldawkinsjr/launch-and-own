@@ -1,0 +1,555 @@
+{
+  "schema": "launch-and-own/ws22-integration-review",
+  "version": 1,
+  "ok": true,
+  "notice": "WS22 evidence is an offline, read-only integration review, loopback performance measurement and release handoff for the bundled M4 demos. It is not owner release approval, deployment, live-service acceptance, accessibility certification or a production performance guarantee.",
+  "reviewer": {
+    "identity": "ws22-independent-integration-reviewer (automated read-only gate)",
+    "independent": true,
+    "role": "independent-integration-reviewer",
+    "capabilities": [
+      "registry-audit",
+      "dependency-audit",
+      "license-provenance-audit",
+      "theme-isolation-audit",
+      "repeatability-audit",
+      "deterministic-output-audit",
+      "fixture-coverage-audit",
+      "performance-evidence-validation"
+    ],
+    "scope": "Read-only integration review of the live WS10/WS17-WS21 sources, snapshots and evidence. It never edits production files and never records owner approval on the owner's behalf."
+  },
+  "catalogRevision": {
+    "ws17RegistryId": "launch-and-own/ws17-reconciled-registry",
+    "ws17RegistrySchema": "launch-and-own/module-registry",
+    "ws17RegistryVersion": 1,
+    "ws17RegistryDigest": "91d372772d133fe2024ee94f76375ee9973407e0d7d43d44bf560d294ecef405",
+    "ws17CatalogDigest": "5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5",
+    "variantCount": 35,
+    "familyCount": 18,
+    "ws20CatalogDigest": "7211be0f6d9916890d470408a940c621ed3ac62a74bd32146696f3684b75da2f",
+    "ws20ConfigDigest": "1d5c38f0d12305f781f6d96435f67e5d591f1e76c1dbdee1c701275ba0cbb32c",
+    "ws20RegistryDigest": "b30f1500eaf8138607346e2b133d60c674ecc70c3a7fc4dbb5bfb42f2cccebfa",
+    "ws20PreviewDigest": "116c3040c4d31d9ad1f454b957e0bb7c47a8190e090be065e6be3691597ad5a8",
+    "bundledSiteIds": [
+      "industry-nonprofit",
+      "industry-home-services",
+      "industry-wellness-creator",
+      "industry-professional-services",
+      "site-multi-page-fieldnote",
+      "site-single-page-signal"
+    ],
+    "deviceWidths": [
+      {
+        "id": "mobile",
+        "label": "Mobile",
+        "width": 375,
+        "height": 900
+      },
+      {
+        "id": "tablet",
+        "label": "Tablet",
+        "width": 768,
+        "height": 1024
+      },
+      {
+        "id": "desktop",
+        "label": "Desktop",
+        "width": 1440,
+        "height": 1000
+      }
+    ],
+    "breakpoints": {
+      "narrowMaxPx": 640,
+      "mediumMinPx": 720,
+      "wideMinPx": 1024
+    }
+  },
+  "matrixDigest": "f9c3e56540bef53d",
+  "ws21Gate": {
+    "ok": true,
+    "acceptedStatus": "accepted",
+    "acceptedCatalogRevision": {
+      "ws17RegistryId": "launch-and-own/ws17-reconciled-registry",
+      "ws17RegistrySchema": "launch-and-own/module-registry",
+      "ws17RegistryVersion": 1,
+      "ws17RegistryDigest": "91d372772d133fe2024ee94f76375ee9973407e0d7d43d44bf560d294ecef405",
+      "ws17CatalogDigest": "5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5",
+      "variantCount": 35,
+      "familyCount": 18,
+      "ws20CatalogDigest": "7211be0f6d9916890d470408a940c621ed3ac62a74bd32146696f3684b75da2f",
+      "ws20ConfigDigest": "1d5c38f0d12305f781f6d96435f67e5d591f1e76c1dbdee1c701275ba0cbb32c",
+      "ws20RegistryDigest": "b30f1500eaf8138607346e2b133d60c674ecc70c3a7fc4dbb5bfb42f2cccebfa",
+      "ws20PreviewDigest": "116c3040c4d31d9ad1f454b957e0bb7c47a8190e090be065e6be3691597ad5a8",
+      "bundledSiteIds": [
+        "industry-nonprofit",
+        "industry-home-services",
+        "industry-wellness-creator",
+        "industry-professional-services",
+        "site-multi-page-fieldnote",
+        "site-single-page-signal"
+      ],
+      "deviceWidths": [
+        {
+          "id": "mobile",
+          "label": "Mobile",
+          "width": 375,
+          "height": 900
+        },
+        {
+          "id": "tablet",
+          "label": "Tablet",
+          "width": 768,
+          "height": 1024
+        },
+        {
+          "id": "desktop",
+          "label": "Desktop",
+          "width": 1440,
+          "height": 1000
+        }
+      ],
+      "breakpoints": {
+        "narrowMaxPx": 640,
+        "mediumMinPx": 720,
+        "wideMinPx": 1024
+      }
+    },
+    "measuredCatalogRevision": {
+      "ws17RegistryId": "launch-and-own/ws17-reconciled-registry",
+      "ws17RegistrySchema": "launch-and-own/module-registry",
+      "ws17RegistryVersion": 1,
+      "ws17RegistryDigest": "91d372772d133fe2024ee94f76375ee9973407e0d7d43d44bf560d294ecef405",
+      "ws17CatalogDigest": "5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5",
+      "variantCount": 35,
+      "familyCount": 18,
+      "ws20CatalogDigest": "7211be0f6d9916890d470408a940c621ed3ac62a74bd32146696f3684b75da2f",
+      "ws20ConfigDigest": "1d5c38f0d12305f781f6d96435f67e5d591f1e76c1dbdee1c701275ba0cbb32c",
+      "ws20RegistryDigest": "b30f1500eaf8138607346e2b133d60c674ecc70c3a7fc4dbb5bfb42f2cccebfa",
+      "ws20PreviewDigest": "116c3040c4d31d9ad1f454b957e0bb7c47a8190e090be065e6be3691597ad5a8",
+      "bundledSiteIds": [
+        "industry-nonprofit",
+        "industry-home-services",
+        "industry-wellness-creator",
+        "industry-professional-services",
+        "site-multi-page-fieldnote",
+        "site-single-page-signal"
+      ],
+      "deviceWidths": [
+        {
+          "id": "mobile",
+          "label": "Mobile",
+          "width": 375,
+          "height": 900
+        },
+        {
+          "id": "tablet",
+          "label": "Tablet",
+          "width": 768,
+          "height": 1024
+        },
+        {
+          "id": "desktop",
+          "label": "Desktop",
+          "width": 1440,
+          "height": 1000
+        }
+      ],
+      "breakpoints": {
+        "narrowMaxPx": 640,
+        "mediumMinPx": 720,
+        "wideMinPx": 1024
+      }
+    },
+    "blockerCount": 0,
+    "blockers": []
+  },
+  "performance": {
+    "ok": true,
+    "validationOk": true,
+    "targetMet": true,
+    "performanceDigest": "e05581a24dc986db459602d524aac2baedee26109d4cf912b24cbe7f6b8f4b68",
+    "summary": {
+      "pageCount": 6,
+      "passCount": 6,
+      "exceptionCount": 0,
+      "unmeasuredCount": 0,
+      "targetMet": true,
+      "status": "target-met"
+    },
+    "exceptions": []
+  },
+  "areas": {
+    "registry": {
+      "id": "registry",
+      "title": "Registry consistency and machine-readable catalog",
+      "ok": true,
+      "checkCount": 3,
+      "passed": 3,
+      "failed": 0,
+      "checks": [
+        {
+          "id": "ws17-reconciled-registry",
+          "title": "Reconciled WS17 registry keeps 35 unique variants across 18 families with version 1 schemas and deterministic descriptors",
+          "ok": true,
+          "findings": []
+        },
+        {
+          "id": "ws20-registry-fixture-current",
+          "title": "Committed WS20 machine-readable registry fixture matches the live catalog/registry and AI guide",
+          "ok": true,
+          "findings": []
+        },
+        {
+          "id": "frozen-default-registry-unchanged",
+          "title": "The frozen 14-variant WS5 default registry stays separate from the reconciled registry",
+          "ok": true,
+          "findings": []
+        }
+      ],
+      "variantCount": 35,
+      "familyCount": 18,
+      "fixtureCaseCount": 70
+    },
+    "dependencyLoading": {
+      "id": "dependencyLoading",
+      "title": "Dependency loading, purity and boundary review",
+      "ok": true,
+      "checkCount": 5,
+      "passed": 5,
+      "failed": 0,
+      "checks": [
+        {
+          "id": "package-manifests-zero-runtime-deps",
+          "title": "Root and package manifests stay private, ESM, workspace-free with zero runtime dependencies",
+          "ok": true,
+          "findings": []
+        },
+        {
+          "id": "core-modules-pure-esm",
+          "title": "Core package modules stay free of Node built-ins, DOM globals, dynamic imports and network calls",
+          "ok": true,
+          "findings": []
+        },
+        {
+          "id": "live-sibling-imports-resolve",
+          "title": "Live sibling slice exports and bundled fixtures required by WS22 load and resolve",
+          "ok": true,
+          "findings": []
+        },
+        {
+          "id": "bundled-specs-validate-live-entries",
+          "title": "Every bundled spec validates and composes through the live WS18/WS19/WS20 entry points with no missing dependencies",
+          "ok": true,
+          "findings": []
+        },
+        {
+          "id": "preview-bundle-validation",
+          "title": "The exact WS20 preview bundle passes every WS20 catalog/config/registry/policy/bundle validator",
+          "ok": true,
+          "findings": []
+        }
+      ],
+      "sourceFileCount": 188
+    },
+    "licenseProvenance": {
+      "id": "licenseProvenance",
+      "title": "License, asset rights and provenance review",
+      "ok": true,
+      "checkCount": 4,
+      "passed": 4,
+      "failed": 0,
+      "checks": [
+        {
+          "id": "ws10-license-review",
+          "title": "Existing WS10 license, lockfile, package-manifest and vendor checks still pass",
+          "ok": true,
+          "findings": []
+        },
+        {
+          "id": "asset-rights-owned-css-only",
+          "title": "Industry demo media is owned CSS-only artwork with matching provenance digests and no licensing claims",
+          "ok": true,
+          "findings": []
+        },
+        {
+          "id": "fictional-demo-data-reserved",
+          "title": "All bundled fixtures use fictional demo data and reserved .example emails with no external URLs",
+          "ok": true,
+          "findings": []
+        },
+        {
+          "id": "provenance-digests-and-secrecy",
+          "title": "Composed bundles retain provenance digests, keep scope keys out of output and contain no secrets",
+          "ok": true,
+          "findings": []
+        }
+      ]
+    },
+    "themeIsolation": {
+      "id": "themeIsolation",
+      "title": "Theme and scope isolation review",
+      "ok": true,
+      "checkCount": 3,
+      "passed": 3,
+      "failed": 0,
+      "checks": [
+        {
+          "id": "scoped-pages-theme-isolation",
+          "title": "Every site page confines CSS tokens and selectors to its derived lo-scopes with unique root scopes",
+          "ok": true,
+          "findings": []
+        },
+        {
+          "id": "isolated-module-previews-scoped",
+          "title": "All 70 isolated module previews confine CSS and theme tokens to derived lo-scopes",
+          "ok": true,
+          "findings": []
+        },
+        {
+          "id": "brand-override-stays-local",
+          "title": "A validated brand override stays local, keeps scope ids stable and never mutates the default preview",
+          "ok": true,
+          "findings": []
+        }
+      ]
+    },
+    "repeatability": {
+      "id": "repeatability",
+      "title": "Repeatability review",
+      "ok": true,
+      "checkCount": 2,
+      "passed": 2,
+      "failed": 0,
+      "checks": [
+        {
+          "id": "preview-recomposition-identical",
+          "title": "Recomposing the bundled preview yields identical files and digests",
+          "ok": true,
+          "findings": []
+        },
+        {
+          "id": "site-and-spec-recomposition-identical",
+          "title": "Each bundled site preview and the live WS18/WS19 compositions repeat byte-identically",
+          "ok": true,
+          "findings": []
+        }
+      ]
+    },
+    "deterministicOutput": {
+      "id": "deterministicOutput",
+      "title": "Deterministic output review",
+      "ok": true,
+      "checkCount": 3,
+      "passed": 3,
+      "failed": 0,
+      "checks": [
+        {
+          "id": "exact-preview-shape-and-digests",
+          "title": "The exact preview has the pinned 108-file shape, recomputed file digests and bound config/catalog/registry digests",
+          "ok": true,
+          "findings": []
+        },
+        {
+          "id": "snapshots-and-fixtures-pinned",
+          "title": "Committed WS20 snapshots and registry fixture match live deterministic output",
+          "ok": true,
+          "findings": []
+        },
+        {
+          "id": "page-and-seo-output-bound",
+          "title": "Composed site pages, routes and SEO files bind to exact digests with no volatile or executable values",
+          "ok": true,
+          "findings": []
+        }
+      ],
+      "previewDigest": "116c3040c4d31d9ad1f454b957e0bb7c47a8190e090be065e6be3691597ad5a8",
+      "fileCount": 108
+    },
+    "fixtureCoverage": {
+      "id": "fixtureCoverage",
+      "title": "Fixture coverage review",
+      "ok": true,
+      "checkCount": 3,
+      "passed": 3,
+      "failed": 0,
+      "checks": [
+        {
+          "id": "industry-fixtures-distinct-and-complete",
+          "title": "Four editable industry fixtures are distinct, fictional and together render all 35 catalog variants",
+          "ok": true,
+          "findings": []
+        },
+        {
+          "id": "multi-page-and-single-page-fixtures",
+          "title": "Multi-page and single-page fixtures cover all seven page types, route validation and module reuse",
+          "ok": true,
+          "findings": []
+        },
+        {
+          "id": "fixture-files-module-cases-and-links",
+          "title": "Fixture files, 70 module cases and rendered internal links are complete and deterministic",
+          "ok": true,
+          "findings": []
+        }
+      ],
+      "industryPresetCount": 4,
+      "bundledFixtureCount": 6
+    },
+    "visualAccessibilityGate": {
+      "id": "visualAccessibilityGate",
+      "title": "WS21 visual and accessibility acceptance gate",
+      "ok": true,
+      "checkCount": 2,
+      "passed": 2,
+      "failed": 0,
+      "checks": [
+        {
+          "id": "ws21-evidence-validation",
+          "title": "Committed WS21 browser report and visual review validate against the live catalog revision and matrix digest",
+          "ok": true,
+          "findings": []
+        },
+        {
+          "id": "ws21-accepted-exact-revision",
+          "title": "WS21 acceptance gate is accepted at the exact live catalog revision",
+          "ok": true,
+          "findings": []
+        }
+      ],
+      "gate": {
+        "ok": true,
+        "acceptedStatus": "accepted",
+        "acceptedCatalogRevision": {
+          "ws17RegistryId": "launch-and-own/ws17-reconciled-registry",
+          "ws17RegistrySchema": "launch-and-own/module-registry",
+          "ws17RegistryVersion": 1,
+          "ws17RegistryDigest": "91d372772d133fe2024ee94f76375ee9973407e0d7d43d44bf560d294ecef405",
+          "ws17CatalogDigest": "5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5",
+          "variantCount": 35,
+          "familyCount": 18,
+          "ws20CatalogDigest": "7211be0f6d9916890d470408a940c621ed3ac62a74bd32146696f3684b75da2f",
+          "ws20ConfigDigest": "1d5c38f0d12305f781f6d96435f67e5d591f1e76c1dbdee1c701275ba0cbb32c",
+          "ws20RegistryDigest": "b30f1500eaf8138607346e2b133d60c674ecc70c3a7fc4dbb5bfb42f2cccebfa",
+          "ws20PreviewDigest": "116c3040c4d31d9ad1f454b957e0bb7c47a8190e090be065e6be3691597ad5a8",
+          "bundledSiteIds": [
+            "industry-nonprofit",
+            "industry-home-services",
+            "industry-wellness-creator",
+            "industry-professional-services",
+            "site-multi-page-fieldnote",
+            "site-single-page-signal"
+          ],
+          "deviceWidths": [
+            {
+              "id": "mobile",
+              "label": "Mobile",
+              "width": 375,
+              "height": 900
+            },
+            {
+              "id": "tablet",
+              "label": "Tablet",
+              "width": 768,
+              "height": 1024
+            },
+            {
+              "id": "desktop",
+              "label": "Desktop",
+              "width": 1440,
+              "height": 1000
+            }
+          ],
+          "breakpoints": {
+            "narrowMaxPx": 640,
+            "mediumMinPx": 720,
+            "wideMinPx": 1024
+          }
+        },
+        "measuredCatalogRevision": {
+          "ws17RegistryId": "launch-and-own/ws17-reconciled-registry",
+          "ws17RegistrySchema": "launch-and-own/module-registry",
+          "ws17RegistryVersion": 1,
+          "ws17RegistryDigest": "91d372772d133fe2024ee94f76375ee9973407e0d7d43d44bf560d294ecef405",
+          "ws17CatalogDigest": "5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5",
+          "variantCount": 35,
+          "familyCount": 18,
+          "ws20CatalogDigest": "7211be0f6d9916890d470408a940c621ed3ac62a74bd32146696f3684b75da2f",
+          "ws20ConfigDigest": "1d5c38f0d12305f781f6d96435f67e5d591f1e76c1dbdee1c701275ba0cbb32c",
+          "ws20RegistryDigest": "b30f1500eaf8138607346e2b133d60c674ecc70c3a7fc4dbb5bfb42f2cccebfa",
+          "ws20PreviewDigest": "116c3040c4d31d9ad1f454b957e0bb7c47a8190e090be065e6be3691597ad5a8",
+          "bundledSiteIds": [
+            "industry-nonprofit",
+            "industry-home-services",
+            "industry-wellness-creator",
+            "industry-professional-services",
+            "site-multi-page-fieldnote",
+            "site-single-page-signal"
+          ],
+          "deviceWidths": [
+            {
+              "id": "mobile",
+              "label": "Mobile",
+              "width": 375,
+              "height": 900
+            },
+            {
+              "id": "tablet",
+              "label": "Tablet",
+              "width": 768,
+              "height": 1024
+            },
+            {
+              "id": "desktop",
+              "label": "Desktop",
+              "width": 1440,
+              "height": 1000
+            }
+          ],
+          "breakpoints": {
+            "narrowMaxPx": 640,
+            "mediumMinPx": 720,
+            "wideMinPx": 1024
+          }
+        },
+        "blockerCount": 0,
+        "blockers": []
+      }
+    },
+    "performance": {
+      "id": "performance",
+      "title": "Measured mobile performance evidence",
+      "ok": true,
+      "checkCount": 2,
+      "passed": 2,
+      "failed": 0,
+      "checks": [
+        {
+          "id": "performance-evidence-valid",
+          "title": "Performance evidence matches recorded mobile Lighthouse conditions, live page digests and recomputed metrics",
+          "ok": true,
+          "findings": []
+        },
+        {
+          "id": "performance-targets-met",
+          "title": "Representative landing pages meet Lighthouse >= 90, LCP <= 2500 ms and CLS <= 0.1 or record explicit exceptions",
+          "ok": true,
+          "findings": []
+        }
+      ],
+      "targetMet": true,
+      "performanceDigest": "e05581a24dc986db459602d524aac2baedee26109d4cf912b24cbe7f6b8f4b68"
+    }
+  },
+  "summary": {
+    "ok": true,
+    "areaCount": 9,
+    "passedAreas": 9,
+    "failedAreas": 0,
+    "checkCount": 27,
+    "passedChecks": 27,
+    "failedChecks": 0,
+    "failedCheckIds": []
+  },
+  "reviewDigest": "e414f6b5179564b4730c782fed19fd10ec3b9b2cbaf894e471c841415f20e86d"
+}
