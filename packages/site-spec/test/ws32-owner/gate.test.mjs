@@ -359,9 +359,11 @@ test('WS32 refuses a valid handoff swapped in after WS31 bundle verification, fo
   syncBuiltinESMExports();
   t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports(); });
 
+  // Matching the message proves the verifier passed and the second-read check refused.
+  const refusedAfterVerification = { code: 'bundle_invalid', message: /changed after bundle verification/ };
   await assert.rejects(
     () => reviewWs32Artifact({ root: ROOT, bundleDirectory: bundleDir }),
-    error => error.code === 'bundle_invalid'
+    refusedAfterVerification
   );
   assert.equal(swaps, 1);
 
@@ -374,7 +376,7 @@ test('WS32 refuses a valid handoff swapped in after WS31 bundle verification, fo
       root: ROOT, bundleDirectory: bundleDir, review: forged,
       ownerDecision: ownerDecision(forged), outputDirectory
     }),
-    error => error.code === 'bundle_invalid'
+    refusedAfterVerification
   );
   assert.equal(swaps, 1);
   assert.equal(existsSync(outputDirectory), false);
