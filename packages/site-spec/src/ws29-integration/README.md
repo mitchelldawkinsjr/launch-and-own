@@ -17,9 +17,9 @@ edits no shared file, package manifest, Worker, Wrangler config, route, D1
 migration, release matrix or existing M4/M5 entry.
 
 **No production or certification claim:** WS29 performs no deployment,
-publication, provider call, form send, Worker creation or owner acceptance. It
-does not launch a real browser; the live Playwright/axe runner and committed
-evidence remain in WS21 (`packages/site-spec/test/ws21-run/browser-qa.mjs`).
+publication, provider call, form send, Worker creation or owner acceptance. The
+harness itself launches no browser; the opt-in browser check below covers
+keyboard and overflow behavior on the generated pages.
 
 ## What it runs
 
@@ -83,6 +83,21 @@ npm --prefix packages/site-spec test
 npm test
 ```
 
+## Real-browser keyboard and layout check
+
+```sh
+# From the repository root
+npm ci && npx playwright install chromium
+node packages/site-spec/test/ws29-integration/browser.test.mjs --live
+```
+
+At 375 and 1440px, every generated WS18/WS19 page must have no horizontal
+overflow, take the skip link as the first Tab stop and continue from `main` after
+Enter, and expose its navigation to Tab. On mobile disclosure shells, Enter must
+open and close Menu. Inert-header and overflow copies must fail. Without
+`--live` this test is skipped, so the dependency-free `site-spec` CI job does not
+run it; only the static `inert` refusal runs there.
+
 ## Wiring proposal
 
 `WS29_WIRING_PATCH` in [`contract.js`](./contract.js) records the shared edits
@@ -96,8 +111,8 @@ dependency, workflow, Worker, Wrangler or migration changes.
 
 ## Limitations
 
-- No live browser/axe-core launch here; markup/CSS contracts are asserted
-  directly and real-browser evidence stays with WS21's opt-in runner.
+- The browser check is opt-in, Chromium only and runs no axe-core audit; the
+  harness report itself asserts markup/CSS contracts only.
 - The clean-environment build is a local temp-directory build with a minimal
   environment, not a hosted CI rerun or independent customer acceptance.
 - A green offline run is not owner approval, WS30 adversarial review, deployment,

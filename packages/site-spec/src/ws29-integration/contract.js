@@ -235,7 +235,7 @@ export const WS29_ERROR_CODES = Object.freeze({
 
 export const WS29_LIMITATIONS = Object.freeze([
   'Offline integration QA only: no deployment, publication, provider call, form send, Worker creation, Wrangler change or owner acceptance is performed or claimed.',
-  'Real-browser Chromium/axe-core audits are not launched by this offline slice. Responsive, keyboard and accessibility markup/CSS contracts are asserted directly; the opt-in live browser runner and its committed evidence remain in WS21 (packages/site-spec/test/ws21-run/browser-qa.mjs).',
+  'Real-browser Chromium/axe-core audits are not launched by this offline slice. Responsive, keyboard and accessibility markup/CSS contracts are asserted directly; keyboard and overflow behavior has an opt-in Chromium check (packages/site-spec/test/ws29-integration/browser.test.mjs --live); axe-core evidence remains in WS21.',
   'The clean-environment build runs the standalone source archive in a fresh temp directory with a minimal environment (PATH only) and checks byte equality; it is a local offline build evidence run, not a hosted CI rerun or an independent-customer acceptance.',
   'No import of an existing production Worker, D1 migration, Wrangler config, route or release-matrix surface is added; those remain owned by their existing contracts.'
 ]);

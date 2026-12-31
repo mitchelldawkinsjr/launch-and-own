@@ -229,6 +229,8 @@ export function auditMarkupA11y(html, {
     ['src_attribute_forbidden', /\bsrc\s*=/i],
     ['inline_style_forbidden', /\bstyle\s*=/i],
     ['inline_event_handler_forbidden', /<[^>]+\son[a-z]+\s*=/i],
+    // Attribute-aware so "inert" inside a quoted value does not match.
+    ['inert_forbidden', /<[a-z][^\s/>]*(?:\s+(?!inert[\s=/>])[^\s"'=<>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s+inert(?=[\s=/>])/i],
     ['form_forbidden', /<form\b/i],
     ['input_forbidden', /<(?:input|textarea|select|button)\b/i],
     ['css_url_forbidden', /url\s*\(/i],

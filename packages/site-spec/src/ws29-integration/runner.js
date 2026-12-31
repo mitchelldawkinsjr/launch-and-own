@@ -174,7 +174,7 @@ async function rejectionCase(group, id, expected, pattern, fn) {
   }
 }
 
-function buildRepeatedPresetSpec(baseSpec) {
+export function buildRepeatedPresetSpec(baseSpec) {
   const spec = cloneJson(baseSpec);
   const contactIndex = spec.modules.findIndex(entry => entry.id.startsWith('contact.'));
   if (contactIndex === -1) {
