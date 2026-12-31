@@ -1,0 +1,434 @@
+{
+  "schema": "launch-and-own/ws21-visual-review",
+  "version": 1,
+  "notice": "WS21 QA evidence is automated and independent-review evidence for the bundled offline demos. It is not accessibility certification, owner acceptance, deployment or live-service acceptance.",
+  "reviewer": {
+    "identity": "independent-vision-subagent (Claude)",
+    "independent": true,
+    "capabilities": [
+      "vision"
+    ]
+  },
+  "method": "Viewed all 6 example and 7 variant contact sheets, all 18 full index screenshots (6 examples at 375/768/1440) and the catalog index at 375. Subpages judged from sheets only; variants from 375 top crops and 1440 thumbnails. Static images; no interaction or contrast measurement.",
+  "catalogRevision": {
+    "ws17RegistryId": "launch-and-own/ws17-reconciled-registry",
+    "ws17RegistrySchema": "launch-and-own/module-registry",
+    "ws17RegistryVersion": 1,
+    "ws17RegistryDigest": "91d372772d133fe2024ee94f76375ee9973407e0d7d43d44bf560d294ecef405",
+    "ws17CatalogDigest": "dcaa539faa0d44b1c05be5544bdcbd156e7114158b09f54703a4dbaa8a2abf10",
+    "variantCount": 35,
+    "familyCount": 18,
+    "ws20CatalogDigest": "9fe6b1933457e19964a05333339ced4e27021010266e29fa702925fe0f5e9b9a",
+    "ws20ConfigDigest": "8ab9125cd4af1e72681a3249f582b415c27b1b11bafc945786ee43f35a08a230",
+    "ws20RegistryDigest": "701ec2f7d5bdef3d1de712e6fa632f94917c34283e96b8682c04545895b407bf",
+    "ws20PreviewDigest": "6cea869671ccf3645ba11e0f7a6f79e070b7fad8f49cd46a2bd45e45192caff9",
+    "bundledSiteIds": [
+      "industry-nonprofit",
+      "industry-home-services",
+      "industry-wellness-creator",
+      "industry-professional-services",
+      "site-multi-page-fieldnote",
+      "site-single-page-signal"
+    ],
+    "deviceWidths": [
+      {
+        "id": "mobile",
+        "label": "Mobile",
+        "width": 375,
+        "height": 900
+      },
+      {
+        "id": "tablet",
+        "label": "Tablet",
+        "width": 768,
+        "height": 1024
+      },
+      {
+        "id": "desktop",
+        "label": "Desktop",
+        "width": 1440,
+        "height": 1000
+      }
+    ],
+    "breakpoints": {
+      "narrowMaxPx": 640,
+      "mediumMinPx": 720,
+      "wideMinPx": 1024
+    }
+  },
+  "matrixDigest": "7ef348d150861441",
+  "inspection": {
+    "contactSheets": [
+      {
+        "path": "contact-sheets/examples/industry-nonprofit.jpg",
+        "sha256": "2cbce56de363db9117438546837cdcecb29418f339fc1d80bc0a6df20d83aa11"
+      },
+      {
+        "path": "contact-sheets/examples/industry-home-services.jpg",
+        "sha256": "ea1f981542c34e5f42b8c076f9a57589749682ff4404d6e6e20711fcaefd9726"
+      },
+      {
+        "path": "contact-sheets/examples/industry-wellness-creator.jpg",
+        "sha256": "dc5c8ee6fcb71e9b28ec2f4ab9cb838db2d822dca608fbad594e3cbcfbdbf685"
+      },
+      {
+        "path": "contact-sheets/examples/industry-professional-services.jpg",
+        "sha256": "1c598d9ce33cc32a0ef1319ddefe8f26a48120697e5e0aadb8f6380499e83bc1"
+      },
+      {
+        "path": "contact-sheets/examples/site-multi-page-fieldnote.jpg",
+        "sha256": "f4a9448e1b2009042d25212c18310ba1a4ab53c416e9943dea00927c34a92f30"
+      },
+      {
+        "path": "contact-sheets/examples/site-single-page-signal.jpg",
+        "sha256": "f0171e0ae75ce792cabbaf1750ab234df44027e82d78f44fee1314990a44acb1"
+      },
+      {
+        "path": "contact-sheets/variants/sheet-01.jpg",
+        "sha256": "8869a9d99da864a68509fe2ad4521f571c8f89a68e8abee8ba8eca3ababe2f60"
+      },
+      {
+        "path": "contact-sheets/variants/sheet-02.jpg",
+        "sha256": "3bff74cbe1a072276489960883df4109b0858c1ce4cc2b072a0dc9d63deb8b0f"
+      },
+      {
+        "path": "contact-sheets/variants/sheet-03.jpg",
+        "sha256": "bc3898058d8a1b469fa2743cf50d268fa01f7e98beed8d612979072334011e09"
+      },
+      {
+        "path": "contact-sheets/variants/sheet-04.jpg",
+        "sha256": "7828a167a249fc8400136d703669522ccfea5c1414b67a420160d75cb177addc"
+      },
+      {
+        "path": "contact-sheets/variants/sheet-05.jpg",
+        "sha256": "f476df901097cc7f59ac0e92ad33c87c36a4cf3a84bccbf4ef142a059eb0e208"
+      },
+      {
+        "path": "contact-sheets/variants/sheet-06.jpg",
+        "sha256": "b0cca3106d1e85e0e94d4717cc3213f5c278c47fa0a6068860d8e8d5034353e9"
+      },
+      {
+        "path": "contact-sheets/variants/sheet-07.jpg",
+        "sha256": "d806260ced3a55c4699ba684808af9b56cfc95ba17cc788c7b2f492fccb30294"
+      }
+    ]
+  },
+  "examples": [
+    {
+      "id": "industry-nonprofit",
+      "verdict": "needs-fix",
+      "notes": "Warm paper, serif, green, single page, story before programs all match. Hero and story columns collapse at 768/1440 with mid-word breaks.",
+      "directionMatch": true,
+      "direction": "Warm editorial community journal: paper surfaces, bookish serif display, green accent, calm single-page narrative with story before programs."
+    },
+    {
+      "id": "industry-home-services",
+      "verdict": "pass",
+      "notes": "Dark mineral surfaces, geometric sans, orange accent and mono labels match. Only minor spacing and 3+1 grid issues. Subpages judged from the sheet only; fine text is too small at 1440.",
+      "directionMatch": true,
+      "direction": "Dark precision studio: mineral surfaces, geometric sans, compact grids, orange action accent and technical service/project metadata."
+    },
+    {
+      "id": "industry-wellness-creator",
+      "verdict": "needs-fix",
+      "notes": "Deep green, serif, rose accent and slide controls match (both slides show at once). Slider breaks words at 375; eyebrow contrast on the cream CTA is very weak.",
+      "directionMatch": true,
+      "direction": "Dark warm editorial studio: deep green paper field, serif display, rose accent, generous prose measure and manual-only slider/carousel controls."
+    },
+    {
+      "id": "industry-professional-services",
+      "verdict": "needs-fix",
+      "notes": "Light cool surfaces, geometric sans and navy match, but credentials/pricing do not lead the hierarchy, and the split hero is squeezed at 768/1440.",
+      "directionMatch": false,
+      "direction": "Light precision studio: cool mineral surfaces, geometric sans, compact structured grids, navy accent and credential/pricing-first hierarchy."
+    },
+    {
+      "id": "site-multi-page-fieldnote",
+      "verdict": "needs-fix",
+      "notes": "Fieldnote palette and serif read correctly. Duplicate nav (links plus Menu), mid-word hero breaks and doubled breadcrumbs."
+    },
+    {
+      "id": "site-single-page-signal",
+      "verdict": "needs-fix",
+      "notes": "Signal dark look is coherent. Split story column is cramped at 768 with half the row empty, and art panels look blank."
+    }
+  ],
+  "variants": [
+    {
+      "id": "navigation.classic",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "footer.simple",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "hero.split",
+      "verdict": "needs-fix",
+      "notes": "Text column collapses at 1440; \"neighborho/od\" breaks mid-word (also seen composed at 768)."
+    },
+    {
+      "id": "about.split-story",
+      "verdict": "needs-fix",
+      "notes": "Narrow text column; composed examples break \"Communit/y\" and leave much of the row empty."
+    },
+    {
+      "id": "services.icon-grid",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "cta.banner",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "faq.accordion",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "testimonials.quote-grid",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "gallery.grid",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "contact.contact-details",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "navigation.centered",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "navigation.overlay",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "footer.multi-column",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "hero.centered",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "hero.slider",
+      "verdict": "needs-fix",
+      "notes": "Fixture looks fine at 1440; composed at 375 the two cards stay side by side and break words."
+    },
+    {
+      "id": "about.editorial",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "services.image-grid",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "services.list",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "features.card-grid",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "features.alternating",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "trust.logo-strip",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "trust.credentials",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "statistics.metrics-grid",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "gallery.project-showcase",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "projects.project-grid",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "projects.progress-cards",
+      "verdict": "needs-fix",
+      "notes": "Progress indicator renders as dashes and a glyph after \"paused\"."
+    },
+    {
+      "id": "testimonials.carousel",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "cta.split",
+      "verdict": "needs-fix",
+      "notes": "Eyebrow accent contrast on the inverse band is very weak in both presets."
+    },
+    {
+      "id": "pricing.plan-grid",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "contact.split-form",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "team.people-grid",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "team.featured-person",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "blog.article-grid",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "blog.article-list",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    },
+    {
+      "id": "page-introduction.breadcrumb-banner",
+      "verdict": "pass",
+      "notes": "No defect visible in either preset. 375 judged from the top crop only; 1440 judged at thumbnail size; 768 is not on variant sheets."
+    }
+  ],
+  "findings": [
+    {
+      "severity": "serious",
+      "target": "hero.split, about.split-story (split layouts at 768/1440)",
+      "observation": "Text column is squeezed narrow while much of the row stays empty. Headings break mid-word: \"Neighb/ors growin/g\", \"Neighbor/s\", \"Thoug/htful printm/aking\", \"neighborho/od\", \"Communit/y\". Professional-services hero runs one or two words per line.",
+      "evidence": "screenshots/examples/industry-nonprofit/index-768.jpg, index-1440.jpg; screenshots/examples/site-multi-page-fieldnote/index-768.jpg, index-1440.jpg; screenshots/examples/industry-professional-services/index-768.jpg; contact-sheets/variants/sheet-01.jpg",
+      "status": "open"
+    },
+    {
+      "severity": "serious",
+      "target": "industry-wellness-creator / hero.slider at 375",
+      "observation": "Both slide cards stay side by side on a phone, so titles and body break mid-word (\"Dem/o morn/ing studi/o\", \"movemen/t\", \"supportiv/e\"), and slide labels and buttons are crushed.",
+      "evidence": "screenshots/examples/industry-wellness-creator/index-375.jpg",
+      "status": "open"
+    },
+    {
+      "severity": "serious",
+      "target": "site-multi-page-fieldnote header (all widths)",
+      "observation": "The full link list and a separate \"Menu\" disclosure both show at once. At 375 the links stack in a column beside the brand with Menu below; at 768 and 1440 Menu sits redundantly under or beside the inline links.",
+      "evidence": "screenshots/examples/site-multi-page-fieldnote/index-375.jpg, index-768.jpg, index-1440.jpg",
+      "status": "open"
+    },
+    {
+      "severity": "serious",
+      "target": "site-multi-page-fieldnote inner pages",
+      "observation": "Two breadcrumb trails appear on about, services, contact and blog pages: an unstyled vertical list, then a second horizontal \"Home / page\" row under a divider, with large dead space between.",
+      "evidence": "contact-sheets/examples/site-multi-page-fieldnote.jpg (768 and 1440 rows)",
+      "status": "open"
+    },
+    {
+      "severity": "serious",
+      "target": "cta.split eyebrow (wellness dark; fieldnote and signal fixtures)",
+      "observation": "Accent eyebrow on the inverse band is barely legible: pale rose \"JOIN A CIRCLE\" on cream, rust \"NEIGHBORHOOD PICKUP\" on dark green, light blue on near-white.",
+      "evidence": "screenshots/examples/industry-wellness-creator/index-768.jpg, index-1440.jpg; contact-sheets/variants/sheet-06.jpg",
+      "status": "open"
+    },
+    {
+      "severity": "minor",
+      "target": "industry-professional-services direction",
+      "observation": "Direction asks for a credential/pricing-first hierarchy. Home leads with hero, services and features, with credentials fourth and no pricing; the services page puts the service list before plans.",
+      "evidence": "screenshots/examples/industry-professional-services/index-1440.jpg; contact-sheets/examples/industry-professional-services.jpg",
+      "status": "open"
+    },
+    {
+      "severity": "minor",
+      "target": "section vertical rhythm (services, FAQ, CTA, features, gallery)",
+      "observation": "Headings and buttons touch the adjacent content with no gap (\"Services\" on cards, \"Ask a question\" on the last accordion, CTA title on body copy).",
+      "evidence": "screenshots/examples/industry-home-services/index-1440.jpg; screenshots/examples/industry-nonprofit/index-1440.jpg",
+      "status": "open"
+    },
+    {
+      "severity": "minor",
+      "target": "section container alignment",
+      "observation": "services.list and the features grid sit in narrower centered columns while neighbouring sections are full width and left aligned; dividers have inconsistent lengths.",
+      "evidence": "screenshots/examples/site-multi-page-fieldnote/index-1440.jpg; screenshots/examples/industry-professional-services/index-1440.jpg",
+      "status": "open"
+    },
+    {
+      "severity": "minor",
+      "target": "card grids at desktop",
+      "observation": "Four items wrap 3+1 and two-item grids leave about a third of the row empty.",
+      "evidence": "screenshots/examples/industry-home-services/index-1440.jpg; screenshots/examples/industry-professional-services/index-1440.jpg",
+      "status": "open"
+    },
+    {
+      "severity": "minor",
+      "target": "CSS-only art panels (signal dark and fieldnote light)",
+      "observation": "Panels without a pattern read as empty boxes, very faint on signal dark, so they look like missing images.",
+      "evidence": "screenshots/examples/site-single-page-signal/index-1440.jpg; screenshots/examples/site-multi-page-fieldnote/index-1440.jpg",
+      "status": "open"
+    },
+    {
+      "severity": "minor",
+      "target": "navigation.classic composed pages at 375",
+      "observation": "Links stack as a tall vertical list with no menu toggle, pushing content down (professional services, nonprofit).",
+      "evidence": "screenshots/examples/industry-professional-services/index-375.jpg; screenshots/examples/industry-nonprofit/index-375.jpg",
+      "status": "open"
+    },
+    {
+      "severity": "minor",
+      "target": "projects.progress-cards",
+      "observation": "Progress renders as the word \"paused\" followed by dashes and a bar glyph, which reads as broken text rather than a status indicator.",
+      "evidence": "contact-sheets/variants/sheet-06.jpg",
+      "status": "open"
+    },
+    {
+      "severity": "minor",
+      "target": "team.featured-person on wellness about page",
+      "observation": "Section heading crowds the portrait and the name column with no spacing.",
+      "evidence": "contact-sheets/examples/industry-wellness-creator.jpg (about 768/1440)",
+      "status": "open"
+    },
+    {
+      "severity": "minor",
+      "target": "catalog index at 375",
+      "observation": "Capture is 496px wide at a 375 viewport, so the page scrolls sideways; the module table is squeezed into very narrow columns.",
+      "evidence": "screenshots/catalog/index-375.jpg",
+      "status": "open"
+    }
+  ],
+  "status": "blocked"
+}
