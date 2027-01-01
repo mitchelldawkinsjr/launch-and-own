@@ -82,6 +82,61 @@ test('AC-001 acceptance harness: wording detector catches generated bad cases an
   assert.deepEqual(cssOnlyInStyleBlock, []);
 });
 
+// F-001: each bundled engine phrase must be detected on its own.
+const ENGINE_PROBES = [
+  '<div aria-label="Service visual for Seasonal gutter clearing"></div>',
+  '<div aria-label="Editorial visual rail for Copper Latch Home Services"></div>',
+  '<div class="lo-panel" role="region" aria-label="x"><span class="lo-eyebrow">Service</span></div>',
+  '<div class="lo-panel" role="region" aria-label="x"><span class="lo-eyebrow">Slide 01</span></div>',
+  ...[
+    'Fictional project states shown to illustrate static progress cards.',
+    'Two sample steps that illustrate the alternating feature rows.',
+    'Fictional figures shown only to illustrate the metrics component.',
+    'Fictional credentials shown only to illustrate the credentials panel.',
+    'Fictional pricing shown only to illustrate the plan grid component.',
+    'Sample cards that illustrate the features grid without real client claims.',
+    'A demo profile created to show the featured-person layout.',
+    'A manual-only fictional hero slider with two sample slides.',
+    'A testimonial checks that the manual carousel controls work clearly.',
+    'A quote checks that the quote grid wraps cleanly.',
+    'This demo has no approved form adapter.',
+    'So the contact panel shows a notice.',
+    'An honest unavailable notice.',
+    'With generated internal anchors.',
+    'Generated collection links point elsewhere.',
+    'Listed alongside generated collection routes.',
+    'Links point to emitted detail routes.',
+    'Reused across every service detail route.',
+    'Reused across every article detail route.',
+    'Are detail routes generated?',
+    'Single-page output emits only the home route.',
+    'No detail links are emitted here.',
+    'A listing rendered without detail links.',
+    'This page uses validated contact details only.',
+    'Contact details are fictional and validated.',
+    'Using original CSS artwork.',
+    'Sample answers for the nonprofit demo preset.',
+    'Used for the home-services preset.',
+    'Created for the professional-services preset.',
+    'Sample answers for the wellness and creator preset.',
+    'Wraps cleanly in the professional preset.'
+  ].map(sentence => '<p>' + sentence + '</p>')
+];
+const CUSTOMER_COPY = [
+  '<p>We print progress cards and lay out feature walls in alternating rows.</p>',
+  '<p>Full service visual for your event, plus an editorial visual rail for magazines.</p>',
+  '<div aria-label="Our service visual for menus"></div>',
+  '<p>Service</p><span class="lo-eyebrow">Service</span>',
+  '<p>Our garbage collection routes and service detail sheets.</p>',
+  '<p>Lightroom preset packs, CSS lessons and slide decks.</p>'
+];
+
+test('AC-001 acceptance harness: every bundled engine phrase is detected, customer copy is not', () => {
+  const missed = ENGINE_PROBES.filter(html => findM1EngineWording(html).length === 0);
+  assert.deepEqual(missed, []);
+  assert.deepEqual(CUSTOMER_COPY.flatMap(html => findM1EngineWording(html)), []);
+});
+
 test('AC-001 acceptance harness: loopback preview server serves exact composed pages', async () => {
   const preview = loadM1BundledPreview();
   const first = listM1BundledPages(preview)[0];

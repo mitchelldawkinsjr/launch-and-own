@@ -46,6 +46,29 @@ export const M1_ENGINE_WORDING_PATTERNS = Object.freeze([
   Object.freeze({ id: 'local-visual-caption', source: '\\ba local (?:css-only )?visual (?:panel|band|frame) for\\b', flags: 'i' }),
   Object.freeze({ id: 'fixture-guidance', source: '\\bfixture (?:answer|copy|detail|notice|panel|case|data|feedback|scenario|entry)\\b', flags: 'i' }),
   Object.freeze({ id: 'neutral-fixture-panel', source: '\\bneutral fixture panel\\b', flags: 'i' }),
+  Object.freeze({ id: 'static-progress-cards', source: '\\bstatic progress cards\\b', flags: 'i' }),
+  Object.freeze({ id: 'alternating-feature-rows', source: '\\balternating feature rows\\b', flags: 'i' }),
+  Object.freeze({ id: 'service-visual-name', source: '^Service visual for\\b', flags: 'i' }),
+  Object.freeze({ id: 'editorial-visual-rail-name', source: '^Editorial visual rail for\\b', flags: 'i' }),
+  Object.freeze({ id: 'illustrate-component', source: '\\billustrate the (?:metrics component|credentials panel|plan grid component|features grid)\\b', flags: 'i' }),
+  Object.freeze({ id: 'featured-person-layout', source: '\\bfeatured-person layout\\b', flags: 'i' }),
+  Object.freeze({ id: 'hero-slider', source: '\\bhero slider\\b', flags: 'i' }),
+  Object.freeze({ id: 'carousel-controls', source: '\\bmanual carousel controls\\b', flags: 'i' }),
+  Object.freeze({ id: 'quote-grid-wraps', source: '\\bquote grid wraps\\b', flags: 'i' }),
+  Object.freeze({ id: 'form-adapter', source: '\\bapproved form adapter\\b', flags: 'i' }),
+  Object.freeze({ id: 'contact-panel', source: '\\bcontact panel shows\\b', flags: 'i' }),
+  Object.freeze({ id: 'unavailable-notice', source: '\\bunavailable notice\\b', flags: 'i' }),
+  Object.freeze({ id: 'internal-anchors', source: '\\b(?:generated )?internal anchors\\b', flags: 'i' }),
+  Object.freeze({ id: 'generated-collection', source: '\\bgenerated collection (?:links|routes)\\b', flags: 'i' }),
+  Object.freeze({ id: 'detail-routes', source: '\\b(?:emitted detail routes|(?:service|article) detail route|detail routes generated)\\b', flags: 'i' }),
+  Object.freeze({ id: 'home-route', source: '\\bemits only the home route\\b', flags: 'i' }),
+  Object.freeze({ id: 'detail-links', source: '\\b(?:no detail links are emitted|without detail links)\\b', flags: 'i' }),
+  Object.freeze({ id: 'validated-contact', source: '\\b(?:validated contact details|fictional and validated)\\b', flags: 'i' }),
+  Object.freeze({ id: 'css-artwork', source: '\\bCSS artwork\\b', flags: 'i' }),
+  Object.freeze({ id: 'preset-name', source: '\\b(?:demo|professional|professional-services|home-services|wellness and creator) preset\\b', flags: 'i' }),
+  // Fixed renderer panel labels that are ordinary words elsewhere, so they only
+  // count as the eyebrow of a picture panel.
+  Object.freeze({ id: 'fixed-panel-label', source: '^(?:Service|Slide \\d+)$', flags: 'i', panelLabel: true }),
   Object.freeze({ id: 'placeholder-engine-wording', source: '\\b(?:lorem ipsum|dummy text|image placeholder|placeholder image|no image available|coming soon placeholder)\\b', flags: 'i' })
 ]);
 
@@ -104,6 +127,7 @@ export function extractM1CssGeneratedContent(css) {
 function excerptsFor(value, patterns) {
   const findings = [];
   for (const pattern of patterns) {
+    if (pattern.panelLabel) continue;
     const regex = new RegExp(pattern.source, pattern.flags.includes('g') ? pattern.flags : pattern.flags + 'g');
     for (const match of value.matchAll(regex)) {
       const start = Math.max(0, (match.index ?? 0) - 40);
@@ -140,6 +164,13 @@ export function findM1EngineWording(html, { label = 'page', css = '' } = {}) {
   for (const value of content) {
     for (const entry of excerptsFor(value, M1_ENGINE_WORDING_PATTERNS)) {
       findings.push({ label, where: 'css-content', ...entry });
+    }
+  }
+  const panelLabel = M1_ENGINE_WORDING_PATTERNS.find(pattern => pattern.panelLabel);
+  for (const match of withoutNonVisibleMarkup(markup).matchAll(/\brole="region"[^>]*>\s*<span class="lo-eyebrow">([^<]*)<\/span>/g)) {
+    const value = decodeM1Entities(match[1]).trim();
+    if (new RegExp(panelLabel.source, panelLabel.flags).test(value)) {
+      findings.push({ label, where: 'panel-label', id: panelLabel.id, match: value, excerpt: value });
     }
   }
   return findings;
@@ -338,38 +369,60 @@ export function M1_ALIGNMENT_EVALUATOR() {
   };
   const main = document.querySelector('main#main') || document.querySelector('main');
   if (!main) return { ok: false, failures: ['missing_main'], sections: [] };
+  const isRendered = element => {
+    for (let node = element; node; node = node.parentElement) {
+      if (getComputedStyle(node).display === 'none') return false;
+    }
+    return getComputedStyle(element).visibility === 'visible';
+  };
+  // Rendered boxes of a node's content. display:contents and zero-size wrappers
+  // have no box of their own, so look through them.
+  const contentBoxes = node => [...node.childNodes].flatMap(child => {
+    if (child.nodeType === Node.TEXT_NODE) {
+      if (!child.textContent.trim() || getComputedStyle(node).visibility !== 'visible') return [];
+      const range = document.createRange();
+      range.selectNodeContents(child);
+      return [...range.getClientRects()].filter(rect => rect.width > 0 && rect.height > 0);
+    }
+    if (child.nodeType !== Node.ELEMENT_NODE) return [];
+    const style = getComputedStyle(child);
+    if (style.display === 'none' || style.position === 'fixed') return [];
+    return style.display !== 'contents' && isVisible(child) ? [child.getBoundingClientRect()] : contentBoxes(child);
+  });
   const allSections = [...main.querySelectorAll('.lo-section')];
   const topSections = allSections.filter(section => !section.parentElement?.closest('.lo-section'));
-  const rows = [];
-  for (const section of topSections) {
-    const children = [...section.children].filter(isVisible).filter(child => getComputedStyle(child).position !== 'fixed');
-    if (children.length === 0) continue;
-    let left = Number.POSITIVE_INFINITY;
-    let right = Number.NEGATIVE_INFINITY;
-    for (const child of children) {
-      const rect = child.getBoundingClientRect();
-      left = Math.min(left, rect.left);
-      right = Math.max(right, rect.right);
-    }
-    rows.push({
+  const rows = topSections.filter(isRendered).map((section, index) => {
+    const boxes = contentBoxes(section);
+    const measured = boxes.length > 0;
+    const left = measured ? round(Math.min(...boxes.map(box => box.left))) : null;
+    const right = measured ? round(Math.max(...boxes.map(box => box.right))) : null;
+    return {
+      index,
       id: section.id || null,
       tag: section.tagName.toLowerCase(),
       classes: [...section.classList].join(' '),
-      left: round(left),
-      right: round(right),
-      width: round(right - left)
-    });
-  }
+      measured,
+      left,
+      right,
+      width: measured ? round(right - left) : null
+    };
+  });
   const tolerance = 1;
   const failures = [];
   if (rows.length === 0) failures.push('no_sections');
-  const lefts = rows.map(row => row.left);
-  const rights = rows.map(row => row.right);
-  const leftSpread = rows.length > 0 ? round(Math.max(...lefts) - Math.min(...lefts)) : 0;
-  const rightSpread = rows.length > 0 ? round(Math.max(...rights) - Math.min(...rights)) : 0;
-  const referenceLeft = rows.length > 0 ? round(Math.min(...lefts)) : null;
+  const measuredRows = rows.filter(row => row.measured);
+  if (measuredRows.length < rows.length) failures.push('section_unmeasurable');
+  const lefts = measuredRows.map(row => row.left);
+  const rights = measuredRows.map(row => row.right);
+  const leftSpread = lefts.length > 0 ? round(Math.max(...lefts) - Math.min(...lefts)) : 0;
+  const rightSpread = rights.length > 0 ? round(Math.max(...rights) - Math.min(...rights)) : 0;
+  const referenceLeft = lefts.length > 0 ? Math.min(...lefts) : null;
+  const referenceRight = rights.length > 0 ? Math.max(...rights) : null;
   if (leftSpread > tolerance) failures.push('left_edges_misaligned');
   if (rightSpread > tolerance) failures.push('right_edges_misaligned');
+  const misalignedSections = rows
+    .filter(row => !row.measured || row.left - referenceLeft > tolerance || referenceRight - row.right > tolerance)
+    .map(row => row.id ?? row.index);
   const heading = main.querySelector('h1');
   let title = null;
   if (heading && isVisible(heading)) {
@@ -387,6 +440,7 @@ export function M1_ALIGNMENT_EVALUATOR() {
     leftSpread,
     rightSpread,
     referenceLeft,
+    misalignedSections,
     title,
     failures,
     sections: rows
@@ -398,6 +452,7 @@ export function M1_ALIGNMENT_EVALUATOR() {
 export function M1_RENDERED_WORDING_EVALUATOR(patterns) {
   const regexes = patterns.map(pattern => ({
     id: pattern.id,
+    panelLabel: pattern.panelLabel === true,
     regex: new RegExp(pattern.source, pattern.flags.includes('g') ? pattern.flags : pattern.flags + 'g')
   }));
   const values = [];
@@ -422,9 +477,13 @@ export function M1_RENDERED_WORDING_EVALUATOR(patterns) {
       }
     }
   }
+  for (const element of document.querySelectorAll('[role="region"] > .lo-eyebrow')) {
+    values.push({ where: 'panel-label', value: (element.textContent ?? '').trim() });
+  }
   const findings = [];
   for (const entry of values) {
-    for (const { id, regex } of regexes) {
+    for (const { id, regex, panelLabel } of regexes) {
+      if (panelLabel && entry.where !== 'panel-label') continue;
       regex.lastIndex = 0;
       for (const match of entry.value.matchAll(regex)) {
         const start = Math.max(0, (match.index ?? 0) - 40);
@@ -453,6 +512,7 @@ export function formatM1AlignmentFailures(results) {
       leftSpread: entry.report?.leftSpread ?? null,
       rightSpread: entry.report?.rightSpread ?? null,
       title: entry.report?.title ?? null,
+      misalignedSections: entry.report?.misalignedSections ?? [],
       sections: entry.report?.sections ?? []
     });
   }

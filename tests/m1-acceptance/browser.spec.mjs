@@ -23,8 +23,6 @@ import {
   startM1PreviewServer
 } from './fixtures.mjs';
 
-const serialisablePatterns = M1_ENGINE_WORDING_PATTERNS.map(({ id, source, flags }) => ({ id, source, flags }));
-
 for (const viewport of M1_ACCEPTANCE_VIEWPORTS) {
   test.skip(`AC-001: all sections line up and no engine wording renders at ${viewport.width}px`, async ({ browser }, testInfo) => {
     testInfo.setTimeout(180_000);
@@ -43,7 +41,7 @@ for (const viewport of M1_ACCEPTANCE_VIEWPORTS) {
           const response = await page.goto(server.baseUrl + entry.servedPath, { waitUntil: 'load' });
           expect(response?.status(), entry.sampleId + ':' + entry.pageId + ' should return 200').toBe(200);
           const report = await page.evaluate(M1_ALIGNMENT_EVALUATOR);
-          const renderedWording = await page.evaluate(M1_RENDERED_WORDING_EVALUATOR, serialisablePatterns);
+          const renderedWording = await page.evaluate(M1_RENDERED_WORDING_EVALUATOR, M1_ENGINE_WORDING_PATTERNS);
           for (const finding of renderedWording) {
             wordingFailures.push({
               sampleId: entry.sampleId,

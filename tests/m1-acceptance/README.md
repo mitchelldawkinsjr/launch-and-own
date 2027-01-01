@@ -16,6 +16,8 @@ streams (WS33–WS36) remove the skip marker as they implement.
 - `browser.spec.mjs` — Playwright `AC-001` checks at 375, 768 and 1440px: every
   sample page renders without engine wording, captures a full-page screenshot
   attachment and keeps every section and page title on the same container edges.
+- `evaluators.spec.mjs` — unskipped Playwright regressions for the two browser
+  evaluators (wrapped or unmeasurable sections, engine phrases, customer copy).
 - `../m1-acceptance-check.mjs` — unskipped harness check wired into root
   `npm test` (`tests/*-check.mjs`) that verifies the fixtures, detector negative
   controls, preview server and skipped acceptance suite stay green.
