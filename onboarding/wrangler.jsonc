@@ -45,7 +45,7 @@
     "CF_ASSISTANT_ACCESS_WRITE_SCOPE": "access.write",
     "CF_ASSISTANT_IDENTITY_READ_SCOPE": "user-details.read",
     "OPTION_ASSISTANT_GITHUB_SIGNIN_ENABLED": "false",
-    "ASSISTANT_GITHUB_SIGNIN_PILOT_IDS": "11688788"
+    "ASSISTANT_GITHUB_SIGNIN_PILOT_IDS": "11688788,374121909"
   },
   "compatibility_flags": [
     "nodejs_compat",
