@@ -245,3 +245,25 @@ test('flag off changes nothing: existing assistants and the current flow stay', 
   assert.match(toolkitAssistantCta({ ...args, env: on }), /action="\/assistant-setup\/add"[\s\S]*Add private assistant/);
   assert.equal(toolkitAssistantCta({ ...args, verified: false, env: on }), '');
 });
+
+test('a pilot list opens the new flow for the listed GitHub accounts only', async () => {
+  const a = accounts();
+  const off = { OPTION_ASSISTANT_GITHUB_SIGNIN_ENABLED: 'false' };
+  try {
+    const listed = await live(a, { ...off, ASSISTANT_GITHUB_SIGNIN_PILOT_IDS: '7, 42' });
+    assert.match(await (await listed.h.request('/toolkit', { cookie: listed.cookie })).text(), /action="\/assistant-setup\/add"/);
+    assert.match(await listed.page(), /Add private assistant/);
+    assert.equal((await listed.post()).status, 200);
+    await listed.allow();
+    assert.ok(!listed.asked[0].some(x => /^access|user-details/.test(x)));
+    const other = await live(a, { ...off, ASSISTANT_GITHUB_SIGNIN_PILOT_IDS: '421' });
+    assert.match(await other.page(), /consent_create/);
+    assert.equal((await other.post()).status, 404);
+  } finally { globalThis.fetch = originalFetch; }
+  const env = { OPTION_ASSISTANT_BOOTSTRAP_ENABLED: 'true', ASSISTANT_GITHUB_SIGNIN_PILOT_IDS: '42' };
+  const args = { jobId: ID, verified: true, escape: x => x, siteSlug: 'site', csrf: 'token', env };
+  assert.match(toolkitAssistantCta({ ...args, githubUserId: 42 }), /Add private assistant/);
+  for (const githubUserId of [7, 4, null, undefined, '', '42,7', true])
+    assert.match(toolkitAssistantCta({ ...args, githubUserId }), /Set up private assistant/, String(githubUserId));
+  assert.equal(toolkitAssistantCta({ ...args, githubUserId: 42, env: { ...env, OPTION_ASSISTANT_BOOTSTRAP_ENABLED: 'false' } }), '');
+});

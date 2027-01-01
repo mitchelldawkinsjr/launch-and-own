@@ -2,7 +2,7 @@
 
 - **Status:** **Flow chosen by the owner, 2027-01-01** ("GitHub sign-in, 4 presses"). Independent security review is still needed before the flag goes on. Merge, deploy and flag-on are separate owner decisions.
 - **Relates to:** #165, #195, #238, ADR-001 (hosted bootstrap amendment), ADR-002 (A2, private App per customer)
-- **Gate:** `OPTION_ASSISTANT_GITHUB_SIGNIN_ENABLED` (absent means off)
+- **Gate:** `OPTION_ASSISTANT_GITHUB_SIGNIN_ENABLED` (absent means off). `ASSISTANT_GITHUB_SIGNIN_PILOT_IDS` opens it for the listed numeric GitHub user ids only, for the owner test.
 
 ## Context
 Counted from the code, the hosted setup takes 23 actions: 15 in Launch & Own and the assistant's own pages, two at Cloudflare, four at GitHub and two trips back to an earlier tab. Cloudflare Access causes most of them. An account that has never used Zero Trust must also choose a team name, a plan and a payment method first, even on the Free plan ([Cloudflare One setup](https://developers.cloudflare.com/cloudflare-one/setup), read 2026-12-31).
@@ -56,5 +56,5 @@ The private App that edits the site also signs the owner in (`request_oauth_on_i
 ## Release order
 1. Merge this source with the flag absent.
 2. Rebuild the bundle from that commit and pin its SHA and digest (`node scripts/bundle-assistant-app.mjs`).
-3. Independent security review, then an owner test on a disposable site.
+3. Deploy with the owner's id as the only pilot id, after the owner approves that deploy, and test on a disposable site. Independent security review before any other customer.
 4. Owner decides on the flag. No onboarding migration is needed.

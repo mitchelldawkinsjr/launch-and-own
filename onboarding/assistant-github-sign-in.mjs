@@ -1,6 +1,7 @@
 /**
  * Four-press assistant launch (ADR-006): approve here, allow Cloudflare, create the GitHub App, install it.
  * Everything between those presses runs by itself. Gated by OPTION_ASSISTANT_GITHUB_SIGNIN_ENABLED (default off).
+ * ASSISTANT_GITHUB_SIGNIN_PILOT_IDS opens it for the listed GitHub user ids only, while the flag stays off for everyone else.
  * The run keeps only non-secret receipts; the owner finishes on GitHub and in their own Worker.
  */
 import { assistantBootstrapEnabled, createAssistantBootstrapStore } from './assistant-bootstrap-store.mjs';
@@ -11,7 +12,12 @@ const MARK = Object.freeze({ id: 'owner_auth', name: 'github' });
 const RESET = Object.freeze({ id: 'reset', name: 'app' });
 const STALE_SECONDS = 180;
 
-export const githubSignInEnabled = env => assistantBootstrapEnabled(env) && env.OPTION_ASSISTANT_GITHUB_SIGNIN_ENABLED === 'true';
+export function githubSignInEnabled(env, githubUserId) {
+  if (!assistantBootstrapEnabled(env)) return false;
+  if (env.OPTION_ASSISTANT_GITHUB_SIGNIN_ENABLED === 'true') return true;
+  const id = String(githubUserId ?? '');
+  return /^[1-9]\d*$/.test(id) && String(env.ASSISTANT_GITHUB_SIGNIN_PILOT_IDS || '').split(',').some(listed => listed.trim() === id);
+}
 // Recorded per run, so assistants that were set up with Cloudflare Access keep their own flow.
 export const usesGithubSignIn = state => Boolean(state?.createdThisRun?.some(r => r?.id === MARK.id && r.name === MARK.name));
 
@@ -63,10 +69,10 @@ export function createGithubSignInRoutes({
       return view('Your private assistant', '<p>Your assistant is in your Cloudflare account. If you have not finished on GitHub, it continues where you left off.</p>' +
         '<p class="tk-actions"><a class="btn" rel="noopener" href="' + escape(state.workerOrigin) + '/">Open your assistant</a></p>' +
         '<p class="muted">A new Cloudflare address can take a few minutes to answer the first time.</p>' +
-        (githubSignInEnabled(env) ? '<details><summary>Deleted the GitHub App or the assistant? Set it up again</summary>' +
+        (githubSignInEnabled(env, current.github_user_id) ? '<details><summary>Deleted the GitHub App or the assistant? Set it up again</summary>' +
           '<p>This connects a new GitHub App and signs everyone out. Delete the old App in GitHub yourself. Your website does not change.</p>' +
           planMarkup({ siteSlug: job.site_slug, jobId: job.id, csrf: current.csrf, escape, label: 'Set up again', again: true }) + '</details>' : '') + back);
-    if (!githubSignInEnabled(env)) return view('Private website assistant', '<p>Assistant setup is paused. Nothing more is created until it opens again.</p>' + back);
+    if (!githubSignInEnabled(env, current.github_user_id)) return view('Private website assistant', '<p>Assistant setup is paused. Nothing more is created until it opens again.</p>' + back);
     if (state.step === 'cf_grant') {
       if (granted(current)) return moveOn('Setting up your assistant', 'Setting up your assistant in your accounts. This usually takes under a minute. GitHub opens next.', '/assistant-setup/run?id=' + encodeURIComponent(job.id));
       return view('Allow assistant setup', '<p>Cloudflare has not allowed this setup yet, or the permission ran out. Your progress is kept.</p>' +
@@ -86,7 +92,7 @@ export function createGithubSignInRoutes({
     const loaded = await loadLiveJob(env, current, form.get('id'));
     if (loaded.error) return loaded.error;
     const { job } = loaded, store = makeStore(env, current);
-    if (!githubSignInEnabled(env)) return fail('Assistant setup is not enabled on this environment.', 404);
+    if (!githubSignInEnabled(env, current.github_user_id)) return fail('Assistant setup is not enabled on this environment.', 404);
     let state = await store.read(job.id);
     if (!state) {
       await store.start({ jobId: job.id, siteSlug: job.site_slug, runId: crypto.randomUUID(), upstreamSha: upstreamSha(env) });
@@ -106,7 +112,7 @@ export function createGithubSignInRoutes({
     const loaded = await loadLiveJob(env, current, new URL(request.url).searchParams.get('id'));
     if (loaded.error) return loaded.error;
     const { job } = loaded, store = makeStore(env, current), state = await store.read(job.id);
-    const runId = githubSignInEnabled(env) && usesGithubSignIn(state) && state.step === 'cf_grant' && granted(current) &&
+    const runId = githubSignInEnabled(env, current.github_user_id) && usesGithubSignIn(state) && state.step === 'cf_grant' && granted(current) &&
       await store.claimRun(job.id, state.runId);
     if (!runId) return redirect(setupPath(job.id));
     try {

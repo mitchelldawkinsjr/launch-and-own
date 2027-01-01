@@ -178,7 +178,7 @@ export function createAssistantSetupRoutes({
     const websiteRepo = websiteRepoForJob(job);
     const back = '<p><a href="/toolkit">Back to toolkit</a></p>';
 
-    if (githubSignInEnabled(env) ? !state || usesGithubSignIn(state) : usesGithubSignIn(state))
+    if (githubSignInEnabled(env, current.github_user_id) ? !state || usesGithubSignIn(state) : usesGithubSignIn(state))
       return github.page({ env, current, job, state, back });
 
     if (!state) {
@@ -685,10 +685,10 @@ export function createAssistantSetupRoutes({
   return Object.freeze({ page, consent, create, access, githubApp, install, deployApp, github });
 }
 
-export function toolkitAssistantCta({ jobId, verified, env, escape, siteSlug = null, csrf = null }) {
+export function toolkitAssistantCta({ jobId, verified, env, escape, siteSlug = null, csrf = null, githubUserId = null }) {
   if (!assistantBootstrapEnabled(env) || !verified || !isLaunchId(jobId)) return '';
   // ADR-006: the plan and its approval sit on the site's card, so one press starts the whole setup.
-  if (githubSignInEnabled(env) && siteSlug && csrf)
+  if (githubSignInEnabled(env, githubUserId) && siteSlug && csrf)
     return '<div class="tk-block"><h4>Private website assistant</h4>' + planMarkup({ siteSlug, jobId, csrf, escape }) + '</div>';
   return '<p class="tk-actions"><a class="btn-secondary btn" href="/assistant-setup?id=' +
     encodeURIComponent(jobId) + '">Set up private assistant</a></p>' +
