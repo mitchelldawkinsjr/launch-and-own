@@ -44,7 +44,7 @@ test('AC-001: none of the six bundled samples shows engine wording', () => {
   );
 });
 
-test.skip('AC-002: the site-spec suite passes through the npm gate', () => {
+test('AC-002: the site-spec suite passes through the npm gate', () => {
   const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
   const result = spawnSync(npm, ['--prefix', 'packages/site-spec', 'test'], {
     cwd: ROOT,
