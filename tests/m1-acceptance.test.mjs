@@ -49,7 +49,8 @@ test('AC-002: the site-spec suite passes through the npm gate', () => {
   const result = spawnSync(npm, ['--prefix', 'packages/site-spec', 'test'], {
     cwd: ROOT,
     encoding: 'utf8',
-    env: { ...process.env, CI: '1' },
+    // Without clearing NODE_TEST_CONTEXT the child `node --test` skips every file.
+    env: { ...process.env, CI: '1', NODE_TEST_CONTEXT: undefined },
     maxBuffer: 64 * 1024 * 1024,
     timeout: 900_000
   });
