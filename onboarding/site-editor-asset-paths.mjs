@@ -38,6 +38,9 @@ export const SITE_EDITOR_ASSET_PATHS = Object.freeze([
   '/sw.js'
 ]);
 
+// Same types as scripts/bundle-site-editor-assets.mjs. Without one, Chrome downloads the editor instead of showing it.
+const TYPES = Object.freeze({ html: 'text/html', css: 'text/css', js: 'text/javascript', json: 'application/json' });
+
 /** Load editor files from ASSETS when bound; otherwise fall back to the generated module (tests). */
 export async function loadSiteEditorAssets(env) {
   if (env?.ASSETS && typeof env.ASSETS.fetch === 'function') {
@@ -45,7 +48,7 @@ export async function loadSiteEditorAssets(env) {
     for (const path of SITE_EDITOR_ASSET_PATHS) {
       const response = await env.ASSETS.fetch(new Request('https://assets.local' + path));
       if (!response.ok) throw Error('site_editor_asset_missing:' + path);
-      files.push({ path, text: await response.text() });
+      files.push({ path, text: await response.text(), contentType: TYPES[path.split('.').pop()] + '; charset=utf-8' });
     }
     return files;
   }
