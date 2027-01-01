@@ -60,8 +60,8 @@ invoking callbacks.
 nine-area review report, release handoff and handoff Markdown against the live
 WS20 preview, live WS21 matrix and freshly recomputed WS22 review/performance/
 handoff digests. It also pins the exact accepted M4 baseline
-(`WS23_M4_ACCEPTED_BASELINE`: matrix `f9c3e56540bef53d`, review
-`e414f6b5…`, performance `e05581a2…`, handoff `4a96f284…` and the full 35/18
+(`WS23_M4_ACCEPTED_BASELINE`: matrix `6a0892c1e91fb301`, review
+`ddae3aa0…`, performance `d0913b06…`, handoff `eb0e426f…` and the full 35/18
 catalog revision digests). The handoff must stay
 `ready-for-owner-release-review` with `selfApproved: false`,
 `ownerReleaseApprovalRequired: true` and `acceptanceRecorded: false`.

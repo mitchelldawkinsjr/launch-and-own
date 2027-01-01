@@ -8,17 +8,17 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import * as ws7 from '../../packages/site-spec/src/ws7-implement/index.mjs';
-import * as ws12 from '../../packages/site-spec/src/ws12-shell/index.mjs';
-import * as ws13 from '../../packages/site-spec/src/ws13-service/index.mjs';
+import * as ws7 from '../../src/ws7-implement/index.mjs';
+import * as ws12 from '../../src/ws12-shell/index.mjs';
+import * as ws13 from '../../src/ws13-service/index.mjs';
 import {
   M1_BUNDLED_SAMPLE_IDS,
   auditM1PreviewForEngineWording,
   listM1BundledPages,
   loadM1BundledPreview
-} from '../m1-acceptance/fixtures.mjs';
+} from '../../../../tests/m1-acceptance/fixtures.mjs';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const readJson = path => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
 
 const FIXED_RENDERER_WORDING = /Local responsive visual|CSS-only visual|Visual study|Story study|Visual band|Editorial visual rail|Editorial rail|Service visual|Feature detail|Process study/;

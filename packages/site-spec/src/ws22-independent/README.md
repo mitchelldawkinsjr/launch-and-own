@@ -152,16 +152,16 @@ node packages/site-spec/test/ws22-independent/performance-qa.mjs
 
 | Representative landing page | Lighthouse | LCP | CLS | TBT | Bytes | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| `industry-nonprofit:index` | 100 | 763.61 ms | 0 | 2 ms | 29575 | pass |
-| `industry-home-services:index` | 100 | 761.77 ms | 0 | 0 ms | 30421 | pass |
-| `industry-wellness-creator:index` | 100 | 759.14 ms | 0 | 4 ms | 28423 | pass |
-| `industry-professional-services:index` | 100 | 755.1 ms | 0 | 62 ms | 29988 | pass |
-| `site-multi-page-fieldnote:home` | 100 | 759.89 ms | 0 | 0 ms | 21072 | pass |
-| `site-single-page-signal:home` | 100 | 759.07 ms | 0 | 26 ms | 30490 | pass |
+| `industry-nonprofit:index` | 100 | 771.46 ms | 0 | 0 ms | 28938 | pass |
+| `industry-home-services:index` | 100 | 756.75 ms | 0 | 45 ms | 29476 | pass |
+| `industry-wellness-creator:index` | 100 | 757.19 ms | 0 | 59 ms | 28331 | pass |
+| `industry-professional-services:index` | 100 | 752.84 ms | 0 | 0 ms | 29591 | pass |
+| `site-multi-page-fieldnote:home` | 100 | 784.66 ms | 0 | 0 ms | 20758 | pass |
+| `site-single-page-signal:home` | 100 | 764.7 ms | 0 | 0 ms | 29825 | pass |
 
 Result: **target met** — 6/6 pages pass, 0 measured exceptions, 0 unmeasured
 pages (`performanceDigest:
-e05581a24dc986db459602d524aac2baedee26109d4cf912b24cbe7f6b8f4b68`). These are
+d0913b06dace8d08e72e2d588f305f028e4fd14655c94b719fb89be1da089088`). These are
 loopback-lab measurements under simulated throttling for the bundled offline
 demos, not production hosting, a CDN or a physical-device guarantee. The runner
 records explicit `unmeasured` exceptions when Chromium/Lighthouse is unavailable
@@ -169,7 +169,7 @@ rather than claiming metrics.
 
 Independent integration review: 9/9 areas pass, 27/27 checks, 0 failed
 (`reviewDigest:
-e414f6b5179564b4730c782fed19fd10ec3b9b2cbaf894e471c841415f20e86d`). WS21 visual
+ddae3aa093a71d6af659c23f498d579f422c655d31d2fd7a8b2cb8f143240baa`). WS21 visual
 and accessibility gate is `accepted` at the exact measured revision.
 
 Accepted catalog revision (exact, bound by review and handoff):
@@ -178,18 +178,18 @@ Accepted catalog revision (exact, bound by review and handoff):
 | --- | --- |
 | WS17 registry | `91d372772d133fe2024ee94f76375ee9973407e0d7d43d44bf560d294ecef405` |
 | WS17 catalog | `5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5` |
-| WS20 catalog | `7211be0f6d9916890d470408a940c621ed3ac62a74bd32146696f3684b75da2f` |
-| WS20 config | `1d5c38f0d12305f781f6d96435f67e5d591f1e76c1dbdee1c701275ba0cbb32c` |
-| WS20 registry (`registry.json` SHA-256) | `b30f1500eaf8138607346e2b133d60c674ecc70c3a7fc4dbb5bfb42f2cccebfa` |
-| WS20 preview | `116c3040c4d31d9ad1f454b957e0bb7c47a8190e090be065e6be3691597ad5a8` |
-| WS21 matrix | `f9c3e56540bef53d` |
+| WS20 catalog | `44e0443fbffcc6bb358b1551db6178e3fb71226c6b60ae1980413b81cf37d2ef` |
+| WS20 config | `d45018649932e1b835f026f5b6b0eec7530007c0fedaa2fcb33eb5463c98e1a4` |
+| WS20 registry (`registry.json` SHA-256) | `979d9d8d25b8e86ef97b27d23e9985e111cfe085aa54143f8e14f492000496c5` |
+| WS20 preview | `21273dbe60e280df536b94b9696461ecd90ebe9c74caf0e9f984168f5de67793` |
+| WS21 matrix | `6a0892c1e91fb301` |
 
 Catalog size is 35 variants / 18 families across six bundled examples
 (`industry-nonprofit`, `industry-home-services`, `industry-wellness-creator`,
 `industry-professional-services`, `site-multi-page-fieldnote`,
 `site-single-page-signal`). Release handoff status is
 `ready-for-owner-release-review` (`handoffDigest:
-4a96f284696c465e7b30dcf408faf973060ba344995cea4bbd38f911b09655a1`,
+eb0e426fb220fff0c53141035f1e7653de2172c3b392463d543c888618cee9bf`,
 self-approved `false`, owner release approval required `true`, acceptance
 recorded `false`).
 
