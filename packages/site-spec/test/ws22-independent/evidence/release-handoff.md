@@ -6,20 +6,20 @@
 - **Self-approved:** `false`
 - **Owner release approval required:** `true`
 - **Acceptance recorded:** `false`
-- **Handoff digest:** `eb0e426fb220fff0c53141035f1e7653de2172c3b392463d543c888618cee9bf`
-- **Review digest:** `ddae3aa093a71d6af659c23f498d579f422c655d31d2fd7a8b2cb8f143240baa`
-- **Matrix digest:** `6a0892c1e91fb301`
+- **Handoff digest:** `c7debb7c961c0a0d9721d2e30ecef35697565505068bbfcc8b0a55ac84796647`
+- **Review digest:** `6db5293d854a67f5dbdf513c798d96240e897a198ebea97758aa2cc661e1ab8d`
+- **Matrix digest:** `3e3ed30a22d0efb4`
 
 ## Accepted catalog revision
 
 | Field | Digest / value |
 | --- | --- |
 | WS17 registry | `91d372772d133fe2024ee94f76375ee9973407e0d7d43d44bf560d294ecef405` |
-| WS17 catalog | `5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5` |
-| WS20 catalog | `44e0443fbffcc6bb358b1551db6178e3fb71226c6b60ae1980413b81cf37d2ef` |
-| WS20 config | `d45018649932e1b835f026f5b6b0eec7530007c0fedaa2fcb33eb5463c98e1a4` |
-| WS20 registry | `979d9d8d25b8e86ef97b27d23e9985e111cfe085aa54143f8e14f492000496c5` |
-| WS20 preview | `21273dbe60e280df536b94b9696461ecd90ebe9c74caf0e9f984168f5de67793` |
+| WS17 catalog | `c37734d1c4f57d90a243399f16d86c6947081829beacc666024439e6a959ef8f` |
+| WS20 catalog | `4d5fe5feaaaf9d1639fc24f7620fd047b96e2627ed4a320c3c0908da2e5e5561` |
+| WS20 config | `4beee2bd9335af94f3f471aa26d5af427dfd8257d73271c0ea691d0643b9c22f` |
+| WS20 registry | `7149afbbeae011fe5e60368ec5e54e8220b85bc1f44b0d89d8182eb4ed89b0e9` |
+| WS20 preview | `fe61f066b6c3ab38013f4b6ebe9fba5527a8f5ea0fa1a34c0cfe690a838f7273` |
 | Catalog size | 35 variants / 18 families |
 | Bundled examples | `industry-nonprofit`, `industry-home-services`, `industry-wellness-creator`, `industry-professional-services`, `site-multi-page-fieldnote`, `site-single-page-signal` |
 
@@ -48,16 +48,16 @@ Reviewer: `ws22-independent-integration-reviewer (automated read-only gate)` (in
 ## Measured mobile performance
 
 - Targets: mobile Lighthouse performance >= 90, LCP <= 2500 ms, CLS <= 0.1.
-- Result: `target-met` · performance digest `d0913b06dace8d08e72e2d588f305f028e4fd14655c94b719fb89be1da089088`
+- Result: `target-met` · performance digest `17517103e78818538c2b7528a7e6d8361d930fffb0dd2a7b201141d477e1fd40`
 
 | Representative landing page | Lighthouse | LCP | CLS | Bytes | Status |
 | --- | --- | --- | --- | --- | --- |
-| `industry-nonprofit:index` | 100 | 771.46 ms | 0 | 28938 B | pass |
-| `industry-home-services:index` | 100 | 756.75 ms | 0 | 29476 B | pass |
-| `industry-wellness-creator:index` | 100 | 757.19 ms | 0 | 28331 B | pass |
-| `industry-professional-services:index` | 100 | 752.84 ms | 0 | 29591 B | pass |
-| `site-multi-page-fieldnote:home` | 100 | 784.66 ms | 0 | 20758 B | pass |
-| `site-single-page-signal:home` | 100 | 764.7 ms | 0 | 29825 B | pass |
+| `industry-nonprofit:index` | 100 | 782.76 ms | 0 | 29867 B | pass |
+| `industry-home-services:index` | 100 | 756.93 ms | 0 | 30321 B | pass |
+| `industry-wellness-creator:index` | 100 | 756.78 ms | 0 | 28310 B | pass |
+| `industry-professional-services:index` | 100 | 753.66 ms | 0 | 31300 B | pass |
+| `site-multi-page-fieldnote:home` | 100 | 756.83 ms | 0 | 21363 B | pass |
+| `site-single-page-signal:home` | 100 | 756.67 ms | 0 | 29698 B | pass |
 
 No performance exceptions recorded.
 

@@ -94,7 +94,7 @@ test('CLI help, verify, summary, map, adapter and rollback run offline with stru
   assert.equal(report.acceptance.m4.ok, true);
   assert.equal(report.acceptance.m4.accepted, false);
   assert.equal(report.acceptance.m4.acceptanceRecorded, false);
-  assert.equal(report.acceptance.m4.handoffDigest, 'eb0e426fb220fff0c53141035f1e7653de2172c3b392463d543c888618cee9bf');
+  assert.equal(report.acceptance.m4.handoffDigest, 'c7debb7c961c0a0d9721d2e30ecef35697565505068bbfcc8b0a55ac84796647');
   assert.equal(report.nativeAdapter.defaultStatus, 'disabled');
   assert.equal(report.nativeAdapter.optInStatus, 'enabled-opt-in');
   assert.equal(report.nativeAdapter.importedZipStatus, 'refused');

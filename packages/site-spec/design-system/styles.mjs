@@ -98,16 +98,14 @@ function appearanceFromOptions(options) {
 
 function formatRule(scope, selectors, declarations) {
   const list = Array.isArray(selectors) ? selectors : [selectors];
-  const scoped = list.map(selector => scope + ' ' + selector).join(',\n');
-  return scoped + ' {\n' +
-    declarations.map(declaration => '  ' + declaration + ';').join('\n') +
-    '\n}';
+  const scoped = list.map(selector => scope + ' ' + selector).join(',');
+  return scoped + '{' + declarations.join(';') + '}';
 }
 
 function formatMedia(query, blocks) {
-  return '@media ' + query + ' {\n' +
-    blocks.map(block => block.split('\n').map(line => '  ' + line).join('\n')).join('\n') +
-    '\n}';
+  return '@media ' + query + '{' +
+    blocks.join('') +
+    '}';
 }
 
 export function generateScopedCss(options = {}) {
@@ -136,7 +134,7 @@ export function generateScopedCss(options = {}) {
     'overflow-wrap: break-word',
     '-webkit-text-size-adjust: 100%'
   );
-  rules.push(scope + ' {\n' + rootDeclarations.map(line => '  ' + line + ';').join('\n') + '\n}');
+  rules.push(scope + '{' + rootDeclarations.map(line => line + ';').join('') + '}');
 
   rules.push(formatRule(scope, '*', [
     'box-sizing: border-box'
@@ -210,8 +208,8 @@ export function generateScopedCss(options = {}) {
   rules.push(formatRule(scope, '.lo-section', [
     'padding-top: var(--lo-density-section-pad)',
     'padding-bottom: var(--lo-density-section-pad)',
-    'padding-left: var(--lo-density-gutter)',
-    'padding-right: var(--lo-density-gutter)',
+    'padding-left: max(var(--lo-density-gutter), calc((100% - var(--lo-spacing-container-max)) / 2))',
+    'padding-right: max(var(--lo-density-gutter), calc((100% - var(--lo-spacing-container-max)) / 2))',
     'background: var(--lo-surface-page)',
     'color: var(--lo-text-primary)'
   ]));
@@ -240,6 +238,28 @@ export function generateScopedCss(options = {}) {
   rules.push(formatRule(scope, '.lo-content', [
     'min-width: 0',
     'max-width: var(--lo-spacing-prose-measure)'
+  ]));
+  // Sections share the same centered container edges; prose measure applies
+  // to inner text blocks rather than shrinking the section box.
+  rules.push(formatRule(scope, [
+    '.lo-section.lo-content',
+    '.lo-section.lo-container',
+    '.lo-nav.lo-section'
+  ], [
+    'display: block',
+    'max-width: none',
+    'margin-left: 0',
+    'margin-right: 0'
+  ]));
+  rules.push(formatRule(scope, '.lo-nav.lo-section .lo-list', [
+    'width: 100%'
+  ]));
+  // Add space between headings/copy and the card rows that follow them.
+  rules.push(formatRule(scope, [
+    '.lo-section:not(.lo-stack) .lo-grid:not(:first-child)',
+    '.lo-section:not(.lo-stack) .lo-columns:not(:first-child)'
+  ], [
+    'margin-top: var(--lo-space-lg)'
   ]));
 
   // Header/navigation and footer.
@@ -358,19 +378,19 @@ export function generateScopedCss(options = {}) {
 
   // Hero/service/about/CTA module variants.
   rules.push(formatRule(scope, '.lo-hero-editorial', [
-    'text-align: center'
+    'text-align: left'
   ]));
   rules.push(formatRule(scope, '.lo-hero-editorial .lo-heading', [
-    'max-width: 18ch',
-    'margin-left: auto',
-    'margin-right: auto'
+    'max-width: 24ch',
+    'margin-left: 0',
+    'margin-right: 0'
   ]));
   rules.push(formatRule(scope, [
     '.lo-hero-editorial .lo-copy',
     '.lo-hero-editorial .lo-prose'
   ], [
-    'margin-left: auto',
-    'margin-right: auto'
+    'margin-left: 0',
+    'margin-right: 0'
   ]));
   rules.push(formatRule(scope, [
     '.lo-hero-split',
@@ -497,6 +517,22 @@ export function generateScopedCss(options = {}) {
       'grid-template-columns: repeat(3, minmax(0, 1fr))'
     ])
   ]));
+  // Card rows fit the number of cards rather than leaving empty grid tracks.
+  const fitRule = (selectors, columns) => formatRule(scope, selectors, ['grid-template-columns: ' + columns]);
+  const fit = (pseudo, columns) => fitRule([
+    '.lo-grid:where(:has(.lo-card' + pseudo + '))',
+    '.lo-grid:where(:not(:has(.lo-card)):has(.lo-stack' + pseudo + '))'
+  ], columns);
+  rules.push(formatMedia('(min-width: ' + BREAKPOINTS.mediumMinPx + 'px)', [
+    fit(':nth-child(2):last-child', 'repeat(2,minmax(0,1fr))'),
+    fit(':nth-child(3):last-child', 'repeat(3,minmax(0,1fr))'),
+    fit(':nth-child(4):last-child', 'repeat(2,minmax(0,1fr))'),
+    fit(':nth-child(n+5):last-child', 'repeat(3,minmax(0,1fr))')
+  ]));
+  rules.push(formatMedia('(min-width: ' + BREAKPOINTS.wideMinPx + 'px)', [
+    fit(':nth-child(4):last-child', 'repeat(4,minmax(0,1fr))')
+  ]));
+  rules.push(fit(':only-child', 'minmax(0,1fr)'));
   rules.push(formatMedia('(max-width: ' + BREAKPOINTS.narrowMaxPx + 'px)', [
     formatRule(scope, '.lo-section', [
       'padding-top: var(--lo-space-2xl)',
@@ -536,7 +572,7 @@ export function generateScopedCss(options = {}) {
     ])
   ]));
 
-  const css = rules.join('\n\n') + '\n';
+  const css = rules.join('') + '\n';
   const checked = validateScopedCss(css, {
     instanceId,
     allowedVars: appearance.cssVars

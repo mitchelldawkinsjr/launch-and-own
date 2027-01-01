@@ -27,15 +27,14 @@ function scopedSelector(scope, selector) {
 
 function rule(scope, selectors, declarations) {
   const list = Array.isArray(selectors) ? selectors : [selectors];
-  return list.map(selector => scopedSelector(scope, selector)).join(',\n') + ' {\n' +
-    declarations.map(declaration => '  ' + declaration + ';').join('\n') +
-    '\n}';
+  return list.map(selector => scopedSelector(scope, selector)).join(',') + '{' +
+    declarations.join(';') + '}';
 }
 
 function media(query, blocks) {
-  return '@media ' + query + ' {\n' +
-    blocks.map(block => block.split('\n').map(line => '  ' + line).join('\n')).join('\n') +
-    '\n}';
+  return '@media ' + query + '{' +
+    blocks.join('') +
+    '}';
 }
 
 export function buildVariantSupplementalCss({ instanceId }) {
@@ -91,7 +90,7 @@ export function buildVariantSupplementalCss({ instanceId }) {
     'min-width: 0'
   ]));
   blocks.push(rule(scope, '.lo-hero-split .lo-stack', [
-    'max-width: var(--lo-spacing-prose-measure)',
+    'max-width: none',
     'min-width: 0'
   ]));
   blocks.push(rule(scope, '.lo-hero-split .lo-heading', [
@@ -191,11 +190,6 @@ export function buildVariantSupplementalCss({ instanceId }) {
       '.lo-services-grid .lo-grid'
     ], [
       'grid-template-columns: repeat(2, minmax(0, 1fr))'
-    ])
-  ]));
-  blocks.push(media('(min-width: ' + WS7_BREAKPOINTS.wideMinPx + 'px)', [
-    rule(scope, '.lo-services-grid .lo-grid', [
-      'grid-template-columns: repeat(3, minmax(0, 1fr))'
     ]),
     rule(scope, '.lo-hero-split .lo-columns', [
       'grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr)'
@@ -204,6 +198,18 @@ export function buildVariantSupplementalCss({ instanceId }) {
       'grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr)'
     ])
   ]));
+
+  const fitRule = (selector, columns) => rule(scope, selector, ['grid-template-columns: ' + columns]);
+  blocks.push(media('(min-width: ' + WS7_BREAKPOINTS.mediumMinPx + 'px)', [
+    fitRule('.lo-services-grid .lo-grid:where(:has(.lo-card:nth-child(2):last-child))', 'repeat(2,minmax(0,1fr))'),
+    fitRule('.lo-services-grid .lo-grid:where(:has(.lo-card:nth-child(3):last-child))', 'repeat(3,minmax(0,1fr))'),
+    fitRule('.lo-services-grid .lo-grid:where(:has(.lo-card:nth-child(4):last-child))', 'repeat(2,minmax(0,1fr))'),
+    fitRule('.lo-services-grid .lo-grid:where(:has(.lo-card:nth-child(n+5):last-child))', 'repeat(3,minmax(0,1fr))')
+  ]));
+  blocks.push(media('(min-width: ' + WS7_BREAKPOINTS.wideMinPx + 'px)', [
+    fitRule('.lo-services-grid .lo-grid:where(:has(.lo-card:nth-child(4):last-child))', 'repeat(4,minmax(0,1fr))')
+  ]));
+  blocks.push(fitRule('.lo-services-grid .lo-grid:where(:has(.lo-card:only-child))', 'minmax(0,1fr)'));
 
   // Reduced motion: force reduced tokens and remove transforms.
   blocks.push(media('(prefers-reduced-motion: reduce)', [
@@ -219,7 +225,7 @@ export function buildVariantSupplementalCss({ instanceId }) {
     ])
   ]));
 
-  return blocks.join('\n\n') + '\n';
+  return blocks.join('') + '\n';
 }
 
 export function buildVariantCss({ appearance, instanceId }) {

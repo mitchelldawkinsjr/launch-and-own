@@ -24,7 +24,7 @@ import {
 } from './fixtures.mjs';
 
 for (const viewport of M1_ACCEPTANCE_VIEWPORTS) {
-  test.skip(`AC-001: all sections line up and no engine wording renders at ${viewport.width}px`, async ({ browser }, testInfo) => {
+  test(`AC-001: all sections line up and no engine wording renders at ${viewport.width}px`, async ({ browser }, testInfo) => {
     testInfo.setTimeout(180_000);
     const preview = loadM1BundledPreview();
     const pages = listM1BundledPages(preview);

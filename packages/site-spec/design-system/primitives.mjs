@@ -341,18 +341,14 @@ export const DEMO_ARTWORK = Object.freeze({
 export function renderArtworkCss({ artworkId, scope } = {}) {
   if (!Object.hasOwn(DEMO_ARTWORK, artworkId)) fail('unknown_artwork', 'Unknown demo artwork');
   const frame = scope + ' .lo-panel[role="region"]';
-  return frame + ' {\n' +
-    '  min-height: 12rem;\n' +
-    '  background-color: var(--lo-surface-card);\n' +
-    '  background-image: ' + DEMO_ARTWORK[artworkId].layers + ';\n' +
-    '}\n' +
+  return frame + '{min-height: 12rem;' +
+    'background-color: var(--lo-surface-card);' +
+    'background-image: ' + DEMO_ARTWORK[artworkId].layers + ';}' +
     // Keeps the frame label readable on top of the artwork.
-    frame + ' .lo-eyebrow {\n' +
-    '  display: inline-block;\n' +
-    '  padding: var(--lo-space-sm);\n' +
-    '  background: var(--lo-surface-card);\n' +
-    '  color: var(--lo-text-primary);\n' +
-    '}';
+    frame + ' .lo-eyebrow{display: inline-block;' +
+    'padding: var(--lo-space-sm);' +
+    'background: var(--lo-surface-card);' +
+    'color: var(--lo-text-primary);}';
 }
 
 // --- Card/list primitives -------------------------------------------------
