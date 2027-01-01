@@ -1373,6 +1373,13 @@ export const CONFIG_OBSERVATIONS = Object.freeze([
     documentedExpectation: 'Access automation runs only with the registered Access write and identity scopes',
     sources: Object.freeze(['onboarding/assistant-release-config.test.mjs', 'onboarding/wrangler.jsonc']),
     risk: 'A deploy from this config enables the Access automation path when the account grants the required scopes.'
+  }),
+  Object.freeze({
+    key: 'OPTION_ASSISTANT_GITHUB_SIGNIN_ENABLED',
+    observed: 'false',
+    documentedExpectation: 'Default off; ASSISTANT_GITHUB_SIGNIN_PILOT_IDS opens the four-press setup for the listed GitHub user ids only',
+    sources: Object.freeze(['docs/design/personal-assistant/adr-006-github-sign-in.md']),
+    risk: 'A deploy from this config opens the GitHub sign-in setup for the listed pilot account before independent security review.'
   })
 ]);
 
