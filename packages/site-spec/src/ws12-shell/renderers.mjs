@@ -29,11 +29,6 @@ import {
 } from '../../../../src/ws2-define/index.mjs';
 import { WS12_VARIANT_IDS, WS12_VARIANT_SET } from './contract.mjs';
 
-function truncate(value, maxChars) {
-  if (typeof value !== 'string') return '';
-  return Array.from(value).slice(0, maxChars).join('').trim();
-}
-
 function pick(primary, fallback = '') {
   if (typeof primary === 'string' && primary.trim().length > 0) return primary;
   if (typeof fallback === 'string' && fallback.trim().length > 0) return fallback;
@@ -72,16 +67,6 @@ function fragmentHref(value, path) {
 
 function mailtoHref(value, path) {
   return safeUrl(value, { path, kind: 'mailto' });
-}
-
-function mediaAlt(context) {
-  const name = pick(context.props?.name, context.normalized?.name) || 'this business';
-  return truncate('Local responsive visual band for ' + name, 120);
-}
-
-function mediaCaption(context) {
-  const name = pick(context.props?.name, context.normalized?.name) || 'this business';
-  return truncate('A local CSS-only visual band for ' + name + '.', 650);
 }
 
 export function heroSlideAnchorId(instanceId, index) {
@@ -256,15 +241,10 @@ export function renderHeroCentered(context) {
     });
     parts.push(renderCopy({ text: copy }));
   }
-  const media = context.media({
-    alt: mediaAlt(context),
-    caption: mediaCaption(context),
-    label: 'Visual band'
-  });
   return {
     tag: 'section',
     classes: ['lo-hero', 'lo-hero-editorial', 'lo-section'],
-    html: renderStack({ children: parts.join('') + media })
+    html: renderStack({ children: parts.join('') })
   };
 }
 
@@ -321,8 +301,7 @@ export function renderHeroSlider(context) {
       ? '<div class="lo-actions">' + previous + next + '</div>'
       : '';
     const media = context.media({
-      alt: slide.alt,
-      label: 'Slide ' + pad(index)
+      alt: slide.alt
     });
     return '<article class="lo-card" id="' + anchors[index] + '">' +
       renderEyebrow('Slide ' + pad(index)) +

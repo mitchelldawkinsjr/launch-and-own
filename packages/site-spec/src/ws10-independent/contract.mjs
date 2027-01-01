@@ -229,7 +229,7 @@ export const WS10_PROOF_SPECS = Object.freeze([
     origin: 'https://cedar-ring.example',
     expectedPages: 1,
     expectedFiles: 3,
-    expectedLocalAssets: 4,
+    expectedLocalAssets: 2,
     expectedRepeatedModuleIds: Object.freeze(['faq.accordion']),
     expectedOmitted: Object.freeze(['testimonials.quote-grid'])
   }),
@@ -240,7 +240,7 @@ export const WS10_PROOF_SPECS = Object.freeze([
     origin: 'https://copper-latch.example',
     expectedPages: 4,
     expectedFiles: 6,
-    expectedLocalAssets: 6,
+    expectedLocalAssets: 4,
     expectedRepeatedModuleIds: Object.freeze(['gallery.grid']),
     expectedOmitted: Object.freeze(['testimonials.quote-grid'])
   })

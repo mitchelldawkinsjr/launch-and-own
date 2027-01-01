@@ -97,7 +97,7 @@ const checks = {
     fieldnoteBundle.localAssets.count === 6,
   signalComposed: signalBundle.ok &&
     signalBundle.renderResult.pages.length === 4 &&
-    signalBundle.localAssets.count === 5,
+    signalBundle.localAssets.count === 4,
   deterministic: JSON.stringify(fieldnoteBundle) === JSON.stringify(fieldnoteAgain),
   originSeo: withOrigin.seo.origin === 'https://northline.example' &&
     withOrigin.files.some(file => file.localPath === 'sitemap.xml') &&

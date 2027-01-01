@@ -125,9 +125,9 @@ test('fieldnote and signal fixtures compose deterministically and pass frozen sa
   assert.equal(fieldnote.renderResult.pages[0].path, 'public/index.html');
   assert.equal(fieldnote.summary.moduleCount, 5);
   assert.equal(fieldnote.summary.variantCount, 5);
-  assert.equal(fieldnote.summary.localAssetCount, 2);
-  assert.equal(fieldnote.localAssets.count, 2);
-  assert.equal(fieldnote.localAssets.items.every(item => item.remote === false && item.src === null && item.file === null), true);
+  assert.equal(fieldnote.summary.localAssetCount, 0);
+  assert.equal(fieldnote.localAssets.count, 0);
+  assert.deepEqual(fieldnote.localAssets.items, []);
   assert.deepEqual(fieldnote.exportManifest.provenance.modules.map(entry => entry.id), [
     'navigation.classic',
     'hero.split',
@@ -185,11 +185,11 @@ test('all five original variants emit their distinctive accessible markup', () =
   assert.ok((footer.match(/class="lo-action"/g) || []).length >= 2, 'footer exposes validated section actions');
   assert.match(css, /\.lo-footer-minimal \.lo-action:focus-visible/);
 
-  // hero.split
+  // hero.split (no picture input: single-column text layout, no fixed panel)
   assert.match(html, /<section id="lo-[a-f0-9]{12}" class="lo-hero lo-hero-split lo-section"/);
-  assert.match(html, /<div class="lo-columns">/);
   assert.match(html, /<h1 class="lo-heading">Slow meals, baked in the neighborhood<\/h1>/);
-  assert.match(html, /role="region" aria-label="Local responsive visual panel for Alder &amp; Rye"/);
+  assert.equal(/<div class="lo-panel" role="region"/.test(html), false);
+  assert.doesNotMatch(html, /Local responsive visual|CSS-only visual|Visual study|Story study/);
   assert.match(css, /\.lo-hero-split \.lo-columns/);
 
   // services.icon-grid
@@ -245,7 +245,7 @@ test('keyboard and mobile behavior is guaranteed by markup and scoped CSS', () =
   assert.match(css, /transition-timing-function: var\(--lo-motion-reduced-ease\)/);
   assert.match(css, /min-width: 0/);
   assert.match(css, /overflow-wrap: anywhere/);
-  assert.ok(bundle.localAssets.items.every(item => item.responsive.touchTarget.includes('44px')));
+  assert.deepEqual(bundle.localAssets.items, [], 'no-picture sections record no media frames');
 });
 
 test('optional content degrades safely without fabricating facts or emails', () => {

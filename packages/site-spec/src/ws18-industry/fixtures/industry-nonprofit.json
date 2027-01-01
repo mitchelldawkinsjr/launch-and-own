@@ -3,7 +3,7 @@
   "industry": "nonprofit",
   "name": "Lantern Square Community Trust",
   "tagline": "Neighbors growing shared skills, one small project at a time",
-  "about": "Lantern Square Community Trust is a fictional nonprofit demo organization. Its sample programs pair neighborhood workshops with a tool library and seasonal volunteer mornings, using clearly fictional demo data and original CSS artwork.",
+  "about": "Lantern Square Community Trust is a fictional nonprofit demo organization. Its sample programs pair neighborhood workshops with a tool library and seasonal volunteer mornings, using clearly fictional demo data and original artwork.",
   "services": [
     "Seasonal neighborhood workshops",
     "Shared tool and seed library",
@@ -32,7 +32,7 @@
       "key": "demo-impact",
       "props": {
         "heading": "Demo program snapshot",
-        "intro": "Fictional figures shown only to illustrate the metrics component.",
+        "intro": "Fictional sample figures for this demonstration program.",
         "items": [
           {
             "value": "24",
@@ -111,7 +111,7 @@
       "key": "visiting",
       "props": {
         "heading": "Planning a fictional first visit",
-        "intro": "Sample answers for the nonprofit demo preset.",
+        "intro": "Sample answers for this fictional nonprofit.",
         "items": [
           {
             "question": "When are the demo garden beds open?",

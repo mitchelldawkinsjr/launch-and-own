@@ -170,26 +170,13 @@ test('explicit origin emits canonical sitemap/robots for every emitted route det
   );
 });
 
-test('local responsive assets are CSS-only inline frames with no remote or file dependencies', () => {
+test('local responsive asset records stay closed and no-picture sections emit no fixed media captions', () => {
   assert.equal(ASSET_RULES.enabled, false);
   const field = ws6.composeSite(fieldnote, { scopeKey: 'site:alder-rye' });
   assert.equal(field.localAssets.schema, ws6.LOCAL_RESPONSIVE_ASSETS_SCHEMA);
   assert.equal(field.localAssets.version, ws6.LOCAL_RESPONSIVE_ASSETS_VERSION);
-  assert.equal(field.localAssets.count, 1);
-  assert.equal(field.localAssets.items.length, 1);
-  const item = field.localAssets.items[0];
-  assert.equal(item.schema, ws6.LOCAL_RESPONSIVE_ASSET_SCHEMA);
-  assert.equal(item.kind, 'css-only-responsive-frame');
-  assert.equal(item.page, 'index');
-  assert.equal(item.remote, false);
-  assert.equal(item.src, null);
-  assert.equal(item.file, null);
-  assert.equal(item.networkRequired, false);
-  assert.equal(item.responsive.breakpoints.narrowMaxPx, 640);
-  assert.equal(item.responsive.breakpoints.mediumMinPx, 720);
-  assert.equal(item.responsive.breakpoints.wideMinPx, 1024);
-  assert.equal(item.responsive.aspectRatio.base, '4 / 3');
-  assert.equal(item.responsive.aspectRatio.medium, '16 / 9');
+  assert.equal(field.localAssets.count, 0);
+  assert.deepEqual(field.localAssets.items, []);
 
   assert.equal(field.localAssets.contract.externalRequests.length, 0);
   assert.equal(field.localAssets.contract.fileAssets.length, 0);
@@ -197,9 +184,9 @@ test('local responsive assets are CSS-only inline frames with no remote or file 
   assert.equal(field.localAssets.contract.breakpoints.wideMinPx, 1024);
 
   const multi = ws6.composeSite(signal, { scopeKey: 'site:northline' });
-  assert.equal(multi.localAssets.count, 2);
-  assert.deepEqual(multi.localAssets.items.map(entry => entry.page), ['index', 'about']);
-  assert.ok(multi.localAssets.items.every(entry => entry.kind === 'css-only-responsive-frame' && !entry.remote));
+  assert.equal(multi.localAssets.count, 0);
+  assert.deepEqual(multi.localAssets.items, []);
+  assert.equal(multi.renderResult.pages.some(page => /<div class="lo-panel" role="region"/.test(page.html)), false);
 
   const html = field.renderResult.pages[0].html;
   const css = html.match(/<style>([\s\S]*?)<\/style>/)[1];
@@ -212,7 +199,8 @@ test('local responsive assets are CSS-only inline frames with no remote or file 
   assert.doesNotMatch(css, /url\s*\(|@import|@font-face/i);
   assert.doesNotMatch(html, /<img\b|<picture\b|<source\b|<link\b/i);
   assert.doesNotMatch(html, /\bsrc="http/i);
-  assert.match(html, /role="region" aria-label="Local responsive visual panel for Alder &amp; Rye"/);
+  assert.doesNotMatch(html, /Local responsive visual|CSS-only visual/);
+  assert.doesNotMatch(html, /<div class="lo-panel" role="region"/);
 
   const catalog = ws6.buildCatalog();
   assert.equal(catalog.assets.enabled, false);

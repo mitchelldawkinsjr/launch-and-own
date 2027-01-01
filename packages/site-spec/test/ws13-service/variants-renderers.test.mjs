@@ -88,7 +88,7 @@ test('WS13 descriptors match WS11 planned metadata, fields, bindings, requiremen
   assert.equal(ws13.getWs13PropsMode('unknown.id'), null);
 });
 
-test('about.editorial renders only validated name/about with an editorial rail and safe failures', () => {
+test('about.editorial renders only validated name/about in a text layout with no fixed rail or caption', () => {
   const calls = [];
   const result = ws13.renderAboutEditorial(baseContext({ media: mediaStub(calls) }));
   assert.equal(result.tag, 'section');
@@ -97,12 +97,9 @@ test('about.editorial renders only validated name/about with an editorial rail a
   assert.match(result.html, /<h2 class="lo-heading">Alder &amp; Rye<\/h2>/);
   assert.match(result.html, /<p class="lo-prose">A fictional neighborhood bakery\.<\/p>/);
   assert.equal((result.html.match(/<h2\b/g) || []).length, 1);
-  assert.equal(calls.length, 1);
-  assert.deepEqual(calls[0], {
-    alt: 'Editorial visual rail for Alder & Rye',
-    label: 'Editorial rail'
-  });
-  assert.match(result.html, /role="region" aria-label="Editorial visual rail for Alder &amp; Rye"/);
+  assert.equal(calls.length, 0);
+  assert.equal(result.html.includes('role="region"'), false);
+  assert.doesNotMatch(result.html, /Editorial visual rail|Editorial rail|CSS-only/);
   assert.equal(result.html.includes('<img'), false);
   assertAllowedClasses(result.html);
 
@@ -126,7 +123,7 @@ test('about.editorial renders only validated name/about with an editorial rail a
   );
 });
 
-test('services.image-grid renders a labelled local frame, number badge and title per service', () => {
+test('services.image-grid renders a number badge and title per service without invented picture panels', () => {
   const calls = [];
   const result = ws13.renderServicesImageGrid(baseContext({ media: mediaStub(calls) }));
   assert.equal(result.tag, 'section');
@@ -138,10 +135,9 @@ test('services.image-grid renders a labelled local frame, number badge and title
   assert.match(result.html, /<span class="lo-eyebrow">02<\/span>/);
   assert.match(result.html, /<h3 class="lo-heading">Morning pastries<\/h3>/);
   assert.match(result.html, /<h3 class="lo-heading">Seasonal loaves<\/h3>/);
-  assert.equal(calls.length, 2);
-  assert.deepEqual(calls[0], { alt: 'Service visual for Morning pastries', label: 'Service' });
-  assert.deepEqual(calls[1], { alt: 'Service visual for Seasonal loaves', label: 'Service' });
-  assert.match(result.html, /role="region" aria-label="Service visual for Morning pastries"/);
+  assert.equal(calls.length, 0);
+  assert.equal(result.html.includes('role="region"'), false);
+  assert.doesNotMatch(result.html, /Service visual|>Service</);
   assert.equal(result.html.includes('http'), false);
   assertAllowedClasses(result.html);
 
@@ -156,10 +152,8 @@ test('services.image-grid renders a labelled local frame, number badge and title
     })),
     error => error.code === 'forbidden_markup'
   );
-  assert.throws(
-    () => ws13.renderServicesImageGrid(baseContext({ normalized: { services: ['Safe'] } })),
-    error => error.code === 'media_context_required'
-  );
+  assert.equal(ws13.renderServicesImageGrid(baseContext({ normalized: { services: ['Safe'] } }))
+    .html.includes('role="region"'), false, 'service cards render without a media recorder');
 });
 
 test('services.list renders numbered editorial rows with list semantics and no cards or media', () => {
@@ -250,7 +244,6 @@ test('features.alternating keeps copy-before-media DOM order and requires alt te
   assert.equal(calls.length, 2);
   assert.deepEqual(calls[0], {
     alt: 'First frame alt',
-    label: 'Feature detail',
     classes: ['lo-card']
   });
   const firstRow = result.html.slice(result.html.indexOf('<article class="lo-columns">'));

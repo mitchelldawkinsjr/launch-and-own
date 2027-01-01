@@ -131,7 +131,7 @@ test('nonprofit proof sites compose deterministically with valid safety contract
   assert.ok(bundle.files.some(file => file.localPath === 'sitemap.xml'));
   assert.ok(bundle.files.some(file => file.localPath === 'robots.txt'));
   assert.equal(bundle.files.length, 3);
-  assert.equal(bundle.localAssets.count, 4);
+  assert.equal(bundle.localAssets.count, 2);
   assert.ok(bundle.localAssets.items.every(item =>
     item.remote === false && item.src === null && item.file === null && item.networkRequired === false
   ));
@@ -251,7 +251,7 @@ test('home-services multi-page proof is distinct, uses the same components and e
   assert.deepEqual(bundle.exportManifest.pages.map(page => page.urlPath), ['/', '/about/', '/services/', '/contact/']);
   assert.equal(bundle.files.length, 6);
   assert.equal(bundle.seo.files.length, 2);
-  assert.equal(bundle.localAssets.count, 6);
+  assert.equal(bundle.localAssets.count, 4);
   assert.ok(bundle.localAssets.items.every(item => item.remote === false && item.src === null && item.file === null));
   assert.deepEqual(bundle.composition.repeatedModuleIds, ['services.icon-grid', 'faq.accordion', 'gallery.grid']);
   assert.equal(bundle.composition.repeatedInstances.length, 1);

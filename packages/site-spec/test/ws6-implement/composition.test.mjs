@@ -141,7 +141,7 @@ test('signal multi-page composes four pages with shell heading, navigation and v
   assert.ok(!contact.includes('<form'), 'contact.direct is not a form');
 
   const bundleHtml = bundle.renderResult.pages.map(page => page.html).join('');
-  assert.match(bundleHtml, /role="region" aria-label="Local responsive visual panel for Northline Works"/);
+  assert.equal(/<div class="lo-panel" role="region"/.test(bundleHtml), false, 'no-picture sections render no media panel');
   assert.ok(!bundleHtml.includes(scopeKey));
 });
 

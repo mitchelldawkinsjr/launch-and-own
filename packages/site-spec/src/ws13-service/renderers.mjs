@@ -10,7 +10,6 @@
 import { validateSafeText } from '../../../../src/ws3-define/index.mjs';
 import {
   renderCard,
-  renderColumns,
   renderCopy,
   renderEyebrow,
   renderGrid,
@@ -94,17 +93,13 @@ export function renderAboutEditorial(context) {
     });
     if (prose) body.push(renderProse({ text: prose }));
   }
-  body.push(mediaCall(context, {
-    alt: bounded('Editorial visual rail for ' + name, 120),
-    label: 'Editorial rail'
-  }));
   return {
     tag: 'section',
     classes: ['lo-about', 'lo-content', 'lo-section'],
     html: renderStack({
       children: [
         renderStack({ children: header.join('') }),
-        renderColumns({ children: body.join('') })
+        renderStack({ children: body.join('') })
       ].join('')
     })
   };
@@ -117,12 +112,7 @@ export function renderServicesImageGrid(context) {
   const heading = renderHeading({ text: 'Services', level: 2 });
   const cards = services.map((service, index) => {
     const badge = String(index + 1).padStart(2, '0');
-    const media = mediaCall(context, {
-      alt: bounded('Service visual for ' + service, 120),
-      label: 'Service'
-    });
     return '<li class="lo-card">' +
-      media +
       renderEyebrow(badge) +
       renderHeading({ text: service, level: 3 }) +
       '</li>';
@@ -208,7 +198,6 @@ export function renderFeaturesAlternating(context) {
       });
       const media = mediaCall(context, {
         alt,
-        label: 'Feature detail',
         classes: ['lo-card']
       });
       return '<article class="lo-columns">' +

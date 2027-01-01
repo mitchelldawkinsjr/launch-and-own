@@ -140,9 +140,9 @@ test('fieldnote and signal fixtures compose deterministically and pass frozen sa
   assert.equal(fieldnote.renderResult.pages[0].path, 'public/index.html');
   assert.equal(fieldnote.summary.moduleCount, 3);
   assert.equal(fieldnote.summary.variantCount, 3);
-  assert.equal(fieldnote.summary.localAssetCount, 1);
-  assert.equal(fieldnote.localAssets.count, 1);
-  assert.equal(fieldnote.localAssets.items.every(item => item.remote === false && item.src === null && item.file === null), true);
+  assert.equal(fieldnote.summary.localAssetCount, 0);
+  assert.equal(fieldnote.localAssets.count, 0);
+  assert.deepEqual(fieldnote.localAssets.items, []);
   assert.deepEqual(fieldnote.exportManifest.provenance.modules.map(entry => entry.id), [
     'navigation.centered',
     'hero.centered',
@@ -163,8 +163,8 @@ test('fieldnote and signal fixtures compose deterministically and pass frozen sa
   ]);
   assert.equal(signal.summary.moduleCount, 6);
   assert.equal(signal.summary.variantCount, 4);
-  assert.equal(signal.summary.localAssetCount, 6);
-  assert.equal(signal.localAssets.count, 6);
+  assert.equal(signal.summary.localAssetCount, 3);
+  assert.equal(signal.localAssets.count, 3);
   assert.equal(signal.localAssets.items.every(item => item.remote === false && item.src === null && item.file === null), true);
   assert.notEqual(signal.renderResult.pages[0].html, fieldnote.renderResult.pages[0].html);
   assert.notEqual(signal.exportManifest.specDigest, fieldnote.exportManifest.specDigest);
@@ -211,7 +211,8 @@ test('all five original variants emit their distinctive accessible markup', () =
   assert.match(html, /<section id="lo-[a-f0-9]{12}" class="lo-hero lo-hero-editorial lo-section"/);
   assert.match(html, /<h1 class="lo-heading">Slow mornings, centered at the neighborhood table<\/h1>/);
   assert.match(html, /<p class="lo-copy">Alder &amp; Rye is a fictional neighborhood bakery/);
-  assert.match(html, /role="region" aria-label="Local responsive visual band for Alder &amp; Rye"/);
+  assert.equal(/<div class="lo-panel" role="region"/.test(html), false, 'hero.centered has no picture input and emits no panel');
+  assert.doesNotMatch(html, /Local responsive visual|Visual band|CSS-only visual/);
   assert.match(css, /\.lo-hero-editorial \.lo-stack/);
 
   // footer.multi-column

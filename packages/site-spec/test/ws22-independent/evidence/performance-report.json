@@ -11,10 +11,10 @@
     "ws17CatalogDigest": "5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5",
     "variantCount": 35,
     "familyCount": 18,
-    "ws20CatalogDigest": "7211be0f6d9916890d470408a940c621ed3ac62a74bd32146696f3684b75da2f",
-    "ws20ConfigDigest": "1d5c38f0d12305f781f6d96435f67e5d591f1e76c1dbdee1c701275ba0cbb32c",
-    "ws20RegistryDigest": "b30f1500eaf8138607346e2b133d60c674ecc70c3a7fc4dbb5bfb42f2cccebfa",
-    "ws20PreviewDigest": "116c3040c4d31d9ad1f454b957e0bb7c47a8190e090be065e6be3691597ad5a8",
+    "ws20CatalogDigest": "44e0443fbffcc6bb358b1551db6178e3fb71226c6b60ae1980413b81cf37d2ef",
+    "ws20ConfigDigest": "d45018649932e1b835f026f5b6b0eec7530007c0fedaa2fcb33eb5463c98e1a4",
+    "ws20RegistryDigest": "979d9d8d25b8e86ef97b27d23e9985e111cfe085aa54143f8e14f492000496c5",
+    "ws20PreviewDigest": "21273dbe60e280df536b94b9696461ecd90ebe9c74caf0e9f984168f5de67793",
     "bundledSiteIds": [
       "industry-nonprofit",
       "industry-home-services",
@@ -49,7 +49,7 @@
       "wideMinPx": 1024
     }
   },
-  "matrixDigest": "f9c3e56540bef53d",
+  "matrixDigest": "6a0892c1e91fb301",
   "targets": {
     "tool": "Lighthouse mobile",
     "lighthousePerformanceMin": 90,
@@ -93,7 +93,7 @@
       "staticPreview": true,
       "loopbackOnly": true
     },
-    "recordedAt": "2026-12-31T04:01:52.105Z",
+    "recordedAt": "2027-01-01T16:39:46.907Z",
     "command": "npx --yes lighthouse@13.9.1 <loopback-preview-url> --quiet --output=json --only-categories=performance --form-factor=mobile --throttling-method=simulate --chrome-flags=\"--headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage\"",
     "nodeVersion": "v24.21.0",
     "platform": "darwin arm64 24.3.0",
@@ -109,17 +109,17 @@
       "pageId": "index",
       "urlPath": "/",
       "localPath": "sites/industry-nonprofit/index.html",
-      "pageSha256": "bd4360f40bb174b6c31c1139ef73f3f676f2c7a76b7673c4dd9d75dc3215a1cd",
+      "pageSha256": "5ca524474f4c1ac7e4748b14ed3e6ae957f41632c5ff64421275ecdaa4a6d105",
       "measured": true,
       "status": "pass",
       "metrics": {
         "lighthousePerformanceScore": 100,
-        "lcpMs": 763.61,
+        "lcpMs": 771.4579271402007,
         "cls": 0,
-        "fcpMs": 763.61,
-        "totalBlockingTimeMs": 2,
-        "speedIndexMs": 763.61,
-        "totalByteWeight": 29575
+        "fcpMs": 771.4579271402007,
+        "totalBlockingTimeMs": 0,
+        "speedIndexMs": 771.4579271402007,
+        "totalByteWeight": 28938
       },
       "checks": {
         "lighthousePerformance": true,
@@ -130,16 +130,16 @@
       "unmeasuredReason": null,
       "runs": [
         {
-          "fetchTime": "2026-12-31T04:01:16.799Z",
+          "fetchTime": "2027-01-01T16:39:13.722Z",
           "lighthouseVersion": "13.9.1",
           "lighthousePerformanceScore": 100,
-          "lcpMs": 763.61,
+          "lcpMs": 771.4579271402007,
           "cls": 0,
-          "fcpMs": 763.61,
-          "totalBlockingTimeMs": 2,
-          "speedIndexMs": 763.61,
-          "totalByteWeight": 29575,
-          "benchmarkIndex": 1365
+          "fcpMs": 771.4579271402007,
+          "totalBlockingTimeMs": 0,
+          "speedIndexMs": 771.4579271402007,
+          "totalByteWeight": 28938,
+          "benchmarkIndex": 2706
         }
       ]
     },
@@ -149,17 +149,17 @@
       "pageId": "index",
       "urlPath": "/",
       "localPath": "sites/industry-home-services/index.html",
-      "pageSha256": "abb09e9a9c186eb0a2492891400aa3b64e855a75a66934d451cb6410bc6194f2",
+      "pageSha256": "4c9449c509e1d2b2bd0a81291165aa3ef820f1f871a4046a0d1a0a76993bfe7d",
       "measured": true,
       "status": "pass",
       "metrics": {
         "lighthousePerformanceScore": 100,
-        "lcpMs": 761.77,
+        "lcpMs": 756.745207841157,
         "cls": 0,
-        "fcpMs": 761.77,
-        "totalBlockingTimeMs": 0,
-        "speedIndexMs": 761.77,
-        "totalByteWeight": 30421
+        "fcpMs": 756.745207841157,
+        "totalBlockingTimeMs": 45,
+        "speedIndexMs": 756.745207841157,
+        "totalByteWeight": 29476
       },
       "checks": {
         "lighthousePerformance": true,
@@ -170,16 +170,16 @@
       "unmeasuredReason": null,
       "runs": [
         {
-          "fetchTime": "2026-12-31T04:01:23.689Z",
+          "fetchTime": "2027-01-01T16:39:19.948Z",
           "lighthouseVersion": "13.9.1",
           "lighthousePerformanceScore": 100,
-          "lcpMs": 761.77,
+          "lcpMs": 756.745207841157,
           "cls": 0,
-          "fcpMs": 761.77,
-          "totalBlockingTimeMs": 0,
-          "speedIndexMs": 761.77,
-          "totalByteWeight": 30421,
-          "benchmarkIndex": 1834
+          "fcpMs": 756.745207841157,
+          "totalBlockingTimeMs": 45,
+          "speedIndexMs": 756.745207841157,
+          "totalByteWeight": 29476,
+          "benchmarkIndex": 2892
         }
       ]
     },
@@ -189,17 +189,17 @@
       "pageId": "index",
       "urlPath": "/",
       "localPath": "sites/industry-wellness-creator/index.html",
-      "pageSha256": "301c70378f096c140d39289b1bc2564350c7af2ab0098a3590e0d4fffaa17e8c",
+      "pageSha256": "2cec7e1ae50247ec064ec385d43e8c9f8401b205d4fff00a5aaa1fb6ef840062",
       "measured": true,
       "status": "pass",
       "metrics": {
         "lighthousePerformanceScore": 100,
-        "lcpMs": 759.14,
+        "lcpMs": 757.1916305797304,
         "cls": 0,
-        "fcpMs": 759.14,
-        "totalBlockingTimeMs": 4,
-        "speedIndexMs": 759.14,
-        "totalByteWeight": 28423
+        "fcpMs": 757.1916305797304,
+        "totalBlockingTimeMs": 59,
+        "speedIndexMs": 757.1916305797304,
+        "totalByteWeight": 28331
       },
       "checks": {
         "lighthousePerformance": true,
@@ -210,16 +210,16 @@
       "unmeasuredReason": null,
       "runs": [
         {
-          "fetchTime": "2026-12-31T04:01:30.267Z",
+          "fetchTime": "2027-01-01T16:39:25.884Z",
           "lighthouseVersion": "13.9.1",
           "lighthousePerformanceScore": 100,
-          "lcpMs": 759.14,
+          "lcpMs": 757.1916305797304,
           "cls": 0,
-          "fcpMs": 759.14,
-          "totalBlockingTimeMs": 4,
-          "speedIndexMs": 759.14,
-          "totalByteWeight": 28423,
-          "benchmarkIndex": 1908
+          "fcpMs": 757.1916305797304,
+          "totalBlockingTimeMs": 59,
+          "speedIndexMs": 757.1916305797304,
+          "totalByteWeight": 28331,
+          "benchmarkIndex": 2911
         }
       ]
     },
@@ -229,17 +229,17 @@
       "pageId": "index",
       "urlPath": "/",
       "localPath": "sites/industry-professional-services/index.html",
-      "pageSha256": "921f84e687dafec4c465fcac229a2e4dfa1e957f4a62977fc9822ffb5eb4cbd0",
+      "pageSha256": "4a9e0e520d7c04a5c14ea5b6872efac944612d6d04b7e70aa627569e138f93e2",
       "measured": true,
       "status": "pass",
       "metrics": {
         "lighthousePerformanceScore": 100,
-        "lcpMs": 755.1,
+        "lcpMs": 752.8370896541451,
         "cls": 0,
-        "fcpMs": 755.1,
-        "totalBlockingTimeMs": 62,
-        "speedIndexMs": 755.1,
-        "totalByteWeight": 29988
+        "fcpMs": 752.8370896541451,
+        "totalBlockingTimeMs": 0,
+        "speedIndexMs": 752.8370896541451,
+        "totalByteWeight": 29591
       },
       "checks": {
         "lighthousePerformance": true,
@@ -250,16 +250,16 @@
       "unmeasuredReason": null,
       "runs": [
         {
-          "fetchTime": "2026-12-31T04:01:36.451Z",
+          "fetchTime": "2027-01-01T16:39:31.838Z",
           "lighthouseVersion": "13.9.1",
           "lighthousePerformanceScore": 100,
-          "lcpMs": 755.1,
+          "lcpMs": 752.8370896541451,
           "cls": 0,
-          "fcpMs": 755.1,
-          "totalBlockingTimeMs": 62,
-          "speedIndexMs": 755.1,
-          "totalByteWeight": 29988,
-          "benchmarkIndex": 2516
+          "fcpMs": 752.8370896541451,
+          "totalBlockingTimeMs": 0,
+          "speedIndexMs": 752.8370896541451,
+          "totalByteWeight": 29591,
+          "benchmarkIndex": 2805.5
         }
       ]
     },
@@ -269,17 +269,17 @@
       "pageId": "home",
       "urlPath": "/",
       "localPath": "sites/site-multi-page-fieldnote/index.html",
-      "pageSha256": "d2c96be9a0cbe2d994232e074bf75a2029170e3107b026ec7e9e3d8c16fa3ba8",
+      "pageSha256": "04d9ee22886492cbc497e0b0fee95c96bf443180d648f78058a7511464867384",
       "measured": true,
       "status": "pass",
       "metrics": {
         "lighthousePerformanceScore": 100,
-        "lcpMs": 759.89,
+        "lcpMs": 784.65535,
         "cls": 0,
-        "fcpMs": 759.89,
+        "fcpMs": 784.65535,
         "totalBlockingTimeMs": 0,
-        "speedIndexMs": 759.89,
-        "totalByteWeight": 21072
+        "speedIndexMs": 784.65535,
+        "totalByteWeight": 20758
       },
       "checks": {
         "lighthousePerformance": true,
@@ -290,16 +290,16 @@
       "unmeasuredReason": null,
       "runs": [
         {
-          "fetchTime": "2026-12-31T04:01:42.713Z",
+          "fetchTime": "2027-01-01T16:39:37.693Z",
           "lighthouseVersion": "13.9.1",
           "lighthousePerformanceScore": 100,
-          "lcpMs": 759.89,
+          "lcpMs": 784.65535,
           "cls": 0,
-          "fcpMs": 759.89,
+          "fcpMs": 784.65535,
           "totalBlockingTimeMs": 0,
-          "speedIndexMs": 759.89,
-          "totalByteWeight": 21072,
-          "benchmarkIndex": 2862.5
+          "speedIndexMs": 784.65535,
+          "totalByteWeight": 20758,
+          "benchmarkIndex": 2734.5
         }
       ]
     },
@@ -309,17 +309,17 @@
       "pageId": "home",
       "urlPath": "/",
       "localPath": "sites/site-single-page-signal/index.html",
-      "pageSha256": "9bb15f70821aa5e91af95eebc8066ad53c99c4b197df70ebf70aa7c63fd7388b",
+      "pageSha256": "42978c68485fb8dbf6f495d62a2c25b08ecceff487a3970a3fce5d85e7a4cddf",
       "measured": true,
       "status": "pass",
       "metrics": {
         "lighthousePerformanceScore": 100,
-        "lcpMs": 759.07,
+        "lcpMs": 764.6955312195172,
         "cls": 0,
-        "fcpMs": 759.07,
-        "totalBlockingTimeMs": 26,
-        "speedIndexMs": 759.07,
-        "totalByteWeight": 30490
+        "fcpMs": 764.6955312195172,
+        "totalBlockingTimeMs": 0,
+        "speedIndexMs": 764.6955312195172,
+        "totalByteWeight": 29825
       },
       "checks": {
         "lighthousePerformance": true,
@@ -330,16 +330,16 @@
       "unmeasuredReason": null,
       "runs": [
         {
-          "fetchTime": "2026-12-31T04:01:48.605Z",
+          "fetchTime": "2027-01-01T16:39:43.639Z",
           "lighthouseVersion": "13.9.1",
           "lighthousePerformanceScore": 100,
-          "lcpMs": 759.07,
+          "lcpMs": 764.6955312195172,
           "cls": 0,
-          "fcpMs": 759.07,
-          "totalBlockingTimeMs": 26,
-          "speedIndexMs": 759.07,
-          "totalByteWeight": 30490,
-          "benchmarkIndex": 2829
+          "fcpMs": 764.6955312195172,
+          "totalBlockingTimeMs": 0,
+          "speedIndexMs": 764.6955312195172,
+          "totalByteWeight": 29825,
+          "benchmarkIndex": 2728
         }
       ]
     }
@@ -353,5 +353,5 @@
     "targetMet": true,
     "status": "target-met"
   },
-  "performanceDigest": "e05581a24dc986db459602d524aac2baedee26109d4cf912b24cbe7f6b8f4b68"
+  "performanceDigest": "d0913b06dace8d08e72e2d588f305f028e4fd14655c94b719fb89be1da089088"
 }

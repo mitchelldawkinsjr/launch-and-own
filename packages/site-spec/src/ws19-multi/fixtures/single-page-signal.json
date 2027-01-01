@@ -4,7 +4,7 @@
   "site": {
     "name": "Northline Works",
     "tagline": "Small-batch fabrication for fictional workshops",
-    "about": "Northline Works is a fictional small-batch fabrication shop demonstrating the WS19 one-page composition contract with generated internal anchors.",
+    "about": "Northline Works is a fictional small-batch fabrication shop for workshops and repair work.",
     "contactEmail": "hello@northline-works.example",
     "preset": "signal",
     "colorMode": "dark",
@@ -20,7 +20,7 @@
       {
         "slug": "repairs",
         "name": "Fictional repairs",
-        "summary": "A fictional repair bench entry rendered without detail links on a one-page site.",
+        "summary": "A fictional repair bench entry for small workshop jobs.",
         "body": "This fictional service body is shown in the one-page listing."
       },
       {
@@ -35,7 +35,7 @@
   "pages": {
     "home": {
       "title": "Northline Works | One-page demo",
-      "description": "Fictional one-page workshop site with opt-in sections and generated internal anchors.",
+      "description": "Fictional workshop site with service sections and notes.",
       "sections": [
         { "key": "welcome", "module": "hero.centered" },
         { "key": "story", "module": "about.split-story" },
@@ -46,7 +46,7 @@
           "props": {
             "collection": "services",
             "heading": "One-page service notes",
-            "intro": "No detail links are emitted on a one-page layout."
+            "intro": "Service notes are listed directly on this fictional page."
           }
         },
         {
@@ -55,8 +55,8 @@
           "props": {
             "heading": "One-page questions",
             "items": [
-              { "question": "Where are the other pages?", "answer": "This fictional layout is intentionally one page with internal anchors." },
-              { "question": "Are detail routes generated?", "answer": "No; single-page output emits only the home route." }
+              { "question": "Where are the other pages?", "answer": "This fictional site keeps every section on one page." },
+              { "question": "Are there separate service pages?", "answer": "No; this fictional site keeps its service notes on the home page." }
             ]
           }
         },
@@ -66,8 +66,8 @@
           "props": {
             "heading": "Fictional gallery frames",
             "items": [
-              { "alt": "Fictional workshop frame one", "label": "Frame one", "caption": "A local CSS-only frame." },
-              { "alt": "Fictional workshop frame two", "label": "Frame two", "caption": "A second local CSS-only frame." }
+              { "alt": "Fictional workshop frame one", "label": "Frame one", "caption": "An abstract workshop frame." },
+              { "alt": "Fictional workshop frame two", "label": "Frame two", "caption": "A second abstract workshop frame." }
             ]
           }
         },
@@ -76,7 +76,7 @@
           "module": "contact.contact-details",
           "props": {
             "heading": "Fictional contact details",
-            "note": "Contact details are fictional and validated."
+            "note": "Contact details are fictional for this sample site."
           }
         }
       ]

@@ -220,7 +220,7 @@ test('signal multi-page composes four pages with shell navigation and compact pe
   assert.match(about, /<article class="lo-stack">/);
   assert.match(contact, /mailto:studio@northline\.example/);
   assert.ok(!index.includes('Fixture shop log'));
-  assert.equal(bundle.localAssets.count, 5);
+  assert.equal(bundle.localAssets.count, 4);
   assert.ok(bundle.localAssets.items.every(item => item.remote === false && item.src === null));
   assert.equal(bundle.ws16.mediaRecords.length, 4);
   assert.ok(bundle.ws16.mediaRecords.some(record => record.rights === 'licensed'));

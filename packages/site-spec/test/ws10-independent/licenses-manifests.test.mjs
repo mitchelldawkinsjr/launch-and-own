@@ -100,14 +100,14 @@ test('asset manifest review proves generated assets stay disabled and proof asse
   assert.equal(assets.checkCount, 2);
 
   for (const [id, proof] of Object.entries(proofSites.proofs)) {
-    assert.ok(proof.localAssets.count >= 4, id + ' must record CSS-only local assets');
+    assert.ok(proof.localAssets.count >= 2, id + ' must record CSS-only local assets');
     assert.ok(proof.localAssets.items.every(item =>
       item.remote === false && item.src === null && item.file === null && item.networkRequired === false
     ));
     assert.ok(proof.files.every(file => /\.(?:html|xml|txt)$/.test(file.localPath)));
     assert.equal(proof.markup.errorCount, 0);
   }
-  assert.equal(proofSites.proofs.nonprofit.localAssets.count, 4);
-  assert.equal(proofSites.proofs['home-services'].localAssets.count, 6);
+  assert.equal(proofSites.proofs.nonprofit.localAssets.count, 2);
+  assert.equal(proofSites.proofs['home-services'].localAssets.count, 4);
   assert.equal(evaluateAssetManifestReview(snapshot, null).ok, false);
 });

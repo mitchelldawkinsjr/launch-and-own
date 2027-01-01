@@ -183,7 +183,7 @@ test('WS18 offline demo validates and composes all four demos with 35/35 catalog
   const industryLines = result.stdout.split('\n').filter(line => line.startsWith('industry: '));
   assert.equal(industryLines.length, 4);
   assert.equal(industryLines.every(line => line.endsWith('ok=true')), true);
-  assert.ok(industryLines.some(line => line.includes('nonprofit') && line.includes('layout=single-page') && line.includes('owned= 6')));
+  assert.ok(industryLines.some(line => line.includes('nonprofit') && line.includes('layout=single-page') && line.includes('owned= 4')));
   assert.ok(industryLines.some(line => line.includes('home-services') && line.includes('layout=multi-page')));
   assert.ok(industryLines.some(line => line.includes('wellness-creator') && line.includes('layout=multi-page')));
   assert.ok(industryLines.some(line => line.includes('professional-services') && line.includes('layout=multi-page')));

@@ -185,10 +185,10 @@ test('signal multi-page composes four pages with shell navigation, focused CTA a
   assert.match(contact, /Contact the fixture studio/);
   assert.match(contact, /mailto:studio@northline\.example/);
   assert.ok(!index.includes('Studio Fixture'));
-  assert.equal(bundle.localAssets.count, 5);
+  assert.equal(bundle.localAssets.count, 3);
   assert.deepEqual(
     bundle.localAssets.items.map(item => item.page),
-    ['index', 'index', 'index', 'index', 'about']
+    ['index', 'index', 'index']
   );
   assert.ok(bundle.localAssets.items.every(item => item.remote === false && item.src === null));
 

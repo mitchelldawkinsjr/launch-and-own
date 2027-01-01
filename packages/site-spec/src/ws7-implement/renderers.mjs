@@ -12,7 +12,6 @@ import {
   renderActions,
   renderBrand,
   renderButton,
-  renderColumns,
   renderCopy,
   renderEyebrow,
   renderHeading,
@@ -25,11 +24,6 @@ import {
   validateUrl
 } from '../../../../src/ws3-define/index.mjs';
 import { WS7_VARIANT_IDS, WS7_VARIANT_SET } from './contract.mjs';
-
-function truncate(value, maxChars) {
-  if (typeof value !== 'string') return '';
-  return Array.from(value).slice(0, maxChars).join('').trim();
-}
 
 function pick(primary, fallback) {
   if (typeof primary === 'string' && primary.trim().length > 0) return primary;
@@ -81,16 +75,6 @@ function serviceTexts(services) {
     maxChars: 85,
     allowEmpty: false
   }));
-}
-
-function mediaAlt(context) {
-  const name = pick(context.props?.name, context.normalized?.name) || 'this business';
-  return truncate('Local responsive visual panel for ' + name, 120);
-}
-
-function mediaCaption(context) {
-  const name = pick(context.props?.name, context.normalized?.name) || 'this business';
-  return truncate('A local CSS-only visual panel for ' + name + '.', 650);
 }
 
 function resolveSectionAnchors(context) {
@@ -218,20 +202,10 @@ export function renderHeroSplit(context) {
     });
     parts.push(renderCopy({ text: copy }));
   }
-  const media = context.media({
-    alt: mediaAlt(context),
-    caption: mediaCaption(context),
-    label: 'Visual study'
-  });
   return {
     tag: 'section',
     classes: ['lo-hero', 'lo-hero-split', 'lo-section'],
-    html: renderColumns({
-      children: [
-        renderStack({ children: parts.join('') }),
-        media
-      ].join('')
-    })
+    html: renderStack({ children: parts.join('') })
   };
 }
 
@@ -256,20 +230,10 @@ export function renderAboutSplitStory(context) {
     });
     parts.push(renderProse({ text: copy }));
   }
-  const media = context.media({
-    alt: mediaAlt(context),
-    caption: mediaCaption(context),
-    label: 'Story study'
-  });
   return {
     tag: 'section',
     classes: ['lo-about', 'lo-about-split', 'lo-section'],
-    html: renderColumns({
-      children: [
-        renderStack({ children: parts.join('') }),
-        media
-      ].join('')
-    })
+    html: renderStack({ children: parts.join('') })
   };
 }
 

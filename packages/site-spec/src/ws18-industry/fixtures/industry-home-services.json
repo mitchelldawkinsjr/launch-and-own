@@ -3,7 +3,7 @@
   "industry": "home-services",
   "name": "Copper Latch Home Services",
   "tagline": "Careful repairs and seasonal upkeep for older homes",
-  "about": "Copper Latch Home Services is a fictional home-services demo crew. The sample scope covers small repairs, seasonal upkeep and practical improvements for older homes, using clearly fictional demo data and original CSS artwork.",
+  "about": "Copper Latch Home Services is a fictional home-services demo crew. The sample scope covers small repairs, seasonal upkeep and practical improvements for older homes, using clearly fictional demo data and original artwork.",
   "services": [
     "Door and window adjustments",
     "Seasonal gutter clearing",
@@ -70,13 +70,13 @@
       "key": "crew-progress",
       "props": {
         "heading": "Sample project progress states",
-        "intro": "Fictional project states shown to illustrate static progress cards.",
+        "intro": "Fictional project states for this sample maintenance crew.",
         "items": [
           {
             "title": "Demo porch rail refresh",
             "progressState": "in-progress",
             "statusLabel": "Sample work underway",
-            "detail": "Fictional project used for the home-services preset.",
+            "detail": "Fictional project for this sample home-services crew.",
             "alt": "Abstract demo artwork frame for the porch rail refresh",
             "rights": "owned"
           },
@@ -84,7 +84,7 @@
             "title": "Demo gutter checklist",
             "progressState": "planned",
             "statusLabel": "Sample visit scheduled",
-            "detail": "Fictional project used for the home-services preset.",
+            "detail": "Fictional project for this sample home-services crew.",
             "alt": "Abstract demo artwork frame for the gutter checklist",
             "rights": "owned"
           }
@@ -109,7 +109,7 @@
       "key": "method",
       "props": {
         "heading": "How a fictional visit is organised",
-        "intro": "Two sample steps that illustrate the alternating feature rows.",
+        "intro": "Two sample steps for a typical fictional visit.",
         "items": [
           {
             "eyebrow": "Step 01",
@@ -185,7 +185,7 @@
       "key": "booking",
       "props": {
         "heading": "Questions about the demo booking process",
-        "intro": "Sample answers for the home-services preset.",
+        "intro": "Sample answers for this fictional home-services visit.",
         "items": [
           {
             "question": "Which repairs fit a fictional seasonal visit?",

@@ -172,7 +172,7 @@ test('WS9 CLI build and preview write clean static proof output and refuse overw
     const manifest = JSON.parse(readFileSync(join(nonprofitOut, 'build-manifest.json'), 'utf8'));
     assert.equal(manifest.schema, 'launch-and-own/ws9-build-manifest');
     assert.equal(manifest.approvalDigest, expected.renderResult.digest);
-    assert.equal(manifest.localAssets.count, 4);
+    assert.equal(manifest.localAssets.count, 2);
     assert.equal(manifest.composition.repeatedInstances[0].count, 2);
     assert.equal(manifest.seo.origin, 'https://cedar-ring.example');
     const designExport = JSON.parse(readFileSync(join(nonprofitOut, 'design-export.json'), 'utf8'));
