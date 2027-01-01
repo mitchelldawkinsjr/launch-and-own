@@ -13,6 +13,7 @@ import {
   createAssistantResources, installGuideMarkup, putGithubAppPrivateKey, deployManifestAssistant
 } from './assistant-bootstrap.mjs';
 
+import { createGithubSignInRoutes, githubSignInEnabled, planMarkup, usesGithubSignIn } from './assistant-github-sign-in.mjs';
 import { discoverAssistantAccess } from './assistant-access-discovery.mjs';
 import { automaticAccessScopes, automaticAccessEnabled, hasAutomaticAccessGrant, createAutomaticAccessFlow, createAccessAutomationStore } from './assistant-access-automation.mjs';
 
@@ -20,10 +21,12 @@ const SHA = /^[a-f0-9]{40}$/i;
 const manifestPilot = env => env.OPTION_ASSISTANT_MANIFEST_HANDOFF_ENABLED === 'true';
 const handoffStarted = state => Boolean(state?.manifestHandoff && state.manifestHandoff !== 'none');
 
-export function assistantScopes(env) {
+// githubSignIn (ADR-006): no Cloudflare Access app is created, so no Access or identity permission is requested.
+export function assistantScopes(env, { githubSignIn = false } = {}) {
   if (env.OPTION_ASSISTANT_BOOTSTRAP_ENABLED !== 'true') return [];
   const base = String(env.CF_ASSISTANT_SCOPES || '').trim().split(/\s+/)
     .filter(scope => scope === 'workers-scripts.admin' || /^[a-z0-9-]+\.(?:read|write)$/.test(scope));
+  if (githubSignIn) return [...new Set(base)];
   // Read-only Access discovery is incremental and opt-in. Never request
   // Access write scopes for the existing guided/manual installation.
   const discovery = env.OPTION_ASSISTANT_ACCESS_DISCOVERY_ENABLED === 'true'
@@ -31,10 +34,10 @@ export function assistantScopes(env) {
   return [...new Set([...base, ...discovery, ...automaticAccessScopes(env)])];
 }
 
-export function assistantScopesGranted(env, scope) {
-  if (typeof scope !== 'string' || !scope.trim()) return !automaticAccessEnabled(env);
+export function assistantScopesGranted(env, scope, { githubSignIn = false } = {}) {
+  if (typeof scope !== 'string' || !scope.trim()) return githubSignIn || !automaticAccessEnabled(env);
   const granted = new Set(scope.trim().split(/\s+/));
-  return assistantScopes(env).every(s => granted.has(s));
+  return assistantScopes(env, { githubSignIn }).every(s => granted.has(s));
 }
 
 // The owned launch record, not submitted form data, defines the repository binding.
@@ -127,7 +130,7 @@ export function createAssistantSetupRoutes({
   readOwnedJob = getOwnedJob, makeStore = createAssistantBootstrapStore,
   freshToken = getFreshAccessToken, connectInstall = applyGithubInstall,
   deployUI = upgradeAssistantApp, deployManifest = deployManifestAssistant,
-  discoverAccess = discoverAssistantAccess, automaticAccess = createAutomaticAccessFlow()
+  discoverAccess = discoverAssistantAccess, automaticAccess = createAutomaticAccessFlow(), provisionGithub
 }) {
   async function loadLiveJob(env, current, id) {
     if (!assistantBootstrapEnabled(env)) return { error: fail('Assistant setup is not enabled on this environment.', 404) };
@@ -138,6 +141,9 @@ export function createAssistantSetupRoutes({
       return { error: fail('Assistant setup is available after a live, verified launch.', 404) };
     return { job };
   }
+
+  const github = createGithubSignInRoutes({ view, fail, escape, assertCsrf, formData, redirect, loadLiveJob, makeStore, freshToken, upstreamSha, now,
+    ...(provisionGithub ? { provision: provisionGithub } : {}) });
 
   function automaticAccessPage(env,current,job,state,info,back) {
     const frame=progress('access')+'<h2>Secure your private assistant</h2>'+assistantUrlLine(state.workerOrigin,escape);
@@ -171,6 +177,9 @@ export function createAssistantSetupRoutes({
     let state = await store.read(job.id);
     const websiteRepo = websiteRepoForJob(job);
     const back = '<p><a href="/toolkit">Back to toolkit</a></p>';
+
+    if (githubSignInEnabled(env) ? !state || usesGithubSignIn(state) : usesGithubSignIn(state))
+      return github.page({ env, current, job, state, back });
 
     if (!state) {
       return view('Set up private assistant',
@@ -407,6 +416,7 @@ export function createAssistantSetupRoutes({
       return fail('Allow assistant setup in Cloudflare first.', 403);
     const store = makeStore(env, current);
     const state = await store.read(loaded.job.id);
+    if (usesGithubSignIn(state)) return fail('This assistant uses GitHub sign-in. Continue from its setup page.', 409);
     if (!state || (state.step !== 'cf_grant' && state.step !== 'create'))
       return fail('Open assistant setup and continue from the current step.');
     await store.advance(loaded.job.id, { step: 'create' });
@@ -451,6 +461,7 @@ export function createAssistantSetupRoutes({
       return fail('Allow assistant setup in Cloudflare first.', 403);
     const store = makeStore(env, current);
     const state = await store.read(loaded.job.id);
+    if (usesGithubSignIn(state)) return fail('This assistant uses GitHub sign-in. Continue from its setup page.', 409);
     if (!state || !['access', 'ready'].includes(state.step) ||
         !state.workerName || !state.d1Id || !state.workerOrigin)
       return fail('Create assistant resources before configuring Access.');
@@ -521,6 +532,7 @@ export function createAssistantSetupRoutes({
       return fail('Allow assistant setup in Cloudflare first.', 403);
     const store = makeStore(env, current);
     const state = await store.read(loaded.job.id);
+    if (usesGithubSignIn(state)) return fail('This assistant uses GitHub sign-in. Continue from its setup page.', 409);
     if (!state || state.step !== 'github_app' || !state.workerName)
       return fail('Configure Access before the GitHub App step.');
     if (manifestPilot(env) || handoffStarted(state))
@@ -559,6 +571,7 @@ export function createAssistantSetupRoutes({
       return fail('Allow assistant setup in Cloudflare first.', 403);
     const store = makeStore(env, current);
     const state = await store.read(loaded.job.id);
+    if (usesGithubSignIn(state)) return fail('This assistant uses GitHub sign-in. Continue from its setup page.', 409);
     if (form.get('manifest_handoff') === '1') {
       if (!manifestPilot(env) || !state || state.step !== 'github_app' || handoffStarted(state))
         return fail('Private setup deployment is unavailable or already started.', 409);
@@ -623,6 +636,7 @@ export function createAssistantSetupRoutes({
       return fail('Allow assistant setup in Cloudflare first.', 403);
     const store = makeStore(env, current);
     const state = await store.read(loaded.job.id);
+    if (usesGithubSignIn(state)) return fail('This assistant uses GitHub sign-in. Continue from its setup page.', 409);
     if (!state || state.step !== 'install' || handoffStarted(state) || !state.workerName || !state.d1Id || !state.workerOrigin)
       return fail('Save the GitHub App before installing it.');
     const installationId = String(form.get('installation_id') || '').trim();
@@ -668,11 +682,14 @@ export function createAssistantSetupRoutes({
     return redirect('/assistant-setup?id=' + encodeURIComponent(loaded.job.id));
   }
 
-  return Object.freeze({ page, consent, create, access, githubApp, install, deployApp });
+  return Object.freeze({ page, consent, create, access, githubApp, install, deployApp, github });
 }
 
-export function toolkitAssistantCta({ jobId, verified, env, escape }) {
+export function toolkitAssistantCta({ jobId, verified, env, escape, siteSlug = null, csrf = null }) {
   if (!assistantBootstrapEnabled(env) || !verified || !isLaunchId(jobId)) return '';
+  // ADR-006: the plan and its approval sit on the site's card, so one press starts the whole setup.
+  if (githubSignInEnabled(env) && siteSlug && csrf)
+    return '<div class="tk-block"><h4>Private website assistant</h4>' + planMarkup({ siteSlug, jobId, csrf, escape }) + '</div>';
   return '<p class="tk-actions"><a class="btn-secondary btn" href="/assistant-setup?id=' +
     encodeURIComponent(jobId) + '">Set up private assistant</a></p>' +
     '<p class="muted">Owner / invite beta. Creates resources in your accounts; no wrangler.</p>';

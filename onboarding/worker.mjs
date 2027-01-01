@@ -54,6 +54,7 @@ import {recordFunnel,countryFromRequest} from './funnel-analytics.mjs';
 import {
   assistantScopes,assistantScopesGranted,createAssistantSetupRoutes,toolkitAssistantCta
 } from './assistant-setup.mjs';
+import { assistantUsesGithubSignIn } from './assistant-github-sign-in.mjs';
 import { automaticAccessEnabled, automaticAccessGrantUntil } from './assistant-access-automation.mjs';
 
 const COOKIE_SESSION='__Host-esp_session';
@@ -205,12 +206,12 @@ export function formsScopes(env){
     .filter(scope=>scope==='workers-scripts.admin'||/^[a-z0-9-]+\.(?:read|write)$/.test(scope)):[];
 }
 export {assistantScopes,assistantScopesGranted};
-export function cloudflareScopes(env,{forms=false,assistant=false}={}){
+export function cloudflareScopes(env,{forms=false,assistant=false,githubSignIn=false}={}){
   const scopes=String(env.CF_SCOPES).trim().split(/\s+/);
   return [...new Set([
     ...scopes,
     ...(forms?formsScopes(env):[]),
-    ...(assistant?assistantScopes(env):[])
+    ...(assistant?assistantScopes(env,{githubSignIn}):[])
   ])];
 }
 export function formsScopesGranted(env,scope){
@@ -230,7 +231,8 @@ async function cloudflareStart(request,env,current){
   if(!current)return fail('Connect GitHub before connecting Cloudflare.',401);
   const purpose=cloudflarePurpose(request,env);
   const origin=baseUrl(env),scopes=cloudflareScopes(env,{
-    forms:purpose==='forms',assistant:purpose==='assistant'
+    forms:purpose==='forms',assistant:purpose==='assistant',
+    githubSignIn:purpose==='assistant'&&await assistantUsesGithubSignIn(env,current,new URL(request.url).searchParams.get('job'))
   });
   const {authorizationUrl,session:flow}=beginCloudflareOAuth({clientId:env.CF_CLIENT_ID,redirectUri:origin+'/oauth/cloudflare/callback',scopes});
   await saveFlow(env,{provider:'cloudflare',binding:current.hash,...flow,purpose});
@@ -257,14 +259,15 @@ async function cloudflareCallback(request,env,current){
   }
   const {verifier,expectedState,purpose}=await consumeFlow(env,{provider:'cloudflare',binding:current.hash,state:url.searchParams.get('state')});
   const token=await completeCloudflareOAuth({clientId:env.CF_CLIENT_ID,clientSecret:env.CF_CLIENT_SECRET,redirectUri:baseUrl(env)+'/oauth/cloudflare/callback',code:url.searchParams.get('code'),receivedState:url.searchParams.get('state'),expectedState,codeVerifier:verifier});
-  const automatic=purpose==='assistant'&&automaticAccessEnabled(env);
+  const githubSignIn=purpose==='assistant'&&await assistantUsesGithubSignIn(env,current,cookies(request)[COOKIE_ASSISTANT_JOB]);
+  const automatic=purpose==='assistant'&&!githubSignIn&&automaticAccessEnabled(env);
   const accessUntil=automatic?automaticAccessGrantUntil(env,token,now()):0;
-  // Never retain an elevated refresh credential for automatic Access setup.
+  // Never retain an elevated refresh credential for automatic Access or GitHub sign-in setup.
   if(automatic&&!accessUntil)return fail('Cloudflare did not grant the required short-lived Access permissions. Reconnect when provider configuration is verified.',403);
-  const grant=automatic?{...token,expires_in:Math.min(token.expires_in,900),refresh_token:undefined,refresh_token_expires_in:undefined,refresh_expires_in:undefined}:token;
+  const grant=automatic||githubSignIn?{...token,expires_in:Math.min(token.expires_in??900,900),refresh_token:undefined,refresh_token_expires_in:undefined,refresh_expires_in:undefined}:token;
   const encrypted=await encryptGrant({grant,provider:'cloudflare',sessionHash:current.hash,encryptionKey:env.TOKEN_ENCRYPTION_KEY});
   const formsGrant=purpose==='forms'&&formsScopesGranted(env,token.scope)?1:0;
-  const assistantGrant=purpose==='assistant'&&assistantScopesGranted(env,token.scope)?1:0;
+  const assistantGrant=purpose==='assistant'&&assistantScopesGranted(env,token.scope,{githubSignIn})?1:0;
   // Incremental consent keeps the selected account; only a full Cloudflare reconnect clears it.
   const keepAccount=purpose==='forms'||purpose==='assistant';
   const updated=await env.DB.prepare(`UPDATE onboarding_sessions SET cloudflare_token_ct=?, cloudflare_refresh_token_ct=?,
@@ -1163,6 +1166,7 @@ async function handleFetch(request,env,context){
         if(url.pathname==='/form-connect')return await importedEdits.connectForm(env,current,url.searchParams.get('id'));
         if(url.pathname==='/site-options')return await siteOptions.page(env,current,url.searchParams.get('id'));
         if(url.pathname==='/assistant-setup')return await assistantSetup.page(env,current,request);
+        if(url.pathname==='/assistant-setup/run')return await assistantSetup.github.run(env,current,request);
       }
       if(request.method==='POST'){
         if(url.pathname==='/agent-link')return await confirmAgentLink(request,env,current,{view,fail,escape},{assertCsrf,formData,now});
@@ -1193,6 +1197,7 @@ async function handleFetch(request,env,context){
         if(url.pathname==='/site-options-execute')return await applyApprovedOption(request,env,current);
         // Retired #121 direct-write endpoint: a stored review cannot authorize a provider mutation.
         if(url.pathname==='/site-options-apply')return fail('Reopen site options. A separate operator-approved execution grant is now required.',403);
+        if(url.pathname==='/assistant-setup/add')return await assistantSetup.github.add(request,env,current);
         if(url.pathname==='/assistant-setup/consent')return await assistantSetup.consent(request,env,current);
         if(url.pathname==='/assistant-setup/create')return await assistantSetup.create(request,env,current);
         if(url.pathname==='/assistant-setup/access')return await assistantSetup.access(request,env,current);

@@ -56,6 +56,17 @@ export function createAssistantBootstrapStore(env, current) {
       ).bind(jobId, ...owner, siteSlug, runId, 'consent', upstreamSha, time, time).run();
       return this.read(jobId);
     },
+    // GitHub sign-in runs (ADR-006): one browser request does the work; a second one only watches. Each claim gets a
+    // fresh run id, so a slow run that was given up on can't overwrite the result of a later one.
+    async claimRun(jobId, runId) {
+      if (typeof runId !== 'string' || !runId) return null;
+      const next = crypto.randomUUID();
+      const result = await env.DB.prepare(
+        "UPDATE onboarding_assistant_bootstrap SET step='create', run_id=?, error_code=NULL, updated_at=? WHERE " +
+        scope + " AND run_id=? AND step='cf_grant'"
+      ).bind(next,Math.floor(Date.now()/1000),jobId,...owner,runId).run();
+      return result?.meta?.changes === 1 ? next : null;
+    },
     // One-shot, owner/account/run-scoped claim. A partial provider write is
     // ambiguous; never automatically repeat deployment or fall back to PEM.
     async claimManifestHandoff(jobId, runId) {
@@ -74,7 +85,7 @@ export function createAssistantBootstrapStore(env, current) {
       ).bind(status,Math.floor(Date.now()/1000),jobId,...owner,runId).run();
       return result?.meta?.changes === 1;
     },
-    async advance(jobId, { step, assistantRepo, workerName, d1Id, workerOrigin, createdThisRun, errorCode } = {}) {
+    async advance(jobId, { step, assistantRepo, workerName, d1Id, workerOrigin, createdThisRun, errorCode, runId = null } = {}) {
       if (!STEPS.has(step)) return null;
       const time = Math.floor(Date.now() / 1000);
       const sets = ['step = ?', 'updated_at = ?'];
@@ -106,10 +117,10 @@ export function createAssistantBootstrapStore(env, current) {
         sets.push('error_code = NULL');
       }
       await env.DB.prepare(
-        'UPDATE onboarding_assistant_bootstrap SET ' + sets.join(', ') + ' WHERE ' + scope
-      ).bind(...values, jobId, ...owner).run();
+        'UPDATE onboarding_assistant_bootstrap SET ' + sets.join(', ') + ' WHERE ' + scope + (runId ? ' AND run_id=?' : '')
+      ).bind(...values, jobId, ...owner, ...(runId ? [runId] : [])).run();
       const saved = await this.read(jobId);
-      if (!saved || saved.step !== step) return null;
+      if (!saved || saved.step !== step || (runId && saved.runId !== runId)) return null;
       return saved;
     }
   });

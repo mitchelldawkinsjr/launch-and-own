@@ -241,7 +241,7 @@ export async function loadToolkitCards(env, session, time) {
       uploadedZip: Number(job.uploaded_zip) === 1,
       env
     });
-    return card ? Object.assign(card, { _env: env }) : null;
+    return card ? Object.assign(card, { _env: env, _csrf: session.csrf }) : null;
   }).filter(Boolean);
   if (!await hasCurrentOwnerSession(env, session, Math.floor(Date.now() / 1000)))
     throw Error('Account authorization changed');
@@ -371,7 +371,7 @@ function renderCard(card, escape, index = 0, found = '') {
     ].map(([n, t, d]) => '<div class="lo-step-card"><span class="n" aria-hidden="true">' + n +
       '</span><h3>' + t + '</h3><p>' + d + '</p></div>').join('') + '</div>';
   const assistantCta = toolkitAssistantCta({
-    jobId: card.jobId, verified: Boolean(card.verifiedAt), env: card._env, escape
+    jobId: card.jobId, verified: Boolean(card.verifiedAt), env: card._env, escape, siteSlug: card.slug, csrf: card._csrf
   });
   const headActions = edit ? '<p class="tk-actions">' + edit + '</p>' : '';
   return '<section class="tk-site"><div class="tk-site-head"><div><h2>' + escape(card.name) +

@@ -11,7 +11,7 @@ Do this from an account that owns the assistant Worker and the private GitHub Ap
    GitHub → Settings → Developer settings → GitHub Apps → `<siteSlug>-assistant` → Delete.  
    Deleting the App also removes its installation on the website repo.
 
-3. **Delete Cloudflare Access.**  
+3. **Delete Cloudflare Access.** Skip this if you sign in to the assistant with GitHub (ADR-006): there is no Access application, and the App in step 2 is named `loa-<site>-<number>` unless you renamed it.  
    Zero Trust → Access → Applications → delete `Launch & Own Assistant (<siteSlug>)`.  
    Remove any related Access policy that only existed for the assistant.
 
