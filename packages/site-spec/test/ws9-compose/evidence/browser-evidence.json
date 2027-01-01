@@ -40,7 +40,7 @@
       },
       "brandName": "Cedar Ring Learning Garden",
       "specDigest": "47dd6ceb66222d042d47362f6e1c6af9a7a0fd0b7afa5d079537cc7cd89020df",
-      "approvalDigest": "515037a79defad5254dda9d09f909d877c0bd4a92d5a4679592a78f42e5c13d6",
+      "approvalDigest": "a758fce5af396e17d0a6cdb5968d5ac398a5671edcfe4f456bb173a451fa4739",
       "moduleOrder": [
         "navigation.classic",
         "hero.split",
@@ -91,8 +91,8 @@
           "page": "index",
           "urlPath": "/",
           "localPath": "index.html",
-          "sha256": "1b15c25094ff49b36f3998c8b792a0412b7799f0286981a3d9606deb28b8236e",
-          "bytes": 26399
+          "sha256": "a91a2d727d8bebd712171d08ba5c33a55d05c5a9cc0949dfe02ebe6b9a3a7740",
+          "bytes": 26976
         }
       ],
       "localAssetCount": 2,
@@ -100,8 +100,8 @@
         {
           "path": "public/index.html",
           "localPath": "index.html",
-          "sha256": "1b15c25094ff49b36f3998c8b792a0412b7799f0286981a3d9606deb28b8236e",
-          "bytes": 26399
+          "sha256": "a91a2d727d8bebd712171d08ba5c33a55d05c5a9cc0949dfe02ebe6b9a3a7740",
+          "bytes": 26976
         },
         {
           "path": "public/sitemap.xml",
@@ -132,7 +132,7 @@
       },
       "brandName": "Copper Latch Home Services",
       "specDigest": "1d143b19c3d1bde00d04ab1f54d45c428a6f9b7a8424cad0e627a2df99588a98",
-      "approvalDigest": "2a59de612f1f95e8b7c6b2e70b2904b703af74be7c176f2f8164f3cf4a3ccaef",
+      "approvalDigest": "d5dfaea32855ddbbb328c9183ce5e0358d7da5ecfe2065e05f2adcaad57c5cf1",
       "moduleOrder": [
         "navigation.classic",
         "hero.split",
@@ -195,29 +195,29 @@
           "page": "index",
           "urlPath": "/",
           "localPath": "index.html",
-          "sha256": "08ae722ac8c8d2b9731aa0a8f95e16d4a82434e63606c53bb04187434e17ad1b",
-          "bytes": 25170
+          "sha256": "a7d0b03b650a1a3ccc69441407162e684b5ca1dbab6baf3ef31316674eb450b0",
+          "bytes": 25747
         },
         {
           "page": "about",
           "urlPath": "/about/",
           "localPath": "about/index.html",
-          "sha256": "60408156625c12b69fd6f9c27b98f52e2bc53b9737b59d1006bfa8a7c6dc4df7",
-          "bytes": 23118
+          "sha256": "7752ee043aea0344dab7d69b9734c2659f6532c8823692722ce823b3c14fa806",
+          "bytes": 23695
         },
         {
           "page": "services",
           "urlPath": "/services/",
           "localPath": "services/index.html",
-          "sha256": "699acbc326ab8bf2b82fad1f9b65c2ca7f9efbe3d12b9c73f233f967149bae7b",
-          "bytes": 22808
+          "sha256": "80b819a615f66fb6d3aef13e39ccb9ad8fc9cf82f9215374c48bdc5dad16ecbe",
+          "bytes": 23385
         },
         {
           "page": "contact",
           "urlPath": "/contact/",
           "localPath": "contact/index.html",
-          "sha256": "4ace7e08bb5528d61c8504d781848a6922782f402c3575a2d3c9afbe9bed50f8",
-          "bytes": 22171
+          "sha256": "e7c81a74b4eb14bcd9f9df7320a42e49c63a0833f66ed358a222b4fbca2c9167",
+          "bytes": 22748
         }
       ],
       "localAssetCount": 4,
@@ -225,26 +225,26 @@
         {
           "path": "public/index.html",
           "localPath": "index.html",
-          "sha256": "08ae722ac8c8d2b9731aa0a8f95e16d4a82434e63606c53bb04187434e17ad1b",
-          "bytes": 25170
+          "sha256": "a7d0b03b650a1a3ccc69441407162e684b5ca1dbab6baf3ef31316674eb450b0",
+          "bytes": 25747
         },
         {
           "path": "public/about/index.html",
           "localPath": "about/index.html",
-          "sha256": "60408156625c12b69fd6f9c27b98f52e2bc53b9737b59d1006bfa8a7c6dc4df7",
-          "bytes": 23118
+          "sha256": "7752ee043aea0344dab7d69b9734c2659f6532c8823692722ce823b3c14fa806",
+          "bytes": 23695
         },
         {
           "path": "public/services/index.html",
           "localPath": "services/index.html",
-          "sha256": "699acbc326ab8bf2b82fad1f9b65c2ca7f9efbe3d12b9c73f233f967149bae7b",
-          "bytes": 22808
+          "sha256": "80b819a615f66fb6d3aef13e39ccb9ad8fc9cf82f9215374c48bdc5dad16ecbe",
+          "bytes": 23385
         },
         {
           "path": "public/contact/index.html",
           "localPath": "contact/index.html",
-          "sha256": "4ace7e08bb5528d61c8504d781848a6922782f402c3575a2d3c9afbe9bed50f8",
-          "bytes": 22171
+          "sha256": "e7c81a74b4eb14bcd9f9df7320a42e49c63a0833f66ed358a222b4fbca2c9167",
+          "bytes": 22748
         },
         {
           "path": "public/sitemap.xml",

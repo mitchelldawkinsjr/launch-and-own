@@ -98,14 +98,16 @@ function appearanceFromOptions(options) {
 
 function formatRule(scope, selectors, declarations) {
   const list = Array.isArray(selectors) ? selectors : [selectors];
-  const scoped = list.map(selector => scope + ' ' + selector).join(',');
-  return scoped + '{' + declarations.join(';') + '}';
+  const scoped = list.map(selector => scope + ' ' + selector).join(',\n');
+  return scoped + ' {\n' +
+    declarations.map(declaration => '  ' + declaration + ';').join('\n') +
+    '\n}';
 }
 
 function formatMedia(query, blocks) {
-  return '@media ' + query + '{' +
-    blocks.join('') +
-    '}';
+  return '@media ' + query + ' {\n' +
+    blocks.map(block => block.split('\n').map(line => '  ' + line).join('\n')).join('\n') +
+    '\n}';
 }
 
 export function generateScopedCss(options = {}) {
@@ -134,7 +136,7 @@ export function generateScopedCss(options = {}) {
     'overflow-wrap: break-word',
     '-webkit-text-size-adjust: 100%'
   );
-  rules.push(scope + '{' + rootDeclarations.map(line => line + ';').join('') + '}');
+  rules.push(scope + ' {\n' + rootDeclarations.map(line => '  ' + line + ';').join('\n') + '\n}');
 
   rules.push(formatRule(scope, '*', [
     'box-sizing: border-box'
@@ -518,10 +520,11 @@ export function generateScopedCss(options = {}) {
     ])
   ]));
   // Card rows fit the number of cards rather than leaving empty grid tracks.
+  // Repeated classes raise specificity above variant defaults without !important.
   const fitRule = (selectors, columns) => formatRule(scope, selectors, ['grid-template-columns: ' + columns]);
   const fit = (pseudo, columns) => fitRule([
-    '.lo-grid:where(:has(.lo-card' + pseudo + '))',
-    '.lo-grid:where(:not(:has(.lo-card)):has(.lo-stack' + pseudo + '))'
+    '.lo-grid.lo-grid.lo-grid:where(:has(.lo-card' + pseudo + '))',
+    '.lo-grid.lo-grid.lo-grid:where(:not(:has(.lo-card)):has(.lo-stack' + pseudo + '))'
   ], columns);
   rules.push(formatMedia('(min-width: ' + BREAKPOINTS.mediumMinPx + 'px)', [
     fit(':nth-child(2):last-child', 'repeat(2,minmax(0,1fr))'),
@@ -572,7 +575,7 @@ export function generateScopedCss(options = {}) {
     ])
   ]));
 
-  const css = rules.join('') + '\n';
+  const css = rules.join('\n\n') + '\n';
   const checked = validateScopedCss(css, {
     instanceId,
     allowedVars: appearance.cssVars

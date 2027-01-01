@@ -26,8 +26,8 @@ test('WS34: every bundled section uses the shared container edge and content sec
     [...M1_BUNDLED_SAMPLE_IDS].sort()
   );
   const css = cssFor(pages[0]);
-  assert.match(css, /\.lo-section\{[^}]*padding-left: max\(var\(--lo-density-gutter\), calc\(\(100% - var\(--lo-spacing-container-max\)\) \/ 2\)\)/);
-  assert.match(css, /\.lo-section\{[^}]*padding-right: max\(var\(--lo-density-gutter\), calc\(\(100% - var\(--lo-spacing-container-max\)\) \/ 2\)\)/);
+  assert.match(css, /\.lo-section\s*\{[^}]*padding-left:\s*max\(var\(--lo-density-gutter\), calc\(\(100% - var\(--lo-spacing-container-max\)\) \/ 2\)\)/);
+  assert.match(css, /\.lo-section\s*\{[^}]*padding-right:\s*max\(var\(--lo-density-gutter\), calc\(\(100% - var\(--lo-spacing-container-max\)\) \/ 2\)\)/);
   assert.match(css, /\.lo-section\.lo-content[^{]*\{[^}]*max-width: none[^}]*margin-left: 0[^}]*margin-right: 0/);
   assert.match(css, /\.lo-section\.lo-container[^{]*\{[^}]*max-width: none/);
   // Every page keeps a single main landmark and an h1 title for the aligned title check.
@@ -39,7 +39,7 @@ test('WS34: every bundled section uses the shared container edge and content sec
 
 test('WS34: card rows have count-fit rules and sections space headings from card rows', () => {
   const css = cssFor(pages[0]);
-  assert.match(css, /\.lo-section:not\(\.lo-stack\) \.lo-grid:not\(:first-child\),[^{]*\.lo-columns:not\(:first-child\)\{margin-top: var\(--lo-space-lg\)\}/);
+  assert.match(css, /\.lo-section:not\(\.lo-stack\) \.lo-grid:not\(:first-child\),[^{]*\.lo-columns:not\(:first-child\)\s*\{\s*margin-top:\s*var\(--lo-space-lg\)/);
   // Card-row count fit selectors cover one, two, three, four and five-plus cards.
   for (const pseudo of [':only-child', ':nth-child(2):last-child', ':nth-child(3):last-child', ':nth-child(4):last-child', ':nth-child(n+5):last-child']) {
     assert.ok(css.includes('.lo-grid:where(:has(.lo-card' + pseudo + '))'), 'missing card fit selector ' + pseudo);

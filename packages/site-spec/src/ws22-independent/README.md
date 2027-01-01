@@ -161,7 +161,7 @@ node packages/site-spec/test/ws22-independent/performance-qa.mjs
 
 Result: **target met** — 6/6 pages pass, 0 measured exceptions, 0 unmeasured
 pages (`performanceDigest:
-17517103e78818538c2b7528a7e6d8361d930fffb0dd2a7b201141d477e1fd40`). These are
+526a0eb7106249abb2480c807e1a7b8a49f7765822899eda9ebe1e991c5b15fe`). These are
 loopback-lab measurements under simulated throttling for the bundled offline
 demos, not production hosting, a CDN or a physical-device guarantee. The runner
 records explicit `unmeasured` exceptions when Chromium/Lighthouse is unavailable
@@ -169,7 +169,7 @@ rather than claiming metrics.
 
 Independent integration review: 9/9 areas pass, 27/27 checks, 0 failed
 (`reviewDigest:
-6db5293d854a67f5dbdf513c798d96240e897a198ebea97758aa2cc661e1ab8d`). WS21 visual
+70f1a3bafd06e227ede797bf00e3295abb0b54ecd805f397c90455b2eec458fc`). WS21 visual
 and accessibility gate is `accepted` at the exact measured revision.
 
 Accepted catalog revision (exact, bound by review and handoff):
@@ -177,19 +177,19 @@ Accepted catalog revision (exact, bound by review and handoff):
 | Field | Digest |
 | --- | --- |
 | WS17 registry | `91d372772d133fe2024ee94f76375ee9973407e0d7d43d44bf560d294ecef405` |
-| WS17 catalog | `c37734d1c4f57d90a243399f16d86c6947081829beacc666024439e6a959ef8f` |
-| WS20 catalog | `4d5fe5feaaaf9d1639fc24f7620fd047b96e2627ed4a320c3c0908da2e5e5561` |
-| WS20 config | `4beee2bd9335af94f3f471aa26d5af427dfd8257d73271c0ea691d0643b9c22f` |
-| WS20 registry (`registry.json` SHA-256) | `7149afbbeae011fe5e60368ec5e54e8220b85bc1f44b0d89d8182eb4ed89b0e9` |
-| WS20 preview | `fe61f066b6c3ab38013f4b6ebe9fba5527a8f5ea0fa1a34c0cfe690a838f7273` |
-| WS21 matrix | `3e3ed30a22d0efb4` |
+| WS17 catalog | `5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5` |
+| WS20 catalog | `91b9a449403e45eb244dbf74ded8098994a0c11eba41d81b377201c0375d487c` |
+| WS20 config | `4337890a9f333d33ebbdd253bfeec514ad460928fed710259c01904abb4f8dbc` |
+| WS20 registry (`registry.json` SHA-256) | `18fd91e5f55c489480be690176d68ce4d6552583917f22335fd6917b436ecb20` |
+| WS20 preview | `60ce5c836d867ea55e90b2bda1d6db55dae0dc253501386aa17026e37900d1f2` |
+| WS21 matrix | `b1bee8b5e968b2bb` |
 
 Catalog size is 35 variants / 18 families across six bundled examples
 (`industry-nonprofit`, `industry-home-services`, `industry-wellness-creator`,
 `industry-professional-services`, `site-multi-page-fieldnote`,
 `site-single-page-signal`). Release handoff status is
 `ready-for-owner-release-review` (`handoffDigest:
-c7debb7c961c0a0d9721d2e30ecef35697565505068bbfcc8b0a55ac84796647`,
+b89012c42cbe88b3636fe8fface4d724213dac3e441a4548e10f1f623e831f48`,
 self-approved `false`, owner release approval required `true`, acceptance
 recorded `false`).
 

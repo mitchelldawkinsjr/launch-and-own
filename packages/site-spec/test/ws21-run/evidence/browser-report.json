@@ -8,13 +8,13 @@
     "ws17RegistrySchema": "launch-and-own/module-registry",
     "ws17RegistryVersion": 1,
     "ws17RegistryDigest": "91d372772d133fe2024ee94f76375ee9973407e0d7d43d44bf560d294ecef405",
-    "ws17CatalogDigest": "c37734d1c4f57d90a243399f16d86c6947081829beacc666024439e6a959ef8f",
+    "ws17CatalogDigest": "5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5",
     "variantCount": 35,
     "familyCount": 18,
-    "ws20CatalogDigest": "4d5fe5feaaaf9d1639fc24f7620fd047b96e2627ed4a320c3c0908da2e5e5561",
-    "ws20ConfigDigest": "4beee2bd9335af94f3f471aa26d5af427dfd8257d73271c0ea691d0643b9c22f",
-    "ws20RegistryDigest": "7149afbbeae011fe5e60368ec5e54e8220b85bc1f44b0d89d8182eb4ed89b0e9",
-    "ws20PreviewDigest": "fe61f066b6c3ab38013f4b6ebe9fba5527a8f5ea0fa1a34c0cfe690a838f7273",
+    "ws20CatalogDigest": "91b9a449403e45eb244dbf74ded8098994a0c11eba41d81b377201c0375d487c",
+    "ws20ConfigDigest": "4337890a9f333d33ebbdd253bfeec514ad460928fed710259c01904abb4f8dbc",
+    "ws20RegistryDigest": "18fd91e5f55c489480be690176d68ce4d6552583917f22335fd6917b436ecb20",
+    "ws20PreviewDigest": "60ce5c836d867ea55e90b2bda1d6db55dae0dc253501386aa17026e37900d1f2",
     "bundledSiteIds": [
       "industry-nonprofit",
       "industry-home-services",
@@ -49,7 +49,7 @@
       "wideMinPx": 1024
     }
   },
-  "matrixDigest": "3e3ed30a22d0efb4",
+  "matrixDigest": "b1bee8b5e968b2bb",
   "viewports": [
     {
       "id": "mobile",
@@ -128,13 +128,13 @@
     },
     {
       "path": "contact-sheets/examples/industry-home-services.jpg",
-      "bytes": 243581,
-      "sha256": "98eec04827738449de326d30621306eeb9925c16ac737936a9d95e27b4084244"
+      "bytes": 243592,
+      "sha256": "2a3ef0914b823db4d151cc2373b22c54eeb32d62847ba443f6838712ff3a1be0"
     },
     {
       "path": "contact-sheets/examples/industry-wellness-creator.jpg",
-      "bytes": 227543,
-      "sha256": "499c4c190b4218a5de876fa0b63783862f0ba7038b815cbf58f9d8ff9aef83d9"
+      "bytes": 227523,
+      "sha256": "f36b29924df24a86eba2f4d20aef76b8f68b0c228ff5e9b013de0e52b6503ba7"
     },
     {
       "path": "contact-sheets/examples/industry-professional-services.jpg",
@@ -163,13 +163,13 @@
     },
     {
       "path": "contact-sheets/variants/sheet-03.jpg",
-      "bytes": 287018,
-      "sha256": "7a7a71303db09a77b6643530dc207c6f2284632fd168460fff75552c22e50640"
+      "bytes": 286939,
+      "sha256": "9d13c7294c284189f1a9f071b6a09b6e47c42c91197f5438fce186a8228dd03f"
     },
     {
       "path": "contact-sheets/variants/sheet-04.jpg",
-      "bytes": 309584,
-      "sha256": "f25d568ae7596d3f1239c295bbf51cfe1ad393a8e253a06a2be2d7ad6d0dea8e"
+      "bytes": 309871,
+      "sha256": "285725c228d17f229c7ea7ba3be68fad728d25997390102894a59ed2af1a8626"
     },
     {
       "path": "contact-sheets/variants/sheet-05.jpg",
@@ -178,8 +178,8 @@
     },
     {
       "path": "contact-sheets/variants/sheet-06.jpg",
-      "bytes": 339805,
-      "sha256": "974555f88e71cd94d48c7e8afcce338ebbeb7bfad7cc5a1a7de829565145390d"
+      "bytes": 340105,
+      "sha256": "e8adb69aa6fe498cd04847d41a8251c2b937f7423835b97fef0c229bf50f1783"
     },
     {
       "path": "contact-sheets/variants/sheet-07.jpg",
@@ -10156,8 +10156,8 @@
       },
       "screenshot": {
         "path": "screenshots/catalog/index-375.jpg",
-        "bytes": 1031579,
-        "sha256": "bb39493f3fabb78715a4228a197336579f773bb2929b56195724578fe7907881",
+        "bytes": 1031989,
+        "sha256": "0f4944c4e011b9cc2fe02f1e1de7c61abd6f536116b3cd6d716714799f671f9b",
         "retained": true
       },
       "measurements": {
@@ -20300,8 +20300,8 @@
       },
       "screenshot": {
         "path": "screenshots/catalog/index-768.jpg",
-        "bytes": 929451,
-        "sha256": "fe2163ad56619c7fed74f40c9b20a148233a11f9af808ff5ff36ff4e188d73ac",
+        "bytes": 930037,
+        "sha256": "03eacde5df27b73b7ff74c7736c1c00c597baf4703fd90182180659f9970676f",
         "retained": false
       },
       "measurements": {
@@ -20562,8 +20562,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-home-services/index-1440.jpg",
-        "bytes": 95573,
-        "sha256": "fffba3f8f69626ac761630d3799f3255276c7a26d97280c43b78ce23c199a10b",
+        "bytes": 95472,
+        "sha256": "cf8fe4d94f981f3a513094623eb1924f512f158e86545064bd16f2b37f2a60a7",
         "retained": true
       },
       "measurements": {
@@ -20694,8 +20694,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-home-services/about-1440.jpg",
-        "bytes": 204429,
-        "sha256": "dcce87004853663d42d0212e02a7ee3d0bf9c91463a9b1b10be64eda80bfb67e",
+        "bytes": 204367,
+        "sha256": "336613c17ba76d8b95b71ebb572f8d08d2631054af08f0adbf662787a2374aa2",
         "retained": false
       },
       "measurements": {
@@ -20826,8 +20826,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-home-services/services-1440.jpg",
-        "bytes": 179493,
-        "sha256": "1fff70c5fe5542bd117457d03792b707779115bc7a4c48b170d6b6fe2f89cac8",
+        "bytes": 179424,
+        "sha256": "6eda25ab3a7bc7f4900613e1ac5a47f94dca3843fb7c6a7bc71da19f226a292d",
         "retained": false
       },
       "measurements": {
@@ -20958,8 +20958,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-home-services/contact-1440.jpg",
-        "bytes": 110153,
-        "sha256": "0d99e3f7ada7be729bf19ca0637c1ea2140e503a3c1e43bd97fd9c13e9a20fdf",
+        "bytes": 110099,
+        "sha256": "9ae3fe55b097d03bd4abff6ddd328d8fc78bc03aa63fb12ed0839cc4470205f9",
         "retained": false
       },
       "measurements": {
@@ -21091,8 +21091,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-wellness-creator/index-1440.jpg",
-        "bytes": 263646,
-        "sha256": "042a161703d131dab4b633eee6012a0f23655835446e7bf1b3d739ed06e1fe49",
+        "bytes": 263609,
+        "sha256": "6128d74aa7fb4c9438bb67218934208637a8006d36b8101dab8895e0e847cb1d",
         "retained": true
       },
       "measurements": {
@@ -21223,8 +21223,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-wellness-creator/about-1440.jpg",
-        "bytes": 243066,
-        "sha256": "910e6fcbedad36d307116cd197287ebbbb4d25ac6ab31e82144b11001a5902e2",
+        "bytes": 243057,
+        "sha256": "e64610afd8fa2d1e86db82188a5863050bb6ff2e678b3ac2111a3af494c3250c",
         "retained": false
       },
       "measurements": {
@@ -21355,8 +21355,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-wellness-creator/services-1440.jpg",
-        "bytes": 468131,
-        "sha256": "c3d9229c1d3c51c37de8af9afc1cd6ad7a0d88afade45761e60796fd1888def0",
+        "bytes": 469773,
+        "sha256": "f988d3633e983d5f8c10045a84eb7055af70db5304e2099bea2023a1bb111167",
         "retained": false
       },
       "measurements": {
@@ -21487,8 +21487,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-wellness-creator/contact-1440.jpg",
-        "bytes": 87487,
-        "sha256": "bd32702b7022ea7d5a4fb32ca52df09f17c19988ad44d00cf50406421b78ed4d",
+        "bytes": 87508,
+        "sha256": "c70e3ecde3acef0b9907c88341986cb0a466e2bf4442915fc2b616d2b970e3c9",
         "retained": false
       },
       "measurements": {
@@ -23339,8 +23339,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-single-page-signal/index-1440.jpg",
-        "bytes": 165735,
-        "sha256": "07552300fd0eaa31532c2a43636fa25958bede948a58e5076911e4c70c50ec08",
+        "bytes": 165670,
+        "sha256": "c72414224e219b636a0cf01a45527c959bfe06fd8b5395ab5caf8b4f738e6f18",
         "retained": true
       },
       "measurements": {
@@ -26020,8 +26020,8 @@
       },
       "screenshot": {
         "path": "screenshots/variants/footer.multi-column/fieldnote-1440.jpg",
-        "bytes": 33198,
-        "sha256": "538e6eb714eb2a4c5f63c716b14947b55bd31101351f1edeb148d1e84c73add8",
+        "bytes": 33201,
+        "sha256": "09b11879a69e92c281d61e1e3839b9b8d1f7d7c005aa24dfa5d399ea174209fb",
         "retained": false
       },
       "measurements": {
@@ -26149,8 +26149,8 @@
       },
       "screenshot": {
         "path": "screenshots/variants/footer.multi-column/signal-1440.jpg",
-        "bytes": 28636,
-        "sha256": "8976219da50ee459dc13b816d1e86cda88d466ec07885a25b6823a789d84dc7f",
+        "bytes": 28571,
+        "sha256": "b4edbe7626e0fdb1442397897daf14ef7d59acdbd814abcd6098ea1335bb951b",
         "retained": false
       },
       "measurements": {
@@ -27240,8 +27240,8 @@
       },
       "screenshot": {
         "path": "screenshots/variants/features.card-grid/fieldnote-1440.jpg",
-        "bytes": 54221,
-        "sha256": "3bc445ddf0da626b7b6265c6e06ae7d00efbb77ec40a27ca560a713b50f9939e",
+        "bytes": 55822,
+        "sha256": "4d8e7fa09742d683cf4cb0ac3fd891d766ccbc8b515d1ca4da0c94d3dd622eda",
         "retained": false
       },
       "measurements": {
@@ -27328,8 +27328,8 @@
       },
       "screenshot": {
         "path": "screenshots/variants/features.card-grid/signal-1440.jpg",
-        "bytes": 44921,
-        "sha256": "8f638b2e0e7fad846d0570f8c97858800e1a6d10ed2ef263d63d7d45c803326c",
+        "bytes": 45823,
+        "sha256": "4ea3455f6c9bde4ff8162ebfcc8da362d82e97af2de93a400fe9e638af48e51e",
         "retained": false
       },
       "measurements": {
@@ -28648,8 +28648,8 @@
       },
       "screenshot": {
         "path": "screenshots/variants/testimonials.carousel/fieldnote-1440.jpg",
-        "bytes": 57549,
-        "sha256": "6c001e3a6a9d9a5458e2f886381b4ae13c7d1fde9189a35c618aebfd92be5fad",
+        "bytes": 59518,
+        "sha256": "50e35fd76dae9e75352b64d042f9dd5a673020f6514f3a06a9fa1e7cd3c87822",
         "retained": false
       },
       "measurements": {
@@ -28777,8 +28777,8 @@
       },
       "screenshot": {
         "path": "screenshots/variants/testimonials.carousel/signal-1440.jpg",
-        "bytes": 52080,
-        "sha256": "f03f97f693b42505d92a2c20a903f803eace435dc0ebd1088240b2310d04f0dd",
+        "bytes": 52086,
+        "sha256": "c5c2994f84c16ecbb57db67225ac868b2bb25cfc9c942c1ec7f6af92a8aea947",
         "retained": false
       },
       "measurements": {
@@ -30444,8 +30444,8 @@
       },
       "screenshot": {
         "path": "screenshots/catalog/index-1440.jpg",
-        "bytes": 968411,
-        "sha256": "9a3731949daf4b69c574163af2f40e972b46ee82658dcb09ef842860e2208b6d",
+        "bytes": 968790,
+        "sha256": "f562cc7bf1b033fd77f8a170ab373032bd47feda9f5ddc95ea65fca163230f6b",
         "retained": false
       },
       "measurements": {

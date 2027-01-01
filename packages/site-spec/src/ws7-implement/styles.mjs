@@ -186,8 +186,7 @@ export function buildVariantSupplementalCss({ instanceId }) {
   blocks.push(media('(min-width: ' + WS7_BREAKPOINTS.mediumMinPx + 'px)', [
     rule(scope, [
       '.lo-hero-split .lo-columns',
-      '.lo-about-split .lo-columns',
-      '.lo-services-grid .lo-grid'
+      '.lo-about-split .lo-columns'
     ], [
       'grid-template-columns: repeat(2, minmax(0, 1fr))'
     ]),
@@ -198,18 +197,6 @@ export function buildVariantSupplementalCss({ instanceId }) {
       'grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr)'
     ])
   ]));
-
-  const fitRule = (selector, columns) => rule(scope, selector, ['grid-template-columns: ' + columns]);
-  blocks.push(media('(min-width: ' + WS7_BREAKPOINTS.mediumMinPx + 'px)', [
-    fitRule('.lo-services-grid .lo-grid:where(:has(.lo-card:nth-child(2):last-child))', 'repeat(2,minmax(0,1fr))'),
-    fitRule('.lo-services-grid .lo-grid:where(:has(.lo-card:nth-child(3):last-child))', 'repeat(3,minmax(0,1fr))'),
-    fitRule('.lo-services-grid .lo-grid:where(:has(.lo-card:nth-child(4):last-child))', 'repeat(2,minmax(0,1fr))'),
-    fitRule('.lo-services-grid .lo-grid:where(:has(.lo-card:nth-child(n+5):last-child))', 'repeat(3,minmax(0,1fr))')
-  ]));
-  blocks.push(media('(min-width: ' + WS7_BREAKPOINTS.wideMinPx + 'px)', [
-    fitRule('.lo-services-grid .lo-grid:where(:has(.lo-card:nth-child(4):last-child))', 'repeat(4,minmax(0,1fr))')
-  ]));
-  blocks.push(fitRule('.lo-services-grid .lo-grid:where(:has(.lo-card:only-child))', 'minmax(0,1fr)'));
 
   // Reduced motion: force reduced tokens and remove transforms.
   blocks.push(media('(prefers-reduced-motion: reduce)', [

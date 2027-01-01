@@ -239,8 +239,8 @@ export const WS31_REQUIRED_PERFORMANCE_MEASUREMENTS = Object.freeze([
 
 export const WS31_RECORDED_M4_PERFORMANCE = Object.freeze({
   sourcePath: 'packages/site-spec/test/ws22-independent/evidence/performance-report.json',
-  performanceDigest: '17517103e78818538c2b7528a7e6d8361d930fffb0dd2a7b201141d477e1fd40',
-  matrixDigest: '3e3ed30a22d0efb4',
+  performanceDigest: '526a0eb7106249abb2480c807e1a7b8a49f7765822899eda9ebe1e991c5b15fe',
+  matrixDigest: 'b1bee8b5e968b2bb',
   status: 'target-met',
   targetMet: true,
   pageCount: 6,

@@ -88,7 +88,6 @@ function aboutRules(scope) {
 }
 
 function imageGridRules(scope) {
-  const fitRule = (selector, columns) => rule(scope, selector, ['grid-template-columns: ' + columns]);
   return [
     rule(scope, '.lo-services.lo-services-grid.lo-content', [
       'max-width: none',
@@ -97,7 +96,6 @@ function imageGridRules(scope) {
       'min-width: 0'
     ]),
     rule(scope, '.lo-services.lo-services-grid.lo-content .lo-grid', [
-      'grid-template-columns: 1fr',
       'gap: var(--lo-density-grid-gap)',
       'min-width: 0'
     ]),
@@ -115,23 +113,7 @@ function imageGridRules(scope) {
     rule(scope, '.lo-services.lo-services-grid.lo-content .lo-card .lo-heading', [
       'font-size: var(--lo-type-h3-size)',
       'min-width: 0'
-    ]),
-    media('(min-width: ' + WS13_BREAKPOINTS.mediumMinPx + 'px)', [
-      rule(scope, '.lo-services.lo-services-grid.lo-content .lo-grid', [
-        'grid-template-columns: repeat(2, minmax(0, 1fr))'
-      ]),
-      fitRule('.lo-services.lo-services-grid.lo-content .lo-grid:where(:has(.lo-card:nth-child(2):last-child))', 'repeat(2,minmax(0,1fr))'),
-      fitRule('.lo-services.lo-services-grid.lo-content .lo-grid:where(:has(.lo-card:nth-child(3):last-child))', 'repeat(3,minmax(0,1fr))'),
-      fitRule('.lo-services.lo-services-grid.lo-content .lo-grid:where(:has(.lo-card:nth-child(4):last-child))', 'repeat(2,minmax(0,1fr))'),
-      fitRule('.lo-services.lo-services-grid.lo-content .lo-grid:where(:has(.lo-card:nth-child(n+5):last-child))', 'repeat(3,minmax(0,1fr))')
-    ]),
-    media('(min-width: ' + WS13_BREAKPOINTS.wideMinPx + 'px)', [
-      rule(scope, '.lo-services.lo-services-grid.lo-content .lo-grid', [
-        'grid-template-columns: repeat(3, minmax(0, 1fr))'
-      ]),
-      fitRule('.lo-services.lo-services-grid.lo-content .lo-grid:where(:has(.lo-card:nth-child(4):last-child))', 'repeat(4,minmax(0,1fr))')
-    ]),
-    fitRule('.lo-services.lo-services-grid.lo-content .lo-grid:where(:has(.lo-card:only-child))', 'minmax(0,1fr)')
+    ])
   ];
 }
 
@@ -192,7 +174,6 @@ function featuresBaseRules(scope) {
       'max-width: var(--lo-spacing-prose-measure)'
     ]),
     rule(scope, '.lo-facts .lo-grid', [
-      'grid-template-columns: 1fr',
       'gap: var(--lo-density-grid-gap)',
       'min-width: 0'
     ]),
@@ -211,21 +192,7 @@ function featuresBaseRules(scope) {
 }
 
 function cardGridRules(scope) {
-  const fitRule = (selector, columns) => rule(scope, selector, ['grid-template-columns: ' + columns]);
-  return [
-    media('(min-width: ' + WS13_BREAKPOINTS.mediumMinPx + 'px)', [
-      rule(scope, '.lo-facts .lo-grid', ['grid-template-columns: repeat(2, minmax(0, 1fr))']),
-      fitRule('.lo-facts .lo-grid:where(:has(.lo-card:nth-child(2):last-child))', 'repeat(2,minmax(0,1fr))'),
-      fitRule('.lo-facts .lo-grid:where(:has(.lo-card:nth-child(3):last-child))', 'repeat(3,minmax(0,1fr))'),
-      fitRule('.lo-facts .lo-grid:where(:has(.lo-card:nth-child(4):last-child))', 'repeat(2,minmax(0,1fr))'),
-      fitRule('.lo-facts .lo-grid:where(:has(.lo-card:nth-child(n+5):last-child))', 'repeat(3,minmax(0,1fr))')
-    ]),
-    media('(min-width: ' + WS13_BREAKPOINTS.wideMinPx + 'px)', [
-      rule(scope, '.lo-facts .lo-grid', ['grid-template-columns: repeat(3, minmax(0, 1fr))']),
-      fitRule('.lo-facts .lo-grid:where(:has(.lo-card:nth-child(4):last-child))', 'repeat(4,minmax(0,1fr))')
-    ]),
-    fitRule('.lo-facts .lo-grid:where(:has(.lo-card:only-child))', 'minmax(0,1fr)')
-  ];
+  return [];
 }
 
 function alternatingRules(scope) {

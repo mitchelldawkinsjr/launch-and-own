@@ -8,27 +8,6 @@
 
 import { scopeSelector } from '../../../../src/ws2-define/index.mjs';
 
-const countFitRule = (selector, declaration) => Object.freeze({
-  selector: '.lo-grid:where(:has(.lo-card' + selector + '))',
-  declarations: Object.freeze([declaration])
-});
-
-const gridCountFit = {
-  medium: Object.freeze([
-    countFitRule(':only-child', 'grid-template-columns: minmax(0, 1fr)'),
-    countFitRule(':nth-child(3):last-child', 'grid-template-columns: repeat(3, minmax(0, 1fr))')
-  ]),
-  wide: Object.freeze([
-    countFitRule(':nth-child(2):last-child', 'grid-template-columns: repeat(2, minmax(0, 1fr))'),
-    countFitRule(':nth-child(4):last-child', 'grid-template-columns: repeat(4, minmax(0, 1fr))')
-  ]),
-  extraWide: Object.freeze([
-    countFitRule(':only-child', 'grid-template-columns: minmax(0, 1fr)'),
-    countFitRule(':nth-child(2):last-child', 'grid-template-columns: repeat(2, minmax(0, 1fr))'),
-    countFitRule(':nth-child(3):last-child', 'grid-template-columns: repeat(3, minmax(0, 1fr))')
-  ])
-};
-
 export const WS16_STYLE_CONTRIBUTIONS = Object.freeze({
   'team.people-grid': Object.freeze({
     summary: 'Portrait-first responsive people cards with 1/2/3/4-column progression and CSS-only portrait frames.',
@@ -48,18 +27,8 @@ export const WS16_STYLE_CONTRIBUTIONS = Object.freeze({
           declarations: Object.freeze(['font-size: var(--lo-type-small-size)'])
         })
       ]),
-      medium: Object.freeze([
-        Object.freeze({ selector: '.lo-grid', declarations: Object.freeze(['grid-template-columns: repeat(2, minmax(0, 1fr))']) }),
-        ...gridCountFit.medium
-      ]),
-      wide: Object.freeze([
-        Object.freeze({ selector: '.lo-grid', declarations: Object.freeze(['grid-template-columns: repeat(3, minmax(0, 1fr))']) }),
-        ...gridCountFit.wide
-      ]),
-      extraWide: Object.freeze([
-        Object.freeze({ selector: '.lo-grid', declarations: Object.freeze(['grid-template-columns: repeat(4, minmax(0, 1fr))']) }),
-        ...gridCountFit.extraWide
-      ])
+      medium: Object.freeze([]),
+      wide: Object.freeze([])
     })
   }),
   'team.featured-person': Object.freeze({
@@ -105,14 +74,8 @@ export const WS16_STYLE_CONTRIBUTIONS = Object.freeze({
           declarations: Object.freeze(['margin-top: var(--lo-space-2xs)'])
         })
       ]),
-      medium: Object.freeze([
-        Object.freeze({ selector: '.lo-grid', declarations: Object.freeze(['grid-template-columns: repeat(2, minmax(0, 1fr))']) }),
-        ...gridCountFit.medium
-      ]),
-      wide: Object.freeze([
-        Object.freeze({ selector: '.lo-grid', declarations: Object.freeze(['grid-template-columns: repeat(3, minmax(0, 1fr))']) }),
-        ...gridCountFit.wide
-      ])
+      medium: Object.freeze([]),
+      wide: Object.freeze([])
     })
   }),
   'blog.article-list': Object.freeze({

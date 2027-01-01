@@ -286,7 +286,7 @@
       "ws17RegistrySchema": "launch-and-own/module-registry",
       "ws17RegistryVersion": 1,
       "ws17RegistryDigest": "91d372772d133fe2024ee94f76375ee9973407e0d7d43d44bf560d294ecef405",
-      "ws17CatalogDigest": "c37734d1c4f57d90a243399f16d86c6947081829beacc666024439e6a959ef8f",
+      "ws17CatalogDigest": "5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5",
       "ws18Schema": "launch-and-own/ws18-industry",
       "ws18Version": 1,
       "ws19Schema": "launch-and-own/ws19-multi",
@@ -6350,11 +6350,7 @@
             ".lo-grid",
             ".lo-card .lo-panel[role=\"region\"]",
             ".lo-card .lo-eyebrow",
-            ".lo-card .lo-copy",
-            ".lo-grid:where(:has(.lo-card:only-child))",
-            ".lo-grid:where(:has(.lo-card:nth-child(3):last-child))",
-            ".lo-grid:where(:has(.lo-card:nth-child(2):last-child))",
-            ".lo-grid:where(:has(.lo-card:nth-child(4):last-child))"
+            ".lo-card .lo-copy"
           ],
           "reusesSharedBase": true,
           "source": "packages/site-spec/src/ws16-people/styles.mjs"
@@ -6841,11 +6837,7 @@
             ".lo-grid",
             ".lo-card .lo-panel[role=\"region\"]",
             ".lo-card .lo-copy",
-            ".lo-card .lo-actions",
-            ".lo-grid:where(:has(.lo-card:only-child))",
-            ".lo-grid:where(:has(.lo-card:nth-child(3):last-child))",
-            ".lo-grid:where(:has(.lo-card:nth-child(2):last-child))",
-            ".lo-grid:where(:has(.lo-card:nth-child(4):last-child))"
+            ".lo-card .lo-actions"
           ],
           "reusesSharedBase": true,
           "source": "packages/site-spec/src/ws16-people/styles.mjs"
@@ -7915,7 +7907,7 @@
       "siteCount": 6,
       "pageCount": 23,
       "routeCount": 23,
-      "generatedConfigDigest": "4beee2bd9335af94f3f471aa26d5af427dfd8257d73271c0ea691d0643b9c22f"
+      "generatedConfigDigest": "4337890a9f333d33ebbdd253bfeec514ad460928fed710259c01904abb4f8dbc"
     },
     "generatedConfig": {
       "schema": "launch-and-own/ws20-preview-config",
@@ -7926,7 +7918,7 @@
         "ws17RegistrySchema": "launch-and-own/module-registry",
         "ws17RegistryVersion": 1,
         "ws17RegistryDigest": "91d372772d133fe2024ee94f76375ee9973407e0d7d43d44bf560d294ecef405",
-        "ws17CatalogDigest": "c37734d1c4f57d90a243399f16d86c6947081829beacc666024439e6a959ef8f",
+        "ws17CatalogDigest": "5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5",
         "ws18Schema": "launch-and-own/ws18-industry",
         "ws18Version": 1,
         "ws19Schema": "launch-and-own/ws19-multi",
@@ -8434,9 +8426,9 @@
           },
           "origin": "https://lantern-square.example",
           "specDigest": "b4272a1baa651d9d3c14ce434ceaff3fd3ea8844a1b3cdccdecef8aca8cfcec1",
-          "approvalDigest": "170acc3f9cd0a9ff0811aaec1c3093b7c863465461ffdcf2271e17b4bfcbccb8",
-          "previewDigest": "15206cc0b283ec934b7f6acd58a9a6bdfa0e526c5f2bf3766c7af452a09da5c9",
-          "filesDigest": "15206cc0b283ec934b7f6acd58a9a6bdfa0e526c5f2bf3766c7af452a09da5c9",
+          "approvalDigest": "a2e0855392c65ba063cb862e29e96f78ebe9dc8a275d5822031ce71bb85edbd6",
+          "previewDigest": "b413d4c54c19f26c6abfecb8910c300ece4b2ca88456b6a72cd19bbcbdb990be",
+          "filesDigest": "b413d4c54c19f26c6abfecb8910c300ece4b2ca88456b6a72cd19bbcbdb990be",
           "pageCount": 1,
           "routeCount": 1,
           "fileCount": 3,
@@ -8454,8 +8446,8 @@
               "localPath": "index.html",
               "title": null,
               "description": null,
-              "sha256": "abd69d54a12a2d73ad63e0685d60c083eca291d726b95559e48438b1ac1c13a1",
-              "bytes": 29598
+              "sha256": "89139f9beda1d1b35e61c8c6c2d876672b3a46a1d5575cb0e51cb2ab38a64350",
+              "bytes": 30201
             }
           ],
           "routes": [
@@ -8521,9 +8513,9 @@
           },
           "origin": "https://copper-latch.example",
           "specDigest": "6e64f4a0a4740009ba7f14ac584bd860a090f23dbf8215d9e3c3db0d9349bbe9",
-          "approvalDigest": "30696744f9f4fc861928c61f6ce9350ba3eb7c47decbaee140b2ade1301b7ecb",
-          "previewDigest": "3c8e152823af0051ccd92dcc0724e7c5444308e71629e800deabee15010ab276",
-          "filesDigest": "3c8e152823af0051ccd92dcc0724e7c5444308e71629e800deabee15010ab276",
+          "approvalDigest": "505c9516bab9631f8aa40424882d8bb59181803658cf6bc903a2bc2ba8140231",
+          "previewDigest": "fe3959c46fe722deb43a270c92492c5c0856642f2f81b7e02ecd480b415e2b50",
+          "filesDigest": "fe3959c46fe722deb43a270c92492c5c0856642f2f81b7e02ecd480b415e2b50",
           "pageCount": 4,
           "routeCount": 4,
           "fileCount": 6,
@@ -8541,8 +8533,8 @@
               "localPath": "index.html",
               "title": null,
               "description": null,
-              "sha256": "558b521d1fc30333a6b3e8cb6069b298971359a66e461fde3f55b3f62cf72839",
-              "bytes": 29953
+              "sha256": "d150e051e729904524b09c8a498af12a652ffa9ca7cedc2504be9ae08f40458e",
+              "bytes": 30186
             },
             {
               "pageId": "about",
@@ -8556,8 +8548,8 @@
               "localPath": "about/index.html",
               "title": null,
               "description": null,
-              "sha256": "c2357e41ef6f5eeb611ceb09fcb7c0065d1d9c41206fcb22e4ca6906bae5f621",
-              "bytes": 31427
+              "sha256": "64949dfae8f6565fdce3359719331cfc4ef8bfdecd9da32d7658b0c58e6437a9",
+              "bytes": 31432
             },
             {
               "pageId": "services",
@@ -8571,8 +8563,8 @@
               "localPath": "services/index.html",
               "title": null,
               "description": null,
-              "sha256": "abbccc15178b735a4460ce8397493f35081a24308fde338472224b20b43e7bf2",
-              "bytes": 30728
+              "sha256": "0bbde430288e4c4d00cec79b727fbdb4e86af0e0d858da02dc91afb38cd2a2a3",
+              "bytes": 32323
             },
             {
               "pageId": "contact",
@@ -8586,8 +8578,8 @@
               "localPath": "contact/index.html",
               "title": null,
               "description": null,
-              "sha256": "f2a9d70715fd899d03bb2b85acfc368f3d55483b38cfcbb9667ef5f6f6d60126",
-              "bytes": 28050
+              "sha256": "aaa0bf676dd2c63f816e1ee54f89505a2ea0b35bd84f5e3692efb588e5412368",
+              "bytes": 29672
             }
           ],
           "routes": [
@@ -8683,9 +8675,9 @@
           },
           "origin": "https://stillwater-studio.example",
           "specDigest": "a4a16dc452ca7651da0782ea36118a63b2ee848ef041d8bf5ca26f3d555700d5",
-          "approvalDigest": "fdb1e7b6594fc51f42c856bf46c73425ef9931a6e3f25a0b0ef99c2708ee4f6a",
-          "previewDigest": "bcaf85883f4dbe8f8583ecf2751e5891437e15afb793b2c1767b498278d1e0ef",
-          "filesDigest": "bcaf85883f4dbe8f8583ecf2751e5891437e15afb793b2c1767b498278d1e0ef",
+          "approvalDigest": "52bf24c93f911e103ee67028d995be88191d8d0aec9efe6915f28b6f0899e814",
+          "previewDigest": "6a5572f4199d0d26be49c6924cf02c5dad31c1a2b18e936466d6d8bf515d017d",
+          "filesDigest": "6a5572f4199d0d26be49c6924cf02c5dad31c1a2b18e936466d6d8bf515d017d",
           "pageCount": 4,
           "routeCount": 4,
           "fileCount": 6,
@@ -8703,8 +8695,8 @@
               "localPath": "index.html",
               "title": null,
               "description": null,
-              "sha256": "1d090bc1fae631be1cf34bef890d5fe4e89762092eff3226678878a0fa740035",
-              "bytes": 27942
+              "sha256": "5e39fc9308f2c3c489231b73d2b6689bac0ec02f2373978e3006559bd0eaa8c8",
+              "bytes": 29564
             },
             {
               "pageId": "about",
@@ -8718,8 +8710,8 @@
               "localPath": "about/index.html",
               "title": null,
               "description": null,
-              "sha256": "57d6838e006e2ae368e22291a9a84864051ae3d6a85d5af4d5de4f01b5845edf",
-              "bytes": 29102
+              "sha256": "d3da266d4964bb5a52f4eb635ae79f56544b6e888d386c423940b7bda07a4c1c",
+              "bytes": 29753
             },
             {
               "pageId": "services",
@@ -8733,8 +8725,8 @@
               "localPath": "services/index.html",
               "title": null,
               "description": null,
-              "sha256": "6cdcdfbb10411c9ecf60c9df3bb223f4722d2ef839e9d920131c025e3058a02b",
-              "bytes": 30834
+              "sha256": "a5d09e17df59ee8852da6d7db953cbad35a1b3aca8e41d049d775e2ec157e09a",
+              "bytes": 32456
             },
             {
               "pageId": "contact",
@@ -8748,8 +8740,8 @@
               "localPath": "contact/index.html",
               "title": null,
               "description": null,
-              "sha256": "861e61edb387eafa3072d9227025d2a8fbd2c4684f3d30dc64c244835f02e47f",
-              "bytes": 28102
+              "sha256": "145c1bb1b170874da07662d7e49783f8dcc7f0d2baf8cf95c77e205b0dab4c0a",
+              "bytes": 29724
             }
           ],
           "routes": [
@@ -8841,9 +8833,9 @@
           },
           "origin": "https://northline-advisory.example",
           "specDigest": "39a2327ac701ab930d7fd528bb7d0b50051ece59c0b78a23efe76a74d75f1c42",
-          "approvalDigest": "23efd1a0597fc563792811dab0778557c986fe9093b0685cec9248fd50cfc859",
-          "previewDigest": "45e9f1f2820d4d5268c318e4f0e6cf686c920c65cc27a92a65f737b7fb180173",
-          "filesDigest": "45e9f1f2820d4d5268c318e4f0e6cf686c920c65cc27a92a65f737b7fb180173",
+          "approvalDigest": "cde9064c27d9b98aa26fa693db1578581644bdb566bab5511c8c1aaa160c2695",
+          "previewDigest": "b6fad205bed9af50c1cc2c6fc46520bb332d63f92903d6cca1ff89063f519213",
+          "filesDigest": "b6fad205bed9af50c1cc2c6fc46520bb332d63f92903d6cca1ff89063f519213",
           "pageCount": 4,
           "routeCount": 4,
           "fileCount": 6,
@@ -8861,8 +8853,8 @@
               "localPath": "index.html",
               "title": null,
               "description": null,
-              "sha256": "e8b7a2ef4d62e02bae8ca9d48f677489b159f995ea9a825818353acfba436bae",
-              "bytes": 30950
+              "sha256": "74e364bfcb4c6033488a53ebc258fbd079bd1a9466f85da36fb79905d38adebe",
+              "bytes": 30412
             },
             {
               "pageId": "about",
@@ -8876,8 +8868,8 @@
               "localPath": "about/index.html",
               "title": null,
               "description": null,
-              "sha256": "3cefb52dd7f5e5f93c45337a55b6fffc2a8f125e67891e368aca1321f6e22d76",
-              "bytes": 27453
+              "sha256": "5b89d02fd24e90e6da79dafe22b47af3bf9fb868ea10f0287d87959007a147ce",
+              "bytes": 28056
             },
             {
               "pageId": "services",
@@ -8891,8 +8883,8 @@
               "localPath": "services/index.html",
               "title": null,
               "description": null,
-              "sha256": "fac873f8150d9618590e1bc1468c12fa76affc901193080e554f6e47b4d608f1",
-              "bytes": 29193
+              "sha256": "7bd8c55d34acd078ef02619d99e2a4d5d5a6031a8e8208c21d74927c65a0b75b",
+              "bytes": 29796
             },
             {
               "pageId": "contact",
@@ -8906,8 +8898,8 @@
               "localPath": "contact/index.html",
               "title": null,
               "description": null,
-              "sha256": "fb1a6eeebd1d6780beca99b9770821f98ac1b6c34943ba6481c5c96b134e97f8",
-              "bytes": 27055
+              "sha256": "f03a03fc3817d4c2485274bb103720cf21d3da853772040f7cb99cd87a7658e3",
+              "bytes": 27658
             }
           ],
           "routes": [
@@ -9004,9 +8996,9 @@
           },
           "origin": "https://cedar-lane.example",
           "specDigest": "876361dfa0405642ce555d4657c2298947d8ab2e86b09cc5d93594cc15f78123",
-          "approvalDigest": "982498c63caa4bb78f6d5afdcbcc5941f3a57a9c3772d566f0dfde81019b5e2a",
-          "previewDigest": "ccfdbf9b686b40dda9ec60487a98eed4c23f0ccb8b6561b81fb3ce6fcffc698c",
-          "filesDigest": "5c92298c0b9c062df926ccd98ffaf2d1ef9c04903b4072a4a0c2df1aae4b8155",
+          "approvalDigest": "c422d7a3d636f6696a4c1ce79ae1fd13453c7b1f84b4aba07efc08514cb50a7b",
+          "previewDigest": "5ef6fc37e3eaf5835ac14865e3bfd24fe8b2209fea481d69fbdabc4eaa320cf9",
+          "filesDigest": "54c5d2eea5e84b46a0d513eef7159a2cf7be5bb1abfa6e169aa775447b80a79c",
           "pageCount": 9,
           "routeCount": 9,
           "fileCount": 11,
@@ -9026,8 +9018,8 @@
               "localPath": "index.html",
               "title": "Cedar & Lane Studio | Print studio",
               "description": "Fictional print studio with workshops, journal notes and studio services.",
-              "sha256": "dda8f553e5490da18d796cb780c4c6455ba39a1e8f054a8b04bc4ae37d268abf",
-              "bytes": 20995
+              "sha256": "4dff162f54dc052e2d3cbbb535965b94309459e4b7e4c583c4ab1979ddc4efe7",
+              "bytes": 22591
             },
             {
               "pageId": "about",
@@ -9043,8 +9035,8 @@
               "localPath": "about/index.html",
               "title": "Cedar & Lane Studio | About",
               "description": "Cedar & Lane Studio is a fictional neighborhood print studio making small-batch paper goods and studio workshops.",
-              "sha256": "c24439356854020b0a13e541d526f4c5e8da5cd371db484dbda656446554cb6b",
-              "bytes": 18788
+              "sha256": "ed553718d062d70bf87af8343ef16283a2af640f4a3f720d166beec6e21b711f",
+              "bytes": 20384
             },
             {
               "pageId": "services",
@@ -9060,8 +9052,8 @@
               "localPath": "services/index.html",
               "title": "Cedar & Lane Studio | Services",
               "description": "Services from Cedar & Lane Studio: Printmaking workshops, Custom print runs",
-              "sha256": "71bfa0c127171deb33589e3d3de789ab10eae9effa2170911db96badd3432efb",
-              "bytes": 19086
+              "sha256": "f10ed5fdd0c93ef68d10863a5bdecfc997ded1eb6ec246cd7263570dd0898598",
+              "bytes": 20682
             },
             {
               "pageId": "service-detail:workshops",
@@ -9077,8 +9069,8 @@
               "localPath": "services/workshops/index.html",
               "title": "Printmaking workshops | Cedar & Lane Studio",
               "description": "Hands-on studio sessions for small groups.",
-              "sha256": "a256550c57839959e467eae7a06dbeb900742f2ffd62143f283f6bcb20e30ca7",
-              "bytes": 18194
+              "sha256": "10bef3624d9ef3643d5fcfb13e247bba05a2c92bcf728afdd60b4e9c9620c27e",
+              "bytes": 19790
             },
             {
               "pageId": "service-detail:custom-print",
@@ -9094,8 +9086,8 @@
               "localPath": "services/custom-print/index.html",
               "title": "Custom print runs | Cedar & Lane Studio",
               "description": "Short-run letterpress and relief printing.",
-              "sha256": "a5426ad8506236d7baa3c7d36f10f386d93376cba666fedfe29988a088adacb9",
-              "bytes": 18191
+              "sha256": "527cdac3db318f8ac616891862677c66ae5fdb52f12d12adb9582b2ded2994d8",
+              "bytes": 19787
             },
             {
               "pageId": "contact",
@@ -9111,8 +9103,8 @@
               "localPath": "contact/index.html",
               "title": "Cedar & Lane Studio | Contact",
               "description": "Contact Cedar & Lane Studio at hello@cedar-lane.example.",
-              "sha256": "c32532ff1172005074d5b19c7410f8b1710778acb46900a2f3b842266eef8edb",
-              "bytes": 18403
+              "sha256": "0d8b16c1c9d1e04efae8225acce119214f76b7031409d5dd6b3ed802d929aa8a",
+              "bytes": 19999
             },
             {
               "pageId": "blog",
@@ -9128,8 +9120,8 @@
               "localPath": "blog/index.html",
               "title": "Cedar & Lane Studio | Blog",
               "description": "Articles from Cedar & Lane Studio: Notes on choosing paper, A week in the studio",
-              "sha256": "5aa0e02eb8b70cae78f0177ffb9d9991a2244e8048a181bfab6e53258b8d4836",
-              "bytes": 20106
+              "sha256": "d2a1f93dc26ca2f8b4988d0ffa5c1270f193b8719af0355579a6947403d2a6f6",
+              "bytes": 21702
             },
             {
               "pageId": "article-detail:paper-notes",
@@ -9145,8 +9137,8 @@
               "localPath": "blog/paper-notes/index.html",
               "title": "Notes on choosing paper | Cedar & Lane Studio",
               "description": "A short fictional journal entry about paper weights and texture.",
-              "sha256": "86eee48a8625c65f5c5867a2c63e413bd8bd704c2638bf4153b237474b493376",
-              "bytes": 17542
+              "sha256": "a407ff6ade9d85c3e4f772dc9ce57756d7f4dc1aa382d129c3fc05ab2d34dc44",
+              "bytes": 19138
             },
             {
               "pageId": "article-detail:studio-rhythm",
@@ -9162,8 +9154,8 @@
               "localPath": "blog/studio-rhythm/index.html",
               "title": "A week in the studio | Cedar & Lane Studio",
               "description": "A fictional journal entry about planning a print week.",
-              "sha256": "534b15167744b4ce52a9ff93fd50810554a0a3380a018c445e3563a81fc41556",
-              "bytes": 17515
+              "sha256": "474e455347657e6f566b608f8a1eb2c008fadca2ebbadc18c770a889e5f20629",
+              "bytes": 19111
             }
           ],
           "routes": [
@@ -9305,9 +9297,9 @@
           },
           "origin": "https://northline-works.example",
           "specDigest": "5a016406f93c8070c729d268946e6fc0da3fd707c60bfc5fae339406b4b06257",
-          "approvalDigest": "257e8c17a2a9ab23d0493915ef2672ff6fe3b78698ea4583a972990456e534e8",
-          "previewDigest": "6bcf664a7002c6d85cab048ad8dc9b75b8bbfa86c6dcdd1976f0d12a6448a152",
-          "filesDigest": "61265d983fe347525002a49100d5dd64da9c5301cd81294fd72328b4f911e69b",
+          "approvalDigest": "9694fea714eaabacb4f7d1233e0fcb9c8bc5191833fcff3ced644da88fdc6e57",
+          "previewDigest": "ca9418fd283a09321ff051e150ad1ee8a476f22e42e0bbe236dac11301244e93",
+          "filesDigest": "6b217b7cbc307ece3ebf9bc18fababbc9b1bafca53d874de57620a7ee3a6d2f9",
           "pageCount": 1,
           "routeCount": 1,
           "fileCount": 3,
@@ -9327,8 +9319,8 @@
               "localPath": "index.html",
               "title": "Northline Works | One-page demo",
               "description": "Fictional workshop site with service sections and notes.",
-              "sha256": "736f0e229ca04fe36775a9ca438786e4d3173761279890422192121272f5f570",
-              "bytes": 29420
+              "sha256": "64ddda77100e7bb576d681e05ba1ee5430c805aaa8a579372e25c37c79fb7e9d",
+              "bytes": 31016
             }
           ],
           "routes": [
@@ -9385,10 +9377,10 @@
         "noExecutableContent": true,
         "noPaidOrLiveServices": true
       },
-      "configDigest": "4beee2bd9335af94f3f471aa26d5af427dfd8257d73271c0ea691d0643b9c22f"
+      "configDigest": "4337890a9f333d33ebbdd253bfeec514ad460928fed710259c01904abb4f8dbc"
     },
-    "catalogDigest": "4d5fe5feaaaf9d1639fc24f7620fd047b96e2627ed4a320c3c0908da2e5e5561"
+    "catalogDigest": "91b9a449403e45eb244dbf74ded8098994a0c11eba41d81b377201c0375d487c"
   },
-  "catalogDigest": "4d5fe5feaaaf9d1639fc24f7620fd047b96e2627ed4a320c3c0908da2e5e5561",
-  "registryDigest": "9c485ae1609642793585f5dc3c22e435f2c3c78dcfd546aecc24370b6d86892d"
+  "catalogDigest": "91b9a449403e45eb244dbf74ded8098994a0c11eba41d81b377201c0375d487c",
+  "registryDigest": "3c4105e30f9d5a15afd317ad8d4396dd33c2bc285e65590825a3ce15755eacc6"
 }
