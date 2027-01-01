@@ -1,4 +1,4 @@
-// Site-spec package source entry point (M2/M3/M4/M5, hub #313).
+// Site-spec package source entry point (M2/M3/M4/M5/M6, hub #313).
 //
 // Re-exports package config, the unchanged area router, the six M2
 // implementation slices (docs/M2_ENGINE_WIRING.md), the seven M3 website
@@ -6,7 +6,10 @@
 // multi-page, local catalog/preview, QA and independent-review slices
 // (docs/M4_WEBSITE_WIRING.md) and the six M5 verification, security,
 // brief-adapter, deterministic preview, standalone export and contact slices
-// wired by the M5 stream (docs/M5_WEBSITE_WIRING.md).
+// (docs/M5_WEBSITE_WIRING.md) and the M6 integration QA, adversarial review,
+// owner review handoff and owner acceptance gate slices wired by the M6 stream
+// (docs/M6_WEBSITE_WIRING.md). WS30's Node-only review stays on the ./ws30
+// subpath so this root entry never loads a Node built-in.
 // The router stays empty with no routed mounts; each slice remains a pure ESM
 // library entry point with Node-only adapters kept outside the shared core.
 
@@ -36,3 +39,6 @@ export * from './ws25-approved/index.js';
 export * from './ws26-deterministic/index.js';
 export * from './ws27-standalone/index.js';
 export * from './ws28-contact/index.js';
+export * from './ws29-integration/index.js';
+export * from './ws31-write/index.js';
+export * from './ws32-owner/index.js';

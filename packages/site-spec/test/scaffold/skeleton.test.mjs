@@ -63,7 +63,11 @@ test('package manifest declares a private zero-dependency ESM package with start
     './ws25': './src/ws25-approved/index.js',
     './ws26': './src/ws26-deterministic/index.js',
     './ws27': './src/ws27-standalone/index.js',
-    './ws28': './src/ws28-contact/index.js'
+    './ws28': './src/ws28-contact/index.js',
+    './ws29': './src/ws29-integration/index.js',
+    './ws30': './src/ws30-independent/review.js',
+    './ws31': './src/ws31-write/index.js',
+    './ws32': './src/ws32-owner/index.js'
   });
   assert.equal(manifest.engines.node, '>=22.5.0');
   assert.equal(manifest.scripts.start, 'node ./start.mjs');
@@ -78,6 +82,10 @@ test('package manifest declares a private zero-dependency ESM package with start
   for (const [slice, slug] of [['ws25', 'ws25-approved'], ['ws26', 'ws26-deterministic'], ['ws27', 'ws27-standalone'], ['ws28', 'ws28-contact']]) {
     assert.equal(manifest.scripts[slice], 'node ./src/' + slug + '/cli.js');
   }
+  for (const [slice, slug] of [['ws29', 'ws29-integration'], ['ws31', 'ws31-write'], ['ws32', 'ws32-owner']]) {
+    assert.equal(manifest.scripts[slice], 'node ./src/' + slug + '/cli.js');
+  }
+  assert.equal(Object.hasOwn(manifest.scripts, 'ws30'), false, 'WS30 has no CLI; its Node-only review module stays outside the pure entry');
   assert.equal(Object.hasOwn(manifest, 'dependencies'), false);
   assert.equal(Object.hasOwn(manifest, 'workspaces'), false);
 });
@@ -107,7 +115,15 @@ test('config and entry point expose the empty scaffold boundary with no feature 
     'review', 'exportApproved', 'adaptManualBriefToSiteSpec', 'adaptBriefToSiteSpec',
     'generateExactPreview', 'verifyExactPreview', 'exportApprovedModular',
     'createStandaloneExport', 'verifyStandaloneExport', 'exportApprovedStandalone',
-    'resolveContactIntegration', 'validateContactIntegrationConfig', 'simulateContactSubmission', 'renderContactPage'
+    'resolveContactIntegration', 'validateContactIntegrationConfig', 'simulateContactSubmission', 'renderContactPage',
+    'auditContactClaims', 'auditIndustryPreset', 'auditLinks', 'auditMarkupA11y', 'auditPreviewExportIntegrity',
+    'auditRouteBundle', 'auditScopedCssHtml', 'runNegativeChecks', 'scanForUnsupportedClaims',    'buildWs31OwnerReviewRegistry', 'buildWs31CompatibilityReport', 'buildWs31PerformanceReport',
+    'buildWs31Handoff', 'validateWs31Handoff', 'renderWs31HandoffMarkdown', 'computeWs31HandoffDigest',
+    'buildOriginalDesignFacts', 'computeOriginalDesignDigest', 'buildOriginalDesignReview',
+    'buildCustomerOwnershipReview', 'evaluateWs32RollbackPlan', 'buildRollbackReview',
+    'buildWs32Review', 'validateWs32Review', 'validateWs32OwnerDecision', 'buildWs32DecisionRecord',
+    'validateWs32DecisionRecord', 'buildWs32ReleaseIssueRequest', 'renderWs32ReviewMarkdown',
+    'renderWs32DecisionMarkdown'
   ]) {
     assert.equal(typeof entry[exported], 'function', 'package entry must expose wired slice export ' + exported);
   }
