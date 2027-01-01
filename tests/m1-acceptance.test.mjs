@@ -24,7 +24,7 @@ import {
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-test.skip('AC-001: none of the six bundled samples shows engine wording', () => {
+test('AC-001: none of the six bundled samples shows engine wording', () => {
   const preview = loadM1BundledPreview();
   const pages = listM1BundledPages(preview);
   assert.deepEqual(
