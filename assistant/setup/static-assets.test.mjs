@@ -17,8 +17,30 @@ test('manifest uses 32-hex hashes and decoded sizes, and rejects traversal', asy
   assert.equal(manifest['/index.html'].size, 15);
   await assert.rejects(assetManifest([{ path: '/../x.js', base64: '' }]), /assets_invalid/);
   await assert.rejects(assetManifest([{ path: 'x.js', base64: '' }]), /assets_invalid/);
-  const fromText = await assetManifest([{ path: '/index.html', text: '<!doctype html>' }]);
+  const fromText = await assetManifest([{ path: '/index.html', text: '<!doctype html>', contentType: 'text/html' }]);
   assert.deepEqual(fromText.manifest['/index.html'], manifest['/index.html']);
+});
+
+test('a file needs a type, and a corrected type is uploaded again', async () => {
+  await assert.rejects(assetManifest([{ path: '/index.html', text: 'x' }]), /assets_invalid/);
+  const hash = async contentType => (await assetManifest([{ path: '/index.html', text: 'x', contentType }])).manifest['/index.html'].hash;
+  assert.notEqual(await hash('text/html'), await hash('application/octet-stream'));
+});
+
+test('editor files read from the live ASSETS binding carry the same types as the bundled ones', async () => {
+  const { loadSiteEditorAssets, SITE_EDITOR_ASSET_PATHS } = await import('../../onboarding/site-editor-asset-paths.mjs');
+  const live = await loadSiteEditorAssets({ ASSETS: { fetch: async () => new Response('x') } });
+  assert.deepEqual(live.map(f => f.path), [...SITE_EDITOR_ASSET_PATHS]);
+  const typeOf = new Map(live.map(f => [f.path, f.contentType]));
+  for (const f of SITE_EDITOR_ASSETS) assert.equal(typeOf.get(f.path), f.contentType, f.path);
+  assert.equal(typeOf.get('/lib/LIBS.json'), 'application/json; charset=utf-8');
+  const uploaded = new Map();
+  await uploadStaticAssets({ ...args(async (url, init) => {
+    if (url.endsWith('/assets-upload-session')) return ok({ jwt: 's', buckets: [Object.values(JSON.parse(init.body).manifest).map(f => f.hash)] });
+    for (const [hash, file] of init.body) uploaded.set(hash, file.type);
+    return ok({ jwt: 'done' });
+  }), files: live });
+  assert.ok(uploaded.size >= 4 && [...uploaded.values()].every(type => /^(text|application)\/(html|css|javascript|json)\b/.test(type)));
 });
 
 test('uploads only requested buckets with the session JWT and returns the completion JWT', async () => {

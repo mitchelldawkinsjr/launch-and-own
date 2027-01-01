@@ -7,10 +7,12 @@ const API = 'https://api.cloudflare.com/client/v4/accounts/';
 
 export const ASSETS_BINDING = Object.freeze({ type: 'assets', name: 'ASSETS' });
 
-// shortcut: sha256(base64 + extension) truncated to 32 hex, the docs' own example; Cloudflare uses it only as a content key.
-async function hashFile(base64, path) {
+// shortcut: sha256(base64 + extension + type) truncated to 32 hex; Cloudflare uses it only as a content key.
+// The type is part of the key: Cloudflare skips files whose key it already holds, so a file once stored
+// under a wrong type would otherwise keep that type forever.
+async function hashFile(base64, path, type = '') {
   const ext = /\.([^./]+)$/.exec(path)?.[1] || '';
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(base64 + ext)));
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(base64 + ext + type)));
   return [...digest].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
 }
 
@@ -22,11 +24,12 @@ export async function assetManifest(files) {
   const manifest = {}, byHash = new Map();
   for (const input of files) {
     const f = typeof input?.text === 'string' ? { ...input, base64: utf8Base64(input.text) } : input;
-    if (typeof f?.path !== 'string' || !/^\/[A-Za-z0-9._\-/]+$/.test(f.path) || f.path.includes('..') || typeof f.base64 !== 'string')
+    if (typeof f?.path !== 'string' || !/^\/[A-Za-z0-9._\-/]+$/.test(f.path) || f.path.includes('..') || typeof f.base64 !== 'string' ||
+        typeof f.contentType !== 'string' || !f.contentType)
       throw Error('assets_invalid');
     const size = atob(f.base64).length;
     if (size > 25 * 1024 * 1024) throw Error('assets_too_large');
-    const hash = await hashFile(f.base64, f.path);
+    const hash = await hashFile(f.base64, f.path, f.contentType);
     manifest[f.path] = { hash, size };
     byHash.set(hash, f);
   }
@@ -57,7 +60,7 @@ export async function uploadStaticAssets({ accountId, workerName, cloudflareToke
     for (const hash of bucket) {
       const f = byHash.get(hash);
       if (!f) throw Error('assets_unknown_hash');
-      form.append(hash, new File([f.base64], hash, { type: f.contentType || 'application/octet-stream' }));
+      form.append(hash, new File([f.base64], hash, { type: f.contentType }));
     }
     const result = await cf(fetchFn, API + accountId + '/workers/assets/upload?base64=true', session.jwt, { method: 'POST', body: form });
     if (typeof result.jwt === 'string' && result.jwt) completion = result.jwt;
