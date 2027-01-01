@@ -198,7 +198,7 @@ test('CLI validate, catalog, build and preview run offline and refuse unsafe wri
     assert.equal(manifest.schema, 'launch-and-own/ws12-build-manifest');
     assert.equal(manifest.exportManifest.pageCount, 4);
     assert.equal(manifest.summary.variantCount, 4);
-    assert.equal(manifest.localAssets.count, 6);
+    assert.equal(manifest.localAssets.count, 3);
 
     const existing = runNode([CLI, 'build', '--input', signalFixture, '--out', buildDir, '--scope', 'site:ws12-cli-signal']);
     assert.equal(existing.status, 2);

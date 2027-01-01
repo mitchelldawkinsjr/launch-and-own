@@ -147,11 +147,9 @@ test('approved modular output deterministically generates exact WS6 files, route
   assert.equal(manifest.routePlan.pages.length, 1);
   assert.match(manifest.routePlan.digest, /^[a-f0-9]{64}$/);
 
-  assert.equal(manifest.assets.count, 1);
-  assert.equal(manifest.assets.items.length, 1);
-  assert.equal(manifest.assets.items[0].remote, false);
-  assert.equal(manifest.assets.items[0].src, null);
-  assert.equal(manifest.assets.items[0].file, null);
+  assert.equal(manifest.assets.count, 0);
+  assert.equal(manifest.assets.items.length, 0);
+  assert.deepEqual([...manifest.assets.items], []);
   assert.deepEqual([...manifest.assets.externalRequests], []);
   assert.deepEqual([...manifest.assets.fileAssets], []);
   assert.equal(manifest.assets.inlineStyles.length, 1);
@@ -168,7 +166,7 @@ test('approved modular output deterministically generates exact WS6 files, route
     sha256: preview.files[0].sha256,
     bytes: preview.files[0].bytes
   }]);
-  assert.deepEqual(manifest.counts, { files: 1, routes: 1, assets: 1, inlineStyles: 1 });
+  assert.deepEqual(manifest.counts, { files: 1, routes: 1, assets: 0, inlineStyles: 1 });
   for (const hash of [preview.contentHash, preview.buildHash, manifest.contentHash,
     manifest.routeHash, manifest.assetHash, manifest.buildHash, preview.manifestDigest]) {
     assert.match(hash, /^[a-f0-9]{64}$/);
@@ -482,7 +480,7 @@ test('only exact approved bytes reach the sink and every stale approval is refus
     { ...preview, manifestDigest: 'b'.repeat(64) },
     { ...preview, buildHash: 'b'.repeat(64) },
     { ...preview, routes: [] },
-    { ...preview, assets: { ...preview.assets, count: 0 } },
+    { ...preview, assets: { ...preview.assets, count: preview.assets.count + 1 } },
     { ...preview, previewOnly: false },
     { ...preview, publication: true },
     { ...preview, specJson: approved.specJson + ' ' },

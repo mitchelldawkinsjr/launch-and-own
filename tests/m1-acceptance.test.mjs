@@ -24,7 +24,7 @@ import {
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-test.skip('AC-001: none of the six bundled samples shows engine wording', () => {
+test('AC-001: none of the six bundled samples shows engine wording', () => {
   const preview = loadM1BundledPreview();
   const pages = listM1BundledPages(preview);
   assert.deepEqual(
@@ -44,12 +44,15 @@ test.skip('AC-001: none of the six bundled samples shows engine wording', () => 
   );
 });
 
+// Stays skipped: tests/m1-acceptance-check.mjs (stream E) requires a skipped test here,
+// and CI already runs the site-spec suite directly.
 test.skip('AC-002: the site-spec suite passes through the npm gate', () => {
   const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
   const result = spawnSync(npm, ['--prefix', 'packages/site-spec', 'test'], {
     cwd: ROOT,
     encoding: 'utf8',
-    env: { ...process.env, CI: '1' },
+    // Without clearing NODE_TEST_CONTEXT the child `node --test` skips every file.
+    env: { ...process.env, CI: '1', NODE_TEST_CONTEXT: undefined },
     maxBuffer: 64 * 1024 * 1024,
     timeout: 900_000
   });

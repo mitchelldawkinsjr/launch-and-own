@@ -143,7 +143,7 @@ test('footer.multi-column renders only non-empty validated route, section and co
   assertAllowedClasses(empty.html);
 });
 
-test('hero.centered renders one escaped h1, optional copy and a labelled CSS-only visual band', () => {
+test('hero.centered renders one escaped h1 and optional copy in a text layout without a fixed panel', () => {
   const mediaCalls = [];
   const context = baseContext({
     props: {
@@ -163,10 +163,9 @@ test('hero.centered renders one escaped h1, optional copy and a labelled CSS-onl
   assert.match(result.html, /<span class="lo-eyebrow">Alder &amp; Rye<\/span>/);
   assert.match(result.html, /<h1 class="lo-heading">Slow mornings &amp; warm loaves<\/h1>/);
   assert.match(result.html, /<p class="lo-copy">A fictional bakery &amp; cafe\.<\/p>/);
-  assert.equal(mediaCalls.length, 1);
-  assert.equal(mediaCalls[0].alt, 'Local responsive visual band for Alder & Rye');
-  assert.equal(mediaCalls[0].label, 'Visual band');
-  assert.equal(mediaCalls[0].caption, 'A local CSS-only visual band for Alder & Rye.');
+  assert.equal(mediaCalls.length, 0);
+  assert.equal(result.html.includes('role="region"'), false);
+  assert.doesNotMatch(result.html, /Local responsive visual|Visual band|CSS-only visual/);
   assertAllowedClasses(result.html);
 
   const fallback = ws12.renderHeroCentered(baseContext({
@@ -217,7 +216,7 @@ test('hero.slider renders manual-only keyboard controls, deterministic slide anc
   assert.ok(result.html.includes('<a class="lo-action" href="#' + anchors[0] + '">Previous slide</a>'));
   assert.equal(mediaCalls.length, 3);
   assert.deepEqual(mediaCalls.map(call => call.alt), slides.map(slide => slide.alt));
-  assert.deepEqual(mediaCalls.map(call => call.label), ['Slide 01', 'Slide 02', 'Slide 03']);
+  assert.equal(mediaCalls.every(call => !Object.hasOwn(call, 'label') && !Object.hasOwn(call, 'caption')), true);
   assert.doesNotMatch(result.html, /autoplay|>Pause<|>Play<|aria-pressed|tabindex/i);
   assert.ok(!result.html.includes('<script'));
   assertAllowedClasses(result.html);

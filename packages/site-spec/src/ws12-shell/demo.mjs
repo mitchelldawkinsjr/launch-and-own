@@ -52,8 +52,8 @@ export async function runDemo({ outDir = null } = {}) {
   const signalAbout = signal.renderResult.pages.find(page => page.path.includes('about')).html;
   const checks = {
     moduleFixturesValid: fixtureCheck.ok && moduleFixtures.cases.length === WS12_VARIANT_IDS.length,
-    fieldnoteComposed: fieldnote.ok && fieldnote.renderResult.pages.length === 1 && fieldnote.localAssets.count === 1,
-    signalComposed: signal.ok && signal.renderResult.pages.length === 4 && signal.localAssets.count === 6,
+    fieldnoteComposed: fieldnote.ok && fieldnote.renderResult.pages.length === 1 && fieldnote.localAssets.count === 0,
+    signalComposed: signal.ok && signal.renderResult.pages.length === 4 && signal.localAssets.count === 3,
     mobileNavigationDisclosure:
       fieldnoteHtml.includes('<details class="lo-card"><summary>Menu</summary>') &&
       signalAbout.includes('<details class="lo-card"><summary>Menu</summary>'),

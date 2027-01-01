@@ -286,8 +286,8 @@ test('WS31 generates a complete, digest-bound owner review handoff from live evi
   }
   assert.ok(performance.assertions.length >= 8);
   assert.ok(performance.assertions.every(entry => entry.ok === true));
-  assert.equal(performance.recordedM4Lighthouse.performanceDigest, 'e05581a24dc986db459602d524aac2baedee26109d4cf912b24cbe7f6b8f4b68');
-  assert.equal(performance.recordedM4Lighthouse.matrixDigest, 'f9c3e56540bef53d');
+  assert.equal(performance.recordedM4Lighthouse.performanceDigest, 'd0913b06dace8d08e72e2d588f305f028e4fd14655c94b719fb89be1da089088');
+  assert.equal(performance.recordedM4Lighthouse.matrixDigest, '6a0892c1e91fb301');
   assert.equal(performance.recordedM4Lighthouse.status, 'target-met');
   assert.equal(performance.recordedM4Lighthouse.summary.pageCount, 6);
   assert.equal(performance.recordedM4Lighthouse.summary.passCount, 6);

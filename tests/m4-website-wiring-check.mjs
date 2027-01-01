@@ -568,10 +568,10 @@ test('the wiring record maps index, router, app config and migration surfaces an
     assert.ok(doc.includes(surface), `wiring record must document ${surface}`);
   }
   for (const digest of [
-    '7211be0f6d9916890d470408a940c621ed3ac62a74bd32146696f3684b75da2f',
-    '116c3040c4d31d9ad1f454b957e0bb7c47a8190e090be065e6be3691597ad5a8',
-    'f9c3e56540bef53d',
-    '4a96f284696c465e7b30dcf408faf973060ba344995cea4bbd38f911b09655a1'
+    '44e0443fbffcc6bb358b1551db6178e3fb71226c6b60ae1980413b81cf37d2ef',
+    '21273dbe60e280df536b94b9696461ecd90ebe9c74caf0e9f984168f5de67793',
+    '6a0892c1e91fb301',
+    'eb0e426fb220fff0c53141035f1e7653de2172c3b392463d543c888618cee9bf'
   ]) {
     assert.ok(doc.includes(digest), `wiring record must record accepted catalog/handoff digest ${digest}`);
   }

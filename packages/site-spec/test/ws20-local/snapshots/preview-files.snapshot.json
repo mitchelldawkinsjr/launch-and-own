@@ -2,10 +2,10 @@
   "schema": "launch-and-own/ws20-preview-files-snapshot",
   "version": 1,
   "notice": "WS20 snapshots pin deterministic catalog, generated config, module preview and preview file evidence for offline review; they are not owner or visual acceptance.",
-  "previewDigest": "116c3040c4d31d9ad1f454b957e0bb7c47a8190e090be065e6be3691597ad5a8",
-  "catalogDigest": "7211be0f6d9916890d470408a940c621ed3ac62a74bd32146696f3684b75da2f",
-  "configDigest": "1d5c38f0d12305f781f6d96435f67e5d591f1e76c1dbdee1c701275ba0cbb32c",
-  "registryDigest": "b37d7a5d2f1ef68d146ff3466f18ee48c3b5ffadd83e98ccf5176e14e0addf81",
+  "previewDigest": "21273dbe60e280df536b94b9696461ecd90ebe9c74caf0e9f984168f5de67793",
+  "catalogDigest": "44e0443fbffcc6bb358b1551db6178e3fb71226c6b60ae1980413b81cf37d2ef",
+  "configDigest": "d45018649932e1b835f026f5b6b0eec7530007c0fedaa2fcb33eb5463c98e1a4",
+  "registryDigest": "b6904bbdf620c71cf1740d2ed98f705380c61ef29fd2bb7e3dae2a8278b2257f",
   "summary": {
     "siteCount": 6,
     "pageCount": 23,
@@ -24,10 +24,10 @@
       "site-single-page-signal"
     ],
     "indexBytes": 36184,
-    "configDigest": "1d5c38f0d12305f781f6d96435f67e5d591f1e76c1dbdee1c701275ba0cbb32c",
-    "catalogDigest": "7211be0f6d9916890d470408a940c621ed3ac62a74bd32146696f3684b75da2f",
-    "registryDigest": "b37d7a5d2f1ef68d146ff3466f18ee48c3b5ffadd83e98ccf5176e14e0addf81",
-    "previewDigest": "116c3040c4d31d9ad1f454b957e0bb7c47a8190e090be065e6be3691597ad5a8",
+    "configDigest": "d45018649932e1b835f026f5b6b0eec7530007c0fedaa2fcb33eb5463c98e1a4",
+    "catalogDigest": "44e0443fbffcc6bb358b1551db6178e3fb71226c6b60ae1980413b81cf37d2ef",
+    "registryDigest": "b6904bbdf620c71cf1740d2ed98f705380c61ef29fd2bb7e3dae2a8278b2257f",
+    "previewDigest": "21273dbe60e280df536b94b9696461ecd90ebe9c74caf0e9f984168f5de67793",
     "noExecutableContent": true,
     "noRemoteAssets": true,
     "noPaidOrLiveServices": true,
@@ -38,29 +38,29 @@
       "localPath": "index.html",
       "kind": "catalog-index",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "27912b1e116b6c104e49a24c521aeac383bfb5c5ad71d58cbedfdd4724a49c82",
+      "sha256": "c24b08567e4cce6b0578ad4728f3198f048f03e2fdc97793932d0ac62b0118ad",
       "bytes": 36184
     },
     {
       "localPath": "preview-config.json",
       "kind": "preview-config",
       "contentType": "application/json; charset=utf-8",
-      "sha256": "02210fbe7e2856c4244eb067c8ea9e1495bf113d79bcc16e4d5eb745f0060fcf",
-      "bytes": 47909
+      "sha256": "36cd47be7062446818fa1f6aa87ace3bbdb6be6f22d4a1f304c18672c9218bb7",
+      "bytes": 47862
     },
     {
       "localPath": "registry.json",
       "kind": "registry",
       "contentType": "application/json; charset=utf-8",
-      "sha256": "b30f1500eaf8138607346e2b133d60c674ecc70c3a7fc4dbb5bfb42f2cccebfa",
-      "bytes": 295181
+      "sha256": "979d9d8d25b8e86ef97b27d23e9985e111cfe085aa54143f8e14f492000496c5",
+      "bytes": 295134
     },
     {
       "localPath": "sites/industry-nonprofit/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "bd4360f40bb174b6c31c1139ef73f3f676f2c7a76b7673c4dd9d75dc3215a1cd",
-      "bytes": 29333,
+      "sha256": "5ca524474f4c1ac7e4748b14ed3e6ae957f41632c5ff64421275ecdaa4a6d105",
+      "bytes": 28696,
       "siteId": "industry-nonprofit"
     },
     {
@@ -83,32 +83,32 @@
       "localPath": "sites/industry-home-services/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "abb09e9a9c186eb0a2492891400aa3b64e855a75a66934d451cb6410bc6194f2",
-      "bytes": 30179,
+      "sha256": "4c9449c509e1d2b2bd0a81291165aa3ef820f1f871a4046a0d1a0a76993bfe7d",
+      "bytes": 29234,
       "siteId": "industry-home-services"
     },
     {
       "localPath": "sites/industry-home-services/about/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "142b1984c60b327c8831e4b08de41e0a50394b94c3ec72b77e7f6607b1c274fb",
-      "bytes": 30848,
+      "sha256": "c88bc6cbfa73ea55fd819a85db6840626d6ee0d9c608a2cda8c89a0fb2c15e27",
+      "bytes": 30653,
       "siteId": "industry-home-services"
     },
     {
       "localPath": "sites/industry-home-services/services/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "19f28f2b585854542244190e44736ad81a9b28ebfbbca732d5289c343d9c2118",
-      "bytes": 31347,
+      "sha256": "199f7b8da339c002e971b54a6cdedcf933eef57b9cf0e29a2b5b8a2b7897d8ef",
+      "bytes": 31240,
       "siteId": "industry-home-services"
     },
     {
       "localPath": "sites/industry-home-services/contact/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "e72bb616e1c93030d59919e8b2b6f00976e06ff3a417e644f350b5397e8de9fa",
-      "bytes": 28281,
+      "sha256": "56ab94c75ab45686a3df21e3463edc53a4a6800d9bd90ae8766e2ab81b879ab7",
+      "bytes": 28291,
       "siteId": "industry-home-services"
     },
     {
@@ -131,32 +131,32 @@
       "localPath": "sites/industry-wellness-creator/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "301c70378f096c140d39289b1bc2564350c7af2ab0098a3590e0d4fffaa17e8c",
-      "bytes": 28181,
+      "sha256": "2cec7e1ae50247ec064ec385d43e8c9f8401b205d4fff00a5aaa1fb6ef840062",
+      "bytes": 28089,
       "siteId": "industry-wellness-creator"
     },
     {
       "localPath": "sites/industry-wellness-creator/about/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "d444be2ffe69ef9b648029becee3b0d903f22fbb5fe7a588e8f8afda1b42d51c",
-      "bytes": 28742,
+      "sha256": "53ccfe6dfab704b136531a8603b5b3549b1ca71ca51ea348f9556320415df3ce",
+      "bytes": 28714,
       "siteId": "industry-wellness-creator"
     },
     {
       "localPath": "sites/industry-wellness-creator/services/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "0c8997a37cf4aa47d7741e8e6b5f72dd09baeaf4f7c15a00a2eaa0937274d9c4",
-      "bytes": 31260,
+      "sha256": "f7f83dc42ff099f202e98beb1c8cb6609fd95d67e43c00eb904f20130f52b61e",
+      "bytes": 31220,
       "siteId": "industry-wellness-creator"
     },
     {
       "localPath": "sites/industry-wellness-creator/contact/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "188c17fb3656778e5a9777936b76fb763ed0040d1913e82c6b28a4708d8c7095",
-      "bytes": 28430,
+      "sha256": "0edca7c0db6367cba7a1c336e41441156b7d6d000da823ce1d9c8d402cfea71f",
+      "bytes": 28381,
       "siteId": "industry-wellness-creator"
     },
     {
@@ -179,32 +179,32 @@
       "localPath": "sites/industry-professional-services/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "921f84e687dafec4c465fcac229a2e4dfa1e957f4a62977fc9822ffb5eb4cbd0",
-      "bytes": 29746,
+      "sha256": "4a9e0e520d7c04a5c14ea5b6872efac944612d6d04b7e70aa627569e138f93e2",
+      "bytes": 29349,
       "siteId": "industry-professional-services"
     },
     {
       "localPath": "sites/industry-professional-services/about/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "8b0d7edd082086c2a90cb8deee1513479dc6ac92e05828a58ec80dfd890eb0ee",
-      "bytes": 27027,
+      "sha256": "2dd0227458472daf811f9e1ffb929829a0e2d58dbede1341afb793a297ee9be5",
+      "bytes": 26796,
       "siteId": "industry-professional-services"
     },
     {
       "localPath": "sites/industry-professional-services/services/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "fbb505d016df163d9cb4f4f6c58b0469a8ff44410ba0304a951ae71da592c70d",
-      "bytes": 28566,
+      "sha256": "3fd94a3e6d58b33f5c54dc4d30eb0005031659a674fc14a2d6eb22e76e59b3ad",
+      "bytes": 28551,
       "siteId": "industry-professional-services"
     },
     {
       "localPath": "sites/industry-professional-services/contact/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "9758e8a102676bcb1d4bd212f56ec1afcecd687e0eb97924eed27d61379e4dc2",
-      "bytes": 26354,
+      "sha256": "18811127a6f40949d086c16b53cc644a208385b17a7f71c6d960dc06ae6cdbe2",
+      "bytes": 26315,
       "siteId": "industry-professional-services"
     },
     {
@@ -227,72 +227,72 @@
       "localPath": "sites/site-multi-page-fieldnote/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "d2c96be9a0cbe2d994232e074bf75a2029170e3107b026ec7e9e3d8c16fa3ba8",
-      "bytes": 20830,
+      "sha256": "04d9ee22886492cbc497e0b0fee95c96bf443180d648f78058a7511464867384",
+      "bytes": 20516,
       "siteId": "site-multi-page-fieldnote"
     },
     {
       "localPath": "sites/site-multi-page-fieldnote/about/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "7f3306f9f93af0f26fef65c9c3df00cb8284982d5a2150f207275e836ea8a001",
-      "bytes": 18513,
+      "sha256": "825ca22ad5277e579f3ebea5fff3b17fff562aad175b52177bc8994cece74707",
+      "bytes": 18200,
       "siteId": "site-multi-page-fieldnote"
     },
     {
       "localPath": "sites/site-multi-page-fieldnote/services/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "e4abcb5a20ed921c3b9c896d0726c408bc22c079346e8ca69e2c283900a0f42c",
-      "bytes": 18531,
+      "sha256": "adf0e57b76955440c99b2786861a41402e5baf4caef930940330074b0d9f1eac",
+      "bytes": 18510,
       "siteId": "site-multi-page-fieldnote"
     },
     {
       "localPath": "sites/site-multi-page-fieldnote/services/workshops/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "a738e5925a1ea968159a2e7ed300ab345f017a5203be2c9bd2364b093548500f",
-      "bytes": 17647,
+      "sha256": "03f39493bb281019adb9c54329e77b4f9f9effa4362ec92c2ab9469162544748",
+      "bytes": 17629,
       "siteId": "site-multi-page-fieldnote"
     },
     {
       "localPath": "sites/site-multi-page-fieldnote/services/custom-print/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "57c5ea3ca71347b7d57e94d351819ddb4289799b64a178ffde9f0eabf123dcec",
-      "bytes": 17644,
+      "sha256": "4b59d73b8be805f7ec4a7caeb7fc0140c4012c5946ceeddaa6bbf786241d883b",
+      "bytes": 17626,
       "siteId": "site-multi-page-fieldnote"
     },
     {
       "localPath": "sites/site-multi-page-fieldnote/contact/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "12e4a6e32b0731f566e4e1586d313c2ef9d6dc2b2316d9bbfba51cf87d52819b",
-      "bytes": 17808,
+      "sha256": "5f3b7d41c6c57a1dc19afdc24488c68b4bab80ffec1b6064c60d419dad162601",
+      "bytes": 17803,
       "siteId": "site-multi-page-fieldnote"
     },
     {
       "localPath": "sites/site-multi-page-fieldnote/blog/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "d69673cd7d1ad74acea1c1a791883c499f9f4b355df3687b680a0147cbcfd876",
-      "bytes": 19639,
+      "sha256": "7f118959133ba3b66225a5ded6bd306c353ff0faf84676f0e876a37f43a51d92",
+      "bytes": 19613,
       "siteId": "site-multi-page-fieldnote"
     },
     {
       "localPath": "sites/site-multi-page-fieldnote/blog/paper-notes/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "3b6c04859e0a41ce335db2bf494e34961bab70d5f25f521ff52fe734684b53df",
-      "bytes": 16943,
+      "sha256": "3e03378f485d445a890a8698f63212fe1c5703b89e37b4ee434531bf4d8b86c1",
+      "bytes": 16924,
       "siteId": "site-multi-page-fieldnote"
     },
     {
       "localPath": "sites/site-multi-page-fieldnote/blog/studio-rhythm/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "120a57ab018e3629dc13fd09963c538d17ffc7710befce381fe43e535a02f60f",
-      "bytes": 16916,
+      "sha256": "c7fccf377261479859f061dd52f544247abdf9087da54b09efdd83c19c54b060",
+      "bytes": 16897,
       "siteId": "site-multi-page-fieldnote"
     },
     {
@@ -315,8 +315,8 @@
       "localPath": "sites/site-single-page-signal/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "9bb15f70821aa5e91af95eebc8066ad53c99c4b197df70ebf70aa7c63fd7388b",
-      "bytes": 30248,
+      "sha256": "42978c68485fb8dbf6f495d62a2c25b08ecceff487a3970a3fce5d85e7a4cddf",
+      "bytes": 29583,
       "siteId": "site-single-page-signal"
     },
     {
@@ -379,8 +379,8 @@
       "localPath": "modules/hero.split/fieldnote/index.html",
       "kind": "module-preview",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "7822c04e3da24791104fda03c256ecefd8a669b2b7da4d28dc428ce3b3182bec",
-      "bytes": 15254,
+      "sha256": "27200f91242f50b2f8b2a7d32492f2520f5a5d5c00583c3b65b6ac31b281b7d5",
+      "bytes": 14974,
       "moduleId": "hero.split",
       "preset": "fieldnote",
       "caseId": "hero-split-fieldnote"
@@ -389,8 +389,8 @@
       "localPath": "modules/hero.split/signal/index.html",
       "kind": "module-preview",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "374d02b2d375f698e34ae741f24806bd6f0a32d81bb06c3d6164ee48c243f4d0",
-      "bytes": 15268,
+      "sha256": "10bd7733fd063ce379747f2179dd9e4bb2e2ab799829c95ab123d2266227e972",
+      "bytes": 14988,
       "moduleId": "hero.split",
       "preset": "signal",
       "caseId": "hero-split-signal"
@@ -399,8 +399,8 @@
       "localPath": "modules/about.split-story/fieldnote/index.html",
       "kind": "module-preview",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "7202d16c12661f7b2d4c738e153cb21465d301a26de2a37ec52394eaefe96573",
-      "bytes": 15256,
+      "sha256": "9d8192649bedfce0a2e71ba81278869ad53736ac1a428ff9fdd554b693309458",
+      "bytes": 14977,
       "moduleId": "about.split-story",
       "preset": "fieldnote",
       "caseId": "about-split-story-fieldnote"
@@ -409,8 +409,8 @@
       "localPath": "modules/about.split-story/signal/index.html",
       "kind": "module-preview",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "fd38f7a106ff8c718982f38f382d9dd1390d215f410ecc06e588993d8c8835ee",
-      "bytes": 15270,
+      "sha256": "87092db8b3e95366180c3fd782041c1c85ba5e34b4e6370192edec2d05df27ca",
+      "bytes": 14991,
       "moduleId": "about.split-story",
       "preset": "signal",
       "caseId": "about-split-story-signal"
@@ -599,8 +599,8 @@
       "localPath": "modules/hero.centered/fieldnote/index.html",
       "kind": "module-preview",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "43d7c827b937e1cc337f1a4569fb4d7ed495c108ce1e7533a311a4ccfc0aece8",
-      "bytes": 23382,
+      "sha256": "cc89c47647137c8ee4799aa8bc63f28d5c815ff7ce869787173052d2da7041f9",
+      "bytes": 23135,
       "moduleId": "hero.centered",
       "preset": "fieldnote",
       "caseId": "hero-centered-fieldnote"
@@ -609,8 +609,8 @@
       "localPath": "modules/hero.centered/signal/index.html",
       "kind": "module-preview",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "2830ffbeba02651f3187835796972096032f1328905b455f95ac73f9a071191b",
-      "bytes": 23396,
+      "sha256": "b41208f1d21e2a999ce9e0051010a30a40f7492da98e16bbd7da4e21415646ea",
+      "bytes": 23149,
       "moduleId": "hero.centered",
       "preset": "signal",
       "caseId": "hero-centered-signal"
@@ -619,8 +619,8 @@
       "localPath": "modules/hero.slider/fieldnote/index.html",
       "kind": "module-preview",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "cf516e71397bb61eea41e2a92775078aa6dca42bd69c6f8f2dcf3e2c939e351b",
-      "bytes": 24185,
+      "sha256": "9100c5d2a325d0ce0793f40f7040ad4477ad6ff82160efa5feb1736e2537d54c",
+      "bytes": 24105,
       "moduleId": "hero.slider",
       "preset": "fieldnote",
       "caseId": "hero-slider-fieldnote"
@@ -629,8 +629,8 @@
       "localPath": "modules/hero.slider/signal/index.html",
       "kind": "module-preview",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "f81edb9d907fa1c5ca424dc8828781af0db48eeaf6438b37643240499276fa7e",
-      "bytes": 24199,
+      "sha256": "9165d4903d9300f6a1d90b0621d55f352a1b6d5ea41f7c599995aa34ba33e2fc",
+      "bytes": 24119,
       "moduleId": "hero.slider",
       "preset": "signal",
       "caseId": "hero-slider-signal"
@@ -639,8 +639,8 @@
       "localPath": "modules/about.editorial/fieldnote/index.html",
       "kind": "module-preview",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "fcf5ac2855e0c7b3c144a243713753465479428cd7b5220818112f708cc7a243",
-      "bytes": 16815,
+      "sha256": "57ee128f8f1cab55b5b40f51fd41d9ea5375dfc50aa57ee812d448a3bc09f5cc",
+      "bytes": 16642,
       "moduleId": "about.editorial",
       "preset": "fieldnote",
       "caseId": "about-editorial-fieldnote"
@@ -649,8 +649,8 @@
       "localPath": "modules/about.editorial/signal/index.html",
       "kind": "module-preview",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "37bfad5eae03a1de2c4f96864ca1a3c300dc7beef05b7c40d5564ddb289053d8",
-      "bytes": 16829,
+      "sha256": "b6c40d4e461f295b22216b6e3bc2ce1aec0a6a82c6ff206bac1e590cc51fc190",
+      "bytes": 16656,
       "moduleId": "about.editorial",
       "preset": "signal",
       "caseId": "about-editorial-signal"
@@ -659,8 +659,8 @@
       "localPath": "modules/services.image-grid/fieldnote/index.html",
       "kind": "module-preview",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "6b69207db98e596f316326a3129fbf4a62fe1461ed5e2b648b0c43b9c33485d6",
-      "bytes": 17393,
+      "sha256": "5c1360aefcc4716e866f87fa4903710b324e6a18501d5cded17836b28d7ec846",
+      "bytes": 16922,
       "moduleId": "services.image-grid",
       "preset": "fieldnote",
       "caseId": "services-image-grid-fieldnote"
@@ -669,8 +669,8 @@
       "localPath": "modules/services.image-grid/signal/index.html",
       "kind": "module-preview",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "91a19339df745b797df21d3b01a23aaf36712b0aca15c79b251ec2c76247681e",
-      "bytes": 17407,
+      "sha256": "16fa0e9d5ba718907476eee154d1f1b2f20913f5ade773425c60292d9699ccbe",
+      "bytes": 16936,
       "moduleId": "services.image-grid",
       "preset": "signal",
       "caseId": "services-image-grid-signal"
@@ -719,8 +719,8 @@
       "localPath": "modules/features.alternating/fieldnote/index.html",
       "kind": "module-preview",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "4b423b323e346ea086b79b3f439aba17ecd555a556b85d5885eadbb1153840d9",
-      "bytes": 18111,
+      "sha256": "fe29b1af75aaea17a4cc654bbd46e9e0539b12e37955587f9851de11f9390446",
+      "bytes": 18019,
       "moduleId": "features.alternating",
       "preset": "fieldnote",
       "caseId": "features-alternating-fieldnote"
@@ -729,8 +729,8 @@
       "localPath": "modules/features.alternating/signal/index.html",
       "kind": "module-preview",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "37b6f8370b5340ce59b126313ddcf948044f72973fb509fdf49b59e7a2c7e47f",
-      "bytes": 18125,
+      "sha256": "81442732edcddecf3a6999ba60cb78c57df24bb487157eb964bbb9faf5277da7",
+      "bytes": 18033,
       "moduleId": "features.alternating",
       "preset": "signal",
       "caseId": "features-alternating-signal"

@@ -3,7 +3,7 @@
   "industry": "wellness-creator",
   "name": "Stillwater Studio & Circle",
   "tagline": "Slow creative rituals for calmer weeks",
-  "about": "Stillwater Studio & Circle is a fictional wellness and creator demo studio. It pairs small movement sessions with quiet writing circles, using clearly fictional demo data and original CSS artwork.",
+  "about": "Stillwater Studio & Circle is a fictional wellness and creator demo studio. It pairs small movement sessions with quiet writing circles, using clearly fictional demo data and original artwork.",
   "services": [
     "Morning movement studio",
     "Quiet writing circles",
@@ -29,7 +29,7 @@
       "key": "welcome",
       "props": {
         "heading": "A calmer creative rhythm starts here",
-        "intro": "A manual-only fictional hero slider with two sample slides.",
+        "intro": "A fictional studio preview with two sample slides.",
         "slides": [
           {
             "title": "Demo morning studio",
@@ -83,7 +83,7 @@
         "heading": "About the fictional studio guide",
         "name": "Iris Bell",
         "role": "Fictional founder and circle host",
-        "bio": "Iris is a fictional demo profile created to show the featured-person layout. The sample story focuses on gentle creative routines and approachable studio rituals.",
+        "bio": "Iris is a fictional studio founder and circle host. The sample story focuses on gentle creative routines and approachable studio rituals.",
         "alt": "Abstract demo artwork portrait frame for Iris Bell",
         "highlights": [
           "Fictional demo host profile",
@@ -134,7 +134,7 @@
       "key": "demo-plans",
       "props": {
         "heading": "Sample studio plans",
-        "intro": "Fictional pricing shown only to illustrate the plan grid component.",
+        "intro": "Fictional sample pricing for this studio.",
         "notice": "Fictional demo pricing; not a real offer. Terms are sample text only.",
         "plans": [
           {
@@ -192,7 +192,7 @@
             "context": "Demo circle"
           },
           {
-            "quote": "A second fictional demo testimonial checks that the manual carousel controls work clearly.",
+            "quote": "A second fictional testimonial reflects the steady pace of a writing circle.",
             "attribution": "Fictional member B",
             "context": "Demo workshop"
           }
@@ -229,7 +229,7 @@
       "key": "demo-questions",
       "props": {
         "heading": "Questions about the demo studio",
-        "intro": "Sample answers for the wellness and creator preset.",
+        "intro": "Sample answers for this fictional studio.",
         "items": [
           {
             "question": "How do the fictional studio sessions work?",
@@ -237,7 +237,7 @@
           },
           {
             "question": "Is the demo contact form live?",
-            "answer": "No. This fictional demo has no approved form adapter, so the contact panel shows an honest unavailable notice and a sample email action."
+            "answer": "No. This fictional demo does not accept online messages yet; use the sample email action instead."
           }
         ]
       }

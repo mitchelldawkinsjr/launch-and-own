@@ -3,7 +3,7 @@
   "industry": "professional-services",
   "name": "Northline Advisory Collective",
   "tagline": "Clear planning for small teams and steady growth",
-  "about": "Northline Advisory Collective is a fictional professional-services demo practice. The sample scope covers practical planning, bookkeeping reviews and operations advice for small teams, using clearly fictional demo data and original CSS artwork.",
+  "about": "Northline Advisory Collective is a fictional professional-services demo practice. The sample scope covers practical planning, bookkeeping reviews and operations advice for small teams, using clearly fictional demo data and original artwork.",
   "services": [
     "Sample operations review",
     "Fictional bookkeeping check-in",
@@ -36,7 +36,7 @@
       "key": "credentials",
       "props": {
         "heading": "Sample demo credentials",
-        "intro": "Fictional credentials shown only to illustrate the credentials panel.",
+        "intro": "Fictional sample credentials for this advisory practice.",
         "items": [
           {
             "title": "Demo planning certificate",
@@ -63,7 +63,7 @@
       "key": "index-plans",
       "props": {
         "heading": "Sample advisory plans",
-        "intro": "Fictional pricing shown only to illustrate the plan grid component.",
+        "intro": "Fictional sample pricing for this advisory practice.",
         "notice": "Fictional demo pricing; not a real offer. Terms are sample text only.",
         "plans": [
           {
@@ -106,7 +106,7 @@
       "key": "process",
       "props": {
         "heading": "A simple fictional planning rhythm",
-        "intro": "Sample cards that illustrate the features grid without real client claims.",
+        "intro": "Sample cards for this fictional planning process.",
         "items": [
           {
             "eyebrow": "Demo 01",
@@ -139,7 +139,7 @@
             "context": "Demo studio"
           },
           {
-            "quote": "A second fictional demo quote checks that the quote grid wraps cleanly in the professional preset.",
+            "quote": "A second fictional quote describes steady planning follow-through.",
             "attribution": "Fictional client B",
             "context": "Sample workshop"
           }
@@ -163,7 +163,7 @@
       "props": {
         "eyebrow": "About the practice",
         "heading": "A fictional advisory collective",
-        "intro": "Sample background for the professional-services preset.",
+        "intro": "Sample background for this fictional advisory practice.",
         "bannerLabel": "Demo practice",
         "bannerAlt": "Abstract demo artwork frame of a tidy planning desk"
       }
@@ -181,7 +181,7 @@
         "heading": "Fictional practice lead",
         "name": "Elena Marsh",
         "role": "Fictional principal advisor",
-        "bio": "Elena is a fictional demo profile created for the professional-services preset. The sample bio focuses on clear planning notes and measured follow-through for small teams.",
+        "bio": "Elena is a fictional principal advisor. Her sample bio focuses on clear planning notes and measured follow-through for small teams.",
         "alt": "Abstract demo artwork portrait frame for Elena Marsh",
         "highlights": [
           "Fictional demo advisor profile",
@@ -197,7 +197,7 @@
       "key": "services-plans",
       "props": {
         "heading": "Sample advisory plans",
-        "intro": "Fictional pricing shown only to illustrate the plan grid component.",
+        "intro": "Fictional sample pricing for this advisory practice.",
         "notice": "Fictional demo pricing; not a real offer. Terms are sample text only.",
         "plans": [
           {
@@ -277,7 +277,7 @@
       "props": {
         "eyebrow": "Contact",
         "heading": "Start a fictional advisory conversation",
-        "intro": "Sample contact information for the professional-services preset."
+        "intro": "Sample contact information for this fictional advisory practice."
       }
     },
     {
@@ -286,7 +286,7 @@
       "key": "questions",
       "props": {
         "heading": "Questions about the demo practice",
-        "intro": "Sample answers for the professional-services preset.",
+        "intro": "Sample answers for this fictional advisory practice.",
         "items": [
           {
             "question": "What does a fictional planning sprint include?",
@@ -294,7 +294,7 @@
           },
           {
             "question": "Is the demo contact form live?",
-            "answer": "No. This fictional demo has no approved form adapter, so the contact panel shows an honest unavailable notice and a sample email action."
+            "answer": "No. This fictional demo does not accept online messages yet; use the sample email action instead."
           }
         ]
       }

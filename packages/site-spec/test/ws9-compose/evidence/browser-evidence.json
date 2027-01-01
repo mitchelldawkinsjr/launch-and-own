@@ -40,7 +40,7 @@
       },
       "brandName": "Cedar Ring Learning Garden",
       "specDigest": "47dd6ceb66222d042d47362f6e1c6af9a7a0fd0b7afa5d079537cc7cd89020df",
-      "approvalDigest": "4f5c0ee9ff4e41996ef36dabe9bb365eda2426db4aea1784b565036237899c49",
+      "approvalDigest": "ab4bc6f5af89f3b3d09beb9a918af0e3a0e01fedc38e14fe43e4a135e5fcdc47",
       "moduleOrder": [
         "navigation.classic",
         "hero.split",
@@ -91,17 +91,17 @@
           "page": "index",
           "urlPath": "/",
           "localPath": "index.html",
-          "sha256": "b40b433d0c794580d2c0cb8fd90c2b62889e8720705e079ea00b970f8353d798",
-          "bytes": 25862
+          "sha256": "2df3b88db286657c6a73181bd483cd85c7a977f5959715c7af129314e91dd434",
+          "bytes": 25259
         }
       ],
-      "localAssetCount": 4,
+      "localAssetCount": 2,
       "files": [
         {
           "path": "public/index.html",
           "localPath": "index.html",
-          "sha256": "b40b433d0c794580d2c0cb8fd90c2b62889e8720705e079ea00b970f8353d798",
-          "bytes": 25862
+          "sha256": "2df3b88db286657c6a73181bd483cd85c7a977f5959715c7af129314e91dd434",
+          "bytes": 25259
         },
         {
           "path": "public/sitemap.xml",
@@ -132,7 +132,7 @@
       },
       "brandName": "Copper Latch Home Services",
       "specDigest": "1d143b19c3d1bde00d04ab1f54d45c428a6f9b7a8424cad0e627a2df99588a98",
-      "approvalDigest": "f443dbe2f9c77a278934531fcfbeefaab1983e2d5f96a4a6ea3b1a4fa39c4a01",
+      "approvalDigest": "7ead2a284c3fa911a015bcc029aa85183e102af86012bcb57ce8880f0973036a",
       "moduleOrder": [
         "navigation.classic",
         "hero.split",
@@ -195,15 +195,15 @@
           "page": "index",
           "urlPath": "/",
           "localPath": "index.html",
-          "sha256": "3d50c444cd250fce414dc1d9d48092b1e71633b9f349cd427454a62046124de4",
-          "bytes": 24332
+          "sha256": "f3eef7065e4055a329db63e221277bb4fee874b5fc9e2b6aea57859fa183ac23",
+          "bytes": 24030
         },
         {
           "page": "about",
           "urlPath": "/about/",
           "localPath": "about/index.html",
-          "sha256": "0f48622e0bc0225bd5e3643dedc91a5d728925a6034dc2f32f66a91f66ab5654",
-          "bytes": 22279
+          "sha256": "b613baecaa98d944f4dcd98e0141b7a277d9e69caa2448b6d16874179e019a4d",
+          "bytes": 21978
         },
         {
           "page": "services",
@@ -220,19 +220,19 @@
           "bytes": 21031
         }
       ],
-      "localAssetCount": 6,
+      "localAssetCount": 4,
       "files": [
         {
           "path": "public/index.html",
           "localPath": "index.html",
-          "sha256": "3d50c444cd250fce414dc1d9d48092b1e71633b9f349cd427454a62046124de4",
-          "bytes": 24332
+          "sha256": "f3eef7065e4055a329db63e221277bb4fee874b5fc9e2b6aea57859fa183ac23",
+          "bytes": 24030
         },
         {
           "path": "public/about/index.html",
           "localPath": "about/index.html",
-          "sha256": "0f48622e0bc0225bd5e3643dedc91a5d728925a6034dc2f32f66a91f66ab5654",
-          "bytes": 22279
+          "sha256": "b613baecaa98d944f4dcd98e0141b7a277d9e69caa2448b6d16874179e019a4d",
+          "bytes": 21978
         },
         {
           "path": "public/services/index.html",
@@ -269,8 +269,8 @@
       "width": 375,
       "height": 900,
       "screenshot": "screenshots/nonprofit/index-375.png",
-      "screenshotBytes": 372480,
-      "screenshotSha256": "08c51407e4d628413c3f56ae6aa99960aef4257aecd2ef62b44e5c2b106b5861",
+      "screenshotBytes": 298273,
+      "screenshotSha256": "0c7eea67e623e58da78c2c5945b24a732faa5c33937510e1db0035536de6cbef",
       "passed": true,
       "checks": {
         "statusOk": true,
@@ -374,8 +374,8 @@
       "width": 768,
       "height": 1024,
       "screenshot": "screenshots/nonprofit/index-768.png",
-      "screenshotBytes": 378216,
-      "screenshotSha256": "8c7d604b934717a9a6a137af26e0d27df7985959568fed71ee78ea9dcfce9909",
+      "screenshotBytes": 290882,
+      "screenshotSha256": "5aaa4c49393fce8e430dd9de3cdc2b63ae8f9e0c860ca4abaa9c5176f690c266",
       "passed": true,
       "checks": {
         "statusOk": true,
@@ -479,8 +479,8 @@
       "width": 1440,
       "height": 1000,
       "screenshot": "screenshots/nonprofit/index-1440.png",
-      "screenshotBytes": 704144,
-      "screenshotSha256": "9d07c00457e3321215a9e45b04b5df10b548b72b0f85bf774fe99a8d7ad135b2",
+      "screenshotBytes": 410698,
+      "screenshotSha256": "0324565c8aaf784c63a5cfe36a94561506b3664f1f8fe26e137da0e828dea49b",
       "passed": true,
       "checks": {
         "statusOk": true,
@@ -584,8 +584,8 @@
       "width": 375,
       "height": 900,
       "screenshot": "screenshots/home-services/index-375.png",
-      "screenshotBytes": 279621,
-      "screenshotSha256": "beb2ba56441fecf72382cbc3a97b3084cfd15efb3d7d05c2510e396e1b9e244c",
+      "screenshotBytes": 236261,
+      "screenshotSha256": "5909ff35bd8a7709ad7e0a9df5ac9dd72e9c7e802a5e2c3de8be5cd81c64c55f",
       "passed": true,
       "checks": {
         "statusOk": true,
@@ -689,8 +689,8 @@
       "width": 768,
       "height": 1024,
       "screenshot": "screenshots/home-services/index-768.png",
-      "screenshotBytes": 282114,
-      "screenshotSha256": "9a11806b566c21e74c9b1fdb1d3297b8d68fdc3d3bcf4cbc4629c7b166719cc8",
+      "screenshotBytes": 231927,
+      "screenshotSha256": "022722f7eb6fea7e8a0b1fc4ede434806cc4a98f66c5857d642db1df964b516d",
       "passed": true,
       "checks": {
         "statusOk": true,
@@ -794,8 +794,8 @@
       "width": 1440,
       "height": 1000,
       "screenshot": "screenshots/home-services/index-1440.png",
-      "screenshotBytes": 455323,
-      "screenshotSha256": "779f76678a969def9b14b83599685777eefe39cb1372b14264135270f584202c",
+      "screenshotBytes": 362651,
+      "screenshotSha256": "bfd898d5670ad1bd3749b11cd1d80f2d7e8f7eef0faae14ac1a90db6a5eb57d4",
       "passed": true,
       "checks": {
         "statusOk": true,
@@ -899,8 +899,8 @@
       "width": 375,
       "height": 900,
       "screenshot": "screenshots/home-services/about-375.png",
-      "screenshotBytes": 117443,
-      "screenshotSha256": "2e57a99bc4f55d56a2cec43cd86350dab6cb7ed2fc6a51fe559829907248871f",
+      "screenshotBytes": 73358,
+      "screenshotSha256": "c03445a0aa7fa714169b46215bbaf9ad2c791575e31115056a7d86ef718c886c",
       "passed": true,
       "checks": {
         "statusOk": true,
@@ -1004,8 +1004,8 @@
       "width": 768,
       "height": 1024,
       "screenshot": "screenshots/home-services/about-768.png",
-      "screenshotBytes": 123392,
-      "screenshotSha256": "bceb5adf2c0b47c067cee05420118205437f540b4b8faa558d3ae8de3a93dbc1",
+      "screenshotBytes": 75074,
+      "screenshotSha256": "12e3a4394af186ee6239fe2d5e53796d83dcf98e3038f46b2e369d792fd89c61",
       "passed": true,
       "checks": {
         "statusOk": true,
@@ -1109,8 +1109,8 @@
       "width": 1440,
       "height": 1000,
       "screenshot": "screenshots/home-services/about-1440.png",
-      "screenshotBytes": 248707,
-      "screenshotSha256": "757c8937d42378813678403d43b52f80a278d9cd3a1e84830b83b2cc3f255a44",
+      "screenshotBytes": 85097,
+      "screenshotSha256": "f0bbcc8e972e39a92790962438e52af63ff371d146fecf7437f563c2cd673b5e",
       "passed": true,
       "checks": {
         "statusOk": true,

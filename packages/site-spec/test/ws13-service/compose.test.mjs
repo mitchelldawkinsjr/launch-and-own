@@ -110,11 +110,11 @@ test('fieldnote single-page composes service and story variants with scoped styl
   assert.match(html, /<section [^>]*class="lo-about lo-content lo-section"/);
   assert.match(html, /<h2 class="lo-heading">Alder &amp; Rye<\/h2>/);
   assert.match(html, /<p class="lo-prose">Alder &amp; Rye is a fictional neighborhood bakery/);
-  assert.match(html, /role="region" aria-label="Editorial visual rail for Alder &amp; Rye"/);
+  assert.equal(/<div class="lo-panel" role="region"/.test(html), false, 'no-picture story and service sections emit no fixed panels');
+  assert.doesNotMatch(html, /Editorial visual rail|Service visual|Visual study/);
 
   assert.match(html, /<section [^>]*class="lo-services lo-services-grid lo-content lo-section"/);
   assert.match(html, /<ul class="lo-list lo-grid">/);
-  assert.match(html, /role="region" aria-label="Service visual for Morning pastries"/);
   assert.match(html, /<span class="lo-eyebrow">01<\/span>/);
   assert.match(html, /<h3 class="lo-heading">Morning pastries<\/h3>/);
   assert.match(html, /<h3 class="lo-heading">Catering boxes<\/h3>/);
@@ -139,16 +139,9 @@ test('fieldnote single-page composes service and story variants with scoped styl
     rootId: bundle.renderResult.slots.root.instanceId
   });
 
-  // Local responsive frames are CSS-only and recorded with no remote/file asset.
-  assert.equal(bundle.localAssets.count, 4);
-  for (const item of bundle.localAssets.items) {
-    assert.equal(item.kind, 'css-only-responsive-frame');
-    assert.equal(item.page, 'index');
-    assert.equal(item.remote, false);
-    assert.equal(item.src, null);
-    assert.equal(item.file, null);
-    assert.equal(item.networkRequired, false);
-  }
+  // No-picture sections emit no media frame assets.
+  assert.equal(bundle.localAssets.count, 0);
+  assert.deepEqual(bundle.localAssets.items, []);
   assert.equal(bundle.localAssets.contract.assetPipeline, 'disabled-pending-asset-contract');
 
   const again = ws13.composeWs13Site(fieldnote, { scopeKey });
@@ -221,10 +214,10 @@ test('signal multi-page composes four pages with list rows, alternating rows and
   assert.equal(servicesBody.includes('role="region"'), false, 'service list emits no media frames');
   assert.match(contact, /href="mailto:studio@northline\.example"/);
 
-  assert.equal(bundle.localAssets.count, 4);
+  assert.equal(bundle.localAssets.count, 2);
   assert.deepEqual(
     bundle.localAssets.items.map(item => item.page),
-    ['index', 'index', 'index', 'about']
+    ['index', 'index']
   );
   assert.ok(bundle.localAssets.items.every(item => item.remote === false && item.src === null && item.file === null));
   assert.ok(bundle.localAssets.items.some(item => item.alt === 'Measured shop fixture diagram in mineral tones'));
@@ -272,7 +265,7 @@ test('explicit blank about omits invented prose and blank contactEmail omits mai
   const aboutHtml = aboutBundle.renderResult.pages[0].html;
   assertCleanHtml(aboutHtml);
   assert.ok(!aboutHtml.includes('<p class="lo-prose">'), 'blank about must not invent story copy');
-  assert.match(aboutHtml, /role="region" aria-label="Editorial visual rail for Alder &amp; Rye"/);
+  assert.equal(/<div class="lo-panel" role="region"/.test(aboutHtml), false, 'about.editorial has no picture input');
 
   const noEmail = clone(fieldnote);
   delete noEmail.contactEmail;

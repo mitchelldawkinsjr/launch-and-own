@@ -75,10 +75,10 @@ const checks = {
   signalValid: signalValidation.ok,
   fieldnoteComposed: fieldnoteBundle.ok &&
     fieldnoteBundle.renderResult.pages.length === 1 &&
-    fieldnoteBundle.localAssets.count === 4,
+    fieldnoteBundle.localAssets.count === 0,
   signalComposed: signalBundle.ok &&
     signalBundle.renderResult.pages.length === 4 &&
-    signalBundle.localAssets.count === 4,
+    signalBundle.localAssets.count === 2,
   deterministic: JSON.stringify(fieldnoteBundle) === JSON.stringify(fieldnoteAgain),
   originSeo: withOrigin.seo.origin === 'https://northline.example' &&
     withOrigin.files.some(file => file.localPath === 'sitemap.xml') &&
@@ -86,7 +86,8 @@ const checks = {
   accessibleMarkup: fieldnoteHtml.includes('lo-about lo-content lo-section') &&
     fieldnoteHtml.includes('lo-services lo-services-grid lo-content lo-section') &&
     fieldnoteHtml.includes('lo-facts') &&
-    fieldnoteHtml.includes('role="region" aria-label="Service visual for Morning pastries"') &&
+    !/<div class="lo-panel" role="region"/.test(fieldnoteHtml) &&
+    !fieldnoteHtml.includes('Service visual') &&
     fieldnoteHtml.includes('Morning pastries') &&
     signalHtml.includes('lo-services lo-services-stack lo-content lo-section') &&
     signalHtml.includes('aria-current="page"') &&

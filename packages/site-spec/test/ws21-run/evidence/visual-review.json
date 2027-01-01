@@ -9,7 +9,7 @@
       "vision"
     ]
   },
-  "method": "Re-inspected current evidence visually: all 6 example contact sheets, all 7 variant contact sheets (35 variants), all 18 example index screenshots at 375/768/1440, and the regenerated 375px catalog index (375x20142) in 13 zoomed 2x crops spanning the full page including the Module catalog section.",
+  "method": "Re-inspected regenerated evidence after WS33: all 6 example contact sheets, all 7 variant contact sheets (35 variants), retained example home screenshots at 375/768/1440 and the 375px catalog index. Confirmed fixed renderer captions and panel labels are gone and no-picture sections use text-only layouts.",
   "catalogRevision": {
     "ws17RegistryId": "launch-and-own/ws17-reconciled-registry",
     "ws17RegistrySchema": "launch-and-own/module-registry",
@@ -18,10 +18,10 @@
     "ws17CatalogDigest": "5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5",
     "variantCount": 35,
     "familyCount": 18,
-    "ws20CatalogDigest": "7211be0f6d9916890d470408a940c621ed3ac62a74bd32146696f3684b75da2f",
-    "ws20ConfigDigest": "1d5c38f0d12305f781f6d96435f67e5d591f1e76c1dbdee1c701275ba0cbb32c",
-    "ws20RegistryDigest": "b30f1500eaf8138607346e2b133d60c674ecc70c3a7fc4dbb5bfb42f2cccebfa",
-    "ws20PreviewDigest": "116c3040c4d31d9ad1f454b957e0bb7c47a8190e090be065e6be3691597ad5a8",
+    "ws20CatalogDigest": "44e0443fbffcc6bb358b1551db6178e3fb71226c6b60ae1980413b81cf37d2ef",
+    "ws20ConfigDigest": "d45018649932e1b835f026f5b6b0eec7530007c0fedaa2fcb33eb5463c98e1a4",
+    "ws20RegistryDigest": "979d9d8d25b8e86ef97b27d23e9985e111cfe085aa54143f8e14f492000496c5",
+    "ws20PreviewDigest": "21273dbe60e280df536b94b9696461ecd90ebe9c74caf0e9f984168f5de67793",
     "bundledSiteIds": [
       "industry-nonprofit",
       "industry-home-services",
@@ -56,36 +56,36 @@
       "wideMinPx": 1024
     }
   },
-  "matrixDigest": "f9c3e56540bef53d",
+  "matrixDigest": "6a0892c1e91fb301",
   "inspection": {
     "contactSheets": [
       {
         "path": "contact-sheets/examples/industry-nonprofit.jpg",
-        "sha256": "8045597796e3ac33fdc3349250fd255c7a063e8628239c563e30c6e86895d8a3"
+        "sha256": "537c5fb188e72085c3c84b9ee39aac071a17fd24da336789b3a92e3925bd49d4"
       },
       {
         "path": "contact-sheets/examples/industry-home-services.jpg",
-        "sha256": "8b808039161c109ee25b7cecad601b61149e1e47bb43769480d49404913baa3d"
+        "sha256": "1877a1b62a05c640bb1adf37d3bdfe6bc3697238a7854e0dc953d218c8854b71"
       },
       {
         "path": "contact-sheets/examples/industry-wellness-creator.jpg",
-        "sha256": "e1e2debe8a94a5d9930cedef13a4a7e95f7e5d99cb30001f433e1a417f61d01b"
+        "sha256": "e4024589b2a425a017f27df56e430456d44d3bb514616924c6040433f8d98115"
       },
       {
         "path": "contact-sheets/examples/industry-professional-services.jpg",
-        "sha256": "d7c0f69c4157a4b155c59750dfd000823f5c1536710453c312de8272d1619dcc"
+        "sha256": "407e5f89616daade062a4c308f6fb44b60fa37750553ca4bf4788eb54dbfd0bf"
       },
       {
         "path": "contact-sheets/examples/site-multi-page-fieldnote.jpg",
-        "sha256": "46790a50dd16901256fa9677ab5a8aee325c3bfea411379e50a0db07a26c151c"
+        "sha256": "89bb2e51f429da8ea4829221de8521609a1ed7076d7e6167a1a47d6485fe28b0"
       },
       {
         "path": "contact-sheets/examples/site-single-page-signal.jpg",
-        "sha256": "e0f362f70c7b5cc6d18af1fa9acc3d58dc56936be682d776c3f40d6160978db5"
+        "sha256": "fac633d8cc6ffe3a7e160dd59414cf0c2e48bffeb83674b548945c58c4ca25b2"
       },
       {
         "path": "contact-sheets/variants/sheet-01.jpg",
-        "sha256": "0f5d5a5335f5cd014c50efe67baf280b7ba018d04baafd5dc97c71e8ffa46a22"
+        "sha256": "a9224cacd40d0d7a45d8692b5fc3a8a4a4f7f7c82693e4344e13c25444fce136"
       },
       {
         "path": "contact-sheets/variants/sheet-02.jpg",
@@ -93,11 +93,11 @@
       },
       {
         "path": "contact-sheets/variants/sheet-03.jpg",
-        "sha256": "7d798501c400aa8c5be37f8729b0fb9ea2990205efe0d36524c2102b4f35d949"
+        "sha256": "1e3a851d7c594eedf03252bda3d9e24af322d2fa5211a4e9ed76e484aaaa815d"
       },
       {
         "path": "contact-sheets/variants/sheet-04.jpg",
-        "sha256": "68c07e532513f305b39e510d2a39cb2f236054d04a98a3fff776dcd2331422b0"
+        "sha256": "ec4c07adcc602d7d87c967cb74b6225cecd6abbc21b39c0394cffef06f25af6e"
       },
       {
         "path": "contact-sheets/variants/sheet-05.jpg",
@@ -117,40 +117,40 @@
     {
       "id": "industry-nonprofit",
       "verdict": "pass",
-      "notes": "375/768/1440 remain clean: warm cream paper, bookish serif display, green accent, calm single-page story-first order. Art panels visible; 375 nav wraps legibly; no broken words, clipping or overflow.",
+      "notes": "WS33 review: 375/768/1440 render cleanly with no fixed captions or panel labels. Hero and story sections are text-only single columns; artwork appears only where content supplies alt text. No broken words, clipping or overflow.",
       "directionMatch": true,
       "direction": "Warm editorial community journal: paper surfaces, bookish serif display, green accent, calm single-page narrative with story before programs."
     },
     {
       "id": "industry-home-services",
       "verdict": "pass",
-      "notes": "375/768/1440 remain clean: dark graphite/mineral surfaces, geometric sans, orange accent, compact service grids and technical metadata. Hero/card art bands visible; headings wrap cleanly; no clipping or crushed columns.",
+      "notes": "WS33 review: 375/768/1440 render cleanly with no fixed captions or panel labels. No-picture hero and service sections use text-only layouts; art frames remain only on content items with supplied alt text. Headings wrap cleanly.",
       "directionMatch": true,
       "direction": "Dark precision studio: mineral surfaces, geometric sans, compact grids, orange action accent and technical service/project metadata."
     },
     {
       "id": "industry-wellness-creator",
       "verdict": "pass",
-      "notes": "375/768/1440 remain clean: deep green paper field, serif display, rose accent, manual controls. 375 slider is single-column stacked with readable 'Demo morning studio' card and explicit Slide 01/Slide 02/Next slide controls; 768/1440 two readable side-by-side cards. Arc art panels visible.",
+      "notes": "WS33 review: 375/768/1440 render cleanly. Slider panels use slide alt text only (no fixed Slide panel label); controls remain explicit. Text-only sections read cleanly without invented captions or overflow.",
       "directionMatch": true,
       "direction": "Dark warm editorial studio: deep green paper field, serif display, rose accent, generous prose measure and manual-only slider/carousel controls."
     },
     {
       "id": "industry-professional-services",
       "verdict": "pass",
-      "notes": "375/768/1440 remain clean: light cool mineral surfaces, geometric sans, navy accent, structured grids. Order is hero -> Sample demo credentials -> Sample advisory plans -> Services (credential/pricing-first). Nav wraps legibly; art blocks visible; no clipping.",
+      "notes": "WS33 review: 375/768/1440 render cleanly with no fixed captions or panel labels. Hero and story are text-only layouts; credential and project art keeps supplied alt text. Nav wraps legibly without clipping.",
       "directionMatch": true,
       "direction": "Light precision studio: cool mineral surfaces, geometric sans, compact structured grids, navy accent and credential/pricing-first hierarchy."
     },
     {
       "id": "site-multi-page-fieldnote",
       "verdict": "pass",
-      "notes": "375/768/1440 remain clean: cream editorial paper, serif hero, terracotta buttons, dark green CTA band. Header shows only links with no redundant Menu; inner-page contact sheet shows a single breadcrumb trail with eyebrow; split layouts balanced."
+      "notes": "WS33 review: 375/768/1440 render cleanly with no engine wording or fixed captions. Story and hero sections are text-only single columns; breadcrumb trail and content widths remain readable."
     },
     {
       "id": "site-single-page-signal",
       "verdict": "pass",
-      "notes": "375/768/1440 remain clean: dark navy workshop palette, geometric sans, blue accent, centered nav/hero. Dark navy art panels retain visible border, gradient and labels; no overflow or clipped headings."
+      "notes": "WS33 review: 375/768/1440 render cleanly with no engine wording or fixed captions. Text-only sections read cleanly; gallery frames use supplied alt text with no fixed panel labels and no overflow."
     }
   ],
   "variants": [
@@ -167,12 +167,12 @@
     {
       "id": "hero.split",
       "verdict": "pass",
-      "notes": "375 stacks heading/copy above art; 1440 fieldnote/signal keep readable two-column widths with no crushed columns or mid-word heading breaks."
+      "notes": "WS33 review: no picture input, so the section renders as a text-only single-column stack with no fixed panel, caption or label in both presets."
     },
     {
       "id": "about.split-story",
       "verdict": "pass",
-      "notes": "375 stacks story copy and art cleanly; 1440 balanced text/art split in both presets with intact headings."
+      "notes": "WS33 review: no picture input, so the story renders as a text-only stack with no fixed panel, caption or label; prose rule stays readable."
     },
     {
       "id": "services.icon-grid",
@@ -222,22 +222,22 @@
     {
       "id": "hero.centered",
       "verdict": "pass",
-      "notes": "375 centered display heading wraps at words; 1440 centered heading/copy/art tile balanced."
+      "notes": "WS33 review: centered heading and copy render as a text-only stack with no invented media band, caption or panel label."
     },
     {
       "id": "hero.slider",
       "verdict": "pass",
-      "notes": "375 single-column slide content with explicit manual controls and no side-by-side breakage; 1440 readable two-card slides with unbroken titles."
+      "notes": "WS33 review: manual controls and slide cards remain unbroken; slide art uses supplied alt text only with no fixed Slide panel label."
     },
     {
       "id": "about.editorial",
       "verdict": "pass",
-      "notes": "375 eyebrow/heading/body stack cleanly; 1440 text-and-art spread balanced in both presets."
+      "notes": "WS33 review: heading and prose stack cleanly with no editorial rail or fixed panel label."
     },
     {
       "id": "services.image-grid",
       "verdict": "pass",
-      "notes": "375 image cards stack with readable labels; 1440 three-column grid with visible art tiles and captions."
+      "notes": "WS33 review: service cards keep numbered badges and titles with no invented picture panels, captions or fixed Service labels."
     },
     {
       "id": "services.list",
@@ -247,12 +247,12 @@
     {
       "id": "features.card-grid",
       "verdict": "pass",
-      "notes": "375 feature card eyebrow/title/copy reads cleanly; 1440 two-card rows have clear borders, accents and text."
+      "notes": "WS33 review: numbered/feature eyebrow, title and copy remain clean; no fixed captions or labels."
     },
     {
       "id": "features.alternating",
       "verdict": "pass",
-      "notes": "375 stacks heading/copy/art; 1440 alternating text/art rows balanced with no overflow."
+      "notes": "WS33 review: copy then content-supplied alt art rows stay balanced; no fixed Feature detail panel label."
     },
     {
       "id": "trust.logo-strip",
@@ -434,6 +434,13 @@
       "target": "catalog index at 375 (Module catalog table)",
       "observation": "The Module catalog table was squeezed into five narrow columns within 375px, forcing mid-word breaks in headers and cells ('Varian t ID', 'naviga tion.c lassic').",
       "evidence": "screenshots/catalog/index-375.jpg; old evidence captured before the stacked mobile table fix.",
+      "status": "resolved"
+    },
+    {
+      "severity": "minor",
+      "target": "fixed renderer captions and panel labels (WS33)",
+      "observation": "Renderers emitted fixed panel labels and copied CSS-only captions; WS33 removes them and uses text-only layouts for sections without picture content. Regenerated contact sheets and screenshots confirm none reach the six bundled samples.",
+      "evidence": "contact-sheets/examples/*.jpg, contact-sheets/variants/sheet-01.jpg through sheet-07.jpg, screenshots/examples/*/index-*.png",
       "status": "resolved"
     }
   ],

@@ -348,7 +348,7 @@ test('build command emits deterministic static site, export manifest, build mani
     assert.equal(buildManifest.approvalDigest, exportManifest.approvalDigest);
     assert.equal(buildManifest.seo.origin, 'https://northline.example');
     assert.equal(buildManifest.seo.pages.length, 4);
-    assert.equal(buildManifest.localAssets.count, 2);
+    assert.equal(buildManifest.localAssets.count, 0);
     assert.equal(buildManifest.dependencies.summary.missingCount, 0);
     assert.equal(readFileSync(join(outA, 'robots.txt'), 'utf8'),
       'User-agent: *\nAllow: /\nSitemap: https://northline.example/sitemap.xml\n');

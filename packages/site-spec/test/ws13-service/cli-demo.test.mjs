@@ -144,7 +144,7 @@ test('WS13 CLI build and preview write deterministic static files and refuse ove
     const manifest = JSON.parse(readFileSync(join(buildOut, 'build-manifest.json'), 'utf8'));
     assert.equal(manifest.schema, 'launch-and-own/ws13-build-manifest');
     assert.equal(manifest.approvalDigest, expected.renderResult.digest);
-    assert.equal(manifest.localAssets.count, 4);
+    assert.equal(manifest.localAssets.count, 0);
     const designExport = JSON.parse(readFileSync(join(buildOut, 'design-export.json'), 'utf8'));
     assert.equal(designExport.schema, ws13.WS13_EXPORT_MANIFEST_SCHEMA);
     assert.equal(ws13.validateWs13ExportManifest(designExport, {
@@ -247,7 +247,8 @@ test('WS13 demo runs the fixture sites, prints evidence and writes optional outp
     }
     const html = readFileSync(join(outDir, 'fieldnote/index.html'), 'utf8');
     assert.match(html, /lo-services lo-services-grid lo-content lo-section/);
-    assert.match(html, /role="region" aria-label="Service visual for Morning pastries"/);
+    assert.equal(/<div class="lo-panel" role="region"/.test(html), false);
+    assert.doesNotMatch(html, /Service visual|Editorial visual rail/);
     assert.match(html, /lo-facts/);
     const signalHtml = readFileSync(join(outDir, 'signal/services/index.html'), 'utf8');
     assert.match(signalHtml, /lo-services lo-services-stack lo-content lo-section/);

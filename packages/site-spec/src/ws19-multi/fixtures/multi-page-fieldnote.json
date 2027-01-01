@@ -4,7 +4,7 @@
   "site": {
     "name": "Cedar & Lane Studio",
     "tagline": "Thoughtful paper goods and printmaking",
-    "about": "Cedar & Lane Studio is a fictional neighborhood print studio used to demonstrate the WS19 multi-page composition contract.",
+    "about": "Cedar & Lane Studio is a fictional neighborhood print studio making small-batch paper goods and studio workshops.",
     "contactEmail": "hello@cedar-lane.example",
     "preset": "fieldnote",
     "colorMode": "light",
@@ -58,7 +58,7 @@
   "pages": {
     "home": {
       "title": "Cedar & Lane Studio | Print studio",
-      "description": "Fictional print studio demonstrating multi-page composition with reusable modules.",
+      "description": "Fictional print studio with workshops, journal notes and studio services.",
       "heading": "Home",
       "sections": [
         { "key": "welcome", "module": "hero.split" },
@@ -130,7 +130,7 @@
           "props": {
             "collection": "services",
             "heading": "All services",
-            "intro": "Generated collection links point to emitted detail routes."
+            "intro": "Browse the fictional studio services."
           }
         },
         { "key": "grid", "module": "services.icon-grid" }
@@ -143,7 +143,7 @@
           "module": "cta.split",
           "props": {
             "heading": "Ask about this service",
-            "description": "A fictional call to action reused across every service detail route.",
+            "description": "A fictional call to action for this print service.",
             "actionLabel": "Contact the studio"
           }
         }
@@ -158,7 +158,7 @@
           "props": {
             "eyebrow": "Contact",
             "heading": "Contact the studio",
-            "intro": "This fictional contact page uses validated contact details only."
+            "intro": "This fictional contact page lists the studio email address."
           }
         },
         {
@@ -180,7 +180,7 @@
           "props": {
             "eyebrow": "Journal",
             "heading": "Studio journal",
-            "intro": "Generated collection links lead to fictional article detail routes."
+            "intro": "Read fictional journal notes from the studio."
           }
         },
         {
@@ -200,7 +200,7 @@
             "items": [
               {
                 "title": "Paper notes",
-                "summary": "A fictional entry listed alongside generated collection routes.",
+                "summary": "A fictional note about choosing paper for small print runs.",
                 "date": "2026-09-12",
                 "category": "Studio notes",
                 "author": "Cedar & Lane"
@@ -217,7 +217,7 @@
           "module": "cta.banner",
           "props": {
             "heading": "Talk to the studio",
-            "description": "A fictional call to action reused across every article detail route.",
+            "description": "A fictional call to action for this journal note.",
             "actionLabel": "Contact the studio"
           }
         }
