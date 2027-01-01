@@ -1,10 +1,12 @@
 // Customer-owned assistant Worker (M2, #195). Runs in the customer's Cloudflare account; no Launch & Own runtime dependency.
-// Fail closed: every route except /healthz needs Access configured, a valid Access JWT and the configured owner.
+// Fail closed: every route except /healthz, /provenance and the sign-in steps needs the one configured owner, proven by
+// Cloudflare Access (default) or, with OWNER_AUTH=github, by the owner's own private GitHub App (ADR-006).
 import { accessKeyCache, verifyAccessJwt } from './access.mjs';
 import { DEFAULT_DAILY_NEURONS, usedNeurons } from './budget.mjs';
 import { mintInstallationToken } from './github-app.mjs';
 import { ImportedEditError } from '../imported/errors.mjs';
 import { editRoute } from './edit-flow.mjs';
+import { endSession, githubOwnerGate, signOutPage, unfinishedInstall } from './owner-github.mjs';
 import { manifestEnabled, customerManifestContext, manifestRuntimeEnv, customerManifestRoute } from './setup/customer-manifest-route.mjs';
 
 const HEADERS = {
@@ -87,6 +89,7 @@ export async function handle(request, env, { fetchFn = fetch, now = () => Date.n
   const url = new URL(request.url);
   if (url.pathname === '/healthz' && request.method === 'GET') return send(200, 'ok');
   if (url.pathname === '/provenance' && request.method === 'GET') return asJson(200, await provenance(env));
+  if (env.OWNER_AUTH !== undefined) return await handleGithubOwner(request, url, env, { fetchFn, now });
   if (!accessConfigured(env)) return send(503, 'Access not configured');
 
   cache ??= (keyCache ??= accessKeyCache({ fetchFn }));
@@ -108,6 +111,20 @@ export async function handle(request, env, { fetchFn = fetch, now = () => Date.n
       return send(503, 'Assistant setup unavailable');
     }
   }
+  return await ownerRequest(request, url, env, { sub: claims.sub, csrf, manifest, fetchFn, now });
+}
+
+/** ADR-006: the gate answers every request that is not from the signed-in owner. Any value but "github" stays closed. */
+async function handleGithubOwner(request, url, env, { fetchFn, now }) {
+  const gate = await githubOwnerGate(request, url, env, { fetchFn, now: now() });
+  if (gate.response) return gate.response;
+  return await ownerRequest(request, url, env, {
+    sub: gate.sub, csrf: await csrfToken(env, gate.csrfSubject), manifest: gate.setup, owner: gate.owner, session: gate.session, fetchFn, now
+  });
+}
+
+/** Everything past the owner check. */
+async function ownerRequest(request, url, env, { sub, csrf, manifest, owner, session, fetchFn, now }) {
   let form = null;
   if (request.method === 'POST') {
     // Access + CSRF gate the owner. Reject a cross-site Origin when present; absence is OK
@@ -125,7 +142,7 @@ export async function handle(request, env, { fetchFn = fetch, now = () => Date.n
     if (url.pathname === '/visual-preview') {
       if (manifest && manifest.current.status !== 'installed') return send(503, 'Assistant setup incomplete');
       if (manifest) env = manifestRuntimeEnv(env, manifest);
-      const edit = await editRoute(request, url, null, env, { sub: claims.sub, csrf, fetchFn, now: now() });
+      const edit = await editRoute(request, url, null, env, { sub, owner, csrf, fetchFn, now: now() });
       return edit || send(404, 'Not found');
     }
     form = await request.formData().catch(() => null);
@@ -134,7 +151,11 @@ export async function handle(request, env, { fetchFn = fetch, now = () => Date.n
 
   } else if (request.method !== 'GET') return send(405, 'Method not allowed');
 
-  if (manifest) {
+  if (session) {
+    if (url.pathname === '/signout') return request.method === 'POST' ? await endSession(env, session) : signOutPage(csrf);
+    if (manifest.current.status !== 'installed') return await unfinishedInstall(request, url, manifest, { csrf, fetchFn });
+    env = manifestRuntimeEnv(env, manifest);
+  } else if (manifest) {
     const response = await customerManifestRoute(request, url, form, manifest, { csrf, fetchFn, now: now() });
     if (response) return response;
     try { env = manifestRuntimeEnv(env, manifest); } catch { return send(503, 'Assistant setup incomplete'); }
@@ -160,7 +181,7 @@ export async function handle(request, env, { fetchFn = fetch, now = () => Date.n
     }
   }
 
-  const edit = await editRoute(request, url, form, env, { sub: claims.sub, csrf, fetchFn, now: now() });
+  const edit = await editRoute(request, url, form, env, { sub, owner, csrf, fetchFn, now: now() });
   if (edit) return edit;
   if (request.method === 'POST') return send(404, 'Not found');
 
@@ -168,7 +189,7 @@ export async function handle(request, env, { fetchFn = fetch, now = () => Date.n
     const limit = Number(env.DAILY_NEURON_BUDGET) || DEFAULT_DAILY_NEURONS;
     return asJson(200, {
       version: env.ASSISTANT_VERSION || 'unknown', upstreamSha: env.UPSTREAM_SHA || 'unknown',
-      access: 'ok', github: githubConfig(env) ? 'configured' : 'not_configured',
+      ...(owner ? { signIn: 'github' } : {}), access: owner ? 'not_used' : 'ok', github: githubConfig(env) ? 'configured' : 'not_configured',
       ai: { usedToday: env.DB ? await usedNeurons(env.DB, { now }) : null, dailyLimit: limit },
       csrf
     });

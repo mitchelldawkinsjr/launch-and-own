@@ -226,7 +226,7 @@ async function visualPreview(env, site, request, { sub, csrf, fetchFn, now }) {
 const modelText = out => typeof out?.response === 'string' ? out.response : out?.response && typeof out.response === 'object' ? JSON.stringify(out.response) : out?.choices?.[0]?.message?.content ?? '';
 const outermostObject = raw => { const a = raw.indexOf('{'), b = raw.lastIndexOf('}'); return a >= 0 && b > a ? raw.slice(a, b + 1) : raw; };
 
-async function home(env, site, url, { csrf, fetchFn, now }) {
+async function home(env, site, url, { csrf, owner, fetchFn, now }) {
   const live = await liveSite(site, { fetchFn, now });
   const pages = editablePages(live.inspection);
   const rawPage = url.searchParams.get('page');
@@ -241,7 +241,7 @@ async function home(env, site, url, { csrf, fetchFn, now }) {
     visualEditorMarkup({
       jobId: 'site', page: activePage, pages, iframeSrc, targets, picked, csrf,
       previewAction: '/preview', editorPath: '/', aiBlock,
-      notes: '<p>' + (canvas ? 'Choose Preview in the editor. ' : '') + '<strong>Nothing goes live until you approve it.</strong></p>',
+      notes: '<p>' + (canvas ? 'Choose Preview in the editor. ' : '') + '<strong>Nothing goes live until you approve it.</strong>' + (owner?.provider === 'github' ? ' <a href="/signout">Sign out</a>' : '') + '</p>',
       canvas
     });
   return page('Change your website', '<div class="card' + (canvas ? ' assistant-editor' : '') + '">' + body + '</div>', 200, { wide: true, omitTitle: true });
@@ -318,7 +318,7 @@ async function file(env, site, url, { sub, fetchFn, now }) {
   return new Response(out.body, { status: out.status, headers: out.headers });
 }
 
-async function approve(env, site, form, { sub, fetchFn, now }) {
+async function approve(env, site, form, { sub, owner = { provider: 'cloudflare_access', id: sub }, fetchFn, now }) {
   const ticket = await openReviewTicket(env, sub, String(form.get('ticket') || ''), now);
   if (form.get('approvalId') !== ticket.approvalId || form.get('proposalDigest') !== ticket.proposalDigest || form.get('artifactDigest') !== ticket.artifactDigest) throw new ImportedEditError('approval_mismatch');
   const { token, revision, files, validated } = await reviewedTree(site, ticket, { fetchFn, now });
@@ -326,7 +326,7 @@ async function approve(env, site, form, { sub, fetchFn, now }) {
   const receipt = await bindApproval({
     explicitlyApproved: true, preview, changed: validated.changed, githubUserId: revision.githubUserId, repositoryId: site.repositoryId,
     ownerLogin: site.owner, repository: site.owner + '/' + site.repo, baseCommitSha: ticket.baseCommitSha, proposalDigest: validated.proposalDigest,
-    approvalId: ticket.approvalId, expiresAt: ticket.exp, owner: { provider: 'cloudflare_access', id: sub }
+    approvalId: ticket.approvalId, expiresAt: ticket.exp, owner
   });
   const proposal = await proposeImportedPullRequest(receipt, { baseFiles: files, nextFiles: validated.files }, { githubToken: token, fetchFn, approvalStore: d1ApprovalStore(env.DB), installation: true });
   if (proposal.live !== false || proposal.merged !== false) throw new ImportedEditError('pull-request-unreadable');
@@ -375,7 +375,7 @@ async function prStatus(env, site, url, { sub, fetchFn, now }) {
     '<details><summary>Change details</summary>' + details + '</details>');
 }
 
-/** Routes after the Worker has verified Access, the owner and (for POST) origin + CSRF. Returns null for unknown routes. */
+/** Routes after the Worker has verified the owner (Access or GitHub sign-in) and (for POST) origin + CSRF. Returns null for unknown routes. */
 export async function editRoute(request, url, form, env, ctx) {
   const routes = { 'GET /': 1, 'GET /files': 1, 'POST /preview': 1, 'POST /visual-preview': 1, 'GET /review': 1, 'GET /file': 1, 'POST /approve': 1, 'GET /pr': 1 };
   const live = url.pathname.startsWith('/live/') && request.method === 'GET';

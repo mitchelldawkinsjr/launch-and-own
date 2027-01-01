@@ -57,8 +57,10 @@ export async function bindApproval({
   explicitlyApproved, preview, changed, githubUserId, repositoryId, ownerLogin, repository,
   baseCommitSha, proposalDigest, approvalId, expiresAt, owner
 }) {
-  // owner: the customer-owned assistant binds its Access identity. Hosted callers omit it and keep the GitHub owner.
-  if (owner !== undefined && (owner?.provider !== 'cloudflare_access' || typeof owner.id !== 'string' || owner.id.length < 1 || owner.id.length > 80)) {
+  // owner: the customer-owned assistant binds its Access identity, or the GitHub owner who signed in (ADR-006), which
+  // must be the repository owner. Hosted callers omit it and keep the GitHub owner.
+  if (owner !== undefined && !(owner?.provider === 'github' ? owner.id === String(githubUserId)
+    : owner?.provider === 'cloudflare_access' && typeof owner.id === 'string' && owner.id.length >= 1 && owner.id.length <= 80)) {
     throw new ImportedEditError('approval-owner-mismatch');
   }
   if (explicitlyApproved !== true) throw new ImportedEditError('approval-required');

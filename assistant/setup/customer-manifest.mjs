@@ -35,13 +35,15 @@ function credentialBinding(t) {
 }
 const nonceHash = (state,t) => digest(state+':'+t.upstreamSha.toLowerCase());
 
-export function buildCustomerManifest(t) {
+// ownerSignIn (ADR-006): the same private App also signs the owner in, so GitHub asks for both in one install step.
+export function buildCustomerManifest(t, { ownerSignIn = false } = {}) {
   checkTarget(t);
   return {
     name: t.appName, url: t.origin, public: false,
     redirect_url: t.origin + '/setup/github/callback',
     hook_attributes: { url: t.origin + '/no-webhooks', active: false },
-    default_permissions: APP_PERMISSIONS, default_events: []
+    default_permissions: APP_PERMISSIONS, default_events: [],
+    ...(ownerSignIn ? { callback_urls: [t.origin + '/auth/github/callback'], request_oauth_on_install: true } : {})
   };
 }
 async function key(kek) {
@@ -50,14 +52,17 @@ async function key(kek) {
   const raw = await crypto.subtle.digest('SHA-256', enc.encode('loa-manifest-v1:' + kek));
   return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt','decrypt']);
 }
-export async function sealCustomerApp(t, kek, app) {
+export async function sealCustomerApp(t, kek, app, { ownerSignIn = false } = {}) {
   const aad = enc.encode(credentialBinding(t));
   if (!validId(app?.id) || !validSlug(app?.slug) ||
       typeof app.pem !== 'string' || app.pem.length > 16384 ||
       !/-----BEGIN (?:RSA )?PRIVATE KEY-----/.test(app.pem)) throw Error('manifest_app_invalid');
+  // The client secret is kept only when the App also signs the owner in; otherwise it is discarded as before.
+  if (ownerSignIn && (!/^[\w.-]{10,64}$/.test(app.client_id || '') || !/^[\w-]{20,128}$/.test(app.client_secret || ''))) throw Error('manifest_app_invalid');
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad},await key(kek),
-    enc.encode(JSON.stringify({id:app.id,slug:app.slug,pem:app.pem})));
+    enc.encode(JSON.stringify({id:app.id,slug:app.slug,pem:app.pem,
+      ...(ownerSignIn?{clientId:app.client_id,clientSecret:app.client_secret}:{})})));
   return { iv:to64(iv), ciphertext:to64(ct) };
 }
 export async function unsealCustomerApp(t, kek, sealed) {
@@ -76,6 +81,11 @@ export const CUSTOMER_MANIFEST_SCHEMA = `CREATE TABLE IF NOT EXISTS assistant_ma
   status TEXT NOT NULL CHECK(status IN ('pending','claimed','created','installed')),
   sealed_json TEXT,
   installation_id INTEGER
+);`;
+// Owner sessions for GitHub sign-in (ADR-006); identical to assistant/migrations/0003.
+export const GITHUB_OWNER_SCHEMA = `CREATE TABLE IF NOT EXISTS assistant_owner_sessions (
+  id_hash TEXT PRIMARY KEY CHECK (length(id_hash) = 64),
+  expires_at INTEGER NOT NULL
 );`;
 export function customerManifestStore(db) {
   const changed = r => r?.meta?.changes === 1;
@@ -114,6 +124,7 @@ export function customerManifestStore(db) {
     }
   };
 }
+export const manifestTargetHash = target => digest(credentialBinding(target));
 export async function readCustomerManifest({target,store,kek}) {
   const targetHash=await digest(credentialBinding(target));
   const row=await store.read(targetHash);
@@ -139,7 +150,7 @@ export async function beginCustomerManifest({target,store,now=Date.now()}) {
     throw Error('manifest_already_started');
   return { manifest, state, action:'https://github.com/settings/apps/new?state='+state };
 }
-function appResponseMatches(app,t) {
+export function appResponseMatches(app,t) {
   return validId(app?.id) && validSlug(app?.slug) && app.owner?.id===t.ownerId &&
     String(app.owner?.login).toLowerCase()===t.ownerLogin.toLowerCase() &&
     app.name===t.appName && (app.public===undefined || app.public===false) &&
@@ -156,7 +167,10 @@ const headers = token => ({
 // visibility field. If absent, prove this exact App exists via its own JWT,
 // then require the public-only, unauthenticated slug lookup to return 404.
 // A public response or ambiguous provider error must never authorize setup.
-async function verifyManifestVisibility(app,target,fetchFn) {
+// ownerSignIn: the anonymous lookup shares GitHub's per-address limit, and the code is already spent, so an
+// inconclusive answer must not strand the owner. Access there rests on the numeric owner id and the exact
+// one-repository install, not on visibility. A confirmed public App is still refused.
+export async function verifyManifestVisibility(app,target,fetchFn,{ownerSignIn=false}={}) {
   if (app.public===false) return;
   if (app.public!==undefined) throw Error('app_visibility_unverified');
   const jwt=await appJwt({appId:app.id,privateKeyPem:app.pem});
@@ -171,7 +185,7 @@ async function verifyManifestVisibility(app,target,fetchFn) {
   const publicLookup=await fetchFn('https://api.github.com/apps/'+encodeURIComponent(app.slug),{
     method:'GET',redirect:'manual',headers:headers()
   });
-  if(publicLookup.status!==404)throw Error('app_visibility_unverified');
+  if(ownerSignIn?publicLookup.status===200:publicLookup.status!==404)throw Error('app_visibility_unverified');
 }
 export async function exchangeCustomerManifest({target,store,state,code,kek,fetchFn=fetch,now=Date.now()}) {
   const targetHash=await digest(credentialBinding(target));

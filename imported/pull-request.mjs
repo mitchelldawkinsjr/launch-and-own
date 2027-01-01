@@ -28,14 +28,15 @@ function client(token, fetchFn) {
 }
 
 /** Repository and owner checks. Hosted (default): the GitHub user from /user owns the managed repo.
- *  installation (customer-owned assistant): an installation token cannot call /user; the receipt's Access owner
+ *  installation (customer-owned assistant): an installation token cannot call /user; the receipt's owner (Access or GitHub sign-in)
  *  approved, and the repo must be the exact pinned managed repo. Returns the repo and its owner's numeric id. */
 async function verifyTarget(gh, receipt, root, owner, repoName, installation) {
   const user = installation ? null : await gh('/user');
   const repo = await gh(root);
   const slug = repoName.slice(4);
   const ownerOk = installation
-    ? receipt.owner?.provider === 'cloudflare_access' && typeof receipt.owner.id === 'string' && receipt.owner.id.length > 0
+    ? receipt.owner?.provider === 'github' ? receipt.owner.id === String(repo?.owner?.id)
+      : receipt.owner?.provider === 'cloudflare_access' && typeof receipt.owner.id === 'string' && receipt.owner.id.length > 0
     : receipt.owner?.provider === 'github' && String(user?.id) === receipt.owner.id && user?.login?.toLowerCase() === owner.toLowerCase();
   const ownerId = installation ? repo?.owner?.id : user?.id;
   if (!ownerOk || !Number.isSafeInteger(ownerId) || repo?.id !== receipt.repositoryId || repo?.private !== true || repo?.name !== repoName

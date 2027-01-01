@@ -11,7 +11,7 @@ import {
   ASSISTANT_APP_WORKER_MODULE, ASSISTANT_APP_WORKER_SOURCE
 } from './assistant-app-bundle-source.mjs';
 
-import { CUSTOMER_MANIFEST_SCHEMA, buildCustomerManifest } from '../assistant/setup/customer-manifest.mjs';
+import { CUSTOMER_MANIFEST_SCHEMA, GITHUB_OWNER_SCHEMA, buildCustomerManifest } from '../assistant/setup/customer-manifest.mjs';
 
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 const ACCOUNT = /^[a-f0-9]{32}$/i;
@@ -156,20 +156,22 @@ async function redeployShell(fetchFn, token, accountRoot, workerName, plainBindi
   compatibilityDate = '2026-11-21',
   compatibilityFlags = [],
   assetsJwt = null,
-  privateSetup = false
+  privateSetup = false,
+  newKek = null
 } = {}) {
   const bindings = [
     { type: 'd1', name: 'DB', id: d1Id },
     { type: 'ai', name: 'AI' },
     ...(assetsJwt ? [{ ...ASSETS_BINDING }] : []),
-    ...plainBindings
+    ...plainBindings,
+    ...(newKek ? [{ type: 'secret_text', name: 'KEK', text: newKek }] : [])
   ];
   const metadata = {
     main_module: moduleName,
     bindings,
     // Same as assistant/wrangler.example.jsonc: the Worker (Access + owner check) runs before any asset.
     ...(assetsJwt ? { assets: { jwt: assetsJwt, config: { run_worker_first: true, html_handling: 'none', not_found_handling: 'none' } } } : {}),
-    keep_bindings: ['secret_text'],
+    ...(newKek ? {} : { keep_bindings: ['secret_text'] }),
     // The customer-only manifest callback contains a one-time GitHub code.
     // Do not persist request URLs or traces during this credential flow.
     ...(privateSetup ? {logpush:false,observability:{
@@ -251,6 +253,34 @@ export async function verifyAssistantHealth(origin, {
   throw Error('assistant_healthz_failed:' + reason);
 }
 
+async function ensureAssistantRepo({ fetchFn, githubToken, ownerLogin, name, createdThisRun }) {
+  const fullRepo = ownerLogin + '/' + name;
+  let repo = await ghJson(fetchFn, githubToken, 'GET', 'https://api.github.com/repos/' + fullRepo);
+  if (!repo) {
+    repo = await ghJson(fetchFn, githubToken, 'POST', 'https://api.github.com/user/repos', {
+      name, private: true, description: 'Launch & Own private website assistant',
+      auto_init: true, has_issues: false, has_projects: false, has_wiki: false
+    });
+    createdThisRun.push({ id: 'assistant-repo', name: fullRepo });
+  }
+  if (!repo?.private || repo.full_name?.toLowerCase() !== fullRepo.toLowerCase())
+    throw Error('assistant_repo_unverified');
+  return fullRepo;
+}
+
+async function ensureAssistantD1({ fetchFn, token, accountRoot, name, createdThisRun }) {
+  const list = await cfJson(fetchFn, token, 'GET',
+    accountRoot + '/d1/database?name=' + encodeURIComponent(name) + '&page=1&per_page=50');
+  let d1 = Array.isArray(list?.result) ? list.result.find(db => db?.name === name) : null;
+  if (!d1) {
+    const created = await cfJson(fetchFn, token, 'POST', accountRoot + '/d1/database', { name });
+    d1 = created?.result;
+    createdThisRun.push({ id: 'd1', name, databaseId: d1?.uuid });
+  }
+  if (!UUID.test(d1?.uuid || '') || d1.name !== name) throw Error('assistant_d1_unverified');
+  return d1;
+}
+
 /** Create private assistant repo + D1 + Worker + KEK. Returns non-secret IDs only. */
 export async function createAssistantResources({
   siteSlug, ownerLogin, websiteRepo, upstreamSha, accountId,
@@ -267,28 +297,10 @@ export async function createAssistantResources({
   const accountRoot = 'https://api.cloudflare.com/client/v4/accounts/' + accountId;
 
   // 1. Private assistant repo (empty private; customer owns it; template contents come via updates).
-  const fullRepo = ownerLogin + '/' + names.repo;
-  let repo = await ghJson(fetchFn, githubToken, 'GET', 'https://api.github.com/repos/' + fullRepo);
-  if (!repo) {
-    repo = await ghJson(fetchFn, githubToken, 'POST', 'https://api.github.com/user/repos', {
-      name: names.repo, private: true, description: 'Launch & Own private website assistant',
-      auto_init: true, has_issues: false, has_projects: false, has_wiki: false
-    });
-    createdThisRun.push({ id: 'assistant-repo', name: fullRepo });
-  }
-  if (!repo?.private || repo.full_name?.toLowerCase() !== fullRepo.toLowerCase())
-    throw Error('assistant_repo_unverified');
+  const fullRepo = await ensureAssistantRepo({ fetchFn, githubToken, ownerLogin, name: names.repo, createdThisRun });
 
   // 2. D1
-  const list = await cfJson(fetchFn, cloudflareToken, 'GET',
-    accountRoot + '/d1/database?name=' + encodeURIComponent(names.d1) + '&page=1&per_page=50');
-  let d1 = Array.isArray(list?.result) ? list.result.find(db => db?.name === names.d1) : null;
-  if (!d1) {
-    const created = await cfJson(fetchFn, cloudflareToken, 'POST', accountRoot + '/d1/database', { name: names.d1 });
-    d1 = created?.result;
-    createdThisRun.push({ id: 'd1', name: names.d1, databaseId: d1?.uuid });
-  }
-  if (!UUID.test(d1?.uuid || '') || d1.name !== names.d1) throw Error('assistant_d1_unverified');
+  const d1 = await ensureAssistantD1({ fetchFn, token: cloudflareToken, accountRoot, name: names.d1, createdThisRun });
   await cfJson(fetchFn, cloudflareToken, 'POST', accountRoot + '/d1/database/' + d1.uuid + '/query',
     { sql: ASSISTANT_SCHEMA_SQL });
 
@@ -686,6 +698,92 @@ export async function deployManifestAssistant({
     // completed installation. The customer must finish in their own Worker.
     return {status:'deployed'};
   } catch { return {status:'needs_reconciliation'}; }
+}
+
+/** A workers.dev address is account-wide. New Cloudflare accounts have none, which used to stop setup. */
+async function ensureWorkersSubdomain({ fetchFn, token, accountRoot, ownerLogin, random = () => crypto.randomUUID().slice(0, 8) }) {
+  let sub = null;
+  try { sub = (await cfJson(fetchFn, token, 'GET', accountRoot + '/workers/subdomain'))?.result?.subdomain; }
+  catch (error) { if (error?.status !== 404) throw error; }
+  if (!sub) {
+    const name = (ownerLogin.toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/^-+/, '').slice(0, 40) || 'site') + '-' + random();
+    sub = (await cfJson(fetchFn, token, 'PUT', accountRoot + '/workers/subdomain', { subdomain: name }))?.result?.subdomain;
+  }
+  if (!/^[a-z0-9-]{1,63}$/i.test(sub || '')) throw Error('workers_subdomain_required');
+  return sub;
+}
+
+/**
+ * ADR-006: everything Launch & Own does for a GitHub-sign-in assistant, in one run after one approval.
+ * Creates (or safely resumes) the repo, database and Worker, and deploys the reviewed app straight away.
+ * Safe to repeat: it never touches a Worker it cannot recognise, and never replaces an existing KEK.
+ * reset (owner-approved "Set up again") clears the stored App and sessions so a new App can be connected.
+ * reachable is false when everything is deployed but a new workers.dev address does not answer yet.
+ */
+export async function provisionGithubAssistant({
+  accountId, job, cloudflareToken, githubToken, releaseSha, bundleDigest, upstreamSha,
+  env = null, reset = false, fetchFn = fetch, healthCheck = verifyAssistantHealth, source = ASSISTANT_APP_WORKER_SOURCE, loadAssets = loadSiteEditorAssets
+} = {}) {
+  const names = assistantResourceNames(job?.site_slug);
+  const repoId = Number(job?.repository_id), ownerId = Number(job?.github_user_id);
+  const owner = job?.github_login, repoName = 'esp-' + job?.site_slug;
+  if (!ACCOUNT.test(accountId || '') || job.cloudflare_account_id !== accountId ||
+      !Number.isSafeInteger(repoId) || repoId <= 0 || !Number.isSafeInteger(ownerId) || ownerId <= 0 || !/^[a-zA-Z0-9-]+$/.test(owner || '') ||
+      typeof cloudflareToken !== 'string' || !cloudflareToken || typeof githubToken !== 'string' || !githubToken)
+    throw Error('bootstrap_input_invalid');
+  // Only a reviewed bundle that contains the GitHub sign-in gate may run in this mode.
+  if (!await manifestReleaseMatches({ source, bundleDigest, releaseSha, upstreamSha }) || !source.includes('assistant_owner_sessions'))
+    throw Error('assistant_release_not_approved');
+  const website = await ghJson(fetchFn, githubToken, 'GET', 'https://api.github.com/repos/' + owner + '/' + repoName);
+  if (website?.id !== repoId || website.owner?.id !== ownerId || website.private !== true) throw Error('assistant_website_unverified');
+
+  const root = 'https://api.cloudflare.com/client/v4/accounts/' + accountId, script = root + '/workers/scripts/' + names.worker;
+  const createdThisRun = [];
+  const origin = 'https://' + names.worker + '.' + await ensureWorkersSubdomain({ fetchFn, token: cloudflareToken, accountRoot: root, ownerLogin: owner }) + '.workers.dev';
+  const plain = {
+    OWNER_AUTH: 'github', CUSTOMER_MANIFEST_SETUP: 'on', MANIFEST_APP_NAME: 'loa-' + job.site_slug.slice(0, 12).replace(/-+$/, '') + '-' + repoId,
+    ASSISTANT_VERSION: '0.2.0-app', UPSTREAM_SHA: releaseSha, ASSISTANT_ORIGIN: origin,
+    WEBSITE_OWNER: owner, WEBSITE_REPO: repoName, WEBSITE_REPO_ID: String(repoId), OWNER_GITHUB_ID: String(ownerId),
+    AI_EDITS: 'on', AI_MODEL: '@cf/openai/gpt-oss-120b', DAILY_NEURON_BUDGET: '8000'
+  };
+  // Only a 404 for this exact Worker means it is absent; a list could be incomplete.
+  const workerBindings = async () => {
+    try {
+      const bindings = (await cfJson(fetchFn, cloudflareToken, 'GET', script + '/settings'))?.result?.bindings;
+      if (!Array.isArray(bindings)) throw Error('assistant_worker_unverified');
+      return bindings;
+    } catch (error) { if (error?.status === 404) return null; throw error; }
+  };
+  const found = await workerBindings(), exists = found !== null;
+  if (exists) {
+    const text = Object.fromEntries(found.filter(b => b?.type === 'plain_text').map(b => [b.name, b.text]));
+    if (['OWNER_AUTH', 'ASSISTANT_ORIGIN', 'WEBSITE_REPO_ID', 'OWNER_GITHUB_ID'].some(k => text[k] !== plain[k]) ||
+        !found.some(b => b?.type === 'secret_text' && b.name === 'KEK')) throw Error('assistant_worker_conflict');
+  }
+
+  const assistantRepo = await ensureAssistantRepo({ fetchFn, githubToken, ownerLogin: owner, name: names.repo, createdThisRun });
+  const d1 = await ensureAssistantD1({ fetchFn, token: cloudflareToken, accountRoot: root, name: names.d1, createdThisRun });
+  const applied = await cfJson(fetchFn, cloudflareToken, 'POST', root + '/d1/database/' + d1.uuid + '/query', {
+    sql: [ASSISTANT_SCHEMA_SQL, CUSTOMER_MANIFEST_SCHEMA, GITHUB_OWNER_SCHEMA,
+      // A new Worker gets a new KEK, so sign-in records left by a removed assistant can never be read again.
+      ...(exists && !reset ? [] : ['DELETE FROM assistant_manifest_setup; DELETE FROM assistant_owner_sessions;'])].join('\n')
+  });
+  if (!Array.isArray(applied?.result) || !applied.result.length || applied.result.some(r => r?.success !== true)) throw Error('assistant_d1_unverified');
+  const assetsJwt = await uploadStaticAssets({ accountId, workerName: names.worker, cloudflareToken, files: await loadAssets(env), fetchFn });
+  if (!exists && await workerBindings() !== null) throw Error('interrupted'); // another run got here first; keep its KEK
+  const newKek = exists ? null : Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0')).join('');
+  await redeployShell(fetchFn, cloudflareToken, root, names.worker,
+    Object.entries(plain).map(([name, text]) => ({ type: 'plain_text', name, text })), d1.uuid, {
+      assetsJwt, privateSetup: true, newKek, moduleName: ASSISTANT_APP_WORKER_MODULE, source,
+      compatibilityDate: ASSISTANT_APP_COMPAT_DATE, compatibilityFlags: [...ASSISTANT_APP_COMPAT_FLAGS]
+    });
+  if (!exists) createdThisRun.push({ id: 'worker', name: names.worker });
+  const address = await cfJson(fetchFn, cloudflareToken, 'POST', script + '/subdomain', { enabled: true, previews_enabled: false });
+  if (address?.result?.enabled !== true) throw Error('assistant_worker_address_unverified');
+  await assertAccessBindings(fetchFn, cloudflareToken, root, names.worker, plain);
+  let reachable = true;
+  try { await healthCheck(origin, { fetchFn }); } catch { reachable = false; }
+  return { assistantRepo, workerName: names.worker, d1Id: d1.uuid, workerOrigin: origin, createdThisRun, reachable };
 }
 
 export async function rollbackCreated({

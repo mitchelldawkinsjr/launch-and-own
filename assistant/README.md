@@ -7,7 +7,8 @@ The [customer AI chatbot](chatbot/README.md) is a **separate, public** service b
 ## Setup paths
 
 1. **Hosted bootstrap (owner / invite beta, no wrangler)** — when Domain enables `OPTION_ASSISTANT_BOOTSTRAP_ENABLED` on onboard: open **Your website toolkit** → **Set up private assistant** for a live site. Consent → Cloudflare `purpose=assistant` grant → create repo/D1/Worker → paste Access → paste GitHub App → open your assistant URL. See ADR-001 amendment. Flag stays off until Domain confirms scopes.
-2. **Customer-run CLI (M2 reference)** — below.
+2. **Hosted, four presses with GitHub sign-in** ([ADR-006](../docs/design/personal-assistant/adr-006-github-sign-in.md)) — behind `OPTION_ASSISTANT_GITHUB_SIGNIN_ENABLED` (default off): **Add private assistant** → allow in Cloudflare → create the GitHub App → install it. No Cloudflare Access, no copied IDs or keys.
+3. **Customer-run CLI (M2 reference)** — below.
 
 ## Setup (customer-run CLI)
 
