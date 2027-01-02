@@ -25,10 +25,10 @@ test('offline QA matrix passes module, route, asset and negative-schema checks w
   assert.match(matrix.matrixDigest, /^[a-f0-9]{16}$/);
 
   // Exact measured WS20 catalog revision (also pinned by WS20 snapshot tests).
-  assert.equal(matrix.catalogRevision.ws20CatalogDigest, '91b9a449403e45eb244dbf74ded8098994a0c11eba41d81b377201c0375d487c');
-  assert.equal(matrix.catalogRevision.ws20ConfigDigest, '4337890a9f333d33ebbdd253bfeec514ad460928fed710259c01904abb4f8dbc');
-  assert.equal(matrix.catalogRevision.ws20RegistryDigest, '18fd91e5f55c489480be690176d68ce4d6552583917f22335fd6917b436ecb20');
-  assert.equal(matrix.catalogRevision.ws20PreviewDigest, '60ce5c836d867ea55e90b2bda1d6db55dae0dc253501386aa17026e37900d1f2');
+  assert.equal(matrix.catalogRevision.ws20CatalogDigest, 'bcd76831dab6cdfe82f9838a492ed5f6ff91d854439a3f666463fce72e38a747');
+  assert.equal(matrix.catalogRevision.ws20ConfigDigest, '92eb5b2fecc7121ecd19baf0989599a480efcebe0698786a7130f6cf519919ef');
+  assert.equal(matrix.catalogRevision.ws20RegistryDigest, '67f30aef4af55e389cb9a5b1eae1ae28d8cf49472a114766eae393d6c83f17eb');
+  assert.equal(matrix.catalogRevision.ws20PreviewDigest, '3026128d240d420ab0ac22ecbf737983a664b60522968a7022d46287746bc4b1');
   assert.equal(matrix.catalogRevision.ws17RegistryDigest, '91d372772d133fe2024ee94f76375ee9973407e0d7d43d44bf560d294ecef405');
   assert.equal(matrix.catalogRevision.ws17CatalogDigest, '5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5');
 

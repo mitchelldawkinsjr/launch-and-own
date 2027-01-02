@@ -11,10 +11,10 @@
     "ws17CatalogDigest": "5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5",
     "variantCount": 35,
     "familyCount": 18,
-    "ws20CatalogDigest": "91b9a449403e45eb244dbf74ded8098994a0c11eba41d81b377201c0375d487c",
-    "ws20ConfigDigest": "4337890a9f333d33ebbdd253bfeec514ad460928fed710259c01904abb4f8dbc",
-    "ws20RegistryDigest": "18fd91e5f55c489480be690176d68ce4d6552583917f22335fd6917b436ecb20",
-    "ws20PreviewDigest": "60ce5c836d867ea55e90b2bda1d6db55dae0dc253501386aa17026e37900d1f2",
+    "ws20CatalogDigest": "bcd76831dab6cdfe82f9838a492ed5f6ff91d854439a3f666463fce72e38a747",
+    "ws20ConfigDigest": "92eb5b2fecc7121ecd19baf0989599a480efcebe0698786a7130f6cf519919ef",
+    "ws20RegistryDigest": "67f30aef4af55e389cb9a5b1eae1ae28d8cf49472a114766eae393d6c83f17eb",
+    "ws20PreviewDigest": "3026128d240d420ab0ac22ecbf737983a664b60522968a7022d46287746bc4b1",
     "bundledSiteIds": [
       "industry-nonprofit",
       "industry-home-services",
@@ -49,7 +49,7 @@
       "wideMinPx": 1024
     }
   },
-  "matrixDigest": "b1bee8b5e968b2bb",
+  "matrixDigest": "1eedae7022481484",
   "viewports": [
     {
       "id": "mobile",
@@ -10156,8 +10156,8 @@
       },
       "screenshot": {
         "path": "screenshots/catalog/index-375.jpg",
-        "bytes": 1031989,
-        "sha256": "0f4944c4e011b9cc2fe02f1e1de7c61abd6f536116b3cd6d716714799f671f9b",
+        "bytes": 1031373,
+        "sha256": "f490c438341c158cdff015e6d430cb0ecd63d9542f8f3b2dd820fa1fbb3e15f4",
         "retained": true
       },
       "measurements": {
@@ -20300,8 +20300,8 @@
       },
       "screenshot": {
         "path": "screenshots/catalog/index-768.jpg",
-        "bytes": 930037,
-        "sha256": "03eacde5df27b73b7ff74c7736c1c00c597baf4703fd90182180659f9970676f",
+        "bytes": 930083,
+        "sha256": "14ab56a79ebc38474ada02db3a07122da6375cf2e791f4f96fbfb5e1a2c04f79",
         "retained": false
       },
       "measurements": {
@@ -30444,8 +30444,8 @@
       },
       "screenshot": {
         "path": "screenshots/catalog/index-1440.jpg",
-        "bytes": 968790,
-        "sha256": "f562cc7bf1b033fd77f8a170ab373032bd47feda9f5ddc95ea65fca163230f6b",
+        "bytes": 968982,
+        "sha256": "93b7abb1e0f1c616b05416ed75b917acb010debc06d031c101287f23bff7be21",
         "retained": false
       },
       "measurements": {
