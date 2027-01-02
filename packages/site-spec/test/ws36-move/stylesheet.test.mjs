@@ -89,7 +89,7 @@ test('brand, breadcrumb, footer and section text share one edge in every site st
     const edge = 'max(var(--lo-density-gutter), calc((100% - var(--lo-spacing-container-max)) / 2))';
     const footer = content.match(/\.lo-footer\s*\{([^}]*)\}/)[1];
     assert.ok(footer.includes('padding-left: ' + edge) && footer.includes('padding-right: ' + edge));
-    assert.match(content, /\.lo-header-bar \.lo-brand,[^{]*\.lo-nav\.lo-section \.lo-list a\s*\{\s*padding-left:\s*0/);
+    assert.match(content, /\.lo-header-bar \.lo-brand,[^{]*\.lo-nav\.lo-section \.lo-list a,[^{]*\.lo-section \.lo-nav \.lo-list a\s*\{\s*padding-left:\s*0/);
     assert.match(content, /h2\.lo-heading \+ \.lo-stack,[^{]*\{\s*margin-top:/);
   }
 });
