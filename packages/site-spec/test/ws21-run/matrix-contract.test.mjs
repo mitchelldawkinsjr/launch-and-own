@@ -25,10 +25,10 @@ test('offline QA matrix passes module, route, asset and negative-schema checks w
   assert.match(matrix.matrixDigest, /^[a-f0-9]{16}$/);
 
   // Exact measured WS20 catalog revision (also pinned by WS20 snapshot tests).
-  assert.equal(matrix.catalogRevision.ws20CatalogDigest, '8afcdb65f5191c4081b0922a64f550bac3006eea35957bab260d37d638d42f23');
-  assert.equal(matrix.catalogRevision.ws20ConfigDigest, '36c3d116f6679e10f33875a02e6b7791d3f3fdea2fdf4b427862e4415732de61');
-  assert.equal(matrix.catalogRevision.ws20RegistryDigest, '64dfc23dafa8c077c2882d3f7fc9fd7cba0f784c5150a4cebc2e1935fbb0bb84');
-  assert.equal(matrix.catalogRevision.ws20PreviewDigest, '473ef9bd25397382084f2eaa0fca2fc7fd2c550b09644146aa44c762111b76a7');
+  assert.equal(matrix.catalogRevision.ws20CatalogDigest, 'bd21e1134660dd1dee3450c80e6a14ca420ca7d2d126a977be323627626a3e47');
+  assert.equal(matrix.catalogRevision.ws20ConfigDigest, '66ad8899e38db827021972d0b9f293b8bfa13e6fc0edf83a9f0900ff8136a0a6');
+  assert.equal(matrix.catalogRevision.ws20RegistryDigest, 'f560a489b310a0a685e6ca052e897ec638cd17a49b571046b868ad4ea560ca7a');
+  assert.equal(matrix.catalogRevision.ws20PreviewDigest, 'bf28689bbeb2923f59bc15c2243fd84d052694394bb95d08fc721a8071e30123');
   assert.equal(matrix.catalogRevision.ws17RegistryDigest, '91d372772d133fe2024ee94f76375ee9973407e0d7d43d44bf560d294ecef405');
   assert.equal(matrix.catalogRevision.ws17CatalogDigest, '5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5');
 
@@ -53,7 +53,7 @@ test('offline QA matrix passes module, route, asset and negative-schema checks w
   assert.equal(matrix.checks.route.siteCount, 6);
   assert.equal(matrix.checks.route.pageCount, 23);
   assert.equal(matrix.checks.route.routeCount, 23);
-  assert.equal(matrix.checks.route.linkCount, 660);
+  assert.equal(matrix.checks.route.linkCount, 683);
   assert.equal(matrix.checks.route.fragmentCount, 66);
   assert.deepEqual(matrix.checks.route.brokenLinks, []);
   const byId = Object.fromEntries(matrix.examples.map(example => [example.id, example]));

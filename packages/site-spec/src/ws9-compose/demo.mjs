@@ -120,12 +120,13 @@ const checks = {
     JSON.stringify(nonprofitBundle.branding) !== JSON.stringify(homeBundle.branding) &&
     nonprofitHtml !== homeHtml,
   noFakeContactOrTestimonials: fakeContactCheck(nonprofitHtml, nonprofit) && fakeContactCheck(homeHtml, homeServices),
-  noScriptsOrImages: !/<script\b|<img\b|<picture\b|<link\b|url\s*\(/i.test(allHtml),
-  accessibleCss: allHtml.includes('@media (prefers-reduced-motion: reduce)') &&
-    allHtml.includes(':focus-visible') &&
-    allHtml.includes('@media (max-width: 640px)') &&
-    allHtml.includes('@media (min-width: 720px)') &&
-    allHtml.includes('@media (min-width: 1024px)'),
+  noScriptsOrImages: !/<script\b|<img\b|<picture\b|<link\b|url\s*\(/i.test(allHtml.replace(/<link rel="stylesheet" href="(?:\.\.\/){0,2}site\.css" integrity="sha256-[A-Za-z0-9+/]{43}=">/g, '')),
+  accessibleCss: [nonprofitBundle, homeBundle].every(({ renderResult }) =>
+    renderResult.stylesheet.content.includes('@media (prefers-reduced-motion: reduce)') &&
+    renderResult.stylesheet.content.includes(':focus-visible') &&
+    renderResult.stylesheet.content.includes('@media (max-width: 640px)') &&
+    renderResult.stylesheet.content.includes('@media (min-width: 720px)') &&
+    renderResult.stylesheet.content.includes('@media (min-width: 1024px)')),
   originSeo: nonprofitBundle.files.some(file => file.localPath === 'sitemap.xml') &&
     nonprofitBundle.files.some(file => file.localPath === 'robots.txt') &&
     homeBundle.files.some(file => file.localPath === 'sitemap.xml') &&

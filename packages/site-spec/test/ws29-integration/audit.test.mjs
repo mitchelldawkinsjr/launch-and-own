@@ -57,6 +57,7 @@ test('scoped CSS audit accepts composed WS2 CSS and rejects unscoped or unsafe C
     resolve(root, 'packages/site-spec/src/ws18-industry/' + preset.fixture), 'utf8'));
   const bundle = composeWs18Site(spec, { scopeKey: preset.scopeKey, origin: preset.origin });
   const good = auditScopedCssHtml(bundle.renderResult.pages[0].html, {
+    stylesheet: bundle.renderResult.stylesheet,
     appearance: {
       preset: bundle.preset,
       colorMode: bundle.colorMode,

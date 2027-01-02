@@ -68,7 +68,7 @@ test('fieldnote single-page composes deterministically and passes WS3 render/exp
   assert.equal(bundle.exportManifest.pageCount, 1);
   assert.equal(bundle.seo.origin, null);
   assert.equal(bundle.seo.pages[0].canonicalUrl, null);
-  assert.equal(bundle.files.length, 1);
+  assert.equal(bundle.files.length, 2);
   assertValidRender(bundle, fieldnote, scopeKey);
   assert.ok(Object.isFrozen(bundle));
   assert.ok(Object.isFrozen(bundle.renderResult));
@@ -90,12 +90,12 @@ test('fieldnote single-page composes deterministically and passes WS3 render/exp
   assert.equal((html.match(/<header\b/g) || []).length, 1);
   assert.equal((html.match(/<footer\b/g) || []).length, 1);
   assert.match(html, /id="lo-[a-f0-9]{12}"/);
-  assert.match(html, /@media \(min-width: 720px\)/);
-  assert.match(html, /@media \(min-width: 1024px\)/);
-  assert.match(html, /@media \(max-width: 640px\)/);
-  assert.match(html, /@media \(prefers-reduced-motion: reduce\)/);
+  assert.match(bundle.renderResult.stylesheet.content, /@media \(min-width: 720px\)/);
+  assert.match(bundle.renderResult.stylesheet.content, /@media \(min-width: 1024px\)/);
+  assert.match(bundle.renderResult.stylesheet.content, /@media \(max-width: 640px\)/);
+  assert.match(bundle.renderResult.stylesheet.content, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(html, /href="mailto:hello@alder-rye\.example"/);
-  assert.doesNotMatch(html, /<img\b|<picture\b|<link\b|url\s*\(/i);
+  assert.doesNotMatch(html.replace(/<link rel="stylesheet" href="(?:\.\.\/){0,2}site\.css" integrity="sha256-[A-Za-z0-9+/]{43}=">/, ''), /<img\b|<picture\b|<link\b|url\s*\(/i);
   assert.doesNotMatch(html, /src="http/i);
 
   const again = ws6.composeSite(fieldnote, { scopeKey });

@@ -105,7 +105,7 @@ test('one-page and multi-page route plans emit exact routes, SEO files and previ
   const single = byId.get('single-page-signal');
   assert.equal(multi.layout, 'multi-page');
   assert.equal(multi.pageCount, 9);
-  assert.equal(multi.fileCount, 11);
+  assert.equal(multi.fileCount, 12);
   assert.deepEqual(multi.routes, [
     '/',
     '/about/',
@@ -119,7 +119,7 @@ test('one-page and multi-page route plans emit exact routes, SEO files and previ
   ]);
   assert.equal(single.layout, 'single-page');
   assert.equal(single.pageCount, 1);
-  assert.equal(single.fileCount, 3);
+  assert.equal(single.fileCount, 4);
   assert.deepEqual(single.routes, ['/']);
   assert.match(multi.previewDigest, /^[a-f0-9]{64}$/);
   assert.match(single.previewDigest, /^[a-f0-9]{64}$/);

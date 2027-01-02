@@ -463,8 +463,8 @@ export function evaluateAssetManifestReview(snapshot = {}, proofSites = null) {
       }
       const files = Array.isArray(proof?.files) ? proof.files : [];
       for (const file of files) {
-        if (!/\.(?:html|xml|txt)$/.test(file.localPath)) {
-          push('proof_unexpected_asset_file', id + '/' + file.localPath, 'Proof output must contain only HTML/XML/TXT files');
+        if (file.localPath !== 'site.css' && !/\.(?:html|xml|txt)$/.test(file.localPath)) {
+          push('proof_unexpected_asset_file', id + '/' + file.localPath, 'Proof output must contain only HTML/XML/TXT files and site.css');
         }
       }
     }

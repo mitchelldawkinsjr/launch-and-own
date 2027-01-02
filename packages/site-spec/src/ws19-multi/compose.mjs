@@ -1,3 +1,5 @@
+import { hasValidStylesheetBytes, stylesheetLink } from '../../../../src/ws3-define/safety.mjs';
+import { siteStylesheet } from '../ws6-implement/local-assets.mjs';
 // WS19 deterministic multi-page / single-page composition (M4 hub #313).
 //
 // Composes the WS19 owned site document through the validated WS17 module
@@ -316,7 +318,7 @@ function buildPageCss({ appearance, rootId, model, sections }) {
 }
 
 function buildCsp(hasForm, contactForm) {
-  if (!hasForm) return renderCspDirectives(CSP_CONTRACT.baseDirectives);
+  if (!hasForm) return renderCspDirectives({ ...CSP_CONTRACT.baseDirectives, 'style-src': ["'self'"] });
   if (!isPlainObject(contactForm) || typeof contactForm.workerUrl !== 'string') {
     throw new Ws19CompositionError(
       'missing_contact_form_attachment',
@@ -332,7 +334,7 @@ function buildCsp(hasForm, contactForm) {
   const additions = CSP_CONTRACT.contactFormAdditions;
   const directives = {
     'default-src': CSP_CONTRACT.baseDirectives['default-src'],
-    'style-src': CSP_CONTRACT.baseDirectives['style-src'],
+    'style-src': ["'self'"],
     'script-src': additions['script-src'],
     'connect-src': additions['connect-src'],
     'base-uri': CSP_CONTRACT.baseDirectives['base-uri'],
@@ -421,7 +423,7 @@ function wrapShell(result, expectedTag, instanceId, context) {
 
 function composeDocument({
   rootId,
-  rootCss,
+  pagePath, stylesheet,
   metadata,
   headerMarkup,
   mainMarkup,
@@ -439,7 +441,7 @@ function composeDocument({
     '<meta name="description" content="' + escapeHtml(metadata.description) + '">',
     '<meta http-equiv="Content-Security-Policy" content="' + escapeHtml(csp) + '">',
     '<title>' + escapeHtml(metadata.title) + '</title>',
-    '<style>' + rootCss + '</style>',
+    stylesheetLink(pagePath, stylesheet.sha256),
     '</head>',
     '<body>',
     '<div class="lo-root" data-lo-scope="' + escapeHtml(rootId) + '">',
@@ -690,6 +692,7 @@ function renderPage({
   footerId,
   contactForm,
   recorder,
+  stylesheet,
   scopeKey
 }) {
   const { expanded, labelsByPageId } = knowledge;
@@ -715,21 +718,6 @@ function renderPage({
       href: entry.href
     }))
   ]);
-  const rootCss = buildPageCss({
-    appearance,
-    rootId,
-    model,
-    sections: route.sections.map(section => Object.freeze({
-      ...section,
-      pageId: route.pageId
-    }))
-  });
-  if (rootCss.includes(scopeKey)) {
-    throw new Ws19CompositionError('scope_key_leak', 'Generated scoped CSS contains the runtime scopeKey', [
-      makeError({ code: 'scope_key_leak', message: 'Generated scoped CSS contains the runtime scopeKey', path: route.filePath })
-    ]);
-  }
-
   const headerResult = renderWs19Header({
     moduleId: model.shell.header.module,
     props: model.shell.header.props,
@@ -886,7 +874,7 @@ function renderPage({
     isPlainObject(contactForm) && typeof contactForm.workerUrl === 'string';
   const html = composeDocument({
     rootId,
-    rootCss,
+    pagePath: route.filePath, stylesheet,
     metadata: route.metadata,
     headerMarkup,
     mainMarkup,
@@ -933,6 +921,7 @@ function renderPage({
   const htmlCheck = validateRenderedHtml(safetyHtml, {
     contactForm: hasForm ? contactForm : false,
     requireCsp: true,
+    pagePath: route.filePath, stylesheetHash: stylesheet.sha256,
     maxBytes: MAX_PAGE_HTML_BYTES
   });
   if (!htmlCheck.ok) {
@@ -1023,6 +1012,13 @@ export function createWs19ExactPreview(bundle) {
         makeError({ code: 'stale_file_content', message, path: file.path })
       ]);
     }
+  }
+  const stylesheets = bundle.files.filter(file => file.kind === 'stylesheet' || file.localPath === 'site.css');
+  const stylesheet = stylesheets[0];
+  if (stylesheets.length !== 1 || !hasValidStylesheetBytes(stylesheet) ||
+      bundle.files.some(file => file.kind === 'page' &&
+        !file.content.includes(stylesheetLink(file.path, stylesheet.sha256)))) {
+    throw new Ws19CompositionError('stale_file_content', 'Preview pages must bind the exact site stylesheet');
   }
   const files = bundle.files.map(file => Object.freeze({
     path: file.path,
@@ -1215,6 +1211,14 @@ export function composeWs19Site(input, options = {}) {
   const expandedByPageId = new Map(baseExpansion.expanded.map(route => [route.pageId, route]));
 
   const recorder = createLocalAssetRecorder();
+  const sections = baseExpansion.expanded.flatMap(route =>
+    route.sections.map(section => ({ ...section, pageId: route.pageId })));
+  const stylesheet = siteStylesheet(buildPageCss({ appearance, rootId, model, sections }));
+  if (stylesheet.content.includes(scopeKey)) {
+    throw new Ws19CompositionError('scope_key_leak', 'Generated scoped CSS contains the runtime scopeKey', [
+      makeError({ code: 'scope_key_leak', message: 'Generated scoped CSS contains the runtime scopeKey', path: stylesheet.path })
+    ]);
+  }
   const renderedPages = [];
   for (const route of routePlan.routes) {
     const routeExpanded = expandedByPageId.get(route.pageId);
@@ -1230,6 +1234,7 @@ export function composeWs19Site(input, options = {}) {
       footerId,
       contactForm,
       recorder,
+      stylesheet,
       scopeKey
     });
     renderedPages.push(page);
@@ -1242,6 +1247,7 @@ export function composeWs19Site(input, options = {}) {
     specVersion: 1,
     mode: model.site.layout,
     pages,
+    stylesheet,
     digest: computeApprovalDigest(pages),
     provenance,
     routes: Object.freeze(routePlan.routes.map(route => Object.freeze({
@@ -1325,7 +1331,7 @@ export function composeWs19Site(input, options = {}) {
     sha256: file.sha256,
     bytes: file.bytes
   }));
-  const files = Object.freeze([...pageFiles, ...seoFiles]);
+  const files = Object.freeze([...pageFiles, stylesheet, ...seoFiles]);
   for (const file of files) {
     if (file.content.includes(scopeKey)) {
       throw new Ws19CompositionError('scope_key_leak', 'Composed file contains the runtime scopeKey', [

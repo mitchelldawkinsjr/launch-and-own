@@ -249,6 +249,8 @@ function buildRouteMap(bundle) {
       const route = bundle.routes.find(entry => entry.pageId === file.pageId);
       map.set(file.urlPath, file.localPath);
       for (const alias of route?.urlAliases ?? []) map.set(alias, file.localPath);
+    } else if (file.kind === 'stylesheet' && file.localPath === 'site.css') {
+      map.set('/site.css', file.localPath);
     } else if (file.kind === 'seo-sitemap') {
       map.set('/sitemap.xml', file.localPath);
     } else if (file.kind === 'seo-robots') {
@@ -526,7 +528,7 @@ export function createWs19PreviewServer({ directory, routeMap } = {}) {
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+      "default-src 'none'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
     );
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405, { Allow: 'GET, HEAD' });
@@ -555,7 +557,8 @@ export function createWs19PreviewServer({ directory, routeMap } = {}) {
       if (!file.isFile() || file.isSymbolicLink()) throw new Error('Unsafe preview file');
       const body = await readFile(filename, 'utf8');
       if (Buffer.byteLength(body, 'utf8') > MAX_PREVIEW_FILE_BYTES) throw new Error('Oversized preview file');
-      const contentType = relativePath.endsWith('.html')
+      const contentType = relativePath === 'site.css' ? 'text/css; charset=utf-8'
+        : relativePath.endsWith('.html')
         ? 'text/html; charset=utf-8'
         : relativePath.endsWith('.xml')
           ? 'application/xml; charset=utf-8'

@@ -64,7 +64,7 @@ export const WS6_CONTRACT = Object.freeze({
       'Same spec + scopeKey + contactForm + origin + renderer registry produces byte-identical pages, export manifest and SEO files.'
   }),
   shell: Object.freeze({
-    document: 'One root scope, skip link to #main, one header landmark, one main landmark, one footer landmark, one inline root <style> block.',
+    document: 'One root scope, skip link to #main, one header landmark, one main landmark, one footer landmark, one shared local stylesheet.',
     header: 'header.centered / header.bar render brand plus emitted-route navigation with aria-current on the current page.',
     footer: 'footer.minimal / footer.columns render brand plus validated actions limited to emitted routes, #anchors or the validated contact email.',
     pageHeading: 'Pages without a hero module receive one shell-level h1 so every emitted page has exactly one h1.',

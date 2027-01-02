@@ -82,15 +82,16 @@ export const WS20_SECURITY_POLICY = Object.freeze({
   bindsLoopbackOnly: true,
   readOnlyServer: true,
   allowedMethods: Object.freeze(['GET', 'HEAD']),
-  allowedFileExtensions: Object.freeze(['.html', '.xml', '.txt', '.json']),
+  allowedFileExtensions: Object.freeze(['.css', '.html', '.xml', '.txt', '.json']),
   allowedContentTypes: Object.freeze([
+    'text/css; charset=utf-8',
     'text/html; charset=utf-8',
     'application/xml; charset=utf-8',
     'text/plain; charset=utf-8',
     'application/json; charset=utf-8'
   ]),
   csp:
-    "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "default-src 'none'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   inputPolicy:
     'Only closed, typed WS18 version:2 industry specs and WS19 multi-page-site version:1 specs are accepted. Arbitrary HTML, JavaScript, CSS, URLs, executable values, remote assets, forms and third-party service payloads are refused before composition.',
   serverPolicy:

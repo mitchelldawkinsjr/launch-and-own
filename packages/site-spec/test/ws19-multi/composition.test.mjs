@@ -118,7 +118,7 @@ test('multi-page composition emits all seven page types with collection routes, 
     assert.ok(sitemap.content.includes('<loc>' + ORIGIN + route.urlPath + '</loc>'), 'sitemap missing ' + route.urlPath);
   }
   assert.match(robots.content, /Sitemap: https:\/\/cedar-lane\.example\/sitemap\.xml/);
-  assert.equal(bundle.files.length, 11);
+  assert.equal(bundle.files.length, 12);
   assert.equal(bundle.exportManifest.pageCount, 9);
   assert.equal(ws19.validateWs19ExportManifest(bundle.exportManifest, {
     pages: bundle.renderResult.pages,
@@ -201,7 +201,7 @@ test('single-page composition emits only home, internal anchors resolve, and col
   assert.equal(bundle.mode, 'single-page');
   assert.deepEqual(bundle.routes.map(route => route.urlPath), ['/']);
   assert.equal(bundle.renderResult.pages.length, 1);
-  assert.equal(bundle.files.some(file => file.kind !== 'page'), false);
+  assert.deepEqual(bundle.files.map(file => file.kind), ['page', 'stylesheet']);
   const page = bundle.renderResult.pages[0];
   assertSafeComposedHtml(page.html, page.path);
   assert.equal(page.html.includes('aria-label="Breadcrumb"'), false);
@@ -292,7 +292,7 @@ test('exact preview matches composed bytes and refuses tampered preview or manif
   const bundle = ws19.composeWs19Site(multi, { scopeKey: SCOPE, origin: ORIGIN });
   assert.equal(bundle.preview.exact, true);
   assert.equal(bundle.preview.pageCount, 9);
-  assert.equal(bundle.preview.fileCount, 11);
+  assert.equal(bundle.preview.fileCount, 12);
   assert.equal(bundle.preview.sourceDigest, bundle.exportManifest.approvalDigest);
   assert.equal(ws19.verifyWs19ExactPreview(bundle.preview, bundle).ok, true);
   const pageFile = bundle.files.find(file => file.kind === 'page');
@@ -435,8 +435,8 @@ test('other slice libraries compose on one page, including a repeated WS13 modul
   const featuresAnchors = bundle.anchors.home.filter(anchor => anchor.moduleId === 'features.card-grid');
   assert.equal(featuresAnchors.length, 2);
   assert.notEqual(featuresAnchors[0].instanceId, featuresAnchors[1].instanceId);
-  assert.ok(html.includes('prefers-reduced-motion: reduce'));
-  assert.ok(html.includes('--lo-focus-ring'));
+  assert.ok(bundle.renderResult.stylesheet.content.includes('prefers-reduced-motion: reduce'));
+  assert.ok(bundle.renderResult.stylesheet.content.includes('--lo-focus-ring'));
 });
 
 test('single-page navigation links Services and Blog when only collection indexes provide them', () => {

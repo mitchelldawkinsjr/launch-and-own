@@ -42,21 +42,15 @@ const fixtures = Object.fromEntries(ws18.WS18_INDUSTRY_PRESETS.map(preset => [
   readJson('packages/site-spec/src/ws18-industry/' + preset.fixture)
 ]));
 
-function styleBlock(html) {
-  const match = html.match(/<style>([\s\S]*?)<\/style>/);
-  assert.ok(match, 'page must have one inline style block');
-  return match[1];
-}
-
-function assertCleanPage(html, { appearance, rootId, plan, pagePath }) {
+function assertCleanPage(html, { css, appearance, rootId, plan, pagePath }) {
   const check = validateRenderedHtml(html, {
     contactForm: false,
     requireCsp: true,
     maxBytes: MAX_PAGE_HTML_BYTES
   });
   assert.equal(check.ok, true, pagePath + ': ' + check.errors.map(error => error.code + '@' + error.path).join(', '));
-  assert.equal((html.match(/<style>/g) || []).length, 1);
-  const css = styleBlock(html);
+  assert.doesNotMatch(html, /<style>/);
+  assert.match(html, /<link rel="stylesheet" href="(?:\.\.\/){0,2}site\.css" integrity="sha256-[A-Za-z0-9+/]{43}=">/);
   const cssCheck = validateScopedCss(css, {
     instanceId: rootId,
     allowedVars: appearance.cssVars
@@ -71,7 +65,7 @@ function assertCleanPage(html, { appearance, rootId, plan, pagePath }) {
   assert.doesNotMatch(html, /\sstyle="/i);
   assert.doesNotMatch(html, /\son[a-z]+\s*=/i);
   assert.doesNotMatch(html, /\btabindex\s*=/i);
-  assert.doesNotMatch(html, /<script\b|<img\b|<picture\b|<link\b|<iframe\b|url\s*\(/i);
+  assert.doesNotMatch(html.replace(/<link rel="stylesheet" href="(?:\.\.\/){0,2}site\.css" integrity="sha256-[A-Za-z0-9+/]{43}=">/, ''), /<script\b|<img\b|<picture\b|<link\b|<iframe\b|url\s*\(/i);
   assert.doesNotMatch(html, /<form\b/i);
   assert.equal((html.match(/<h1\b/g) || []).length, 1);
   assert.equal((html.match(/<main\b/g) || []).length, 1);
@@ -280,14 +274,15 @@ test('all four editable industry specs validate and compose into clean determini
         ]
       };
       assertCleanPage(page.html, {
+        css: bundle.renderResult.stylesheet.content,
         appearance,
         rootId: bundle.renderResult.slots.root.instanceId,
         plan,
         pagePath: page.path
       });
       assert.equal(Buffer.byteLength(page.html, 'utf8') <= MAX_PAGE_HTML_BYTES, true, page.path + ' exceeds page byte limit');
-      assert.match(styleBlock(page.html), new RegExp('--lo-text-accent:\\s*' + preset.branding.accent));
-      assert.match(styleBlock(page.html), new RegExp('--lo-focus-ring:\\s*' + preset.branding.focusRing));
+      assert.match(bundle.renderResult.stylesheet.content, new RegExp('--lo-text-accent:\\s*' + preset.branding.accent));
+      assert.match(bundle.renderResult.stylesheet.content, new RegExp('--lo-focus-ring:\\s*' + preset.branding.focusRing));
     });
 
     assert.ok(bundle.localAssets.count > 0);

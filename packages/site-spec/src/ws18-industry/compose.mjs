@@ -1,3 +1,5 @@
+import { hasValidStylesheetBytes, stylesheetLink } from '../../../../src/ws3-define/safety.mjs';
+import { siteStylesheet } from '../ws6-implement/local-assets.mjs';
 // WS18 deterministic static composition for the four industry demo presets
 // (M4 hub #313).
 //
@@ -227,7 +229,7 @@ function buildPageCss({ appearance, rootId, modules, artworkId }) {
   return css;
 }
 
-function composeDocument({ rootId, rootCss, metadata, csp, header, main, footer }) {
+function composeDocument({ rootId, pagePath, stylesheet, metadata, csp, header, main, footer }) {
   return [
     '<!doctype html>',
     '<html lang="en">',
@@ -237,7 +239,7 @@ function composeDocument({ rootId, rootCss, metadata, csp, header, main, footer 
     '<meta name="description" content="' + escapeHtml(metadata.description) + '">',
     '<meta http-equiv="Content-Security-Policy" content="' + escapeHtml(csp) + '">',
     '<title>' + escapeHtml(metadata.title) + '</title>',
-    '<style>' + rootCss + '</style>',
+    stylesheetLink(pagePath, stylesheet.sha256),
     '</head>',
     '<body>',
     '<div class="lo-root" data-lo-scope="' + escapeHtml(rootId) + '">',
@@ -636,7 +638,7 @@ export function validateWs18RenderResult(result, { spec, scopeKey } = {}) {
   }
   const allowedKeys = ['schema', 'version', 'specVersion', 'mode', 'pages', 'digest', 'provenance', 'slots'];
   for (const key of Object.keys(result)) {
-    if (!allowedKeys.includes(key)) push('unknown_result_field', key, 'Unknown WS18 render result field: ' + safeLabel(key));
+    if (!allowedKeys.includes(key) && key !== 'stylesheet') push('unknown_result_field', key, 'Unknown WS18 render result field: ' + safeLabel(key));
   }
   for (const key of allowedKeys) {
     if (!Object.hasOwn(result, key)) push('missing_result_field', key, 'WS18 render result is missing field: ' + key);
@@ -682,6 +684,7 @@ export function validateWs18RenderResult(result, { spec, scopeKey } = {}) {
       const expectedPath = validation.pages[index]?.path;
       if (page.path !== expectedPath) push('render_page_mismatch', path + '.path', 'WS18 rendered page path/order must match the route plan');
       const htmlCheck = validateRenderedHtml(page.html, {
+        pagePath: page.path, stylesheetHash: result.stylesheet?.sha256,
         contactForm: false,
         requireCsp: true,
         maxBytes: MAX_PAGE_HTML_BYTES
@@ -689,16 +692,15 @@ export function validateWs18RenderResult(result, { spec, scopeKey } = {}) {
       for (const entry of htmlCheck.errors) {
         push(entry.code, path + '.' + (entry.path || 'html'), entry.message);
       }
-      const styleMatch = page.html.match(/<style>([\s\S]*?)<\/style>/);
-      if (!styleMatch) {
-        push('scoped_css_missing', path + '.html', 'Rendered page must contain one inline scoped style block');
-      } else {
-        const cssCheck = validateScopedCss(styleMatch[1], {
+      if (index === 0 && !hasValidStylesheetBytes(result.stylesheet)) {
+        push('invalid_stylesheet', 'stylesheet', 'Missing or substituted stylesheet evidence');
+      } else if (index === 0) {
+        const cssCheck = validateScopedCss(result.stylesheet.content, {
           instanceId: validation.instancePlan.root.instanceId,
           allowedVars: appearance.cssVars
         });
         if (!cssCheck.ok) {
-          for (const message of cssCheck.errors) push('scoped_css_invalid', path + '.html', String(message));
+          for (const message of cssCheck.errors) push('scoped_css_invalid', 'stylesheet', String(message));
         }
       }
       const expectedIds = [
@@ -817,7 +819,28 @@ export function composeWs18Site(input, options = {}) {
     label: PAGE_LABELS[entry.page],
     href: entry.urlPath
   })));
-  const csp = renderCspDirectives(CSP_CONTRACT.baseDirectives);
+  const csp = renderCspDirectives({ ...CSP_CONTRACT.baseDirectives, 'style-src': ["'self'"] });
+  const cssModules = [
+    {
+    moduleId: slots.header.moduleId,
+    instanceId: slots.header.instanceId,
+    props: headerModule.props
+    },
+    ...slots.pages.flatMap(page => page.slots).map(slot => {
+    const moduleEntry = moduleByIndex.get(slot.moduleIndex);
+    return {
+      moduleId: slot.moduleId,
+      instanceId: slot.instanceId,
+      props: moduleEntry?.props ?? {}
+    };
+    }),
+    {
+    moduleId: slots.footer.moduleId,
+    instanceId: slots.footer.instanceId,
+    props: footerModule.props
+    }
+  ];
+  const stylesheet = siteStylesheet(buildPageCss({ appearance, rootId, modules: cssModules, artworkId: normalized.industry }));
   const renderedPages = [];
 
   for (const pageSlot of slots.pages) {
@@ -832,27 +855,6 @@ export function composeWs18Site(input, options = {}) {
     }
     const sectionAnchors = Object.freeze(sections);
     const destinations = buildPageDestinations(normalized, pageSlot, emittedPages);
-    const cssModules = [
-      {
-        moduleId: slots.header.moduleId,
-        instanceId: slots.header.instanceId,
-        props: headerModule.props
-      },
-      ...pageSlot.slots.map(slot => {
-        const moduleEntry = moduleByIndex.get(slot.moduleIndex);
-        return {
-          moduleId: slot.moduleId,
-          instanceId: slot.instanceId,
-          props: moduleEntry?.props ?? {}
-        };
-      }),
-      {
-        moduleId: slots.footer.moduleId,
-        instanceId: slots.footer.instanceId,
-        props: footerModule.props
-      }
-    ];
-    const rootCss = buildPageCss({ appearance, rootId, modules: cssModules, artworkId: normalized.industry });
     const hasHero = pageSlot.slots.some(slot => {
       const descriptor = WS17_MODULE_REGISTRY.get(slot.moduleId);
       return descriptor && (descriptor.family === 'hero' || descriptor.order === 'first-content');
@@ -966,7 +968,7 @@ export function composeWs18Site(input, options = {}) {
     const mainMarkup = (pageHeading ? [pageHeading] : []).concat(sectionMarkup).join('\n');
     const html = composeDocument({
       rootId,
-      rootCss,
+      pagePath: pageSlot.path, stylesheet,
       metadata,
       csp,
       header: headerMarkup,
@@ -974,6 +976,7 @@ export function composeWs18Site(input, options = {}) {
       footer: footerMarkup
     });
     const htmlCheck = validateRenderedHtml(html, {
+      pagePath: pageSlot.path, stylesheetHash: stylesheet.sha256,
       contactForm: false,
       requireCsp: true,
       maxBytes: MAX_PAGE_HTML_BYTES
@@ -1030,6 +1033,7 @@ export function composeWs18Site(input, options = {}) {
     specVersion: 2,
     mode: normalized.layout,
     pages,
+    stylesheet,
     digest: computeApprovalDigest(pages),
     provenance,
     slots
@@ -1085,7 +1089,7 @@ export function composeWs18Site(input, options = {}) {
     sha256: file.sha256,
     bytes: file.bytes
   }));
-  const files = Object.freeze([...pageFiles, ...seoFiles]);
+  const files = Object.freeze([...pageFiles, stylesheet, ...seoFiles]);
   const localAssets = Object.freeze({
     schema: LOCAL_RESPONSIVE_ASSETS_SCHEMA,
     version: LOCAL_RESPONSIVE_ASSETS_VERSION,

@@ -26,7 +26,7 @@ const CORE_FILES = [
   'catalog.mjs'
 ];
 const NODE_ADAPTER = 'cli.mjs';
-const ALLOWED_CORE_IMPORT = /^(?:\.\/[a-z0-9-]+\.mjs|\.\.\/ws5-implement\/index\.mjs|\.\.\/\.\.\/design-system\/index\.mjs|\.\.\/\.\.\/\.\.\/\.\.\/src\/ws[23]-define\/index\.mjs)$/;
+const ALLOWED_CORE_IMPORT = /^(?:\.\.\/\.\.\/\.\.\/\.\.\/src\/ws3-define\/safety\.mjs|\.\/[a-z0-9-]+\.mjs|\.\.\/ws5-implement\/index\.mjs|\.\.\/\.\.\/design-system\/index\.mjs|\.\.\/\.\.\/\.\.\/\.\.\/src\/ws[23]-define\/index\.mjs)$/;
 
 test('WS6 contract and dependency metadata expose the complete offline composition surface', () => {
   assert.equal(ws6.WS6_SCHEMA, 'launch-and-own/ws6-implement');

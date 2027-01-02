@@ -170,7 +170,7 @@ export const WS29_ROUTE_FIXTURES = Object.freeze([
     colorMode: 'light',
     density: 'comfortable',
     pageCount: 9,
-    fileCount: 11,
+    fileCount: 12,
     routes: Object.freeze([
       '/',
       '/about/',
@@ -203,7 +203,7 @@ export const WS29_ROUTE_FIXTURES = Object.freeze([
     colorMode: 'dark',
     density: 'compact',
     pageCount: 1,
-    fileCount: 3,
+    fileCount: 4,
     routes: Object.freeze(['/']),
     expectedRepeatedOnPage: Object.freeze([]),
     expectedRepeatedAcrossPages: Object.freeze([]),

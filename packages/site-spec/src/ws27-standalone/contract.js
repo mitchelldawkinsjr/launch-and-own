@@ -204,11 +204,11 @@ export const WS27_ENGINE_SOURCE_SHA256 = Object.freeze({
   'packages/site-spec/src/ws5-implement/validator.mjs': '2a09a36f641c2234e0a4b10c75212dd46b99383574277998c30023e0e7543f26',
   'packages/site-spec/src/ws5-implement/version.mjs': '7cdeef3ca2beefbe29a7cfcf6779ae47509ddac1f5123aba48419d9c66151123',
   'packages/site-spec/src/ws6-implement/catalog.mjs': '78c6d7209564ab919f0c0d47621ec528c30d27308207b436c5ff728f7bdca062',
-  'packages/site-spec/src/ws6-implement/compose.mjs': '8d45a4c0f4df3e4fdc2762238beb16c801296458c1f3e86dc921f7848681a177',
-  'packages/site-spec/src/ws6-implement/contract.mjs': 'f18c1042a40de1c2601d66a83f28c756165ae2a5609c33d9a4b723c1d3cf489b',
+  'packages/site-spec/src/ws6-implement/compose.mjs': 'a5e61a6647baebbed435886d6ad230eb7db7a831f26cb998746638d3738a4542',
+  'packages/site-spec/src/ws6-implement/contract.mjs': '416f0f56be733a83a735f2b598969c423579f5f85f7d457ec24175ff65ff01a0',
   'packages/site-spec/src/ws6-implement/dependencies.mjs': '2a88e14229a0903f598e075eae393670b859800a58f022a19f1cb83dc244f139',
   'packages/site-spec/src/ws6-implement/index.mjs': '7da35219d31a14aa1240fd508e090c9a0a4830b553ab84263951fb3ef9fc1b9a',
-  'packages/site-spec/src/ws6-implement/local-assets.mjs': '9ce574b6b9630b28af28c52c5a2d6582fc52f1b2be4089ef3a63676a14de2211',
+  'packages/site-spec/src/ws6-implement/local-assets.mjs': '07385c40e4463c0675e6c2e89a21486f484c6082c5dc4af4c7d450b67f871c34',
   'packages/site-spec/src/ws6-implement/metadata.mjs': '06bcc648930f64871226a34aaf2f0b76534767d3ed7178d66b8d24ca376caa43',
   'packages/site-spec/src/ws6-implement/renderers.mjs': '7fe07b59ad38c4500c8ba695f4fa1bb9927ca0a658932ec1b775653a1270a355',
   'src/ws2-define/contract.mjs': '731ca985d952d9fd3a256f731baae84677e572e4fa2ec3553eb81511fcf925c4',
@@ -225,9 +225,9 @@ export const WS27_ENGINE_SOURCE_SHA256 = Object.freeze({
   'src/ws3-define/index.mjs': '28f9e2aeecbb10b2e93d782ce4900f2248c033ca7aaf35450d8b2e493a92277d',
   'src/ws3-define/manifest.mjs': 'a364c2ae8538083975f244b0197c7fba5d42f613e9e78d108a5315df4180fa2b',
   'src/ws3-define/props.mjs': '668cb412d8bcbed600e37ce9d8cf95d215ff96e5eb490386e60fa87e28d748f9',
-  'src/ws3-define/render-contract.mjs': '6772d7d6dde741b6d1659954e7652f02fa29e35b551296872c5a5ac602cbe52b',
+  'src/ws3-define/render-contract.mjs': 'b47b3a1d6438ac79d6a2efc795ae8b901b10d96485d923c144743edd0cd48a50',
   'src/ws3-define/review.mjs': '6dd94f86cbafeced00736dc74b3e7af6b288446f241c41ba83e573f8d88ff7f4',
-  'src/ws3-define/safety.mjs': '34f493ab36abb97a1b1a2b784ba3acd0d5e935848dbbb1ef2fc6c0debabdd8e0',
+  'src/ws3-define/safety.mjs': '900210eb4c4551c9b3873fbf6a7d6fb8f890d000dbdb1704086e7d8e6d584e05',
   'src/ws3-define/shell-slots.mjs': '3cff467caa6caa8b0aaf677055ecb5ec24430f6a8ece37a9a7421e1a7114cb1f'
 });
 
@@ -310,7 +310,7 @@ export const WS27_SOURCE_ROLE_BY_FILE = Object.freeze({
 // composition under the WS24 static-only scope (HTML pages plus optional
 // txt/xml SEO files). No scripts, binary media, fonts, JSON bundles or archive
 // members are allowed in the static artifact.
-export const WS27_STATIC_OUTPUT_EXTENSIONS = Object.freeze(['html', 'xml', 'txt']);
+export const WS27_STATIC_OUTPUT_EXTENSIONS = Object.freeze(['html', 'xml', 'txt', 'css']);
 
 export const WS27_STATIC_OUTPUT_POLICY = Object.freeze({
   allowlistSource: 'exact WS26 preview manifest localPath entries',

@@ -152,22 +152,21 @@ test('approved modular output deterministically generates exact WS6 files, route
   assert.equal(manifest.assets.items.length, 0);
   assert.deepEqual([...manifest.assets.items], []);
   assert.deepEqual([...manifest.assets.externalRequests], []);
-  assert.deepEqual([...manifest.assets.fileAssets], []);
-  assert.equal(manifest.assets.inlineStyles.length, 1);
-  assert.equal(manifest.assets.inlineStyles[0].path, 'public/index.html');
-  assert.equal(manifest.assets.inlineStyles[0].page, 'index');
-  assert.ok(manifest.assets.inlineStyles[0].bytes > 0);
-  assert.match(manifest.assets.inlineStyles[0].sha256, /^[a-f0-9]{64}$/);
+  assert.deepEqual(manifest.assets.fileAssets, [manifest.files[1]]);
+  assert.equal(manifest.assets.inlineStyles.length, 0);
+  assert.equal(manifest.files[1].path, 'public/site.css');
+  assert.equal(manifest.files[1].sha256, preview.files[1].sha256);
+  assert.equal(manifest.files[1].bytes, preview.files[1].bytes);
   assert.match(manifest.assets.digest, /^[a-f0-9]{64}$/);
 
-  assert.equal(manifest.files.length, 1);
+  assert.equal(manifest.files.length, 2);
   assert.deepEqual(manifest.files, [{
     path: preview.files[0].path,
     localPath: preview.files[0].localPath,
     sha256: preview.files[0].sha256,
     bytes: preview.files[0].bytes
-  }]);
-  assert.deepEqual(manifest.counts, { files: 1, routes: 1, assets: 0, inlineStyles: 1 });
+  }, manifest.assets.fileAssets[0]]);
+  assert.deepEqual(manifest.counts, { files: 2, routes: 1, assets: 0, inlineStyles: 0 });
   for (const hash of [preview.contentHash, preview.buildHash, manifest.contentHash,
     manifest.routeHash, manifest.assetHash, manifest.buildHash, preview.manifestDigest]) {
     assert.match(hash, /^[a-f0-9]{64}$/);

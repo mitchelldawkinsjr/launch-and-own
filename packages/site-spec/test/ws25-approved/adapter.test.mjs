@@ -90,7 +90,7 @@ test('manual configuration adapts an onboarding brief without AI and validates a
     registry: DEFAULT_MODULE_REGISTRY,
     scopeKey: 'site:ws25-test-manual'
   });
-  assert.equal(composed.files.length, 1);
+  assert.equal(composed.files.length, 2);
   assert.match(composed.files[0].content, /Willow Studio/);
 
   // Deterministic output and digest binding.
@@ -532,7 +532,7 @@ test('adapted output stays inside the WS24 approved static scope and existing on
     site: { tenantId: 't', ownerId: 'u', id: 's', revision: '1' },
     config: enabledConfig
   }, result.specJson);
-  assert.equal(preview.files.length, 1);
+  assert.equal(preview.files.length, 2);
   assert.equal(preview.files[0].path, 'public/index.html');
   assert.equal(preview.plan.manifest[0].sha256, createHash('sha256').update(preview.files[0].content).digest('hex'));
 
@@ -654,7 +654,7 @@ test('F-002: manual, prompt and AI copy obey the WS24 content policy', async () 
       ws25.adaptManualBriefToSiteSpec({ ...baseBrief, theme }, { config: enabledConfig })),
     await ws25.adaptBriefToSiteSpec(brief, aiOptions({}))
   ]) {
-    assert.equal(ws24.review(ws24Host, result.specJson).files.length, 1);
+    assert.equal(ws24.review(ws24Host, result.specJson).files.length, 2);
   }
 
   // WS24 keeps its patterns private; fail here if either copy drifts.

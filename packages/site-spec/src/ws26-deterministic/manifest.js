@@ -24,7 +24,6 @@ import {
 import { makeWs26Error, Ws26Error } from './errors.js';
 
 const HEX64 = /^[a-f0-9]{64}$/;
-const STYLE_BLOCK = /<style>([\s\S]*?)<\/style>/;
 
 export function isSha256Hex(value) {
   return typeof value === 'string' && HEX64.test(value);
@@ -91,45 +90,11 @@ function routeEntriesFor({ routePlan, files }) {
   return Object.freeze(entries);
 }
 
-function inlineStyleEntries({ routeEntries, files }) {
-  const byPath = new Map(files.map(file => [file.path, file]));
-  return Object.freeze(routeEntries.map(route => {
-    const file = byPath.get(route.filePath);
-    if (!file || typeof file.content !== 'string') {
-      throw new Ws26Error('manifest_invalid', 'Route file content is unavailable for asset digesting', [
-        makeWs26Error({
-          code: 'manifest_invalid',
-          path: 'assets',
-          message: 'Route file content is unavailable for asset digesting'
-        })
-      ]);
-    }
-    const match = STYLE_BLOCK.exec(file.content);
-    if (!match) {
-      throw new Ws26Error('manifest_invalid', 'Composed page is missing its inline scoped style block', [
-        makeWs26Error({
-          code: 'manifest_invalid',
-          path: 'assets',
-          message: 'Composed page is missing its inline scoped style block'
-        })
-      ]);
-    }
-    const css = match[1];
-    return Object.freeze({
-      page: route.page,
-      path: route.path,
-      localPath: route.localPath,
-      storage: 'inline-scoped-css',
-      bytes: utf8ByteLength(css),
-      sha256: sha256Hex(css)
-    });
-  }));
-}
-
 function assetManifestFor({ bundle, routeEntries, files }) {
   const localAssets = bundle.localAssets;
   const items = Array.isArray(localAssets?.items) ? [...localAssets.items] : [];
-  const inlineStyles = inlineStyleEntries({ routeEntries, files });
+  const stylesheets = files.filter(file => file.localPath === 'site.css');
+  if (stylesheets.length !== 1) throw new Ws26Error('manifest_invalid', 'Expected one site stylesheet');
   const payload = {
     schema: WS26_ASSET_MANIFEST_SCHEMA,
     version: WS26_ASSET_MANIFEST_VERSION,
@@ -138,8 +103,8 @@ function assetManifestFor({ bundle, routeEntries, files }) {
     assetPipeline: localAssets?.contract?.assetPipeline ?? null,
     count: items.length,
     items,
-    inlineStyles,
-    fileAssets: [],
+    inlineStyles: [],
+    fileAssets: fileManifest(stylesheets),
     externalRequests: []
   };
   const digest = sha256Hex(canonicalJson(payload));

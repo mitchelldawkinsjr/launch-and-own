@@ -1,3 +1,5 @@
+import { hasValidStylesheetBytes, stylesheetLink } from '../../../../src/ws3-define/safety.mjs';
+import { siteStylesheet } from '../ws6-implement/local-assets.mjs';
 // WS9 deterministic static composition for nonprofit and home-services proof
 // sites (M2 hub #313, work thread #335).
 //
@@ -376,7 +378,7 @@ function invokeRenderer(rendererMap, context) {
   return wrapElement(result, context.kind, context.instanceId, context);
 }
 
-function composeDocument({ rootId, rootCss, metadata, csp, header, main, footer }) {
+function composeDocument({ rootId, pagePath, stylesheet, metadata, csp, header, main, footer }) {
   return [
     '<!doctype html>',
     '<html lang="en">',
@@ -386,7 +388,7 @@ function composeDocument({ rootId, rootCss, metadata, csp, header, main, footer 
     '<meta name="description" content="' + escapeHtml(metadata.description) + '">',
     '<meta http-equiv="Content-Security-Policy" content="' + escapeHtml(csp) + '">',
     '<title>' + escapeHtml(metadata.title) + '</title>',
-    '<style>' + rootCss + '</style>',
+    stylesheetLink(pagePath, stylesheet.sha256),
     '</head>',
     '<body>',
     '<div class="lo-root" data-lo-scope="' + escapeHtml(rootId) + '">',
@@ -704,7 +706,7 @@ export function composeWs9Site(input, options = {}) {
     throw new Ws9CompositionError(code, message, [makeError({ code, message, path: 'spec.preset' })]);
   }
   const rootId = slots.root.instanceId;
-  const rootCss = buildRootCss(appearance, rootId);
+  const stylesheet = siteStylesheet(buildRootCss(appearance, rootId));
   const recorder = createLocalAssetRecorder();
   const moduleByIndex = new Map(validated.modules.map(entry => [entry.index, entry]));
 
@@ -728,7 +730,7 @@ export function composeWs9Site(input, options = {}) {
     label: PAGE_LABELS[entry.page],
     href: entry.urlPath
   })));
-  const csp = renderCspDirectives(CSP_CONTRACT.baseDirectives);
+  const csp = renderCspDirectives({ ...CSP_CONTRACT.baseDirectives, 'style-src': ["'self'"] });
   const renderedPages = [];
 
   for (const pageSlot of slots.pages) {
@@ -846,7 +848,7 @@ export function composeWs9Site(input, options = {}) {
     const mainMarkup = (pageHeading ? [pageHeading] : []).concat(sectionMarkup).join('\n');
     const html = composeDocument({
       rootId,
-      rootCss,
+      pagePath: pageSlot.path, stylesheet,
       metadata,
       csp,
       header: headerMarkup,
@@ -854,6 +856,7 @@ export function composeWs9Site(input, options = {}) {
       footer: footerMarkup
     });
     const htmlCheck = validateRenderedHtml(html, {
+      pagePath: pageSlot.path, stylesheetHash: stylesheet.sha256,
       contactForm: false,
       requireCsp: true,
       maxBytes: MAX_PAGE_HTML_BYTES
@@ -910,6 +913,7 @@ export function composeWs9Site(input, options = {}) {
     specVersion: 2,
     mode: normalized.layout,
     pages,
+    stylesheet,
     digest: computeApprovalDigest(pages),
     provenance,
     slots
@@ -965,7 +969,7 @@ export function composeWs9Site(input, options = {}) {
     sha256: file.sha256,
     bytes: file.bytes
   }));
-  const files = Object.freeze([...pageFiles, ...seoFiles]);
+  const files = Object.freeze([...pageFiles, stylesheet, ...seoFiles]);
   const localAssets = Object.freeze({
     schema: LOCAL_RESPONSIVE_ASSETS_SCHEMA,
     version: LOCAL_RESPONSIVE_ASSETS_VERSION,
@@ -1041,7 +1045,7 @@ export function validateWs9RenderResult(result, { spec, scopeKey } = {}) {
   }
   const allowedKeys = ['schema', 'version', 'specVersion', 'mode', 'pages', 'digest', 'provenance', 'slots'];
   for (const key of Object.keys(result)) {
-    if (!allowedKeys.includes(key)) push('unknown_result_field', key, 'Unknown WS9 render result field: ' + safeLabel(key));
+    if (!allowedKeys.includes(key) && key !== 'stylesheet') push('unknown_result_field', key, 'Unknown WS9 render result field: ' + safeLabel(key));
   }
   for (const key of allowedKeys) {
     if (!Object.hasOwn(result, key)) push('missing_result_field', key, 'WS9 render result is missing field: ' + key);
@@ -1087,6 +1091,7 @@ export function validateWs9RenderResult(result, { spec, scopeKey } = {}) {
       const expectedPath = validation.pages[index]?.path;
       if (page.path !== expectedPath) push('render_page_mismatch', path + '.path', 'WS9 rendered page path/order must match the route plan');
       const htmlCheck = validateRenderedHtml(page.html, {
+        pagePath: page.path, stylesheetHash: result.stylesheet?.sha256,
         contactForm: false,
         requireCsp: true,
         maxBytes: MAX_PAGE_HTML_BYTES
@@ -1094,16 +1099,15 @@ export function validateWs9RenderResult(result, { spec, scopeKey } = {}) {
       for (const entry of htmlCheck.errors) {
         push(entry.code, path + '.' + (entry.path || 'html'), entry.message);
       }
-      const styleMatch = page.html.match(/<style>([\s\S]*?)<\/style>/);
-      if (!styleMatch) {
-        push('scoped_css_missing', path + '.html', 'Rendered page must contain one inline scoped style block');
-      } else {
-        const cssCheck = validateScopedCss(styleMatch[1], {
+      if (index === 0 && !hasValidStylesheetBytes(result.stylesheet)) {
+        push('invalid_stylesheet', 'stylesheet', 'Missing or substituted stylesheet evidence');
+      } else if (index === 0) {
+        const cssCheck = validateScopedCss(result.stylesheet.content, {
           instanceId: validation.instancePlan.root.instanceId,
           allowedVars: appearance.cssVars
         });
         if (!cssCheck.ok) {
-          for (const message of cssCheck.errors) push('scoped_css_invalid', path + '.html', String(message));
+          for (const message of cssCheck.errors) push('scoped_css_invalid', 'stylesheet', String(message));
         }
       }
       const expectedIds = [

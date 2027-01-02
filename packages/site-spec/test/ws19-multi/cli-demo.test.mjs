@@ -198,7 +198,7 @@ test('preview and build write byte-identical pages/SEO files with exact manifest
     assert.equal(previewRun.ok, true);
     assert.equal(previewRun.exact, true);
     assert.equal(previewRun.pageCount, 9);
-    assert.equal(previewRun.fileCount, 11);
+    assert.equal(previewRun.fileCount, 12);
     assert.equal(previewRun.manifest, 'preview-manifest.json');
     assert.match(previewRun.notice, /exact offline preview/);
 
@@ -232,7 +232,7 @@ test('preview and build write byte-identical pages/SEO files with exact manifest
     assert.equal(previewManifest.previewDigest, buildManifest.previewDigest);
     assert.equal(previewManifest.approvalDigest, buildManifest.approvalDigest);
     assert.equal(previewManifest.pages.length, 9);
-    assert.equal(previewManifest.files.length, 11);
+    assert.equal(previewManifest.files.length, 12);
     assert.equal(existsSync(join(buildDir, 'design-export.json')), true);
     const designExport = JSON.parse(readFileSync(join(buildDir, 'design-export.json'), 'utf8'));
     assert.equal(designExport.schema, ws19.WS19_EXPORT_MANIFEST_SCHEMA);
@@ -268,8 +268,8 @@ test('preview and build write byte-identical pages/SEO files with exact manifest
       '--scope', 'site:ws19-single-cli'
     ]));
     assert.equal(singleRun.pageCount, 1);
-    assert.equal(singleRun.fileCount, 1);
-    assert.deepEqual(listFiles(singleDir), ['build-manifest.json', 'design-export.json', 'index.html']);
+    assert.equal(singleRun.fileCount, 2);
+    assert.deepEqual(listFiles(singleDir), ['build-manifest.json', 'design-export.json', 'index.html', 'site.css']);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -294,6 +294,8 @@ test('loopback exact preview server serves the written preview bytes and safe re
         const route = bundle.routes.find(entry => entry.pageId === file.pageId);
         routeMap.set(file.urlPath, file.localPath);
         for (const alias of route.urlAliases) routeMap.set(alias, file.localPath);
+      } else if (file.kind === 'stylesheet') {
+        routeMap.set('/site.css', file.localPath);
       } else if (file.kind === 'seo-sitemap') {
         routeMap.set('/sitemap.xml', file.localPath);
       } else if (file.kind === 'seo-robots') {
@@ -310,6 +312,11 @@ test('loopback exact preview server serves the written preview bytes and safe re
     const home = await httpRequest({ port, path: '/' });
     assert.equal(home.status, 200);
     assert.equal(home.body, readFileSync(join(previewDir, 'index.html'), 'utf8'));
+    assert.match(home.headers['content-security-policy'], /style-src 'self';/);
+    const stylesheet = await httpRequest({ port, path: '/site.css' });
+    assert.equal(stylesheet.status, 200);
+    assert.equal(stylesheet.headers['content-type'], 'text/css; charset=utf-8');
+    assert.equal(stylesheet.body, readFileSync(join(previewDir, 'site.css'), 'utf8'));
     assert.match(home.headers['content-type'], /text\/html/);
     assert.equal(home.headers['cache-control'], 'no-store');
     assert.equal(home.headers['x-content-type-options'], 'nosniff');

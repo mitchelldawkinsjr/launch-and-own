@@ -497,6 +497,7 @@ const PREVIEW_ROUTES = Object.freeze(new Map([
   ['/services/index.html', 'services/index.html'],
   ['/contact/', 'contact/index.html'],
   ['/contact/index.html', 'contact/index.html'],
+  ['/site.css', 'site.css'],
   ['/sitemap.xml', 'sitemap.xml'],
   ['/robots.txt', 'robots.txt']
 ]));
@@ -512,7 +513,7 @@ export function createPreviewServer({ directory } = {}) {
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+      "default-src 'none'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
     );
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405, { Allow: 'GET, HEAD' });
@@ -539,7 +540,8 @@ export function createPreviewServer({ directory } = {}) {
       if (!file.isFile() || file.isSymbolicLink()) throw new Error('Unsafe preview file');
       const body = await readFile(filename, 'utf8');
       if (Buffer.byteLength(body, 'utf8') > MAX_PREVIEW_FILE_BYTES) throw new Error('Oversized preview file');
-      const contentType = relativePath.endsWith('.html')
+      const contentType = relativePath === 'site.css' ? 'text/css; charset=utf-8'
+        : relativePath.endsWith('.html')
         ? 'text/html; charset=utf-8'
         : relativePath.endsWith('.xml')
           ? 'application/xml; charset=utf-8'

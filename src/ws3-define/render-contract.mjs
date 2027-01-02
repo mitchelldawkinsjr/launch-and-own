@@ -5,6 +5,7 @@
 // shape, approval digest convention, export manifest and stale-evidence
 // refusal. No Node built-ins, no network, no provider or export callback.
 
+import { hasValidStylesheetBytes } from './safety.mjs';
 import {
   ROUTES,
   ROUTE_RULES,
@@ -119,6 +120,7 @@ export function exportPathsForLayout(layout) {
 
 export function toLocalExportPath(path) {
   const classified = classifyOutputPath(path);
+  if (path === 'public/site.css') return 'site.css';
   if (!classified.allowed || classified.kind !== 'page') throw new Error('Unsafe output path: ' + String(path));
   return path.slice('public/'.length);
 }
@@ -279,7 +281,7 @@ export function validateRenderResult(result, { spec, scopeKey, contactForm } = {
   }
   const allowedKeys = RENDER_CONTRACT.output.fields;
   for (const key of Object.keys(result)) {
-    if (!allowedKeys.includes(key)) push('unknown_result_field', key, 'Unknown render result field: ' + key);
+    if (!allowedKeys.includes(key) && key !== 'stylesheet') push('unknown_result_field', key, 'Unknown render result field: ' + key);
   }
   for (const key of allowedKeys) {
     if (!Object.hasOwn(result, key)) push('missing_result_field', key, 'Render result is missing field: ' + key);
@@ -344,6 +346,8 @@ export function validateRenderResult(result, { spec, scopeKey, contactForm } = {
       const hasForm = slotPage?.slots.some(slot => slot.moduleId === 'contact.form');
       const htmlCheck = validateRenderedHtml(page.html, {
         contactForm: hasForm ? contactForm : false,
+        pagePath: page.path,
+        stylesheetHash: result.stylesheet?.sha256,
         requireCsp: true,
         maxBytes: MAX_PAGE_HTML_BYTES
       });
@@ -355,7 +359,18 @@ export function validateRenderResult(result, { spec, scopeKey, contactForm } = {
         colorMode: spec.colorMode ?? PRESETS[spec.preset].defaultColorMode,
         density: spec.density ?? PRESETS[spec.preset].defaultDensity
       }).cssVars;
-      errors.push(...validateScopedStyleBlocks(page.html, { pagePath, allowedVars: tokenValues }));
+      if (result.stylesheet) {
+        const { content } = result.stylesheet;
+        if (!hasValidStylesheetBytes(result.stylesheet) || content.includes(scopeKey)) {
+          push('invalid_stylesheet', 'stylesheet', 'Invalid stylesheet evidence');
+        } else if (index === 0) {
+          const check = validateScopedCss(content, { instanceId: plan.slots.root.instanceId, allowedVars: tokenValues });
+          for (const message of check.errors) push('scoped_css_invalid', 'stylesheet', message);
+        }
+      } else {
+        if (page.html.includes('rel="stylesheet"')) push('invalid_stylesheet', 'stylesheet', 'Missing stylesheet evidence');
+        errors.push(...validateScopedStyleBlocks(page.html, { pagePath, allowedVars: tokenValues }));
+      }
       const expectedIds = new Set([
         plan.slots.root.instanceId,
         plan.slots.header.instanceId,

@@ -154,7 +154,7 @@ test('WS9 CLI build and preview write clean static proof output and refuse overw
     assert.equal(built.ok, true);
     assert.equal(built.mode, 'single-page');
     assert.equal(built.pageCount, 1);
-    assert.equal(built.fileCount, 3);
+    assert.equal(built.fileCount, 4);
     assert.equal(built.manifest, 'build-manifest.json');
     assert.equal(built.composition.repeatedModuleIds.includes('faq.accordion'), true);
     assert.deepEqual(built.composition.omittedOriginalVariants, ['testimonials.quote-grid']);
@@ -201,7 +201,7 @@ test('WS9 CLI build and preview write clean static proof output and refuse overw
     assert.equal(previewed.command, 'preview');
     assert.equal(previewed.mode, 'multi-page');
     assert.equal(previewed.pageCount, 4);
-    assert.equal(previewed.fileCount, 6);
+    assert.equal(previewed.fileCount, 7);
     assert.equal(previewed.manifest, 'preview-manifest.json');
     for (const file of [
       'index.html',
@@ -232,7 +232,7 @@ test('WS9 CLI build and preview write clean static proof output and refuse overw
       '--out', plainOut,
       '--scope', 'site:ws9-plain'
     ]));
-    assert.equal(plain.fileCount, 1);
+    assert.equal(plain.fileCount, 2);
     assert.equal(existsSync(join(plainOut, 'sitemap.xml')), false);
     assert.equal(existsSync(join(plainOut, 'robots.txt')), false);
 

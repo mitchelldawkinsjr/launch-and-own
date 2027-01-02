@@ -128,12 +128,11 @@ test('area evaluators detect tampered registry, purity, theme, repeatability and
 
   // Theme isolation: global selectors and unscoped tokens are refused.
   const tamperedFiles = preview.files.map(file => {
-    if (file.kind !== 'page' || file.siteId !== 'industry-nonprofit' || file.localPath !== 'sites/industry-nonprofit/index.html') return file;
+    if (file.kind !== 'stylesheet' || file.siteId !== 'industry-nonprofit') return file;
     return {
       ...file,
-      content: file.content
-        .replace('<style>', '<style>\n:root { --lo-bg: #fff; }\nbody { color: red; }')
-        .replace(/<\/style>/, '\n[data-lo-scope="lo-ffffffffffff"] { --lo-bg: #000; }\n</style>')
+      content: file.content + '\n:root { --lo-bg: #fff; }\nbody { color: red; }' +
+        '\n[data-lo-scope="lo-ffffffffffff"] { --lo-bg: #000; }'
     };
   });
   const theme = ws22.evaluateThemeIsolationArea({ ...preview, files: tamperedFiles });

@@ -2,15 +2,15 @@
   "schema": "launch-and-own/ws20-preview-files-snapshot",
   "version": 1,
   "notice": "WS20 snapshots pin deterministic catalog, generated config, module preview and preview file evidence for offline review; they are not owner or visual acceptance.",
-  "previewDigest": "473ef9bd25397382084f2eaa0fca2fc7fd2c550b09644146aa44c762111b76a7",
-  "catalogDigest": "8afcdb65f5191c4081b0922a64f550bac3006eea35957bab260d37d638d42f23",
-  "configDigest": "36c3d116f6679e10f33875a02e6b7791d3f3fdea2fdf4b427862e4415732de61",
-  "registryDigest": "1382ca41bdc3018b64784f4d54864e102ed4af86e5b7d935d2d01907cb68dd2c",
+  "previewDigest": "bf28689bbeb2923f59bc15c2243fd84d052694394bb95d08fc721a8071e30123",
+  "catalogDigest": "bd21e1134660dd1dee3450c80e6a14ca420ca7d2d126a977be323627626a3e47",
+  "configDigest": "66ad8899e38db827021972d0b9f293b8bfa13e6fc0edf83a9f0900ff8136a0a6",
+  "registryDigest": "871ad73e1571151ea3656a69c38e536f66d77bebcae8fd48ce649190ee9144f8",
   "summary": {
     "siteCount": 6,
     "pageCount": 23,
     "routeCount": 23,
-    "fileCount": 108,
+    "fileCount": 114,
     "moduleCount": 35,
     "moduleFamilyCount": 18,
     "modulePreviewCount": 35,
@@ -23,11 +23,11 @@
       "site-multi-page-fieldnote",
       "site-single-page-signal"
     ],
-    "indexBytes": 36184,
-    "configDigest": "36c3d116f6679e10f33875a02e6b7791d3f3fdea2fdf4b427862e4415732de61",
-    "catalogDigest": "8afcdb65f5191c4081b0922a64f550bac3006eea35957bab260d37d638d42f23",
-    "registryDigest": "1382ca41bdc3018b64784f4d54864e102ed4af86e5b7d935d2d01907cb68dd2c",
-    "previewDigest": "473ef9bd25397382084f2eaa0fca2fc7fd2c550b09644146aa44c762111b76a7",
+    "indexBytes": 36176,
+    "configDigest": "66ad8899e38db827021972d0b9f293b8bfa13e6fc0edf83a9f0900ff8136a0a6",
+    "catalogDigest": "bd21e1134660dd1dee3450c80e6a14ca420ca7d2d126a977be323627626a3e47",
+    "registryDigest": "871ad73e1571151ea3656a69c38e536f66d77bebcae8fd48ce649190ee9144f8",
+    "previewDigest": "bf28689bbeb2923f59bc15c2243fd84d052694394bb95d08fc721a8071e30123",
     "noExecutableContent": true,
     "noRemoteAssets": true,
     "noPaidOrLiveServices": true,
@@ -38,29 +38,37 @@
       "localPath": "index.html",
       "kind": "catalog-index",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "72a53ba8960c6e30374bf4065c47b5e99ad9bae52d3a9250f34809e12a52f2ea",
-      "bytes": 36184
+      "sha256": "661bdb594c976c2aa7410ce3d1fa1ed1fb61052faebe71c5216c7eb435e02030",
+      "bytes": 36176
     },
     {
       "localPath": "preview-config.json",
       "kind": "preview-config",
       "contentType": "application/json; charset=utf-8",
-      "sha256": "4fac0224c04531ac36b895bac03fcb83419a23493820da3d00677589b2ed64d6",
-      "bytes": 47862
+      "sha256": "976c26ab432f75c864724f3aadbe99d60b613efb623bed49043886a8d6fbf11b",
+      "bytes": 47900
     },
     {
       "localPath": "registry.json",
       "kind": "registry",
       "contentType": "application/json; charset=utf-8",
-      "sha256": "64dfc23dafa8c077c2882d3f7fc9fd7cba0f784c5150a4cebc2e1935fbb0bb84",
-      "bytes": 295134
+      "sha256": "f560a489b310a0a685e6ca052e897ec638cd17a49b571046b868ad4ea560ca7a",
+      "bytes": 295242
     },
     {
       "localPath": "sites/industry-nonprofit/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "ae6a5b4c6ffedf22531524e95bdb61e1e0b9653d7379cc73e5674444c842f814",
-      "bytes": 31750,
+      "sha256": "64acd4578dd469b8f6a8f1786418849ee0d3627f14c7978008c9ca7d10cda518",
+      "bytes": 7464,
+      "siteId": "industry-nonprofit"
+    },
+    {
+      "localPath": "sites/industry-nonprofit/site.css",
+      "kind": "stylesheet",
+      "contentType": "text/css; charset=utf-8",
+      "sha256": "605c633a140a95ff85ad5d321e7817dc0d4d157363854fd0a98a5ed7a9459be4",
+      "bytes": 24365,
       "siteId": "industry-nonprofit"
     },
     {
@@ -83,32 +91,40 @@
       "localPath": "sites/industry-home-services/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "309f2bc91d06cd7db458fe0fd3ea02ab7e6e640320136d2885c5f03f9add6d08",
-      "bytes": 29820,
+      "sha256": "485614e2bccccf0a81e5b0b4d1270e16e4ab1c3f5c513c49ce42a5a7c8985ef7",
+      "bytes": 3964,
       "siteId": "industry-home-services"
     },
     {
       "localPath": "sites/industry-home-services/about/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "862bb4682686795773cb85537cff8eae9c82d2dee098cadcad1dad051f22be2a",
-      "bytes": 31250,
+      "sha256": "cafd64eb5625d7da9b2a45f0d9004ba9c0fc2a894554b1ca8bb6f14a488f67ae",
+      "bytes": 5165,
       "siteId": "industry-home-services"
     },
     {
       "localPath": "sites/industry-home-services/services/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "6ca8f445801cb3419c2c30106e01a0736b43ff8158072a4d4f05ce6914306778",
-      "bytes": 31999,
+      "sha256": "9a5a32078495cd116363718b2abcd250bbba749d3933ebd637524bb376a45cdf",
+      "bytes": 4911,
       "siteId": "industry-home-services"
     },
     {
       "localPath": "sites/industry-home-services/contact/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "4e8ab5e99d5706017f3e4bb5debb18b4addadce5ec8bf5a6688677770975eac5",
-      "bytes": 29372,
+      "sha256": "7dad1bcd9d9cc5ea5773e23174024268418de631c228fad8177d99fa99ce37ae",
+      "bytes": 4436,
+      "siteId": "industry-home-services"
+    },
+    {
+      "localPath": "sites/industry-home-services/site.css",
+      "kind": "stylesheet",
+      "contentType": "text/css; charset=utf-8",
+      "sha256": "da8b2f13755e1e1e0374165b67fb3c5f2269511e37603501f536b12863024f46",
+      "bytes": 31561,
       "siteId": "industry-home-services"
     },
     {
@@ -131,32 +147,40 @@
       "localPath": "sites/industry-wellness-creator/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "8c87a9bcc8f4b428c166c58138dfbaa39eeb305b10a63d30e28946dcdaceff94",
-      "bytes": 29198,
+      "sha256": "90e8c72761249e6411ddb1e1bdd7b264566f8bf2ecd7b90d612ffba4433d1cd8",
+      "bytes": 4750,
       "siteId": "industry-wellness-creator"
     },
     {
       "localPath": "sites/industry-wellness-creator/about/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "d033f911893dbb967256581ee333a7bb7072f7ff6c3fe59d20e51a4d431e84bd",
-      "bytes": 29441,
+      "sha256": "2f3b7a7f944d43e79ad55d1a9731a717f940c9a04cc00f55ce94ab5ed078bc30",
+      "bytes": 4446,
       "siteId": "industry-wellness-creator"
     },
     {
       "localPath": "sites/industry-wellness-creator/services/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "4e7e1c55e54a44cce355cb984b2d489022293a7f5d6f699513f01547bda68cbe",
-      "bytes": 32156,
+      "sha256": "a735c74c6deeccfcb5157c63e3de5f28cca0f54db7814a6b383311cb4d00339e",
+      "bytes": 6159,
       "siteId": "industry-wellness-creator"
     },
     {
       "localPath": "sites/industry-wellness-creator/contact/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "778a4680e6b40b331f0f5bdd716da9554e8c2296f2b9dfea2edce68177d1cd3f",
-      "bytes": 29400,
+      "sha256": "3eaf9488044d7defb9246f74bf6131a6e64a506b937de075ff02470f7d46c108",
+      "bytes": 3734,
+      "siteId": "industry-wellness-creator"
+    },
+    {
+      "localPath": "sites/industry-wellness-creator/site.css",
+      "kind": "stylesheet",
+      "contentType": "text/css; charset=utf-8",
+      "sha256": "891a0af1cf1d8d3f1982d53a2a1d3c3c6de97eb5ceb8f97042cf7155c89d4547",
+      "bytes": 29691,
       "siteId": "industry-wellness-creator"
     },
     {
@@ -179,32 +203,40 @@
       "localPath": "sites/industry-professional-services/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "e74d177db176ecbc7d6616a7028620033b79a64b333430b9832691842dca2924",
-      "bytes": 32085,
+      "sha256": "08329b9ed28c8413aa3a7025026456389e8ee272317661d48778d4d047517e63",
+      "bytes": 7516,
       "siteId": "industry-professional-services"
     },
     {
       "localPath": "sites/industry-professional-services/about/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "f47839ff32a8755aef16eba79dfc2c7f940fd19f3a5766bf6b1c119d9ba90fdd",
-      "bytes": 29753,
+      "sha256": "99080e777b5455f4a0de301b0137fc1a881e755f02fce2008fdeef203b2dbf35",
+      "bytes": 4037,
       "siteId": "industry-professional-services"
     },
     {
       "localPath": "sites/industry-professional-services/services/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "1ae507fdf3a5b2003144b53273e9192290416df8fdd268e844b0a7f87e5f7cb7",
-      "bytes": 31517,
+      "sha256": "f2cae1303164d9be432a7f892b27a96792164c86b7fe88d4f54dd5e4afec3b83",
+      "bytes": 5620,
       "siteId": "industry-professional-services"
     },
     {
       "localPath": "sites/industry-professional-services/contact/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "223cb5c61d3ddf1f3b74da3c80197a2f3052d3cde9ad97d83c4d09cfede2119d",
-      "bytes": 29367,
+      "sha256": "b17df6ae4ed95a516258c297056b90484c6045dd8255bfc58ace02ca84970287",
+      "bytes": 3925,
+      "siteId": "industry-professional-services"
+    },
+    {
+      "localPath": "sites/industry-professional-services/site.css",
+      "kind": "stylesheet",
+      "contentType": "text/css; charset=utf-8",
+      "sha256": "9e169013c3da56e83ff428dc15c09699e8433d1938d162518505e2f50a83960f",
+      "bytes": 33463,
       "siteId": "industry-professional-services"
     },
     {
@@ -227,72 +259,80 @@
       "localPath": "sites/site-multi-page-fieldnote/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "12c54803c5009b047cc3af51863b113f6cb1cc2be713c56b43751b421b69bcba",
-      "bytes": 24766,
+      "sha256": "bba6de6df168a910f82bc895300c78172ee1dcfcdaf0a639552cfd68cef57d4f",
+      "bytes": 4208,
       "siteId": "site-multi-page-fieldnote"
     },
     {
       "localPath": "sites/site-multi-page-fieldnote/about/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "221dd2f408418350a25c98660520dda998f90be51991f313000da55842e042d1",
-      "bytes": 22604,
+      "sha256": "e5a2d988e6eb0c64d84accb636f2aff3787134c5612bdfef6f643fcd82e00a1f",
+      "bytes": 3379,
       "siteId": "site-multi-page-fieldnote"
     },
     {
       "localPath": "sites/site-multi-page-fieldnote/services/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "834190c4f168292892c5483e72913f6cdc6983c8398f89f292aebd1403816873",
-      "bytes": 22914,
+      "sha256": "e34477b42379ab6bc4a2080ede4de1562a22b3a676cd81b8e9384fa200d79b93",
+      "bytes": 3689,
       "siteId": "site-multi-page-fieldnote"
     },
     {
       "localPath": "sites/site-multi-page-fieldnote/services/workshops/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "505464302cfbd68a0476150eca3c58ea92e594f8f7208a3b7ecfeeacbb38fc85",
-      "bytes": 22074,
+      "sha256": "b239218c4146a3b5d2214241bc0c1f6f42acef79c9122e07a9003843f3a46edf",
+      "bytes": 3253,
       "siteId": "site-multi-page-fieldnote"
     },
     {
       "localPath": "sites/site-multi-page-fieldnote/services/custom-print/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "7752c29b0b41af3ecb26d3525335deef4b045289e6a2c58a6a0959b4591847b6",
-      "bytes": 22071,
+      "sha256": "75e2544cafe5a2f7e191abc5bdab36240beae415b3c007d6932446b7433d4fb0",
+      "bytes": 3250,
       "siteId": "site-multi-page-fieldnote"
     },
     {
       "localPath": "sites/site-multi-page-fieldnote/contact/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "97d897301e16b158a008e4d62a0118a4e8c847d89dcca991726815a776b74aff",
-      "bytes": 22207,
+      "sha256": "468b150087d1caae654bc84d36549bc4f63e447904f22b0aed50f49b55e2b9b6",
+      "bytes": 2982,
       "siteId": "site-multi-page-fieldnote"
     },
     {
       "localPath": "sites/site-multi-page-fieldnote/blog/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "6e676b5c7392f8f4dbacfd1c82284cd98f84ad12e457d00f64aa24259dd65ae9",
-      "bytes": 23934,
+      "sha256": "67e2f6fb4c7f0054797135e95dd48e18c027aa4ade9f19c0f8c4f39e4c231012",
+      "bytes": 3780,
       "siteId": "site-multi-page-fieldnote"
     },
     {
       "localPath": "sites/site-multi-page-fieldnote/blog/paper-notes/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "0ddffe3cb2b826a0a12cb4edadb58d9c13676938fc190c9377db3267b84c2599",
-      "bytes": 21422,
+      "sha256": "ab432a4c240152bc4633ad84170d898c1b862901975dba9086483befb21488c2",
+      "bytes": 3216,
       "siteId": "site-multi-page-fieldnote"
     },
     {
       "localPath": "sites/site-multi-page-fieldnote/blog/studio-rhythm/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "930a726999b34d89e380443dab134945fafb4ea19f6567d12a4e45011388ab43",
-      "bytes": 21395,
+      "sha256": "822bc1a9bbfa4440f2e032a6bf22d0d90638b836dffa8d60487fc852b98b3292",
+      "bytes": 3189,
+      "siteId": "site-multi-page-fieldnote"
+    },
+    {
+      "localPath": "sites/site-multi-page-fieldnote/site.css",
+      "kind": "stylesheet",
+      "contentType": "text/css; charset=utf-8",
+      "sha256": "601da15ecf9f605f0da88d96cd2ba913f1c7a6b71736c797a446446ff02df449",
+      "bytes": 26850,
       "siteId": "site-multi-page-fieldnote"
     },
     {
@@ -315,8 +355,16 @@
       "localPath": "sites/site-single-page-signal/index.html",
       "kind": "page",
       "contentType": "text/html; charset=utf-8",
-      "sha256": "a25c2dd56a4e0c1113ab7b25a15fa2a0718e2026d202db227c6cf096d39c05a5",
-      "bytes": 30560,
+      "sha256": "a7463e0bb59fb5ed7cb5962fb8d45418f5b1fabd31a8a0ac0cf13b43fdbf1012",
+      "bytes": 5443,
+      "siteId": "site-single-page-signal"
+    },
+    {
+      "localPath": "sites/site-single-page-signal/site.css",
+      "kind": "stylesheet",
+      "contentType": "text/css; charset=utf-8",
+      "sha256": "28e7a937243a9f986dca56ebfc66edbce2251c43354ba34319ad07cec4e346d8",
+      "bytes": 25196,
       "siteId": "site-single-page-signal"
     },
     {

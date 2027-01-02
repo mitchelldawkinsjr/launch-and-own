@@ -115,7 +115,7 @@ function allEmailsReserved(text) {
   return emailsIn(text).every(email => email.endsWith('.example'));
 }
 
-function auditScopedHtml(html) {
+function auditScopedHtml(html, stylesheet, siteScopes) {
   const issues = [];
   const scopes = new Set();
   for (const match of html.matchAll(/data-lo-scope="([^"]+)"/g)) {
@@ -125,15 +125,15 @@ function auditScopedHtml(html) {
   const rootMatch = /class="lo-root" data-lo-scope="([^"]+)"/.exec(html);
   const rootScope = rootMatch ? rootMatch[1] : null;
   const styleMatch = /<style>([\s\S]*?)<\/style>/.exec(html);
-  if (!styleMatch) return { issues: [...issues, 'missing_style_block'], scopes, rootScope, cssScopeRefs: new Set(), tokenCount: 0 };
-  const style = styleMatch[1];
+  if (!styleMatch && !stylesheet) return { issues: [...issues, 'missing_style_block'], scopes, rootScope, cssScopeRefs: new Set(), tokenCount: 0 };
+  const style = stylesheet ?? styleMatch[1];
   if (/:root\b|\bhtml\s*\{|\bbody\s*\{/.test(style)) issues.push('global_selector_present');
   if (/@import\b/i.test(style)) issues.push('css_import_present');
   if (/url\s*\(/i.test(style)) issues.push('css_url_present');
   const cssScopeRefs = new Set();
   for (const match of style.matchAll(CSS_SCOPE_REF)) cssScopeRefs.add(match[1]);
   for (const scope of cssScopeRefs) {
-    if (!scopes.has(scope)) issues.push('css_scope_missing_in_document:' + scope);
+    if (!(siteScopes ?? scopes).has(scope)) issues.push('css_scope_missing_in_document:' + scope);
   }
   const stack = [];
   let buffer = '';
@@ -593,8 +593,11 @@ export function evaluateThemeIsolationArea(preview) {
       if (pageFiles.length !== site.pages.length) push('site_page_files_mismatch', site.id, 'Preview page file count must match config pages');
       const rootScopes = new Set();
       const scopes = new Set();
+      const allScopes = new Set(pageFiles.flatMap(file =>
+        [...file.content.matchAll(/data-lo-scope="([^"]+)"/g)].map(match => match[1])));
       for (const file of pageFiles) {
-        const audit = auditScopedHtml(file.content);
+        const stylesheet = preview.files.find(entry => entry.kind === 'stylesheet' && entry.siteId === file.siteId);
+        const audit = auditScopedHtml(file.content, stylesheet?.content, allScopes);
         for (const issue of audit.issues) push(issue, file.localPath, 'Scoped theme audit failed: ' + issue);
         if (!audit.rootScope || !SCOPE_PATTERN.test(audit.rootScope)) push('missing_root_scope', file.localPath, 'Page must expose a derived root data-lo-scope');
         else rootScopes.add(audit.rootScope);
@@ -661,7 +664,7 @@ export function evaluateThemeIsolationArea(preview) {
     const baselineRoot = /class="lo-root" data-lo-scope="([^"]+)"/.exec(baselineHtml)?.[1] ?? null;
     const customRoot = /class="lo-root" data-lo-scope="([^"]+)"/.exec(customHtml)?.[1] ?? null;
     if (!baselineRoot || baselineRoot !== customRoot) push('brand_override_scope_changed', input.id, 'Brand override must not change derived scope ids');
-    if (!customHtml.includes('#0b3a67') || baselineHtml.includes('#0b3a67')) push('brand_override_token_leak', input.id, 'Override accent token must appear only in the edited preview');
+    if (!custom.files.find(file => file.localPath === 'site.css').content.includes('#0b3a67') || baseline.files.find(file => file.localPath === 'site.css').content.includes('#0b3a67')) push('brand_override_token_leak', input.id, 'Override accent token must appear only in the edited preview');
     if (JSON.stringify(input.spec) !== beforeSpec) push('brand_override_mutated_input', input.id, 'Brand override must not mutate the input fixture object');
     const after = ws20.composeWs20Preview();
     if (after.previewDigest !== preview.previewDigest) push('brand_override_mutated_default', 'preview', 'Editing one preview must not change the default bundled preview');
@@ -743,14 +746,15 @@ export function evaluateDeterministicOutputArea(snapshot, preview, liveRegistry)
   const fileCounts = {};
   for (const file of preview.files) fileCounts[file.kind] = (fileCounts[file.kind] ?? 0) + 1;
 
-  checks.push(check('exact-preview-shape-and-digests', 'The exact preview has the pinned 108-file shape, recomputed file digests and bound config/catalog/registry digests', ({ push }) => {
+  checks.push(check('exact-preview-shape-and-digests', 'The exact preview has the pinned 114-file shape, recomputed file digests and bound config/catalog/registry digests', ({ push }) => {
     if (preview.ok !== true || preview.exact !== true) push('preview_not_exact', 'preview', 'Preview must be ok and exact');
-    if (preview.files.length !== 108) push('preview_file_count_mismatch', 'preview.files', 'Expected 108 preview files');
+    if (preview.files.length !== 114) push('preview_file_count_mismatch', 'preview.files', 'Expected 114 preview files');
     const expectedCounts = {
       'catalog-index': 1,
       'preview-config': 1,
       registry: 1,
       page: 23,
+      stylesheet: 6,
       'seo-sitemap': 6,
       'seo-robots': 6,
       'module-preview': 70
@@ -762,8 +766,8 @@ export function evaluateDeterministicOutputArea(snapshot, preview, liveRegistry)
       if (file.sha256 !== ws2.sha256Hex(file.content)) push('file_digest_mismatch', file.localPath, 'File sha256 does not match content');
       if (file.bytes !== ws3.utf8ByteLength(file.content)) push('file_bytes_mismatch', file.localPath, 'File byte count does not match content');
       if (/\.\.|^\/|\\/.test(file.localPath)) push('unsafe_local_path', file.localPath, 'Preview file paths must stay relative');
-      if (!['text/html; charset=utf-8', 'application/json; charset=utf-8', 'application/xml; charset=utf-8', 'text/plain; charset=utf-8'].includes(file.contentType)) {
-        push('unexpected_content_type', file.localPath, 'Preview output must remain text/HTML/JSON/XML only');
+      if (!['text/css; charset=utf-8', 'text/html; charset=utf-8', 'application/json; charset=utf-8', 'application/xml; charset=utf-8', 'text/plain; charset=utf-8'].includes(file.contentType)) {
+        push('unexpected_content_type', file.localPath, 'Preview output must remain text/HTML/CSS/JSON/XML only');
       }
     }
     if (preview.summary.previewDigest !== preview.previewDigest) push('config_preview_digest_mismatch', 'preview.summary.previewDigest', 'Preview summary does not pin the preview digest');
@@ -809,8 +813,8 @@ export function evaluateDeterministicOutputArea(snapshot, preview, liveRegistry)
     if (committed.modulePreviews?.caseCount !== 70 || committed.modulePreviews?.variantCount !== 35) {
       push('snapshot_module_count_mismatch', 'module-previews', 'Module snapshot must cover 35 variants / 70 cases');
     }
-    if (Array.isArray(committed.previewFiles?.files) && committed.previewFiles.files.length !== 108) {
-      push('snapshot_file_count_mismatch', 'preview-files', 'Preview file snapshot must pin 108 files');
+    if (Array.isArray(committed.previewFiles?.files) && committed.previewFiles.files.length !== 114) {
+      push('snapshot_file_count_mismatch', 'preview-files', 'Preview file snapshot must pin 114 files');
     }
   }));
 

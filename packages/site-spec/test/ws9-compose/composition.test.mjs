@@ -31,17 +31,11 @@ const clone = value => JSON.parse(JSON.stringify(value));
 const nonprofit = fixture('proof-nonprofit.json');
 const homeServices = fixture('proof-home-services.json');
 
-function styleBlock(html) {
-  const match = html.match(/<style>([\s\S]*?)<\/style>/);
-  assert.ok(match, 'page must have one inline style block');
-  return match[1];
-}
-
-function assertCleanHtml(html, { appearance, pagePath, spec, plan, layout, currentPage }) {
+function assertCleanHtml(html, { css, appearance, pagePath, spec, plan, layout, currentPage }) {
   const check = validateRenderedHtml(html, { contactForm: false, requireCsp: true, maxBytes: 32768 });
   assert.equal(check.ok, true, pagePath + ': ' + check.errors.map(error => error.code + '@' + error.path).join(', '));
-  assert.equal((html.match(/<style>/g) || []).length, 1);
-  const css = styleBlock(html);
+  assert.doesNotMatch(html, /<style>/);
+  assert.match(html, /<link rel="stylesheet" href="(?:\.\.\/){0,2}site\.css" integrity="sha256-[A-Za-z0-9+/]{43}=">/);
   const cssCheck = validateScopedCss(css, {
     instanceId: plan.root.instanceId,
     allowedVars: appearance.cssVars
@@ -56,7 +50,7 @@ function assertCleanHtml(html, { appearance, pagePath, spec, plan, layout, curre
   assert.doesNotMatch(html, /\sstyle="/i);
   assert.doesNotMatch(html, /\son[a-z]+\s*=/i);
   assert.doesNotMatch(html, /\btabindex\s*=/i);
-  assert.doesNotMatch(html, /<script\b|<img\b|<picture\b|<link\b|<iframe\b|url\s*\(/i);
+  assert.doesNotMatch(html.replace(/<link rel="stylesheet" href="(?:\.\.\/){0,2}site\.css" integrity="sha256-[A-Za-z0-9+/]{43}=">/, ''), /<script\b|<img\b|<picture\b|<link\b|<iframe\b|url\s*\(/i);
   assert.doesNotMatch(html, /data-lo-scope="(?!lo-[a-f0-9]{12}")/);
   assert.equal((html.match(/<h1\b/g) || []).length, 1);
   assert.equal((html.match(/<main\b/g) || []).length, 1);
@@ -70,7 +64,7 @@ function assertCleanHtml(html, { appearance, pagePath, spec, plan, layout, curre
   assert.match(css, /@media \(min-width: 720px\)/);
   assert.match(css, /@media \(min-width: 1024px\)/);
   assert.match(css, /min-height: var\(--lo-density-touch-target\)/);
-  for (const match of html.matchAll(/href="([^"]*)"/g)) {
+  for (const match of html.matchAll(/<a\b[^>]*href="([^"]*)"/g)) {
     const href = match[1];
     const checked = validateInternalLink(href, {
       spec,
@@ -130,7 +124,7 @@ test('nonprofit proof sites compose deterministically with valid safety contract
   assert.equal(bundle.seo.pages[0].canonicalUrl, 'https://cedar-ring.example/');
   assert.ok(bundle.files.some(file => file.localPath === 'sitemap.xml'));
   assert.ok(bundle.files.some(file => file.localPath === 'robots.txt'));
-  assert.equal(bundle.files.length, 3);
+  assert.equal(bundle.files.length, 4);
   assert.equal(bundle.localAssets.count, 2);
   assert.ok(bundle.localAssets.items.every(item =>
     item.remote === false && item.src === null && item.file === null && item.networkRequired === false
@@ -168,6 +162,7 @@ test('nonprofit proof sites compose deterministically with valid safety contract
   });
   const html = bundle.renderResult.pages[0].html;
   assertCleanHtml(html, {
+    css: bundle.renderResult.stylesheet.content,
     appearance,
     pagePath: 'public/index.html',
     spec: nonprofit,
@@ -176,8 +171,8 @@ test('nonprofit proof sites compose deterministically with valid safety contract
     currentPage: 'index'
   });
   assertProofHtml(html, { hasFaq: true, hasGallery: true, expectContactFallback: true });
-  assert.match(html, /--lo-text-accent:\s*#1f5d46/);
-  assert.match(html, /--lo-focus-ring:\s*#0b5cad/);
+  assert.match(bundle.renderResult.stylesheet.content, /--lo-text-accent:\s*#1f5d46/);
+  assert.match(bundle.renderResult.stylesheet.content, /--lo-focus-ring:\s*#0b5cad/);
   assert.match(html, /<title>Cedar Ring Learning Garden \| Growing curious neighbors, one garden bed at a time<\/title>/);
   assert.match(html, /<header class="lo-header lo-header-bar"/);
   assert.match(html, /<footer class="lo-footer lo-footer-minimal"/);
@@ -249,7 +244,7 @@ test('home-services multi-page proof is distinct, uses the same components and e
     'public/contact/index.html'
   ]);
   assert.deepEqual(bundle.exportManifest.pages.map(page => page.urlPath), ['/', '/about/', '/services/', '/contact/']);
-  assert.equal(bundle.files.length, 6);
+  assert.equal(bundle.files.length, 7);
   assert.equal(bundle.seo.files.length, 2);
   assert.equal(bundle.localAssets.count, 4);
   assert.ok(bundle.localAssets.items.every(item => item.remote === false && item.src === null && item.file === null));
@@ -270,6 +265,7 @@ test('home-services multi-page proof is distinct, uses the same components and e
   const routePaths = ['/', '/about/', '/services/', '/contact/'];
   bundle.renderResult.pages.forEach((page, pageIndex) => {
     assertCleanHtml(page.html, {
+      css: bundle.renderResult.stylesheet.content,
       appearance,
       pagePath: page.path,
       spec: homeServices,
@@ -285,8 +281,8 @@ test('home-services multi-page proof is distinct, uses the same components and e
     assert.ok(page.html.includes('<a href="' + routePaths[pageIndex] + '" aria-current="page">'));
     assert.equal(page.html.includes('copper-latch.example'), false);
   });
-  assert.match(indexHtml, /--lo-text-accent:\s*#d9652b/);
-  assert.match(indexHtml, /--lo-focus-ring:\s*#7fd4ff/);
+  assert.match(bundle.renderResult.stylesheet.content, /--lo-text-accent:\s*#d9652b/);
+  assert.match(bundle.renderResult.stylesheet.content, /--lo-focus-ring:\s*#7fd4ff/);
   assert.match(indexHtml, /<h1 class="lo-heading">Careful repairs and seasonal upkeep for older homes<\/h1>/);
   assert.match(indexHtml, /aria-current="page">Home<\/a>/);
   assert.match(aboutHtml, /aria-current="page">About<\/a>/);

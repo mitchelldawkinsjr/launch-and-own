@@ -521,6 +521,7 @@ export async function runCli(argv = process.argv.slice(2), io = {
 }
 
 function contentTypeFor(localPath) {
+  if (localPath.endsWith('.css')) return 'text/css; charset=utf-8';
   if (localPath.endsWith('.html')) return 'text/html; charset=utf-8';
   if (localPath.endsWith('.xml')) return 'application/xml; charset=utf-8';
   if (localPath.endsWith('.json')) return 'application/json; charset=utf-8';
@@ -538,7 +539,7 @@ export function createWs20PreviewServer({ directory, routeMap } = {}) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'no-referrer');
-    res.setHeader('Content-Security-Policy', 'default-src \'none\'; style-src \'unsafe-inline\'; frame-ancestors \'none\'; base-uri \'none\'; form-action \'none\'');
+    res.setHeader('Content-Security-Policy', 'default-src \'none\'; style-src \'self\' \'unsafe-inline\'; frame-ancestors \'none\'; base-uri \'none\'; form-action \'none\'');
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405, { Allow: 'GET, HEAD' });
       res.end('Method not allowed');
@@ -562,6 +563,9 @@ export function createWs20PreviewServer({ directory, routeMap } = {}) {
       res.writeHead(404);
       res.end('Not found');
       return;
+    }
+    if (relativePath.startsWith('sites/')) {
+      res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
     }
     const filename = join(root, relativePath);
     try {

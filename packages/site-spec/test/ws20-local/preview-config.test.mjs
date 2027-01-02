@@ -99,7 +99,7 @@ test('composed local preview bundle includes exact site files, module previews, 
   assert.equal(bundle.version, ws20.WS20_PREVIEW_VERSION);
   assert.equal(bundle.ok, true);
   assert.equal(bundle.exact, true);
-  assert.equal(bundle.files.length, 108);
+  assert.equal(bundle.files.length, 114);
   assert.equal(bundle.summary.siteCount, 6);
   assert.equal(bundle.summary.pageCount, 23);
   assert.equal(bundle.summary.modulePreviewCaseCount, 70);
