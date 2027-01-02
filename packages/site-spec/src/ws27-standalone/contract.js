@@ -190,8 +190,8 @@ export const WS27_ENGINE_SOURCE_PATHS = Object.freeze([
 // compares these pins with the checkout.
 export const WS27_ENGINE_SOURCE_SHA256 = Object.freeze({
   'packages/site-spec/design-system/index.mjs': 'ca0af78f697cb9f501e9ad4d87133def7fe443351076200d22a0ab964985d9bd',
-  'packages/site-spec/design-system/primitives.mjs': '8503e9960237047790894e85e771e09b2b9a243a106bd4b3055dc372275d11c5',
-  'packages/site-spec/design-system/styles.mjs': '52a14cf1fec01d57b947823aa26caac5eb0df029812bdf4dc3b7c40dfd5c9ccb',
+  'packages/site-spec/design-system/primitives.mjs': 'd8dd46245eb1aeea4aa879bb591a79c4fdb6be543ed422ed5913db4cede50bf2',
+  'packages/site-spec/design-system/styles.mjs': '5c6b1c65752142fc0eacc896774d3dd70e6b04df7c3161afbf00b3eb70fdc080',
   'packages/site-spec/design-system/system.mjs': 'f44dba687ee56327ad252574e1d0be73e3d5526d431b1fa4d820e2f12c78b014',
   'packages/site-spec/design-system/tokens.mjs': '39d001511c94a41edc202d5fbf3e6fa81aad15ef6e97a1a9b312d6f6a99da394',
   'packages/site-spec/src/ws5-implement/assets.mjs': '8a45c0bba8e7c39a36666012c6285f1aceda05ab34dd10a17381f49ef71a8f0e',
@@ -210,7 +210,7 @@ export const WS27_ENGINE_SOURCE_SHA256 = Object.freeze({
   'packages/site-spec/src/ws6-implement/index.mjs': '7da35219d31a14aa1240fd508e090c9a0a4830b553ab84263951fb3ef9fc1b9a',
   'packages/site-spec/src/ws6-implement/local-assets.mjs': '9ce574b6b9630b28af28c52c5a2d6582fc52f1b2be4089ef3a63676a14de2211',
   'packages/site-spec/src/ws6-implement/metadata.mjs': '06bcc648930f64871226a34aaf2f0b76534767d3ed7178d66b8d24ca376caa43',
-  'packages/site-spec/src/ws6-implement/renderers.mjs': 'c1c2fb7ec82cdc75b531583eb5c7584c29420ab69f0f10599b80780c73c44273',
+  'packages/site-spec/src/ws6-implement/renderers.mjs': '7fe07b59ad38c4500c8ba695f4fa1bb9927ca0a658932ec1b775653a1270a355',
   'src/ws2-define/contract.mjs': '731ca985d952d9fd3a256f731baae84677e572e4fa2ec3553eb81511fcf925c4',
   'src/ws2-define/index.mjs': '06031ab035bc51dc16a9db4bb769193b1b645a92c64fd81d7051b2047e84dd92',
   'src/ws2-define/modules.mjs': '25d487ec79ed93447ba42cf9fe398c7ab8365d12407bd9af2c25c007339b7376',

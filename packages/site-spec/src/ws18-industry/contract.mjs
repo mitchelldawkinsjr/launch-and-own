@@ -147,7 +147,7 @@ export const WS18_ACCESSIBILITY_CONTRACT = Object.freeze({
   landmarks: 'Every page keeps one header banner, one main landmark, one footer contentinfo and the skip link to #main before the header.',
   headings: 'Exactly one h1 per page from a hero, page-introduction banner or shell heading; section headings follow h2/h3 order.',
   navigation:
-    'Navigation is responsive: WS12 centered/overlay headers use a native keyboard-operable details/summary disclosure below 720px and inline links above; WS7 classic navigation wraps and stacks below 640px. Current page carries aria-current="page" on multi-page demos; single-page anchors point to emitted section ids.',
+    'Navigation is responsive: every navigation variant (classic, centered, overlay) uses the same native keyboard-operable details/summary Menu disclosure below 720px and inline links above, with the shared design-system menu styles. Current page carries aria-current="page" on multi-page demos; single-page anchors point to emitted section ids.',
   primaryCta:
     'Every demo index includes one accessible primary CTA (cta.banner or cta.split) rendered as a native focusable anchor with a descriptive action label and a validated destination (mailto on the single-page demo, /contact/ on multi-page demos).',
   touchTargets: 'Links and disclosure summaries keep density.touchTarget (>=44px) at every breakpoint.',

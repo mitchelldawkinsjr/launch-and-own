@@ -4,8 +4,8 @@
   "notice": "WS20 snapshots pin deterministic catalog, generated config, module preview and preview file evidence for offline review; they are not owner or visual acceptance.",
   "catalogSchema": "launch-and-own/ws20-local-catalog",
   "catalogVersion": 1,
-  "catalogDigest": "bcd76831dab6cdfe82f9838a492ed5f6ff91d854439a3f666463fce72e38a747",
-  "registryDigest": "0e930d44d2fb6a51d34e4c4912de84e35f65f28dd4c279f6f8c519dd5d00e726",
+  "catalogDigest": "8afcdb65f5191c4081b0922a64f550bac3006eea35957bab260d37d638d42f23",
+  "registryDigest": "1382ca41bdc3018b64784f4d54864e102ed4af86e5b7d935d2d01907cb68dd2c",
   "variantCount": 35,
   "familyCount": 18,
   "deviceWidths": [
@@ -68,7 +68,7 @@
     }
   },
   "configSummary": {
-    "configDigest": "92eb5b2fecc7121ecd19baf0989599a480efcebe0698786a7130f6cf519919ef",
+    "configDigest": "36c3d116f6679e10f33875a02e6b7791d3f3fdea2fdf4b427862e4415732de61",
     "siteIds": [
       "industry-nonprofit",
       "industry-home-services",

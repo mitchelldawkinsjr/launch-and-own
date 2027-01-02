@@ -4,38 +4,38 @@
   "sheets": [
     {
       "path": "contact-sheets/examples/industry-nonprofit.jpg",
-      "bytes": 105769,
-      "sha256": "ad633da1c4d2a7584de79dbfe26ae58cd665b8b4132456c7bd7cd15ce9c02c54"
+      "bytes": 103478,
+      "sha256": "9baf4dceb3f649e857f955ab784373795e9c6d6d8db19e55ee550e7aafa10448"
     },
     {
       "path": "contact-sheets/examples/industry-home-services.jpg",
-      "bytes": 243592,
-      "sha256": "2a3ef0914b823db4d151cc2373b22c54eeb32d62847ba443f6838712ff3a1be0"
+      "bytes": 235596,
+      "sha256": "dada19394b61921d21960e74be34ed3268efe536265b952c8d1537267da390dd"
     },
     {
       "path": "contact-sheets/examples/industry-wellness-creator.jpg",
-      "bytes": 227523,
-      "sha256": "f36b29924df24a86eba2f4d20aef76b8f68b0c228ff5e9b013de0e52b6503ba7"
+      "bytes": 223296,
+      "sha256": "3ae20ea3bce6b963762d307dc04fd254cf56248dababbaae70f748d35f4a80bd"
     },
     {
       "path": "contact-sheets/examples/industry-professional-services.jpg",
-      "bytes": 234770,
-      "sha256": "caaf7e3224eefe536ea050648e2062a1259c404177d2d70db25943f1b826e148"
+      "bytes": 220768,
+      "sha256": "f83dfc6d276dcc829c6cd067f2a756dc106cbc111a39a7a79f1e6dc411ab1e75"
     },
     {
       "path": "contact-sheets/examples/site-multi-page-fieldnote.jpg",
-      "bytes": 393017,
-      "sha256": "fe6cbefb46ea11ca6ef1903d412909372933264e61bb8da1c097876845a849ca"
+      "bytes": 384672,
+      "sha256": "7418431151bea5bc947a9da18dd2be945b0209a1c8d3e333dbc528dda654441a"
     },
     {
       "path": "contact-sheets/examples/site-single-page-signal.jpg",
-      "bytes": 104415,
-      "sha256": "74df4982bb9f377cd4285b2687161a9002b7380de079d859a566f7bc3d4ce812"
+      "bytes": 104722,
+      "sha256": "28e1117c71e28cf36340f53a30e8265ebaeb5eb83bce5dc80eff8beb1f296c75"
     },
     {
       "path": "contact-sheets/variants/sheet-01.jpg",
-      "bytes": 285584,
-      "sha256": "04a741198a7ba208cbd00e47911f9a3a6d8c35903393fa0df1dbb39d74ce1e03"
+      "bytes": 282707,
+      "sha256": "f0ea7522b56d2a68236d13f2e1948f0e1ed968d4bfb1575c74d430b1608d6b90"
     },
     {
       "path": "contact-sheets/variants/sheet-02.jpg",
@@ -44,8 +44,8 @@
     },
     {
       "path": "contact-sheets/variants/sheet-03.jpg",
-      "bytes": 286939,
-      "sha256": "9d13c7294c284189f1a9f071b6a09b6e47c42c91197f5438fce186a8228dd03f"
+      "bytes": 285807,
+      "sha256": "8dd995a08c503651e67bacd23c8bc355182cb0023ed972fbd349fad8cac98282"
     },
     {
       "path": "contact-sheets/variants/sheet-04.jpg",

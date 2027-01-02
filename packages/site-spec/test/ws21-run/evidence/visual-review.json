@@ -9,7 +9,7 @@
       "vision"
     ]
   },
-  "method": "Re-inspected regenerated evidence after WS34: all 6 example contact sheets, all 7 variant contact sheets (35 variants), retained example home screenshots at 375/768/1440 and the 375px catalog index. Confirmed all sections share container edges, card rows fit card counts, headings are spaced from cards, page titles align with content, and no engine wording or fixed captions remain.",
+  "method": "Re-inspected regenerated evidence after WS35: all 6 example contact sheets, all 7 variant contact sheets (35 variants), retained example home screenshots at 375/768/1440 and the 375px catalog index. Confirmed every navigation variant uses one Menu button disclosure on phones with inline links on tablet/desktop, hero.slider shows one slide at a time at every viewport, and the WS33/WS34 alignment and wording checks still hold.",
   "catalogRevision": {
     "ws17RegistryId": "launch-and-own/ws17-reconciled-registry",
     "ws17RegistrySchema": "launch-and-own/module-registry",
@@ -18,10 +18,10 @@
     "ws17CatalogDigest": "5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5",
     "variantCount": 35,
     "familyCount": 18,
-    "ws20CatalogDigest": "bcd76831dab6cdfe82f9838a492ed5f6ff91d854439a3f666463fce72e38a747",
-    "ws20ConfigDigest": "92eb5b2fecc7121ecd19baf0989599a480efcebe0698786a7130f6cf519919ef",
-    "ws20RegistryDigest": "67f30aef4af55e389cb9a5b1eae1ae28d8cf49472a114766eae393d6c83f17eb",
-    "ws20PreviewDigest": "3026128d240d420ab0ac22ecbf737983a664b60522968a7022d46287746bc4b1",
+    "ws20CatalogDigest": "8afcdb65f5191c4081b0922a64f550bac3006eea35957bab260d37d638d42f23",
+    "ws20ConfigDigest": "36c3d116f6679e10f33875a02e6b7791d3f3fdea2fdf4b427862e4415732de61",
+    "ws20RegistryDigest": "64dfc23dafa8c077c2882d3f7fc9fd7cba0f784c5150a4cebc2e1935fbb0bb84",
+    "ws20PreviewDigest": "473ef9bd25397382084f2eaa0fca2fc7fd2c550b09644146aa44c762111b76a7",
     "bundledSiteIds": [
       "industry-nonprofit",
       "industry-home-services",
@@ -56,36 +56,36 @@
       "wideMinPx": 1024
     }
   },
-  "matrixDigest": "1eedae7022481484",
+  "matrixDigest": "68762ad10c4b1025",
   "inspection": {
     "contactSheets": [
       {
         "path": "contact-sheets/examples/industry-nonprofit.jpg",
-        "sha256": "ad633da1c4d2a7584de79dbfe26ae58cd665b8b4132456c7bd7cd15ce9c02c54"
+        "sha256": "9baf4dceb3f649e857f955ab784373795e9c6d6d8db19e55ee550e7aafa10448"
       },
       {
         "path": "contact-sheets/examples/industry-home-services.jpg",
-        "sha256": "2a3ef0914b823db4d151cc2373b22c54eeb32d62847ba443f6838712ff3a1be0"
+        "sha256": "dada19394b61921d21960e74be34ed3268efe536265b952c8d1537267da390dd"
       },
       {
         "path": "contact-sheets/examples/industry-wellness-creator.jpg",
-        "sha256": "f36b29924df24a86eba2f4d20aef76b8f68b0c228ff5e9b013de0e52b6503ba7"
+        "sha256": "3ae20ea3bce6b963762d307dc04fd254cf56248dababbaae70f748d35f4a80bd"
       },
       {
         "path": "contact-sheets/examples/industry-professional-services.jpg",
-        "sha256": "caaf7e3224eefe536ea050648e2062a1259c404177d2d70db25943f1b826e148"
+        "sha256": "f83dfc6d276dcc829c6cd067f2a756dc106cbc111a39a7a79f1e6dc411ab1e75"
       },
       {
         "path": "contact-sheets/examples/site-multi-page-fieldnote.jpg",
-        "sha256": "fe6cbefb46ea11ca6ef1903d412909372933264e61bb8da1c097876845a849ca"
+        "sha256": "7418431151bea5bc947a9da18dd2be945b0209a1c8d3e333dbc528dda654441a"
       },
       {
         "path": "contact-sheets/examples/site-single-page-signal.jpg",
-        "sha256": "74df4982bb9f377cd4285b2687161a9002b7380de079d859a566f7bc3d4ce812"
+        "sha256": "28e1117c71e28cf36340f53a30e8265ebaeb5eb83bce5dc80eff8beb1f296c75"
       },
       {
         "path": "contact-sheets/variants/sheet-01.jpg",
-        "sha256": "04a741198a7ba208cbd00e47911f9a3a6d8c35903393fa0df1dbb39d74ce1e03"
+        "sha256": "f0ea7522b56d2a68236d13f2e1948f0e1ed968d4bfb1575c74d430b1608d6b90"
       },
       {
         "path": "contact-sheets/variants/sheet-02.jpg",
@@ -93,7 +93,7 @@
       },
       {
         "path": "contact-sheets/variants/sheet-03.jpg",
-        "sha256": "9d13c7294c284189f1a9f071b6a09b6e47c42c91197f5438fce186a8228dd03f"
+        "sha256": "8dd995a08c503651e67bacd23c8bc355182cb0023ed972fbd349fad8cac98282"
       },
       {
         "path": "contact-sheets/variants/sheet-04.jpg",
@@ -157,7 +157,7 @@
     {
       "id": "navigation.classic",
       "verdict": "pass",
-      "notes": "375 fieldnote/signal wrap brand and links legibly across rows without redundant Menu; 1440 horizontal nav clean. No overlap or clipping."
+      "notes": "375 shows brand plus the shared native Menu disclosure; 768/1440 show inline route links. Legible in both presets without overlap or clipping."
     },
     {
       "id": "footer.simple",
@@ -227,7 +227,7 @@
     {
       "id": "hero.slider",
       "verdict": "pass",
-      "notes": "WS33 review: manual controls and slide cards remain unbroken; slide art uses supplied alt text only with no fixed Slide panel label."
+      "notes": "Manual-only single-slide hero: one slide visible at 375, 768 and 1440 with scroll-snap, slide anchors and previous/next controls; no autoplay or forced motion."
     },
     {
       "id": "about.editorial",
@@ -440,6 +440,13 @@
       "severity": "minor",
       "target": "fixed renderer captions and panel labels (WS33)",
       "observation": "Renderers emitted fixed panel labels and copied CSS-only captions; WS33 removes them and uses text-only layouts for sections without picture content. Regenerated contact sheets and screenshots confirm none reach the six bundled samples.",
+      "evidence": "contact-sheets/examples/*.jpg, contact-sheets/variants/sheet-01.jpg through sheet-07.jpg, screenshots/examples/*/index-*.png",
+      "status": "resolved"
+    },
+    {
+      "severity": "minor",
+      "target": "phone navigation and desktop hero.slider (WS35)",
+      "observation": "Navigation variants used different phone treatments (classic wrapped links) and hero.slider showed two partial slides on desktop.",
       "evidence": "contact-sheets/examples/*.jpg, contact-sheets/variants/sheet-01.jpg through sheet-07.jpg, screenshots/examples/*/index-*.png",
       "status": "resolved"
     }

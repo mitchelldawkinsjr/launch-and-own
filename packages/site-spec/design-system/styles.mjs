@@ -187,7 +187,9 @@ export function generateScopedCss(options = {}) {
     '.lo-action:focus-visible',
     '.lo-brand:focus-visible',
     '.lo-skip:focus-visible',
-    '.lo-nav a:focus-visible'
+    '.lo-nav a:focus-visible',
+    '.lo-header-centered .lo-nav details summary:focus-visible',
+    '.lo-header-bar .lo-nav details summary:focus-visible'
   ], [
     'outline: 3px solid var(--lo-focus-ring)',
     'outline-offset: 3px'
@@ -291,6 +293,7 @@ export function generateScopedCss(options = {}) {
     'text-align: center'
   ]));
   rules.push(formatRule(scope, '.lo-header-bar .lo-nav', [
+    'position: relative',
     'justify-content: flex-start'
   ]));
   rules.push(formatRule(scope, '.lo-nav a', [
@@ -302,6 +305,45 @@ export function generateScopedCss(options = {}) {
     'color: var(--lo-text-primary)',
     'font-family: var(--lo-type-body-family)',
     'text-decoration: none'
+  ]));
+  // One Menu button pattern on phones for every navigation variant: inline
+  // route links are hidden below 720px and a native Menu disclosure is shown
+  // with the same summary, focus and tap-target treatment.
+  rules.push(formatCompactRule(scope, '.lo-header .lo-nav .lo-actions', ['display: none']));
+  rules.push(formatCompactRule(scope, '.lo-header .lo-nav details summary', [
+    'display: inline-flex',
+    'align-items: center',
+    'min-height: var(--lo-density-touch-target)',
+    'padding: var(--lo-space-xs) var(--lo-space-md)',
+    'border: 1px solid var(--lo-border-subtle)',
+    'border-radius: var(--lo-radius-sm)',
+    'background: var(--lo-surface-canvas)',
+    'color: var(--lo-text-primary)',
+    'font-family: var(--lo-type-body-family)',
+    'font-weight: var(--lo-type-strong-weight)',
+    'cursor: pointer'
+  ]));
+  rules.push(formatCompactRule(scope, '.lo-header .lo-nav details .lo-stack a', [
+    'display: flex',
+    'justify-content: flex-start',
+    'width: 100%',
+    'padding: var(--lo-space-xs) var(--lo-space-sm)',
+    'overflow-wrap: anywhere'
+  ]));
+  rules.push(formatCompactRule(scope, [
+    '.lo-header-centered .lo-nav details',
+    '.lo-header-bar .lo-nav details'
+  ], ['display: block']));
+  rules.push(formatCompactRule(scope, '.lo-header-bar .lo-nav details .lo-stack', [
+    'position: absolute',
+    'top: 100%',
+    'left: 0',
+    'right: 0',
+    'z-index: 10',
+    'padding: var(--lo-space-md)',
+    'border: 1px solid var(--lo-border-strong)',
+    'border-radius: var(--lo-radius-md)',
+    'background: var(--lo-surface-card)'
   ]));
   rules.push(formatRule(scope, '.lo-footer', [
     'background: var(--lo-surface-inverse)',
@@ -504,6 +546,21 @@ export function generateScopedCss(options = {}) {
 
   // Responsive layout: mobile-first base above, widen at 720/1024px.
   rules.push(formatMedia('(min-width: ' + BREAKPOINTS.mediumMinPx + 'px)', [
+    formatCompactRule(scope, [
+      '.lo-header-centered .lo-nav .lo-actions',
+      '.lo-header-bar .lo-nav .lo-actions'
+    ], [
+      'display: flex',
+      'flex-wrap: wrap',
+      'gap: var(--lo-space-sm)'
+    ]),
+    formatCompactRule(scope, '.lo-header-centered .lo-nav .lo-actions', [
+      'justify-content: center'
+    ]),
+    formatCompactRule(scope, [
+      '.lo-header-centered .lo-nav details',
+      '.lo-header-bar .lo-nav details'
+    ], ['display: none']),
     formatRule(scope, [
       '.lo-grid',
       '.lo-columns',

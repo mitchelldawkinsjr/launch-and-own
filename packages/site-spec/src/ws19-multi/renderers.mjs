@@ -80,17 +80,17 @@ export function renderWs19Header({ moduleId, props, site, route, navPages, secti
   const centered = moduleId === 'navigation.centered';
   const className = centered ? 'lo-header lo-header-centered' : 'lo-header lo-header-bar';
   const brandLink = '<a class="lo-brand" href="/">' + escapeHtml(brand) + '</a>';
-  const disclosure = centered
-    ? '<details class="lo-card"><summary>Menu</summary>' +
-      '<div class="lo-stack">' + links + '</div></details>'
-    : '';
-  const navBody = centered
-    ? brandLink + '<div class="lo-actions">' + links + '</div>' + disclosure
-    : brandLink + links;
+  const inline = '<div class="lo-actions">' + links + '</div>';
+  const disclosure = '<details class="lo-card"><summary>Menu</summary>' +
+    '<div class="lo-stack">' + links + '</div></details>';
+  const navBody = brandLink + inline + disclosure;
+  const navMarkup = '<nav class="lo-nav" aria-label="Main navigation">' + navBody + '</nav>';
   return {
     tag: 'header',
     classes: className.split(' '),
-    html: '<nav class="lo-nav" aria-label="Main navigation">' + navBody + '</nav>'
+    html: moduleId === 'navigation.classic'
+      ? '<div class="lo-container">' + navMarkup + '</div>'
+      : navMarkup
   };
 }
 

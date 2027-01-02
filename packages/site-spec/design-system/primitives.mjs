@@ -444,9 +444,12 @@ export function renderHeader({
     const current = entry.current === true ? ' aria-current="page"' : '';
     return '<a href="' + escapeHtml(href) + '"' + current + '>' + escapeHtml(label) + '</a>';
   }).join('');
+  const inline = '<div class="lo-actions">' + nav + '</div>';
+  const disclosure = '<details class="lo-card"><summary>Menu</summary>' +
+    '<div class="lo-stack">' + nav + '</div></details>';
   return '<header' + classAttribute(normalizeClasses(['lo-header', variantClass], classes)) + '>' +
     '<nav class="lo-nav" aria-label="Main navigation">' +
-    renderBrand({ text: brand, href: brandHref }) + nav +
+    renderBrand({ text: brand, href: brandHref }) + inline + disclosure +
     '</nav></header>';
 }
 

@@ -101,11 +101,11 @@ capture for fast local runs.
 
 The committed run is pinned to the measured catalog revision:
 
-- WS20 catalog `bcd76831dab6cdfe82f9838a492ed5f6ff91d854439a3f666463fce72e38a747`
-- WS20 config `92eb5b2fecc7121ecd19baf0989599a480efcebe0698786a7130f6cf519919ef`
-- WS20 registry `67f30aef4af55e389cb9a5b1eae1ae28d8cf49472a114766eae393d6c83f17eb`
-- WS20 preview `3026128d240d420ab0ac22ecbf737983a664b60522968a7022d46287746bc4b1`
-- Matrix digest `1eedae7022481484`
+- WS20 catalog `8afcdb65f5191c4081b0922a64f550bac3006eea35957bab260d37d638d42f23`
+- WS20 config `36c3d116f6679e10f33875a02e6b7791d3f3fdea2fdf4b427862e4415732de61`
+- WS20 registry `64dfc23dafa8c077c2882d3f7fc9fd7cba0f784c5150a4cebc2e1935fbb0bb84`
+- WS20 preview `473ef9bd25397382084f2eaa0fca2fc7fd2c550b09644146aa44c762111b76a7`
+- Matrix digest `68762ad10c4b1025`
 
 The matrix passes all offline checks. The 282-audit browser run passes all
 282 audits (0 failed, 0 axe-core WCAG 2.2 AA violations) and the independent
