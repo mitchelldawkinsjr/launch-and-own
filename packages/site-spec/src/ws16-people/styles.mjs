@@ -28,7 +28,10 @@ export const WS16_STYLE_CONTRIBUTIONS = Object.freeze({
         })
       ]),
       medium: Object.freeze([]),
-      wide: Object.freeze([])
+      wide: Object.freeze([]),
+      extraWide: Object.freeze([
+        Object.freeze({ selector: '.lo-grid', declarations: Object.freeze(['grid-template-columns: repeat(4, minmax(0, 1fr))']) })
+      ])
     })
   }),
   'team.featured-person': Object.freeze({
@@ -170,9 +173,7 @@ function formatRule(scope, selector, declarations) {
 }
 
 function formatMedia(query, blocks) {
-  return '@media ' + query + '{' +
-    blocks.join('') +
-    '}';
+  return '@media ' + query + '{' + blocks.join('') + '}';
 }
 
 export function buildWs16StyleCss({

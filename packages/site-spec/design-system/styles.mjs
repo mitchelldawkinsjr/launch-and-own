@@ -110,6 +110,12 @@ function formatMedia(query, blocks) {
     '\n}';
 }
 
+function formatCompactRule(scope, selectors, declarations) {
+  const list = Array.isArray(selectors) ? selectors : [selectors];
+  return list.map(selector => scope + ' ' + selector).join(',') +
+    '{' + declarations.join(';') + '}';
+}
+
 export function generateScopedCss(options = {}) {
   const appearance = appearanceFromOptions(options);
   const instanceId = resolveInstanceId(options);
@@ -243,7 +249,7 @@ export function generateScopedCss(options = {}) {
   ]));
   // Sections share the same centered container edges; prose measure applies
   // to inner text blocks rather than shrinking the section box.
-  rules.push(formatRule(scope, [
+  rules.push(formatCompactRule(scope, [
     '.lo-section.lo-content',
     '.lo-section.lo-container',
     '.lo-nav.lo-section'
@@ -253,11 +259,11 @@ export function generateScopedCss(options = {}) {
     'margin-left: 0',
     'margin-right: 0'
   ]));
-  rules.push(formatRule(scope, '.lo-nav.lo-section .lo-list', [
+  rules.push(formatCompactRule(scope, '.lo-nav.lo-section .lo-list', [
     'width: 100%'
   ]));
   // Add space between headings/copy and the card rows that follow them.
-  rules.push(formatRule(scope, [
+  rules.push(formatCompactRule(scope, [
     '.lo-section:not(.lo-stack) .lo-grid:not(:first-child)',
     '.lo-section:not(.lo-stack) .lo-columns:not(:first-child)'
   ], [
@@ -521,7 +527,11 @@ export function generateScopedCss(options = {}) {
   ]));
   // Card rows fit the number of cards rather than leaving empty grid tracks.
   // Repeated classes raise specificity above variant defaults without !important.
-  const fitRule = (selectors, columns) => formatRule(scope, selectors, ['grid-template-columns: ' + columns]);
+  const fitRule = (selectors, columns) => {
+    const list = Array.isArray(selectors) ? selectors : [selectors];
+    return list.map(selector => scope + ' ' + selector).join(',') +
+      '{grid-template-columns:' + columns + '}';
+  };
   const fit = (pseudo, columns) => fitRule([
     '.lo-grid.lo-grid.lo-grid:where(:has(.lo-card' + pseudo + '))',
     '.lo-grid.lo-grid.lo-grid:where(:not(:has(.lo-card)):has(.lo-stack' + pseudo + '))'
