@@ -24,5 +24,20 @@ Source layout for the site-spec package (M2/M3/M4/M5/M6, hub
 - [`router.mjs`](router.mjs) stays empty with no routed mounts; package config lives in
   [`../config.mjs`](../config.mjs).
 
-Keep core modules zero-dependency pure ESM: no `node:*` imports, dynamic imports, DOM globals or
-network calls. Thin Node adapters stay outside the pure core modules.
+The M1 design cleanup ([#433](https://github.com/mitchelldawkinsjr/launch-and-own/issues/433), work
+thread [#439](https://github.com/mitchelldawkinsjr/launch-and-own/issues/439)) edits existing
+modules listed above instead of adding source slices: `ws33-remove`, `ws34-give`, `ws35-use` and
+`ws36-move` are test-only suite names under [`../test/`](../test/README.md) for the renderer
+caption cleanup, layout alignment, shared phone Menu/single-slide slider and shared local
+stylesheet work. They reuse the existing entries (`ws6-implement`, `ws7-implement`,
+`ws12-shell`, `ws13-service`, `ws15-conversion`, `ws16-people`, `ws18-industry`, `ws19-multi`,
+`ws20-local` and `design-system/`) with no new export, CLI script or route. Tests live in
+[`../test/ws33-remove/`](../test/ws33-remove/), [`../test/ws34-give/`](../test/ws34-give/),
+[`../test/ws35-use/`](../test/ws35-use/) and [`../test/ws36-move/`](../test/ws36-move/); browser
+specs are [tests/ws34-give/alignment.spec.mjs](../../../tests/ws34-give/alignment.spec.mjs),
+[tests/ws35-use/menu-slider.spec.mjs](../../../tests/ws35-use/menu-slider.spec.mjs) and
+[tests/ws36-move/shared-stylesheet.spec.mjs](../../../tests/ws36-move/shared-stylesheet.spec.mjs).
+Wiring is recorded in [docs/M1_DESIGN_WIRING.md](../../../docs/M1_DESIGN_WIRING.md) and guarded by
+[tests/m1-design-wiring-check.mjs](../../../tests/m1-design-wiring-check.mjs). Keep core modules
+zero-dependency pure ESM: no `node:*` imports, dynamic imports, DOM globals or network calls. Thin
+Node adapters stay outside the pure core modules.
