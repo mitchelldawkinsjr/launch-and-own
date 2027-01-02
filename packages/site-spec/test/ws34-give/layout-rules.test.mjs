@@ -16,8 +16,8 @@ import {
 const preview = loadM1BundledPreview();
 const pages = listM1BundledPages(preview);
 
-function cssFor(page) {
-  return [...page.html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map(match => match[1]).join('\n');
+function cssFor(page, preview) {
+  return preview.files.find(file => file.localPath === 'sites/' + page.sampleId + '/site.css').content;
 }
 
 test('WS34: every bundled section uses the shared container edge and content sections do not shrink', () => {
@@ -25,7 +25,7 @@ test('WS34: every bundled section uses the shared container edge and content sec
     [...new Set(pages.map(page => page.sampleId))].sort(),
     [...M1_BUNDLED_SAMPLE_IDS].sort()
   );
-  const css = cssFor(pages[0]);
+  const css = cssFor(pages[0], preview);
   assert.match(css, /\.lo-section\s*\{[^}]*padding-left:\s*max\(var\(--lo-density-gutter\), calc\(\(100% - var\(--lo-spacing-container-max\)\) \/ 2\)\)/);
   assert.match(css, /\.lo-section\s*\{[^}]*padding-right:\s*max\(var\(--lo-density-gutter\), calc\(\(100% - var\(--lo-spacing-container-max\)\) \/ 2\)\)/);
   assert.match(css, /\.lo-section\.lo-content[^{]*\{[^}]*max-width: none[^}]*margin-left: 0[^}]*margin-right: 0/);
@@ -38,7 +38,7 @@ test('WS34: every bundled section uses the shared container edge and content sec
 });
 
 test('WS34: card rows have count-fit rules and sections space headings from card rows', () => {
-  const css = cssFor(pages[0]);
+  const css = cssFor(pages[0], preview);
   assert.match(css, /\.lo-section:not\(\.lo-stack\) \.lo-grid:not\(:first-child\),[^{]*\.lo-columns:not\(:first-child\)\s*\{\s*margin-top:\s*var\(--lo-space-lg\)/);
   // Card-row count fit selectors cover one, two, three, four and five-plus cards.
   for (const pseudo of [':only-child', ':nth-child(2):last-child', ':nth-child(3):last-child', ':nth-child(4):last-child', ':nth-child(n+5):last-child']) {

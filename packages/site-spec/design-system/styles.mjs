@@ -144,6 +144,9 @@ export function generateScopedCss(options = {}) {
   );
   rules.push(scope + ' {\n' + rootDeclarations.map(line => '  ' + line + ';').join('\n') + '\n}');
 
+  // Cancels the browser's 8px body margin; WS2 scoped CSS refuses body selectors.
+  rules.push(scope + '.lo-root{margin:-8px}');
+
   rules.push(formatRule(scope, '*', [
     'box-sizing: border-box'
   ]));
@@ -261,12 +264,29 @@ export function generateScopedCss(options = {}) {
     'margin-left: 0',
     'margin-right: 0'
   ]));
+  // A standalone breadcrumb is one row that sits directly above its page title.
+  rules.push(formatCompactRule(scope, '.lo-nav.lo-section', ['padding-bottom: 0']));
+  rules.push(formatCompactRule(scope, '.lo-nav.lo-section + .lo-section', ['border-top: 0']));
   rules.push(formatCompactRule(scope, '.lo-nav.lo-section .lo-list', [
+    'display: flex',
+    'flex-wrap: wrap',
+    'align-items: center',
+    'gap: var(--lo-space-sm)',
     'width: 100%'
   ]));
-  // Add space between headings/copy and the card rows that follow them.
+  // Add space between headings/copy and the card rows, lists, panels and
+  // actions that follow them.
   rules.push(formatCompactRule(scope, [
     '.lo-section:not(.lo-stack) .lo-grid:not(:first-child)',
+    '.lo-section h2.lo-heading + .lo-list',
+    '.lo-section h2.lo-heading + .lo-stack',
+    '.lo-section h2.lo-heading + .lo-panel',
+    '.lo-section h2.lo-heading + .lo-actions',
+    '.lo-section h2.lo-heading + .lo-copy + .lo-stack',
+    '.lo-section h2.lo-heading + .lo-copy + .lo-panel',
+    '.lo-section h2.lo-heading + .lo-copy + .lo-actions',
+    '.lo-section.lo-content .lo-stack + .lo-actions',
+    '.lo-section .lo-nav + .lo-stack',
     '.lo-section:not(.lo-stack) .lo-columns:not(:first-child)'
   ], [
     'margin-top: var(--lo-space-lg)'
@@ -306,10 +326,17 @@ export function generateScopedCss(options = {}) {
     'font-family: var(--lo-type-body-family)',
     'text-decoration: none'
   ]));
+  // The brand and breadcrumb text start on the same edge as section headings.
+  rules.push(formatCompactRule(scope, [
+    '.lo-header-bar .lo-brand',
+    '.lo-nav.lo-section .lo-list a',
+    '.lo-section .lo-nav .lo-list a'
+  ], ['padding-left: 0']));
+  rules.push(formatCompactRule(scope, '.lo-header-centered .lo-brand', ['justify-content: center']));
   // One Menu button pattern on phones for every navigation variant: inline
   // route links are hidden below 720px and a native Menu disclosure is shown
   // with the same summary, focus and tap-target treatment.
-  rules.push(formatCompactRule(scope, '.lo-header .lo-nav .lo-actions', ['display: none']));
+  rules.push(formatCompactRule(scope, '.lo-header .lo-nav .lo-actions', ['display: none', 'margin-top: 0']));
   rules.push(formatCompactRule(scope, '.lo-header .lo-nav details summary', [
     'display: inline-flex',
     'align-items: center',
@@ -334,6 +361,12 @@ export function generateScopedCss(options = {}) {
     '.lo-header-centered .lo-nav details',
     '.lo-header-bar .lo-nav details'
   ], ['display: block']));
+  // The summary is the button; the disclosure itself draws no second frame.
+  rules.push(formatCompactRule(scope, '.lo-header .lo-nav details', [
+    'padding: 0',
+    'border: 0',
+    'background: transparent'
+  ]));
   rules.push(formatCompactRule(scope, '.lo-header-bar .lo-nav details .lo-stack', [
     'position: absolute',
     'top: 100%',
@@ -348,7 +381,10 @@ export function generateScopedCss(options = {}) {
   rules.push(formatRule(scope, '.lo-footer', [
     'background: var(--lo-surface-inverse)',
     'color: var(--lo-text-inverse)',
-    'padding: var(--lo-space-xl) var(--lo-density-gutter)'
+    'padding-top: var(--lo-space-xl)',
+    'padding-bottom: var(--lo-space-xl)',
+    'padding-left: max(var(--lo-density-gutter), calc((100% - var(--lo-spacing-container-max)) / 2))',
+    'padding-right: max(var(--lo-density-gutter), calc((100% - var(--lo-spacing-container-max)) / 2))'
   ]));
   rules.push(formatRule(scope, '.lo-footer .lo-brand', [
     'color: var(--lo-text-inverse)'
@@ -485,7 +521,7 @@ export function generateScopedCss(options = {}) {
     'padding: 0',
     'overflow: hidden',
     'border-color: var(--lo-border-strong)',
-    'background: linear-gradient(135deg, var(--lo-surface-canvas), var(--lo-border-subtle))'
+    'background: repeating-linear-gradient(135deg, var(--lo-surface-canvas) 0 1.5rem, var(--lo-border-subtle) 1.5rem 3rem)'
   ]));
   rules.push(formatRule(scope, '.lo-panel[role="region"] .lo-eyebrow', [
     'margin: var(--lo-space-md)',

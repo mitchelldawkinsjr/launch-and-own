@@ -55,6 +55,7 @@ function sha256(value) {
 
 function contentTypeFor(filePath) {
   const ext = extname(filePath).toLowerCase();
+  if (ext === '.css') return 'text/css; charset=utf-8';
   if (ext === '.html') return 'text/html; charset=utf-8';
   if (ext === '.xml') return 'application/xml; charset=utf-8';
   if (ext === '.txt') return 'text/plain; charset=utf-8';

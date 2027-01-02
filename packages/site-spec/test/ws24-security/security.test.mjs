@@ -91,6 +91,13 @@ test('only exact approved bytes reach the export callback', () => {
   assert.throws(() => exportApproved(trusted, json.replace('Alder', 'Oak'), preview, write), /stale_preview/);
   const files = [{ ...preview.files[0], content: 'changed' }];
   assert.throws(() => exportApproved(trusted, json, { ...preview, files }, write), /artifact_mismatch/);
+  const css = preview.files.find(file => file.localPath === 'site.css');
+  const content = css.content + ' ';
+  const replacement = { ...css, content, bytes: Buffer.byteLength(content),
+    sha256: createHash('sha256').update(content).digest('hex') };
+  for (const files of [[preview.files[0]], [preview.files[0], replacement]]) {
+    assert.throws(() => exportApproved(trusted, json, { ...preview, files }, write), /stale_preview/);
+  }
   assert.equal(writes.length, 0);
   exportApproved(trusted, json, preview, write);
   assert.deepEqual(writes, [preview.files]);

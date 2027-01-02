@@ -25,8 +25,9 @@ export const WS29_BROWSER_VIEWPORTS = Object.freeze([
 export function buildWs29Pages() {
   const pages = [];
   const collect = (id, responsiveNav, bundle) => {
+    const css = bundle.files.find(file => file.localPath === 'site.css').content;
     for (const page of bundle.renderResult.pages) {
-      pages.push({ label: id + ':' + page.path, html: page.html, responsiveNav });
+      pages.push({ label: id + ':' + page.path, html: page.html, css, responsiveNav });
     }
   };
   for (const preset of [...WS29_VERTICAL_PRESETS, WS29_REPEATED_PRESET]) {
@@ -59,14 +60,21 @@ async function tabTo(page, selector, limit = 40) {
 }
 
 // Returns the failure codes for one page at one viewport.
-export async function checkPageInBrowser(browser, { html, responsiveNav }, viewport) {
-  const context = await browser.newContext({ viewport });
+export async function checkPageInBrowser(browser, { html, css, responsiveNav }, viewport) {
+  // The negative control injects an inline style that the page CSP would block.
+  // CSP stays enforced in the WS21, M1, WS34 and WS35 browser checks.
+  const context = await browser.newContext({ viewport, bypassCSP: true });
   try {
     const page = await context.newPage();
-    await page.route('**/*', route => route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
+    await page.route('**/*', route => route.fulfill(new URL(route.request().url()).pathname.endsWith('/site.css')
+      ? { contentType: 'text/css; charset=utf-8', body: css }
+      : { contentType: 'text/html; charset=utf-8', body: html }));
     const load = () => page.goto('http://ws29.test/');
     const failures = [];
     await load();
+    if (!await page.evaluate(() => [...document.styleSheets].some(sheet => sheet.href?.endsWith('/site.css') && sheet.cssRules.length > 0))) {
+      failures.push('stylesheet_not_loaded');
+    }
     if (await overflows(page)) failures.push('horizontal_overflow');
 
     await page.keyboard.press('Tab');

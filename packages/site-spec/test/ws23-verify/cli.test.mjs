@@ -94,7 +94,7 @@ test('CLI help, verify, summary, map, adapter and rollback run offline with stru
   assert.equal(report.acceptance.m4.ok, true);
   assert.equal(report.acceptance.m4.accepted, false);
   assert.equal(report.acceptance.m4.acceptanceRecorded, false);
-  assert.equal(report.acceptance.m4.handoffDigest, '9eeaff1fe8a6cba97b027f15dd7af81aa56cd4f9e26dbbf92592e6178f8685f3');
+  assert.equal(report.acceptance.m4.handoffDigest, 'b650ba8dfd9d885d1ff72fe6adb95727fae698ae3015ae02375d5ee822c8c11a');
   assert.equal(report.nativeAdapter.defaultStatus, 'disabled');
   assert.equal(report.nativeAdapter.optInStatus, 'enabled-opt-in');
   assert.equal(report.nativeAdapter.importedZipStatus, 'refused');
@@ -297,6 +297,11 @@ test('F-001: CLI verify passes only with exact M2 and M4 owner records', () => {
         ...m4,
         handoffDigest: ws23.WS23_M4_ACCEPTED_BASELINE.handoffDigest,
         catalogRevision: ws23.WS23_M4_ACCEPTED_BASELINE.catalogRevision
+      })],
+      'WS35 handoff approval': [...m2Args, ...binding, ...m4Args({
+        ...m4,
+        handoffDigest: ws23.WS23_M4_WS35_CANDIDATE.handoffDigest,
+        catalogRevision: ws23.WS23_M4_WS35_CANDIDATE.catalogRevision
       })],
       'stale catalog revision': [...m2Args, ...binding, ...m4Args({ ...m4, catalogRevision: { ...m4.catalogRevision, ws20PreviewDigest: '0'.repeat(64) } })],
       'rejected M4': [...m2Args, ...binding, ...m4Args({ ...m4, decision: 'rejected' })],

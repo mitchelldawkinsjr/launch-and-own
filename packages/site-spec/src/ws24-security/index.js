@@ -49,7 +49,7 @@ function parseSpec(json) {
 export function artifactManifest(files) {
   const paths = new Set();
   return files.map(({ path, localPath, content, sha256, bytes }) => {
-    requireSafe(typeof path === 'string' && /^public\/[a-z0-9-]+\.html$/.test(path) &&
+    requireSafe(typeof path === 'string' && (path === 'public/site.css' || /^public\/[a-z0-9-]+\.html$/.test(path)) &&
       !paths.has(path) && toLocalExportPath(path) === localPath, 'unsafe_path');
     paths.add(path);
     requireSafe(typeof content === 'string' && sha(content) === sha256 &&

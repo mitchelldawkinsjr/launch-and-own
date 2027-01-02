@@ -249,7 +249,7 @@ test('WS23 source modules stay pure ESM or named Node adapters and never call ne
   }
 });
 
-test('F-001: historical M4 accepted baseline stays pinned while the WS35 candidate is versioned separately', () => {
+test('F-001: historical M4 accepted baseline stays pinned while the WS35 and WS36 candidates are versioned separately', () => {
   const historical = ws23.WS23_M4_ACCEPTED_BASELINE;
   assert.equal(historical.schema, 'launch-and-own/ws23-m4-baseline');
   assert.equal(historical.version, 1);
@@ -274,11 +274,18 @@ test('F-001: historical M4 accepted baseline stays pinned while the WS35 candida
   assert.notEqual(candidate.catalogRevision.ws20PreviewDigest, historical.catalogRevision.ws20PreviewDigest);
   assert.equal(candidate.selfApproved, false);
   assert.equal(candidate.acceptanceRecorded, false);
-  assert.equal(ws23.WS23_M4_ACTIVE_BASELINE, candidate);
+  const active = ws23.WS23_M4_WS36_CANDIDATE;
+  assert.equal(active.candidateId, 'WS36');
+  assert.equal(active.handoffDigest, 'b650ba8dfd9d885d1ff72fe6adb95727fae698ae3015ae02375d5ee822c8c11a');
+  assert.equal(active.catalogRevision.ws20PreviewDigest, 'ead2f510127634754292ca3c1fa415d9a802a38c0be14887f000f893ce6b34e2');
+  assert.equal(active.selfApproved, false);
+  assert.equal(active.acceptanceRecorded, false);
+  assert.equal(ws23.WS23_M4_ACTIVE_BASELINE, active);
   assert.equal(ws23.WS23_M4_APPROVAL_BASELINES.historical, historical);
   assert.equal(ws23.WS23_M4_APPROVAL_BASELINES.ws35, candidate);
+  assert.equal(ws23.WS23_M4_APPROVAL_BASELINES.ws36, active);
   assert.equal(ws23.WS23_CONTRACT.m4AcceptedBaseline, historical);
-  assert.equal(ws23.WS23_CONTRACT.m4ActiveBaseline, candidate);
+  assert.equal(ws23.WS23_CONTRACT.m4ActiveBaseline, active);
   assert.equal(ws23.WS23_CONTRACT.m4AcceptancePolicy.historicalApprovalCarriesOver, false);
   assert.equal(ws23.WS23_CONTRACT.m4AcceptancePolicy.freshOwnerApprovalRequiredForChangedBytes, true);
 });

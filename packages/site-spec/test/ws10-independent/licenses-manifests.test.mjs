@@ -104,7 +104,8 @@ test('asset manifest review proves generated assets stay disabled and proof asse
     assert.ok(proof.localAssets.items.every(item =>
       item.remote === false && item.src === null && item.file === null && item.networkRequired === false
     ));
-    assert.ok(proof.files.every(file => /\.(?:html|xml|txt)$/.test(file.localPath)));
+    assert.ok(proof.files.every(file => file.localPath === 'site.css' || /\.(?:html|xml|txt)$/.test(file.localPath)));
+    assert.equal(proof.files.filter(file => file.localPath === 'site.css').length, 1);
     assert.equal(proof.markup.errorCount, 0);
   }
   assert.equal(proofSites.proofs.nonprofit.localAssets.count, 2);

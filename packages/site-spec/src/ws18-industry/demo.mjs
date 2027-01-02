@@ -63,8 +63,8 @@ async function writeBundle(outDir, bundle, spec) {
 function hasResponsiveNavigation(html, bundle) {
   const hasNav = html.includes('aria-label="Main navigation"');
   const hasCurrentOrAnchor = html.includes('aria-current="page"') || /href="#lo-[a-f0-9]{12}"/.test(html);
-  const hasResponsiveCss = html.includes('@media (max-width: 640px)') &&
-    (html.includes('@media (min-width: 720px)') || html.includes('@media (min-width: 1024px)'));
+  const hasResponsiveCss = bundle.renderResult.stylesheet.content.includes('@media (max-width: 640px)') &&
+    (bundle.renderResult.stylesheet.content.includes('@media (min-width: 720px)') || bundle.renderResult.stylesheet.content.includes('@media (min-width: 1024px)'));
   const hasMobileDisclosure = html.includes('<details class="lo-card"><summary>Menu</summary>');
   const usesWs12Nav = bundle.variants.some(id => id === 'navigation.centered' || id === 'navigation.overlay');
   return hasNav && hasCurrentOrAnchor && hasResponsiveCss && (!usesWs12Nav || hasMobileDisclosure);
@@ -123,7 +123,8 @@ function checkPreset(preset, spec) {
       noScript: !/<script\b/i.test(html),
       noRemoteMedia: !/<img\b|<picture\b|<iframe\b|\bsrc\s*=|url\s*\(/i.test(html),
       noScopeKeyLeak: !html.includes(preset.scopeKey),
-      noHorizontalOverflowCss: html.includes('min-width: 0') && html.includes('prefers-reduced-motion: reduce')
+      noHorizontalOverflowCss: bundle.renderResult.stylesheet.content.includes('min-width: 0') &&
+        bundle.renderResult.stylesheet.content.includes('prefers-reduced-motion: reduce')
     };
   });
   const ownedRights = bundle.assetRights.items.filter(item => item.rights === 'owned');

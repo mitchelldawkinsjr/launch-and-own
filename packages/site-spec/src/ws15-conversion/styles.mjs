@@ -46,10 +46,16 @@ function assertInstance(instanceId) {
 
 function carouselRules(base) {
   const blocks = [];
-  blocks.push(formatRule(base + ' .lo-grid', [
+  // One quote at a time at every breakpoint, like hero.slider; the repeated
+  // class beats the shared card-row count-fit columns.
+  blocks.push(formatRule(base + ' .lo-grid.lo-grid', [
     'display: grid',
-    'grid-template-columns: 1fr',
+    'grid-template-columns: none',
+    'grid-auto-flow: column',
+    'grid-auto-columns: 100%',
     'gap: var(--lo-density-grid-gap)',
+    'overflow-x: auto',
+    'scroll-snap-type: x mandatory',
     'min-width: 0'
   ]));
   blocks.push(formatRule(base + ' .lo-card', [
@@ -63,22 +69,8 @@ function carouselRules(base) {
     'font-family: var(--lo-type-display-family)',
     'color: var(--lo-text-primary)'
   ]));
-  blocks.push(formatMedia('(min-width: ' + WS15_BREAKPOINTS.mediumMinPx + 'px)', [
-    formatRule(base + ' .lo-grid', [
-      'grid-template-columns: repeat(2, minmax(0, 1fr))'
-    ])
-  ]));
-  blocks.push(formatMedia('(min-width: ' + WS15_BREAKPOINTS.wideMinPx + 'px)', [
-    formatRule(base + ' .lo-grid', [
-      'grid-template-columns: none',
-      'grid-auto-flow: column',
-      'grid-auto-columns: minmax(var(--lo-spacing-prose-measure), 1fr)',
-      'overflow-x: auto',
-      'scroll-snap-type: x proximity'
-    ])
-  ]));
   blocks.push(formatMedia('(prefers-reduced-motion: reduce)', [
-    formatRule(base + ' .lo-grid', [
+    formatRule(base + ' .lo-grid.lo-grid', [
       'grid-template-columns: 1fr',
       'grid-auto-flow: row',
       'grid-auto-columns: auto',

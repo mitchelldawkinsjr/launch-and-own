@@ -137,7 +137,7 @@ test('writes standalone source/static artifacts into a brand-new directory only 
   assert.equal(clean.manifestVerified, true);
   assert.equal(clean.matchesStaticArchive, true);
   assert.equal(clean.sourceFileCount, ws27.WS27_SOURCE_PATHS.length);
-  assert.equal(clean.builtFiles.length, 1);
+  assert.equal(clean.builtFiles.length, 2);
   assert.equal(clean.builtFiles[0].sha256, bundle.staticBuild.files[0].sha256);
 
   // Tampering with the written static archive is detected via manifest hash.
@@ -160,15 +160,13 @@ test('clean temp environment rebuilds the standalone source archive byte-exact a
   assert.equal(clean.centralServicesRequired, false);
   assert.equal(clean.networkUsed, false);
   assert.equal(clean.sourceFileCount, ws27.WS27_SOURCE_PATHS.length);
-  assert.equal(clean.staticFileCount, 1);
+  assert.equal(clean.staticFileCount, 2);
   assert.equal(clean.matchesStaticArchive, true);
   assert.equal(clean.matchesExpectedStaticFiles, true);
   assert.equal(clean.tempRemoved, true);
-  assert.deepEqual(clean.builtFiles, [{
-    path: 'index.html',
-    sha256: bundle.staticBuild.files[0].sha256,
-    bytes: bundle.staticBuild.files[0].bytes
-  }]);
+  assert.deepEqual(clean.builtFiles, bundle.staticBuild.files.map(({ path, sha256, bytes }) => ({
+    path, sha256, bytes
+  })));
   assert.equal(clean.contentHash, bundle.contentHash);
   assert.equal(clean.buildHash, bundle.buildHash);
   assert.deepEqual(clean.commandsRun, [

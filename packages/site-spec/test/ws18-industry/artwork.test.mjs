@@ -30,7 +30,7 @@ test('every demo media frame is painted by original artwork with verifiable prov
     assert.match(artwork.css, /gradient\(/);
     for (const page of bundle.renderResult.pages) {
       // The CSS is scoped per page root, so compare with the scope id normalised.
-      const normalised = page.html.replace(/data-lo-scope="lo-[a-f0-9]{12}"/g, 'data-lo-scope="SCOPE"');
+      const normalised = bundle.renderResult.stylesheet.content.replace(/data-lo-scope="lo-[a-f0-9]{12}"/g, 'data-lo-scope="SCOPE"');
       assert.ok(normalised.includes(artwork.css), preset.id + ' emits the reported artwork on ' + page.path);
     }
     digests.add(artwork.sha256);

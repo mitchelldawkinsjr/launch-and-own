@@ -9,7 +9,8 @@ import {
   CSP_CONTRACT,
   ASSET_RULES,
   MODULE_IDS,
-  validateInstanceId
+  validateInstanceId,
+  sha256Hex
 } from '../ws2-define/index.mjs';
 
 const error = (code, path, message) => Object.freeze({ code, path: path ?? '', message });
@@ -390,7 +391,20 @@ function decodeBasicEntities(value) {
     .replace(/&amp;/g, '&');
 }
 
-function validateCspContent(content, { contactForm, workerOrigin, path }) {
+export function hasValidStylesheetBytes(file) {
+  return file?.path === 'public/site.css' && file.localPath === 'site.css' &&
+    file.kind === 'stylesheet' && file.contentType === 'text/css; charset=utf-8' &&
+    typeof file.content === 'string' && sha256Hex(file.content) === file.sha256 &&
+    utf8ByteLength(file.content) === file.bytes;
+}
+
+export function stylesheetLink(path, hash) {
+  const depth = path.split('/').length - 2;
+  const integrity = btoa(String.fromCharCode(...hash.match(/../g).map(pair => parseInt(pair, 16))));
+  return '<link rel="stylesheet" href="' + '../'.repeat(depth) + 'site.css" integrity="sha256-' + integrity + '">';
+}
+
+function validateCspContent(content, { contactForm, workerOrigin, path, linked }) {
   const errors = [];
   const decoded = decodeBasicEntities(content);
   const parts = decoded.split(';').map(part => part.trim()).filter(Boolean);
@@ -431,7 +445,7 @@ function validateCspContent(content, { contactForm, workerOrigin, path }) {
   }
   const required = [
     ['default-src', ["'none'"]],
-    ['style-src', ["'unsafe-inline'"]],
+    ['style-src', [linked ? "'self'" : "'unsafe-inline'"]],
     ['base-uri', ["'none'"]]
   ];
   for (const [name, expected] of required) {
@@ -480,6 +494,8 @@ function parseAttributes(source, path) {
 export function validateRenderedHtml(html, {
   contactForm = false,
   requireCsp = true,
+  pagePath,
+  stylesheetHash,
   maxBytes = 32768
 } = {}) {
   const errors = [];
@@ -516,6 +532,19 @@ export function validateRenderedHtml(html, {
     if (!validTurnstile) errors.push(error('script_not_allowed', 'html', 'Scripts are not allowed except one exact validated Turnstile tag with contactForm'));
   }
 
+  const link = /<link rel="stylesheet" href="(?:\.\.\/){0,2}site\.css" integrity="sha256-[A-Za-z0-9+/]{43}=">/;
+  const linked = link.test(working);
+  if (linked) {
+    const tag = working.match(link)[0];
+    const position = working.indexOf(tag);
+    const validPath = typeof pagePath === 'string' && /^public\/(?:[a-z0-9-]+\/){0,2}[a-z0-9-]+\.html$/.test(pagePath);
+    if (position < working.indexOf('<head>') || position > working.indexOf('</head>') ||
+        (stylesheetHash !== undefined && (!validPath || !/^[a-f0-9]{64}$/.test(stylesheetHash) ||
+          tag !== stylesheetLink(pagePath, stylesheetHash)))) {
+      errors.push(error('invalid_stylesheet', 'link', 'Expected the exact local stylesheet in the head'));
+    }
+    working = working.replace(tag, '');
+  }
   const styleBlocks = [];
   working = working.replace(/<style\b([^>]*)>([\s\S]*?)<\/style\s*>/gi, (match, attributes, content) => {
     if (attributes.trim() !== '') errors.push(error('style_attributes_forbidden', 'style', 'Style element must not have attributes'));
@@ -714,7 +743,7 @@ export function validateRenderedHtml(html, {
   if (!hasCharset) errors.push(error('structure_required', 'meta.charset', 'Document requires meta charset utf-8'));
   if (!hasViewport) errors.push(error('structure_required', 'meta.viewport', 'Document requires meta viewport'));
   if (!hasDescription) errors.push(error('structure_required', 'meta.description', 'Document requires meta description'));
-  if (styleBlocks.length === 0) errors.push(error('style_required', 'style', 'Inline scoped style block is required'));
+  if (linked ? styleBlocks.length > 0 : stylesheetHash !== undefined || styleBlocks.length === 0) errors.push(error('style_required', 'style', 'Expected one local stylesheet or legacy scoped styles'));
 
   if (contactForm) {
     if (tagCounts.form !== 1 || formActions.length !== 1 || !hasPostMethod) {
@@ -743,6 +772,7 @@ export function validateRenderedHtml(html, {
       errors.push(...validateCspContent(cspContents[0], {
         contactForm,
         workerOrigin: contactForm?.workerUrl ?? workerBase ?? null,
+        linked,
         path: 'meta.content'
       }));
     }

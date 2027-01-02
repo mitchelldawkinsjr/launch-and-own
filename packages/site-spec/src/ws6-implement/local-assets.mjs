@@ -1,3 +1,5 @@
+import { sha256Hex } from '../../../../src/ws2-define/index.mjs';
+import { utf8ByteLength } from '../../../../src/ws3-define/safety.mjs';
 // WS6 local responsive assets (M2 hub #313, work thread #332).
 //
 // Frozen WS2 asset rules keep the uploaded/remote asset pipeline disabled and
@@ -20,7 +22,7 @@ export const LOCAL_RESPONSIVE_ASSET_CONTRACT = Object.freeze({
   schema: LOCAL_RESPONSIVE_ASSETS_SCHEMA,
   version: LOCAL_RESPONSIVE_ASSETS_VERSION,
   kind: 'css-only-responsive-frame',
-  storage: 'inline-scoped-css',
+  storage: 'shared-local-css',
   externalRequests: Object.freeze([]),
   fileAssets: Object.freeze([]),
   assetPipeline: 'disabled-pending-asset-contract',
@@ -76,5 +78,17 @@ export function createLocalAssetRecorder() {
     get count() {
       return items.length;
     }
+  });
+}
+
+export function siteStylesheet(content) {
+  return Object.freeze({
+    path: 'public/site.css',
+    localPath: 'site.css',
+    kind: 'stylesheet',
+    contentType: 'text/css; charset=utf-8',
+    content,
+    sha256: sha256Hex(content),
+    bytes: utf8ByteLength(content)
   });
 }

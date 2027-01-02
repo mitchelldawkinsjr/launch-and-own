@@ -116,7 +116,7 @@ function auditAssets(files) {
       if (/<(?:img|picture|iframe|video|audio|object|embed|form)\b/i.test(html)) {
         issues.push({ path: file.localPath, reason: 'active_or_remote_element' });
       }
-      if (/<(?:link)\b/i.test(html)) issues.push({ path: file.localPath, reason: 'link_tag' });
+      if (/<link\b/i.test(html.replace(/<link rel="stylesheet" href="(?:\.\.\/){0,2}site\.css" integrity="sha256-[A-Za-z0-9+/]{43}=">/, ''))) issues.push({ path: file.localPath, reason: 'link_tag' });
       if (/\bsrc\s*=/i.test(html)) issues.push({ path: file.localPath, reason: 'src_attribute' });
       if (/\bstyle\s*=/i.test(html)) issues.push({ path: file.localPath, reason: 'inline_style_attribute' });
       if (/<[^>]+\son[a-z]+\s*=/i.test(html)) issues.push({ path: file.localPath, reason: 'inline_event_handler' });
@@ -510,7 +510,7 @@ export function buildWs21Matrix() {
   const fileCounts = {};
   for (const file of preview.files) fileCounts[file.kind] = (fileCounts[file.kind] ?? 0) + 1;
   const previewShapeOk = preview.ok === true && preview.exact === true &&
-    preview.files.length === 108 &&
+    preview.files.length === 114 && fileCounts.stylesheet === 6 &&
     fileCounts.page === 23 && fileCounts['module-preview'] === 70 &&
     fileCounts['seo-sitemap'] === 6 && fileCounts['seo-robots'] === 6 &&
     fileCounts['catalog-index'] === 1 && fileCounts['preview-config'] === 1 &&

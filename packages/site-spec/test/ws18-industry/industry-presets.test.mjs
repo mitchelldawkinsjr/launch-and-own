@@ -33,11 +33,11 @@ test('each industry demo has responsive navigation and an accessible primary CTA
     for (const page of pages) {
       assert.match(page.html, /<nav class="lo-nav" aria-label="Main navigation">/);
       assert.match(page.html, /aria-current="page"/);
-      assert.match(page.html, /@media \(max-width: 640px\)/);
-      assert.match(page.html, /@media \(min-width: 720px\)/);
-      assert.match(page.html, /@media \(min-width: 1024px\)/);
-      assert.match(page.html, /:focus-visible/);
-      assert.match(page.html, /min-height: var\(--lo-density-touch-target\)/);
+      assert.match(bundle.renderResult.stylesheet.content, /@media \(max-width: 640px\)/);
+      assert.match(bundle.renderResult.stylesheet.content, /@media \(min-width: 720px\)/);
+      assert.match(bundle.renderResult.stylesheet.content, /@media \(min-width: 1024px\)/);
+      assert.match(bundle.renderResult.stylesheet.content, /:focus-visible/);
+      assert.match(bundle.renderResult.stylesheet.content, /min-height: var\(--lo-density-touch-target\)/);
     }
     if (preset.layout === 'multi-page') {
       for (const page of pages) {
@@ -59,7 +59,7 @@ test('each industry demo has responsive navigation and an accessible primary CTA
     if (preset.shell.some(id => id === 'navigation.centered' || id === 'navigation.overlay')) {
       for (const page of pages) {
         assert.match(page.html, /<details class="lo-card"><summary>Menu<\/summary>/);
-        assert.match(page.html, /\.lo-nav details \.lo-stack a/);
+        assert.match(bundle.renderResult.stylesheet.content, /\.lo-nav details \.lo-stack a/);
       }
     }
 

@@ -220,8 +220,8 @@ test('creates deterministic standalone source and exact static archives from app
   assert.equal(bundle.staticBuild.files[0].content, preview.files[0].content);
   assert.equal(bundle.staticBuild.files[0].sha256, preview.files[0].sha256);
   assert.equal(bundle.staticBuild.files[0].bytes, preview.files[0].bytes);
-  assert.deepEqual(bundle.manifest.staticAllowlist, ['index.html']);
-  assert.equal(bundle.manifest.staticArchive.fileCount, 1);
+  assert.deepEqual(bundle.manifest.staticAllowlist, ['index.html', 'site.css']);
+  assert.equal(bundle.manifest.staticArchive.fileCount, 2);
   assert.equal(bundle.manifest.sourceAllowlist.length, ws27.WS27_SOURCE_PATHS.length);
 
   // Deterministic repeated export and verification agreement.
@@ -261,8 +261,10 @@ test('creates deterministic standalone source and exact static archives from app
 
   // Static archive round-trips through the existing static ZIP contract.
   const extracted = await extractWebsiteZip(bundle.staticBuild.archive.bytes);
-  assert.equal(extracted.length, 1);
+  assert.equal(extracted.length, 2);
   assert.equal(extracted[0].path, 'index.html');
+  assert.equal(extracted[1].path, 'site.css');
+  assert.equal(Buffer.from(extracted[1].bytes).toString('utf8'), preview.files[1].content);
   assert.equal(Buffer.from(extracted[0].bytes).toString('utf8'), preview.files[0].content);
   const existingContract = await verifyStaticArchiveThroughExistingZipContract(bundle);
   assert.equal(existingContract.ok, true);
@@ -274,16 +276,18 @@ test('creates deterministic standalone source and exact static archives from app
   const bucket = memoryBucket();
   const staged = await stageZip(bucket, '11111111-1111-1111-1111-111111111111',
     ws27.toStaticZipImportFiles(bundle));
-  assert.equal(staged.fileCount, 1);
-  assert.equal(staged.totalBytes, preview.files[0].bytes);
+  assert.equal(staged.fileCount, 2);
+  assert.equal(staged.totalBytes, preview.files[0].bytes + preview.files[1].bytes);
   const stagedFiles = await loadZipFiles(bucket, staged, 'draft');
-  assert.equal(stagedFiles.length, 1);
+  assert.equal(stagedFiles.length, 2);
   assert.equal(stagedFiles[0].path, 'index.html');
+  assert.equal(stagedFiles[1].path, 'site.css');
+  assert.deepEqual(Array.from(stagedFiles[1].bytes), Array.from(encoderBytes(preview.files[1].content)));
   assert.deepEqual(Array.from(stagedFiles[0].bytes), Array.from(encoderBytes(preview.files[0].content)));
 
   // Existing publication contract file shape (public/<path> + content).
   const publicationFiles = ws27.toPublicationFiles(bundle);
-  assert.deepEqual(publicationFiles.map(file => file.path), ['public/index.html']);
+  assert.deepEqual(publicationFiles.map(file => file.path), ['public/index.html', 'public/site.css']);
   assert.equal(publicationFiles[0].content, preview.files[0].content);
 
   // Source archive allowlist, pinned lockfile, README/licenses/assets and identity hygiene.
@@ -318,12 +322,12 @@ test('creates deterministic standalone source and exact static archives from app
   assert.equal(buildConfig.buildHash, preview.buildHash);
   assert.equal(buildConfig.scopeKey, 'site:' + preview.identityDigest);
   assert.equal(buildConfig.engineFiles.length, 40);
-  assert.equal(buildConfig.staticFiles.length, 1);
+  assert.equal(buildConfig.staticFiles.length, 2);
   const assetsManifest = JSON.parse(sourceMap.get('assets/manifest.json'));
   assert.equal(assetsManifest.schema, ws27.WS27_ASSETS_MANIFEST_SCHEMA);
-  assert.deepEqual(assetsManifest.fileAssets, []);
+  assert.deepEqual(assetsManifest.fileAssets, preview.manifest.assets.fileAssets);
   assert.deepEqual(assetsManifest.externalRequests, []);
-  assert.equal(assetsManifest.inlineStyles.length, 1);
+  assert.equal(assetsManifest.inlineStyles.length, 0);
   assert.match(sourceMap.get('licenses/SOURCE_MODULES.md'), /src\/ws3-define\/safety\.mjs/);
   assert.match(sourceMap.get('licenses/NOTICE.md'), /Source reuse license: not yet selected/);
   assert.match(sourceMap.get('licenses/THIRD_PARTY.md'), /Third-party runtime packages: none/);
@@ -365,7 +369,7 @@ test('output/source validation refuses path traversal, malicious links, secrets,
   invalid([base[0], { path: 'app.js', content: 'alert(1)' }], 'unauthorized_asset');
   invalid([base[0], { path: 'logo.png', content: 'x' }], 'unauthorized_asset');
   invalid([base[0], { path: 'extra.html', content: '<p>x</p>' }], 'output_not_allowed',
-    { expectedLocalPaths: ['index.html'] });
+    { expectedLocalPaths: ['index.html', 'site.css'] });
   invalid([{ path: 'about.html', content: '<p>x</p>' }], 'missing_index');
 
   // Malicious links/markup (including entity-obfuscated javascript:).

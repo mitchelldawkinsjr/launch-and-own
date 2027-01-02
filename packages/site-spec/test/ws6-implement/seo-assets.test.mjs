@@ -106,7 +106,7 @@ test('without an origin only title/description SEO is emitted and no sitemap or 
   assert.equal(bundle.seo.pages[0].canonicalUrl, null);
   assert.match(bundle.seo.notice, /No canonical origin supplied/);
   assert.ok(!bundle.files.some(file => file.localPath === 'sitemap.xml' || file.localPath === 'robots.txt'));
-  assert.equal(bundle.files.length, 1);
+  assert.equal(bundle.files.length, 2);
 
   const html = bundle.renderResult.pages[0].html;
   assert.ok(html.includes('<title>Alder &amp; Rye | Slow meals, baked in the neighborhood</title>'));
@@ -152,7 +152,7 @@ test('explicit origin emits canonical sitemap/robots for every emitted route det
   assert.ok(bundle.exportManifest.pages.every(page => page.path.endsWith('.html')));
   for (const page of bundle.renderResult.pages) {
     assert.ok(!page.html.includes('rel="canonical"'));
-    assert.ok(!page.html.includes('<link'));
+    assert.match(page.html, /<link rel="stylesheet" href="(?:\.\.\/){0,2}site\.css" integrity="sha256-[A-Za-z0-9+/]{43}=">/);
   }
 
   const single = ws6.composeSite(fieldnote, { scopeKey: 'site:alder-rye', origin: 'https://alder-rye.example/' });
@@ -189,7 +189,7 @@ test('local responsive asset records stay closed and no-picture sections emit no
   assert.equal(multi.renderResult.pages.some(page => /<div class="lo-panel" role="region"/.test(page.html)), false);
 
   const html = field.renderResult.pages[0].html;
-  const css = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+  const css = field.renderResult.stylesheet.content;
   assert.match(css, /@media \(min-width: 720px\)/);
   assert.match(css, /@media \(min-width: 1024px\)/);
   assert.match(css, /@media \(max-width: 640px\)/);
@@ -197,7 +197,7 @@ test('local responsive asset records stay closed and no-picture sections emit no
   assert.match(css, /aspect-ratio: 16 \/ 9/);
   assert.match(css, /aspect-ratio: 4 \/ 3/);
   assert.doesNotMatch(css, /url\s*\(|@import|@font-face/i);
-  assert.doesNotMatch(html, /<img\b|<picture\b|<source\b|<link\b/i);
+  assert.doesNotMatch(html.replace(/<link rel="stylesheet" href="(?:\.\.\/){0,2}site\.css" integrity="sha256-[A-Za-z0-9+/]{43}=">/, ''), /<img\b|<picture\b|<source\b|<link\b/i);
   assert.doesNotMatch(html, /\bsrc="http/i);
   assert.doesNotMatch(html, /Local responsive visual|CSS-only visual/);
   assert.doesNotMatch(html, /<div class="lo-panel" role="region"/);

@@ -30,7 +30,7 @@ const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const WRITE_KEYS = Object.freeze(['host', 'approvedOutput', 'specJson', 'outputDirectory']);
 const VERIFY_DIRECTORY_KEYS = Object.freeze(['host', 'approvedOutput', 'specJson', 'preview', 'directory']);
 const SERVE_KEYS = Object.freeze(['host', 'approvedOutput', 'specJson', 'preview', 'port']);
-const CONTENT_TYPES = Object.freeze({ html: 'text/html', xml: 'application/xml', txt: 'text/plain' });
+const CONTENT_TYPES = Object.freeze({ css: 'text/css', html: 'text/html', xml: 'application/xml', txt: 'text/plain' });
 const SAFE_LOCAL_PATH =/^(?:[a-z0-9-]+\/)*[a-z0-9][a-z0-9._-]*$/;
 
 function readOptions(options, allowed, label) {
@@ -312,7 +312,7 @@ function createSnapshotServer(files) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('Content-Security-Policy',
-      "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+      "default-src 'none'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405, { Allow: 'GET, HEAD' });
       res.end('Method not allowed');

@@ -27,10 +27,10 @@
     "ws17CatalogDigest": "5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5",
     "variantCount": 35,
     "familyCount": 18,
-    "ws20CatalogDigest": "8afcdb65f5191c4081b0922a64f550bac3006eea35957bab260d37d638d42f23",
-    "ws20ConfigDigest": "36c3d116f6679e10f33875a02e6b7791d3f3fdea2fdf4b427862e4415732de61",
-    "ws20RegistryDigest": "64dfc23dafa8c077c2882d3f7fc9fd7cba0f784c5150a4cebc2e1935fbb0bb84",
-    "ws20PreviewDigest": "473ef9bd25397382084f2eaa0fca2fc7fd2c550b09644146aa44c762111b76a7",
+    "ws20CatalogDigest": "7d5d3ac6328c9e3841f9cf8f551fc742ebcc425ae78c02132365bc39367fda82",
+    "ws20ConfigDigest": "0c39a3ba842586d4871eadff19bdae45f6e33d7819396a4d4ffba9f6dabf54eb",
+    "ws20RegistryDigest": "f24a13446bdf92fcb7d584866de23556146501f6ceabb1fd298e105b5ac028e6",
+    "ws20PreviewDigest": "ead2f510127634754292ca3c1fa415d9a802a38c0be14887f000f893ce6b34e2",
     "bundledSiteIds": [
       "industry-nonprofit",
       "industry-home-services",
@@ -65,7 +65,7 @@
       "wideMinPx": 1024
     }
   },
-  "matrixDigest": "68762ad10c4b1025",
+  "matrixDigest": "7a755baea1c7fb02",
   "ws21Gate": {
     "ok": true,
     "acceptedStatus": "accepted",
@@ -77,10 +77,10 @@
       "ws17CatalogDigest": "5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5",
       "variantCount": 35,
       "familyCount": 18,
-      "ws20CatalogDigest": "8afcdb65f5191c4081b0922a64f550bac3006eea35957bab260d37d638d42f23",
-      "ws20ConfigDigest": "36c3d116f6679e10f33875a02e6b7791d3f3fdea2fdf4b427862e4415732de61",
-      "ws20RegistryDigest": "64dfc23dafa8c077c2882d3f7fc9fd7cba0f784c5150a4cebc2e1935fbb0bb84",
-      "ws20PreviewDigest": "473ef9bd25397382084f2eaa0fca2fc7fd2c550b09644146aa44c762111b76a7",
+      "ws20CatalogDigest": "7d5d3ac6328c9e3841f9cf8f551fc742ebcc425ae78c02132365bc39367fda82",
+      "ws20ConfigDigest": "0c39a3ba842586d4871eadff19bdae45f6e33d7819396a4d4ffba9f6dabf54eb",
+      "ws20RegistryDigest": "f24a13446bdf92fcb7d584866de23556146501f6ceabb1fd298e105b5ac028e6",
+      "ws20PreviewDigest": "ead2f510127634754292ca3c1fa415d9a802a38c0be14887f000f893ce6b34e2",
       "bundledSiteIds": [
         "industry-nonprofit",
         "industry-home-services",
@@ -123,10 +123,10 @@
       "ws17CatalogDigest": "5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5",
       "variantCount": 35,
       "familyCount": 18,
-      "ws20CatalogDigest": "8afcdb65f5191c4081b0922a64f550bac3006eea35957bab260d37d638d42f23",
-      "ws20ConfigDigest": "36c3d116f6679e10f33875a02e6b7791d3f3fdea2fdf4b427862e4415732de61",
-      "ws20RegistryDigest": "64dfc23dafa8c077c2882d3f7fc9fd7cba0f784c5150a4cebc2e1935fbb0bb84",
-      "ws20PreviewDigest": "473ef9bd25397382084f2eaa0fca2fc7fd2c550b09644146aa44c762111b76a7",
+      "ws20CatalogDigest": "7d5d3ac6328c9e3841f9cf8f551fc742ebcc425ae78c02132365bc39367fda82",
+      "ws20ConfigDigest": "0c39a3ba842586d4871eadff19bdae45f6e33d7819396a4d4ffba9f6dabf54eb",
+      "ws20RegistryDigest": "f24a13446bdf92fcb7d584866de23556146501f6ceabb1fd298e105b5ac028e6",
+      "ws20PreviewDigest": "ead2f510127634754292ca3c1fa415d9a802a38c0be14887f000f893ce6b34e2",
       "bundledSiteIds": [
         "industry-nonprofit",
         "industry-home-services",
@@ -168,7 +168,7 @@
     "ok": true,
     "validationOk": true,
     "targetMet": true,
-    "performanceDigest": "9fc76df003fc6d655298440e99e4e3a7cd66589a6141a7ef8729b7db101e1068",
+    "performanceDigest": "6392b1ae7f2735eb5c94f770e4372b97a1203d0c1f152de342d683e7b63412e7",
     "summary": {
       "pageCount": 6,
       "passCount": 6,
@@ -346,7 +346,7 @@
       "checks": [
         {
           "id": "exact-preview-shape-and-digests",
-          "title": "The exact preview has the pinned 108-file shape, recomputed file digests and bound config/catalog/registry digests",
+          "title": "The exact preview has the pinned 114-file shape, recomputed file digests and bound config/catalog/registry digests",
           "ok": true,
           "findings": []
         },
@@ -363,8 +363,8 @@
           "findings": []
         }
       ],
-      "previewDigest": "473ef9bd25397382084f2eaa0fca2fc7fd2c550b09644146aa44c762111b76a7",
-      "fileCount": 108
+      "previewDigest": "ead2f510127634754292ca3c1fa415d9a802a38c0be14887f000f893ce6b34e2",
+      "fileCount": 114
     },
     "fixtureCoverage": {
       "id": "fixtureCoverage",
@@ -428,10 +428,10 @@
           "ws17CatalogDigest": "5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5",
           "variantCount": 35,
           "familyCount": 18,
-          "ws20CatalogDigest": "8afcdb65f5191c4081b0922a64f550bac3006eea35957bab260d37d638d42f23",
-          "ws20ConfigDigest": "36c3d116f6679e10f33875a02e6b7791d3f3fdea2fdf4b427862e4415732de61",
-          "ws20RegistryDigest": "64dfc23dafa8c077c2882d3f7fc9fd7cba0f784c5150a4cebc2e1935fbb0bb84",
-          "ws20PreviewDigest": "473ef9bd25397382084f2eaa0fca2fc7fd2c550b09644146aa44c762111b76a7",
+          "ws20CatalogDigest": "7d5d3ac6328c9e3841f9cf8f551fc742ebcc425ae78c02132365bc39367fda82",
+          "ws20ConfigDigest": "0c39a3ba842586d4871eadff19bdae45f6e33d7819396a4d4ffba9f6dabf54eb",
+          "ws20RegistryDigest": "f24a13446bdf92fcb7d584866de23556146501f6ceabb1fd298e105b5ac028e6",
+          "ws20PreviewDigest": "ead2f510127634754292ca3c1fa415d9a802a38c0be14887f000f893ce6b34e2",
           "bundledSiteIds": [
             "industry-nonprofit",
             "industry-home-services",
@@ -474,10 +474,10 @@
           "ws17CatalogDigest": "5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5",
           "variantCount": 35,
           "familyCount": 18,
-          "ws20CatalogDigest": "8afcdb65f5191c4081b0922a64f550bac3006eea35957bab260d37d638d42f23",
-          "ws20ConfigDigest": "36c3d116f6679e10f33875a02e6b7791d3f3fdea2fdf4b427862e4415732de61",
-          "ws20RegistryDigest": "64dfc23dafa8c077c2882d3f7fc9fd7cba0f784c5150a4cebc2e1935fbb0bb84",
-          "ws20PreviewDigest": "473ef9bd25397382084f2eaa0fca2fc7fd2c550b09644146aa44c762111b76a7",
+          "ws20CatalogDigest": "7d5d3ac6328c9e3841f9cf8f551fc742ebcc425ae78c02132365bc39367fda82",
+          "ws20ConfigDigest": "0c39a3ba842586d4871eadff19bdae45f6e33d7819396a4d4ffba9f6dabf54eb",
+          "ws20RegistryDigest": "f24a13446bdf92fcb7d584866de23556146501f6ceabb1fd298e105b5ac028e6",
+          "ws20PreviewDigest": "ead2f510127634754292ca3c1fa415d9a802a38c0be14887f000f893ce6b34e2",
           "bundledSiteIds": [
             "industry-nonprofit",
             "industry-home-services",
@@ -538,7 +538,7 @@
         }
       ],
       "targetMet": true,
-      "performanceDigest": "9fc76df003fc6d655298440e99e4e3a7cd66589a6141a7ef8729b7db101e1068"
+      "performanceDigest": "6392b1ae7f2735eb5c94f770e4372b97a1203d0c1f152de342d683e7b63412e7"
     }
   },
   "summary": {
@@ -551,5 +551,5 @@
     "failedChecks": 0,
     "failedCheckIds": []
   },
-  "reviewDigest": "3fa5cb8ae88643ce597ceb05a178a990ec32c662c1e0cff609aaea6638c0ae15"
+  "reviewDigest": "31fc8b69353bea3be778b2809dd14e47134c596e302f14db0c2a317315f0d674"
 }

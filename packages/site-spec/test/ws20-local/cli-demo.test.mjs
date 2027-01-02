@@ -257,7 +257,7 @@ test('CLI preview writes exact local files, config, registry, index and site/mod
     assert.equal(run.siteCount, 6);
     assert.equal(run.pageCount, 23);
     assert.equal(run.routeCount, 23);
-    assert.equal(run.fileCount, 108);
+    assert.equal(run.fileCount, 114);
     assert.equal(run.modulePreviewCount, 35);
     assert.equal(run.modulePreviewCaseCount, 70);
     assert.match(run.notice, /local website preview|loopback/i);
@@ -291,7 +291,7 @@ test('CLI preview writes exact local files, config, registry, index and site/mod
     assert.equal(existsSync(join(outDir, 'modules/contact.split-form/signal/index.html')), true);
     assert.equal(existsSync(join(outDir, 'modules/features.card-grid/fieldnote/index.html')), true);
     const files = listFiles(outDir);
-    assert.equal(files.length, 108);
+    assert.equal(files.length, 114);
     for (const file of files) {
       const content = readFileSync(join(outDir, file), 'utf8');
       assert.doesNotMatch(content, /site:ws20-/);
@@ -354,7 +354,7 @@ test('CLI preview composes a custom edited spec with validated brand controls an
     const html = readFileSync(join(outDir, 'sites/edited-nonprofit/index.html'), 'utf8');
     assert.match(html, /Edited CLI Preview Trust/);
     assert.match(html, /Open edited CLI contact/);
-    assert.match(html, /#0b3a67/);
+    assert.match(readFileSync(join(outDir, 'sites/edited-nonprofit/site.css'), 'utf8'), /#0b3a67/);
     const config = JSON.parse(readFileSync(join(outDir, 'preview-config.json'), 'utf8'));
     assert.equal(config.sites.length, 1);
     assert.equal(config.sites[0].id, 'edited-nonprofit');
@@ -459,6 +459,11 @@ test('loopback local preview server serves exact generated files with safe refus
     const sitePage = await httpRequest({ port, path: '/sites/site-multi-page-fieldnote/services/workshops/' });
     assert.equal(sitePage.status, 200);
     assert.equal(sitePage.body, readFileSync(join(previewDir, 'sites/site-multi-page-fieldnote/services/workshops/index.html'), 'utf8'));
+    assert.match(sitePage.headers['content-security-policy'], /style-src 'self';/);
+    const stylesheet = await httpRequest({ port, path: '/sites/site-multi-page-fieldnote/site.css' });
+    assert.equal(stylesheet.status, 200);
+    assert.equal(stylesheet.headers['content-type'], 'text/css; charset=utf-8');
+    assert.equal(stylesheet.body, readFileSync(join(previewDir, 'sites/site-multi-page-fieldnote/site.css'), 'utf8'));
     const siteIndex = await httpRequest({ port, path: '/sites/industry-nonprofit/index.html' });
     assert.equal(siteIndex.status, 200);
     const sitemap = await httpRequest({ port, path: '/sites/site-multi-page-fieldnote/sitemap.xml' });
@@ -497,7 +502,7 @@ test('offline demo prints deterministic catalog/preview evidence and writes a ne
   assert.match(first.stdout, /site: site-multi-page-fieldnote\s+kind=site\s+layout=multi-page\s+pages= 9 routes= 9/);
   assert.match(first.stdout, /site: site-single-page-signal\s+kind=site\s+layout=single-page\s+pages= 1 routes= 1/);
   assert.match(first.stdout, /module-previews: variants=35\/35 cases=70\/70 ok=true/);
-  assert.match(first.stdout, /preview: sites=6 pages=23 routes=23 files=108 exact=true deterministic=true/);
+  assert.match(first.stdout, /preview: sites=6 pages=23 routes=23 files=114 exact=true deterministic=true/);
   assert.match(first.stdout, /policy: noExecutableContent=true noRemoteAssets=true noScopeKeyLeak=true noPaidOrLiveServices=true/);
   assert.match(first.stdout, /overall: ok=true/);
 

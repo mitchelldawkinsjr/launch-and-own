@@ -22,8 +22,8 @@ import {
 
 const MENU_PATTERN = '<details class="lo-card"><summary>Menu</summary><div class="lo-stack">';
 
-function cssFor(page) {
-  return [...page.html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map(match => match[1]).join('\n');
+function cssFor(page, preview) {
+  return preview.files.find(file => file.localPath === 'sites/' + page.sampleId + '/site.css').content;
 }
 
 function headerOf(html) {
@@ -52,7 +52,7 @@ test('WS35: every bundled sample page uses the same Menu button pattern in its h
   );
   for (const page of pages) {
     assertMenuPattern(headerOf(page.html), page.sampleId + ':' + page.pageId);
-    const css = cssFor(page);
+    const css = cssFor(page, preview);
     // Shared phone-first Menu pattern: inline actions hidden below 720px and
     // the same disclosure revealed, then reversed on desktop.
     assert.match(css, /\.lo-header \.lo-nav \.lo-actions\s*\{\s*display: none/);
@@ -126,7 +126,7 @@ test('WS35: hero.slider shows one slide at a time at every breakpoint, including
   assert.ok(wellness, 'wellness-creator index must exist');
   assert.ok(wellness.html.includes('lo-hero lo-section'), 'wellness index renders hero.slider');
   assert.equal((wellness.html.match(/<article class="lo-card" id="lo-[a-f0-9]{12}">/g) ?? []).length, 2);
-  const css = cssFor(wellness);
+  const css = cssFor(wellness, preview);
   assert.match(css, /\.lo-hero \.lo-grid\s*\{[^}]*grid-template-columns: none[^}]*grid-auto-flow: column[^}]*grid-auto-columns: 100%/);
   assert.match(css, /\.lo-hero \.lo-grid\.lo-grid\s*\{[^}]*grid-template-columns: none[^}]*grid-auto-columns: 100%/);
   assert.doesNotMatch(css, /grid-auto-columns:\s*(?:minmax\(0,\s*(?:55|70)%\)|(?:55|70)%|minmax\(0,\s*[0-9.]+(?:fr|%)\))/);

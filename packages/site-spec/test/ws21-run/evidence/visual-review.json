@@ -3,13 +3,13 @@
   "version": 1,
   "notice": "WS21 QA evidence is automated and independent-review evidence for the bundled offline demos. It is not accessibility certification, owner acceptance, deployment or live-service acceptance.",
   "reviewer": {
-    "identity": "independent-vision-subagent (DeepSeek V4.1 Flash)",
+    "identity": "independent-vision-subagent (Claude Opus 5.6)",
     "independent": true,
     "capabilities": [
       "vision"
     ]
   },
-  "method": "Re-inspected regenerated evidence after WS35: all 6 example contact sheets, all 7 variant contact sheets (35 variants), retained example home screenshots at 375/768/1440 and the 375px catalog index. Confirmed every navigation variant uses one Menu button disclosure on phones with inline links on tablet/desktop, hero.slider shows one slide at a time at every viewport, and the WS33/WS34 alignment and wording checks still hold.",
+  "method": "Second pass on regenerated images: reopened all 13 contact sheets, 18 example home screenshots (375/768/1440) and the 375 catalog index, and re-judged every entry. Limits: inner pages and variants were seen only as contact-sheet crops (variants at 375/1440, not 768); only closed menus, closed accordions and first slides/quotes are captured; tall captures were downscaled, and the 20142px catalog was unreadable beyond its layout. Sheet digests were copied from browser-report.json, not recomputed by hand.",
   "catalogRevision": {
     "ws17RegistryId": "launch-and-own/ws17-reconciled-registry",
     "ws17RegistrySchema": "launch-and-own/module-registry",
@@ -18,10 +18,10 @@
     "ws17CatalogDigest": "5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5",
     "variantCount": 35,
     "familyCount": 18,
-    "ws20CatalogDigest": "8afcdb65f5191c4081b0922a64f550bac3006eea35957bab260d37d638d42f23",
-    "ws20ConfigDigest": "36c3d116f6679e10f33875a02e6b7791d3f3fdea2fdf4b427862e4415732de61",
-    "ws20RegistryDigest": "64dfc23dafa8c077c2882d3f7fc9fd7cba0f784c5150a4cebc2e1935fbb0bb84",
-    "ws20PreviewDigest": "473ef9bd25397382084f2eaa0fca2fc7fd2c550b09644146aa44c762111b76a7",
+    "ws20CatalogDigest": "7d5d3ac6328c9e3841f9cf8f551fc742ebcc425ae78c02132365bc39367fda82",
+    "ws20ConfigDigest": "0c39a3ba842586d4871eadff19bdae45f6e33d7819396a4d4ffba9f6dabf54eb",
+    "ws20RegistryDigest": "f24a13446bdf92fcb7d584866de23556146501f6ceabb1fd298e105b5ac028e6",
+    "ws20PreviewDigest": "ead2f510127634754292ca3c1fa415d9a802a38c0be14887f000f893ce6b34e2",
     "bundledSiteIds": [
       "industry-nonprofit",
       "industry-home-services",
@@ -56,60 +56,60 @@
       "wideMinPx": 1024
     }
   },
-  "matrixDigest": "68762ad10c4b1025",
+  "matrixDigest": "7a755baea1c7fb02",
   "inspection": {
     "contactSheets": [
       {
         "path": "contact-sheets/examples/industry-nonprofit.jpg",
-        "sha256": "9baf4dceb3f649e857f955ab784373795e9c6d6d8db19e55ee550e7aafa10448"
+        "sha256": "dea6e06e86fe6e9cb0e1759d51a5183d6084017c886cb82311ec255b646e40e1"
       },
       {
         "path": "contact-sheets/examples/industry-home-services.jpg",
-        "sha256": "dada19394b61921d21960e74be34ed3268efe536265b952c8d1537267da390dd"
+        "sha256": "e1a2a1fa8939e407e035f735b03ad4391d5ee03835de601c5e876af8d4856310"
       },
       {
         "path": "contact-sheets/examples/industry-wellness-creator.jpg",
-        "sha256": "3ae20ea3bce6b963762d307dc04fd254cf56248dababbaae70f748d35f4a80bd"
+        "sha256": "4be5a4a548eabf56cce5f4d8fedee4358ea1b3e910e47ca1fbd6577165052725"
       },
       {
         "path": "contact-sheets/examples/industry-professional-services.jpg",
-        "sha256": "f83dfc6d276dcc829c6cd067f2a756dc106cbc111a39a7a79f1e6dc411ab1e75"
+        "sha256": "68859b8663078448034875f057e71724b72f274f3574fb48e2cb89287e6197db"
       },
       {
         "path": "contact-sheets/examples/site-multi-page-fieldnote.jpg",
-        "sha256": "7418431151bea5bc947a9da18dd2be945b0209a1c8d3e333dbc528dda654441a"
+        "sha256": "bdef354647c091c304f55efb15686284f45eb81ebb85e725909c2733d049240c"
       },
       {
         "path": "contact-sheets/examples/site-single-page-signal.jpg",
-        "sha256": "28e1117c71e28cf36340f53a30e8265ebaeb5eb83bce5dc80eff8beb1f296c75"
+        "sha256": "f2ae23a08cc44ba149f35727d68f105ea18b71e252d02febb94264c48edcf365"
       },
       {
         "path": "contact-sheets/variants/sheet-01.jpg",
-        "sha256": "f0ea7522b56d2a68236d13f2e1948f0e1ed968d4bfb1575c74d430b1608d6b90"
+        "sha256": "61f5bd1b9b2c6991bf2dae101857534aa2fc0b05af1a006451d81b95132c265a"
       },
       {
         "path": "contact-sheets/variants/sheet-02.jpg",
-        "sha256": "e66964c44f372a050c1aa8179cf4e25ccd8ed390bcff2d52c43b251f32bbcfd0"
+        "sha256": "ea4ce8f2a48904b46e81a9a09eecbc34216cb5414be074c3dab75777930d71d0"
       },
       {
         "path": "contact-sheets/variants/sheet-03.jpg",
-        "sha256": "8dd995a08c503651e67bacd23c8bc355182cb0023ed972fbd349fad8cac98282"
+        "sha256": "4614f813d54afe56410dae3e0b0b5d3ddbff3152c39cf89a2d5433959a147c33"
       },
       {
         "path": "contact-sheets/variants/sheet-04.jpg",
-        "sha256": "285725c228d17f229c7ea7ba3be68fad728d25997390102894a59ed2af1a8626"
+        "sha256": "13869ce5bd35a8161d745ee80714ba3f995a0b3e7a08f0eefddac3c395ea16f7"
       },
       {
         "path": "contact-sheets/variants/sheet-05.jpg",
-        "sha256": "ad08cdbc6d7e8c33890e69293bd7600a7c559e9a7a70c1c681f8c8d6860f6f41"
+        "sha256": "2c3ede6fcf71806358f0d613cc2605b02b95c6506dffcde0be87aee84973509c"
       },
       {
         "path": "contact-sheets/variants/sheet-06.jpg",
-        "sha256": "e8adb69aa6fe498cd04847d41a8251c2b937f7423835b97fef0c229bf50f1783"
+        "sha256": "2b00a5606638ce70079a7259e984a2a8b076ebc43e780f9ac9919bd2e724741e"
       },
       {
         "path": "contact-sheets/variants/sheet-07.jpg",
-        "sha256": "6728f51b82e2f134f919eb40fa7dc0858d1587989a88603ea73efd6f72c93aa1"
+        "sha256": "3861e8d1d83caad28a316e2a0f008c104bffc82a73787d9668a9cc238dc69a29"
       }
     ]
   },
@@ -117,338 +117,408 @@
     {
       "id": "industry-nonprofit",
       "verdict": "pass",
-      "notes": "WS34 review: 375/768/1440 sections share container edges; grouped program/team cards fit their row counts; headings spaced from card rows; title aligns with content; no fixed captions or labels.",
+      "notes": "Styled at all widths. Header, hero, call-to-action and footer bands now reach the screen edge with no white strip. Brand, title, sections, cards and footer share left and right edges, and headings have clear space. Nothing is clipped. At 375 the Menu button wraps below the long name, and gallery captions describe artwork panels (open minor findings).",
       "directionMatch": true,
       "direction": "Warm editorial community journal: paper surfaces, bookish serif display, green accent, calm single-page narrative with story before programs."
     },
     {
       "id": "industry-home-services",
       "verdict": "pass",
-      "notes": "WS34 review: 375/768/1440 sections share container edges; service/feature card rows fit their card counts; headings spaced from cards; title aligns with content; no fixed captions or labels.",
+      "notes": "Styled at all widths, with one Menu button at 375 and service cards stacked, 2x2 and four across. The near-black bands now run edge to edge with no white strip and no clipping. Header, sections, cards and footer share the 140px left and 1300px right edges at 1440. The services breadcrumb lines up with its title. The pale call-to-action still runs into the pale footer (open minor finding).",
       "directionMatch": true,
       "direction": "Dark precision studio: mineral surfaces, geometric sans, compact grids, orange action accent and technical service/project metadata."
     },
     {
       "id": "industry-wellness-creator",
       "verdict": "pass",
-      "notes": "WS34 review: 375/768/1440 sections share container edges; card rows fit their counts; headings spaced from cards; title aligns with content; no fixed captions or labels.",
+      "notes": "Styled at all widths; one slide shows at a time and one centered Menu button at 375. The dark green and cream bands now run edge to edge with no white strip and no clipping. Sections, slide card, partner cards and footer share edges. FAQ, pricing and testimonial headings are clear of what follows.",
       "directionMatch": true,
       "direction": "Dark warm editorial studio: deep green paper field, serif display, rose accent, generous prose measure and manual-only slider/carousel controls."
     },
     {
       "id": "industry-professional-services",
       "verdict": "pass",
-      "notes": "WS34 review: 375/768/1440 sections share container edges; credential/project rows fit card counts; headings spaced from cards; title aligns with content; no fixed captions or labels.",
+      "notes": "Styled at all widths; credentials then pricing follow the hero, all card rows are filled, and header, cards and footer buttons share edges. The blue hero and near-black footer now reach the screen edge with no white strip and no clipping. About and contact breadcrumbs line up with the eyebrow and title and are clear of them.",
       "directionMatch": true,
       "direction": "Light precision studio: cool mineral surfaces, geometric sans, compact structured grids, navy accent and credential/pricing-first hierarchy."
     },
     {
       "id": "site-multi-page-fieldnote",
       "verdict": "pass",
-      "notes": "WS34 review: 375/768/1440 sections share container edges on every page; card rows fit their counts; headings spaced from cards; page titles align with content; no engine wording."
+      "notes": "All nine pages are styled, with one Menu button at 375, and bands reach the screen edge with no white strip or clipping. Header, title, list rules, FAQ cards and footer start at 180px at 1440, and headings are well spaced. Breadcrumbs line up with titles on every inner page but have no separators, and the phone Menu button stops short of the right edge (open minor findings)."
     },
     {
       "id": "site-single-page-signal",
       "verdict": "pass",
-      "notes": "WS34 review: 375/768/1440 sections share container edges; gallery/card rows fit their counts; headings spaced from cards; title aligns with content; no engine wording."
+      "notes": "Styled at all widths; sections, two-card rows, FAQ and footer share edges, and headings are clear of cards. The near-black page and pale footer now run edge to edge with no white strip and no clipping. Gallery panels show a visible stripe pattern. Captions such as FRAME ONE and An abstract workshop frame still read as placeholders (open minor finding)."
     }
   ],
   "variants": [
     {
       "id": "navigation.classic",
       "verdict": "pass",
-      "notes": "375 shows brand plus the shared native Menu disclosure; 768/1440 show inline route links. Legible in both presets without overlap or clipping."
+      "notes": "375 shows the brand with one compact Menu button and no outer frame; 1440 shows links beside the brand on the content column. At 375 the button follows the brand instead of sitting at the right edge (open minor finding)."
     },
     {
       "id": "footer.simple",
       "verdict": "pass",
-      "notes": "375 stacks full-width footer buttons readably; 1440 compacts to a row; contrast and spacing fine in both presets."
+      "notes": "At 1440 brand and buttons now start on the content column in both presets, matching the sections in the composed samples. 375 stacks full-width buttons with good contrast."
     },
     {
       "id": "hero.split",
       "verdict": "pass",
-      "notes": "WS33 review: no picture input, so the section renders as a text-only single-column stack with no fixed panel, caption or label in both presets."
+      "notes": "Eyebrow, heading and copy are well spaced and left aligned on the content column. Words stay whole at 375 and 1440 in both presets."
     },
     {
       "id": "about.split-story",
       "verdict": "pass",
-      "notes": "WS33 review: no picture input, so the story renders as a text-only stack with no fixed panel, caption or label; prose rule stays readable."
+      "notes": "Eyebrow, heading and prose have clear gaps and share the content column at 1440; readable at 375 in both presets."
     },
     {
       "id": "services.icon-grid",
       "verdict": "pass",
-      "notes": "375 service cards stack with readable numbers/titles; 1440 compact grid; art tiles visible."
+      "notes": "Numbered cards stack at 375 and fill the two-column row at 1440, with clear space below the heading. Numbers are shown rather than icons."
     },
     {
       "id": "cta.banner",
       "verdict": "pass",
-      "notes": "375/1440 full-width band has readable heading, copy and button in both presets; no clipping."
+      "notes": "Inverse band with readable heading, copy and button on the content column. Copy sits close under the heading, but nothing touches and the button has clear space."
     },
     {
       "id": "faq.accordion",
       "verdict": "pass",
-      "notes": "375 heading/intro/question cards read cleanly; 1440 compact list visible; disclosure arrows present."
+      "notes": "Heading and intro now have clear space above the first card, and Ask a question is spaced like the gap between cards. Closed state only; open answers were not captured."
     },
     {
       "id": "testimonials.quote-grid",
       "verdict": "pass",
-      "notes": "375 quote card wraps cleanly; 1440 balanced two-card grid; quotes and attributions legible."
+      "notes": "Quotes and attributions are readable, stacked at 375 and in a filled two-column row at 1440, with clear heading space."
     },
     {
       "id": "gallery.grid",
       "verdict": "pass",
-      "notes": "375 cards stack with word-boundary heading wrap; 1440 two-card grid with visible art and labels."
+      "notes": "Cards stack at 375 and fill two columns at 1440. Panels now show a visible diagonal stripe in both presets with readable labels and captions, so they no longer look empty."
     },
     {
       "id": "contact.contact-details",
       "verdict": "pass",
-      "notes": "375 card with Fixture Studio, Email us button and note wraps normally; 1440 compact and legible."
+      "notes": "The heading now sits clearly above the card in both presets. Name, Email us button and note are readable and evenly spaced."
     },
     {
       "id": "navigation.centered",
       "verdict": "pass",
-      "notes": "375 brand plus centered Menu button; 1440 centered nav links; legible in both presets without overlap."
+      "notes": "375 centers the brand above one compact Menu button with no empty outer frame; 1440 centers brand and links. Legible in both presets."
     },
     {
       "id": "navigation.overlay",
       "verdict": "pass",
-      "notes": "375 brand and right-aligned Menu clear; 1440 inline nav clean; no clipping or collision."
+      "notes": "375 shows brand left and one Menu button at the right content edge; 1440 puts links at the right of the content column. No collision and no outer frame."
     },
     {
       "id": "footer.multi-column",
       "verdict": "pass",
-      "notes": "375 footer columns stack with readable headings/links; 1440 multi-column row balanced in both light/dark presets."
+      "notes": "Brand now starts on the content column at 1440 and groups stack legibly at 375. The brand still sits about 12px lower than the Pages and Contact headings beside it (open minor finding)."
     },
     {
       "id": "hero.centered",
       "verdict": "pass",
-      "notes": "WS33 review: centered heading and copy render as a text-only stack with no invented media band, caption or panel label."
+      "notes": "Clean, readable hero on the content column in both presets. It is still left aligned and looks the same as hero.split despite its name (open minor finding)."
     },
     {
       "id": "hero.slider",
       "verdict": "pass",
-      "notes": "Manual-only single-slide hero: one slide visible at 375, 768 and 1440 with scroll-snap, slide anchors and previous/next controls; no autoplay or forced motion."
+      "notes": "One slide is visible at 1440 in both presets, and at all three widths in the wellness sample. Slide and Next controls are readable. Only the first slide is captured."
     },
     {
       "id": "about.editorial",
       "verdict": "pass",
-      "notes": "WS33 review: heading and prose stack cleanly with no editorial rail or fixed panel label."
+      "notes": "Eyebrow, heading and prose are clearly separated and aligned to the content column in both presets."
     },
     {
       "id": "services.image-grid",
       "verdict": "pass",
-      "notes": "WS33 review: service cards keep numbered badges and titles with no invented picture panels, captions or fixed Service labels."
+      "notes": "Three numbered cards fill the row at 1440 and stack at 375 with clear heading space. No pictures are shown despite the name."
     },
     {
       "id": "services.list",
       "verdict": "pass",
-      "notes": "375 numbered list rows readable; 1440 compact centered list clean with no clipped labels."
+      "notes": "Numbered rows and dividers span the content column and are readable. The first row sits closer to its top divider than later rows do, a cosmetic unevenness."
     },
     {
       "id": "features.card-grid",
       "verdict": "pass",
-      "notes": "WS33 review: numbered/feature eyebrow, title and copy remain clean; no fixed captions or labels."
+      "notes": "Accent-topped cards fill the two-column row at 1440 and stack at 375, with clear space under the intro and readable text."
     },
     {
       "id": "features.alternating",
       "verdict": "pass",
-      "notes": "WS33 review: copy then content-supplied alt art rows stay balanced; no fixed Feature detail panel label."
+      "notes": "Text and striped art swap sides per row at 1440 and keep to the content edges; 375 stacks. Spacing under the intro is clear."
     },
     {
       "id": "trust.logo-strip",
       "verdict": "pass",
-      "notes": "375/1440 logo tiles show visible bordered panels with SAMPLE LABEL in fieldnote and signal; not blank-looking."
+      "notes": "Striped panel with a readable label tag on the content column. One item fills the whole width, so the fixture looks like a large panel; the two-item rows in the samples look right."
     },
     {
       "id": "trust.credentials",
       "verdict": "pass",
-      "notes": "375 credential card fields stack legibly; 1440 compact card readable in both presets."
+      "notes": "Title, issuer, year and detail are readable and evenly spaced in a card that fills the content column."
     },
     {
       "id": "statistics.metrics-grid",
       "verdict": "pass",
-      "notes": "375/1440 metric card shows number, label and detail cleanly with no clipping."
+      "notes": "Number, label and detail are readable with no clipping. The number is small for a headline metric but reads first."
     },
     {
       "id": "gallery.project-showcase",
       "verdict": "pass",
-      "notes": "375 featured study card readable; 1440 large and secondary art tiles bordered/labeled with visible signal gradient."
+      "notes": "Titled cards with visible striped art stack on the content edges, with captions beneath. Title and art are clearly spaced."
     },
     {
       "id": "projects.project-grid",
       "verdict": "pass",
-      "notes": "375 project card stacks cleanly; 1440 compact grid shows legible art, title and metadata."
+      "notes": "Card with striped art, title and summary fills the content column at 1440; the title sits close under the art. At 375 the crop ends before the text, so phone text was not seen."
     },
     {
       "id": "projects.progress-cards",
       "verdict": "pass",
-      "notes": "375 shows 'Paused' and 'Awaiting feedback' cleanly with no stray dash/glyph after status; 1440 card reads normally."
+      "notes": "Title, Paused, Awaiting feedback and detail read as plain text with no stray glyphs; striped art sits below at 1440."
     },
     {
       "id": "testimonials.carousel",
       "verdict": "pass",
-      "notes": "375 manual Quote 1/Quote 2 buttons and quote text readable; 1440 side-by-side cards with no clipped quotes."
+      "notes": "One quote card now shows at 1440 with Quote 1, Quote 2 and Next quote above and inside it, so the controls have a purpose. Heading, buttons and card are clearly spaced. Only the first quote is captured."
     },
     {
       "id": "cta.split",
       "verdict": "pass",
-      "notes": "375 stacked band and 1440 split heading/action intact; eyebrow text keeps readable contrast on dark green fieldnote band and signal band; buttons clear."
+      "notes": "Eyebrow, heading and copy are readable on both inverse bands, with the action card right at 1440 and below at 375. The card holds only one button, so it looks sparse."
     },
     {
       "id": "pricing.plan-grid",
       "verdict": "pass",
-      "notes": "375 intro and plan card stack legibly; 1440 two-column plan cards show readable badges, terms and buttons with no clipping."
+      "notes": "Two filled plan columns at 1440 with readable price, terms and button, and clear space above the cards. Buttons do not line up when plan lengths differ."
     },
     {
       "id": "contact.split-form",
       "verdict": "pass",
-      "notes": "375 heading/copy/note stack cleanly; 1440 text and form card split balanced with legible labels."
+      "notes": "Copy left and contact card right at 1440; readable at 375. It says the online form is unavailable and offers Email us; no form fields are shown in this state."
     },
     {
       "id": "team.people-grid",
       "verdict": "pass",
-      "notes": "375 heading/intro and card readable; 1440 two person cards show visible art, names and roles without overlap."
+      "notes": "Two portrait cards fill the row at 1440 with caption, name, role and bio below striped art; 375 stacks with clear heading space."
     },
     {
       "id": "team.featured-person",
       "verdict": "pass",
-      "notes": "375 heading plus large art card; 1440 art-left/text-right layout balanced with legible bio text."
+      "notes": "Portrait left and bio right at 1440, with a clear gap under the heading; the portrait fills the content width at 375."
     },
     {
       "id": "blog.article-grid",
       "verdict": "pass",
-      "notes": "375 intro and card display cleanly; 1440 two article cards show visible art panels, metadata and buttons without clipping."
+      "notes": "Two equal-height article cards fill the row at 1440 with readable metadata, title and button; clear space under the intro."
     },
     {
       "id": "blog.article-list",
       "verdict": "pass",
-      "notes": "375 list entry title/date/category/author and button readable; 1440 compact list rows show no overflow."
+      "notes": "The section heading is now clearly separated from the first entry title in both presets and in the home-services contact page. Metadata, button and divider are readable."
     },
     {
       "id": "page-introduction.breadcrumb-banner",
       "verdict": "pass",
-      "notes": "375 breadcrumb (Home), eyebrow, heading and intro wrap cleanly; 1440 heading-left/art-right banner balanced; no duplicate breadcrumb or clipping."
+      "notes": "Breadcrumb now starts on the same left edge as the eyebrow, heading and copy at 375 and 1440, and all are clearly spaced, with a striped framed panel at the right at 1440. The fixture has one crumb; longer trails lack separators (open minor finding)."
     }
   ],
   "findings": [
     {
       "severity": "serious",
+      "target": "page edge on all six examples and module previews (375/768/1440)",
+      "observation": "Resolved: header, hero, call-to-action and footer bands reach the top, left, right and bottom of every capture at 375, 768 and 1440, and in the module previews. No text, card, header or footer is clipped as a result, and side padding is intact. Original finding: an 8px white strip surrounded every site page.",
+      "evidence": "screenshots/examples/*/index-375.jpg, index-768.jpg, index-1440.jpg (clearest in industry-home-services, industry-wellness-creator, site-single-page-signal); contact-sheets/examples/*.jpg; contact-sheets/variants/sheet-01.jpg through sheet-07.jpg",
+      "status": "resolved"
+    },
+    {
+      "severity": "serious",
       "target": "hero.split, about.split-story (split layouts at 768/1440)",
-      "observation": "Text column is squeezed narrow while much of the row stays empty. Headings break mid-word: \"Neighb/ors growin/g\", \"Neighbor/s\", \"Thoug/htful printm/aking\", \"neighborho/od\", \"Communit/y\". Professional-services hero runs one or two words per line.",
+      "observation": "Resolved: headings wrap between whole words at 375, 768 and 1440, and the text column is no longer squeezed. Original finding: narrow columns broke headings mid-word.",
       "evidence": "screenshots/examples/industry-nonprofit/index-768.jpg, index-1440.jpg; screenshots/examples/site-multi-page-fieldnote/index-768.jpg, index-1440.jpg; screenshots/examples/industry-professional-services/index-768.jpg; contact-sheets/variants/sheet-01.jpg",
       "status": "resolved"
     },
     {
       "severity": "serious",
       "target": "industry-wellness-creator / hero.slider at 375",
-      "observation": "Both slide cards stay side by side on a phone, so titles and body break mid-word (\"Dem/o morn/ing studi/o\", \"movemen/t\", \"supportiv/e\"), and slide labels and buttons are crushed.",
+      "observation": "Resolved: one full-width slide card shows at 375 with whole words and readable controls. Original finding: two slides side by side crushed the text and buttons.",
       "evidence": "screenshots/examples/industry-wellness-creator/index-375.jpg",
       "status": "resolved"
     },
     {
       "severity": "serious",
       "target": "site-multi-page-fieldnote header (all widths)",
-      "observation": "The full link list and a separate \"Menu\" disclosure both show at once. At 375 the links stack in a column beside the brand with Menu below; at 768 and 1440 Menu sits redundantly under or beside the inline links.",
+      "observation": "Resolved: 375 shows only a Menu button; 768 and 1440 show only inline links. Original finding: links and Menu both showed at once.",
       "evidence": "screenshots/examples/site-multi-page-fieldnote/index-375.jpg, index-768.jpg, index-1440.jpg",
       "status": "resolved"
     },
     {
       "severity": "serious",
       "target": "site-multi-page-fieldnote inner pages",
-      "observation": "Two breadcrumb trails appear on about, services, contact and blog pages: an unstyled vertical list, then a second horizontal \"Home / page\" row under a divider, with large dead space between.",
-      "evidence": "contact-sheets/examples/site-multi-page-fieldnote.jpg (768 and 1440 rows)",
+      "observation": "Resolved: each inner page shows a single horizontal breadcrumb trail. Original finding: two trails appeared, one an unstyled vertical list.",
+      "evidence": "contact-sheets/examples/site-multi-page-fieldnote.jpg",
       "status": "resolved"
     },
     {
       "severity": "serious",
       "target": "cta.split eyebrow (wellness dark; fieldnote and signal fixtures)",
-      "observation": "Accent eyebrow on the inverse band is barely legible: pale rose \"JOIN A CIRCLE\" on cream, rust \"NEIGHBORHOOD PICKUP\" on dark green, light blue on near-white.",
+      "observation": "Resolved: the eyebrow is dark on pale bands and pale on dark bands, and is readable in both. Original finding: accent-coloured eyebrow was barely legible on the inverse band.",
       "evidence": "screenshots/examples/industry-wellness-creator/index-768.jpg, index-1440.jpg; contact-sheets/variants/sheet-06.jpg",
       "status": "resolved"
     },
     {
       "severity": "minor",
       "target": "industry-professional-services direction",
-      "observation": "Direction asks for a credential/pricing-first hierarchy. Home leads with hero, services and features, with credentials fourth and no pricing; the services page puts the service list before plans.",
+      "observation": "Resolved: credentials and then pricing directly follow the hero on the home page, and plans lead the services page. Original finding: credentials were fourth and pricing was missing.",
       "evidence": "screenshots/examples/industry-professional-services/index-1440.jpg; contact-sheets/examples/industry-professional-services.jpg",
       "status": "resolved"
     },
     {
       "severity": "minor",
       "target": "section vertical rhythm (services, FAQ, CTA, features, gallery)",
-      "observation": "Headings and buttons touch the adjacent content with no gap (\"Services\" on cards, \"Ask a question\" on the last accordion, CTA title on body copy).",
-      "evidence": "screenshots/examples/industry-home-services/index-1440.jpg; screenshots/examples/industry-nonprofit/index-1440.jpg",
+      "observation": "Resolved: FAQ, contact details, article list and testimonial carousel headings now have clear space (about 24px) above the card, entry or button, and Ask a question is spaced like the gap between cards. Original finding: headings and buttons crowded or touched the adjacent content.",
+      "evidence": "screenshots/examples/site-multi-page-fieldnote/index-1440.jpg, index-375.jpg; screenshots/examples/industry-nonprofit/index-1440.jpg; screenshots/examples/site-single-page-signal/index-1440.jpg; contact-sheets/variants/sheet-02.jpg, sheet-06.jpg, sheet-07.jpg; contact-sheets/examples/industry-home-services.jpg (contact)",
       "status": "resolved"
     },
     {
       "severity": "minor",
       "target": "section container alignment",
-      "observation": "services.list and the features grid sit in narrower centered columns while neighbouring sections are full width and left aligned; dividers have inconsistent lengths.",
+      "observation": "Resolved: headings, list dividers, card grids and bands share the same left and right content edges. Original finding: services list and features grid sat in narrower columns.",
       "evidence": "screenshots/examples/site-multi-page-fieldnote/index-1440.jpg; screenshots/examples/industry-professional-services/index-1440.jpg",
       "status": "resolved"
     },
     {
       "severity": "minor",
       "target": "card grids at desktop",
-      "observation": "Four items wrap 3+1 and two-item grids leave about a third of the row empty.",
+      "observation": "Resolved: rows of two, three and four cards fill the content width at 1440. Original finding: four items wrapped 3+1 and two-item grids left empty space.",
       "evidence": "screenshots/examples/industry-home-services/index-1440.jpg; screenshots/examples/industry-professional-services/index-1440.jpg",
       "status": "resolved"
     },
     {
       "severity": "minor",
       "target": "CSS-only art panels (signal dark and fieldnote light)",
-      "observation": "Panels without a pattern read as empty boxes, very faint on signal dark, so they look like missing images.",
-      "evidence": "screenshots/examples/site-single-page-signal/index-1440.jpg; screenshots/examples/site-multi-page-fieldnote/index-1440.jpg",
+      "observation": "Resolved: default panels now show a clear diagonal stripe in both presets, so they no longer look like empty boxes. Their FRAME ONE and FRAME TWO labels are covered by the open wording finding. Original finding: panels without a pattern read as empty or missing images.",
+      "evidence": "screenshots/examples/site-single-page-signal/index-375.jpg, index-768.jpg, index-1440.jpg; contact-sheets/variants/sheet-02.jpg, sheet-05.jpg",
       "status": "resolved"
     },
     {
       "severity": "minor",
       "target": "navigation.classic composed pages at 375",
-      "observation": "Links stack as a tall vertical list with no menu toggle, pushing content down (professional services, nonprofit).",
+      "observation": "Resolved: links are behind one Menu button at 375. Original finding: links stacked as a tall list that pushed content down.",
       "evidence": "screenshots/examples/industry-professional-services/index-375.jpg; screenshots/examples/industry-nonprofit/index-375.jpg",
       "status": "resolved"
     },
     {
       "severity": "minor",
       "target": "projects.progress-cards",
-      "observation": "Progress renders as the word \"paused\" followed by dashes and a bar glyph, which reads as broken text rather than a status indicator.",
+      "observation": "Resolved: status reads as plain text (Paused, Awaiting feedback) with no stray glyphs. Original finding: dashes and a bar glyph looked like broken text.",
       "evidence": "contact-sheets/variants/sheet-06.jpg",
       "status": "resolved"
     },
     {
       "severity": "minor",
       "target": "team.featured-person on wellness about page",
-      "observation": "Section heading crowds the portrait and the name column with no spacing.",
+      "observation": "Resolved: the heading has a visible gap above the portrait and name column. Original finding: the heading crowded both.",
       "evidence": "contact-sheets/examples/industry-wellness-creator.jpg (about 768/1440)",
       "status": "resolved"
     },
     {
       "severity": "minor",
       "target": "catalog index at 375",
-      "observation": "Capture is 496px wide at a 375 viewport, so the page scrolls sideways; the module table is squeezed into very narrow columns.",
+      "observation": "Resolved: the capture is 375px wide, so the page no longer scrolls sideways. Original finding: the capture was 496px wide.",
       "evidence": "screenshots/catalog/index-375.jpg",
       "status": "resolved"
     },
     {
       "severity": "serious",
       "target": "catalog index at 375 (Module catalog table)",
-      "observation": "The Module catalog table was squeezed into five narrow columns within 375px, forcing mid-word breaks in headers and cells ('Varian t ID', 'naviga tion.c lassic').",
-      "evidence": "screenshots/catalog/index-375.jpg; old evidence captured before the stacked mobile table fix.",
+      "observation": "Resolved: the module catalog is stacked in one column at 375 instead of five squeezed columns. Only the layout could be judged, because the 20142px capture was heavily downscaled.",
+      "evidence": "screenshots/catalog/index-375.jpg",
       "status": "resolved"
     },
     {
       "severity": "minor",
       "target": "fixed renderer captions and panel labels (WS33)",
-      "observation": "Renderers emitted fixed panel labels and copied CSS-only captions; WS33 removes them and uses text-only layouts for sections without picture content. Regenerated contact sheets and screenshots confirm none reach the six bundled samples.",
-      "evidence": "contact-sheets/examples/*.jpg, contact-sheets/variants/sheet-01.jpg through sheet-07.jpg, screenshots/examples/*/index-*.png",
+      "observation": "Resolved: none of the six samples shows module, variant, renderer or fixture wording in the home screenshots or visible inner-page crops. Engine and fixture words appear only in the isolated module previews. Sample captions that describe artwork are covered by the open wording finding.",
+      "evidence": "contact-sheets/examples/*.jpg, contact-sheets/variants/sheet-01.jpg through sheet-07.jpg, screenshots/examples/*/index-*.jpg",
       "status": "resolved"
     },
     {
       "severity": "minor",
       "target": "phone navigation and desktop hero.slider (WS35)",
-      "observation": "Navigation variants used different phone treatments (classic wrapped links) and hero.slider showed two partial slides on desktop.",
-      "evidence": "contact-sheets/examples/*.jpg, contact-sheets/variants/sheet-01.jpg through sheet-07.jpg, screenshots/examples/*/index-*.png",
+      "observation": "Resolved: every navigation variant shows one Menu button at 375, and hero.slider shows one full slide at 1440. Original finding: phone treatments differed and the slider showed two partial slides.",
+      "evidence": "contact-sheets/examples/*.jpg, contact-sheets/variants/sheet-01.jpg, sheet-03.jpg, screenshots/examples/*/index-*.jpg",
       "status": "resolved"
+    },
+    {
+      "severity": "minor",
+      "target": "footer.simple and footer.multi-column at 1440 (all six examples)",
+      "observation": "Resolved: footer brand starts on the same left edge as the sections above (about 140px signal, 180px fieldnote), and right-hand footer buttons end on the right content edge. Original finding: footers ignored the content column.",
+      "evidence": "screenshots/examples/*/index-1440.jpg (all six); contact-sheets/variants/sheet-01.jpg, sheet-03.jpg",
+      "status": "resolved"
+    },
+    {
+      "severity": "minor",
+      "target": "multi-level breadcrumbs (fieldnote detail pages; contact and about intros)",
+      "observation": "Partly fixed: trails are horizontal, clear of the eyebrow, and now start on the same left edge as the title on both banner and detail pages. Still open: there are no separators, so Home Services Printmaking workshops reads as a row of links.",
+      "evidence": "contact-sheets/examples/site-multi-page-fieldnote.jpg (all inner pages); contact-sheets/examples/industry-professional-services.jpg (about and contact); contact-sheets/examples/industry-home-services.jpg (services)",
+      "status": "open"
+    },
+    {
+      "severity": "minor",
+      "target": "phone Menu button placement (navigation variants at 375)",
+      "observation": "Partly fixed: the empty outer frame is gone and the button is compact. Still open: placement varies. navigation.classic puts it straight after the brand, short of the right edge, and it wraps below the long nonprofit name; other samples put it at the right edge or centered.",
+      "evidence": "screenshots/examples/site-multi-page-fieldnote/index-375.jpg; screenshots/examples/industry-nonprofit/index-375.jpg; screenshots/examples/industry-home-services/index-375.jpg; contact-sheets/variants/sheet-01.jpg, sheet-03.jpg",
+      "status": "open"
+    },
+    {
+      "severity": "minor",
+      "target": "testimonials.carousel at 1440",
+      "observation": "Resolved: one quote shows at a time at 1440, so the quote and next buttons have a purpose. Original finding: both quotes were already side by side.",
+      "evidence": "contact-sheets/variants/sheet-06.jpg",
+      "status": "resolved"
+    },
+    {
+      "severity": "minor",
+      "target": "hero.centered",
+      "observation": "Still open: the hero is left aligned at 375 and 1440 and looks the same as hero.split, although its name and fixture heading say centered.",
+      "evidence": "contact-sheets/variants/sheet-03.jpg, sheet-01.jpg",
+      "status": "open"
+    },
+    {
+      "severity": "minor",
+      "target": "placeholder-style wording in the samples",
+      "observation": "Still open: some sample copy describes the demo instead of the business: Abstract demo artwork panel for the garden beds, FRAME ONE, An abstract workshop frame, A fictional studio preview with two sample slides, Original demo artwork portrait, One-page service notes. No module, variant, renderer or fixture terms appear in the samples.",
+      "evidence": "screenshots/examples/industry-nonprofit/index-1440.jpg; screenshots/examples/site-single-page-signal/index-1440.jpg; screenshots/examples/industry-wellness-creator/index-1440.jpg; contact-sheets/examples/industry-wellness-creator.jpg (about 1440)",
+      "status": "open"
+    },
+    {
+      "severity": "minor",
+      "target": "footer.multi-column brand row at 768/1440",
+      "observation": "The brand sits about 12px lower than the Pages or Sections and Contact headings in the same row, so the top row of the footer looks uneven.",
+      "evidence": "screenshots/examples/industry-home-services/index-768.jpg, index-1440.jpg; screenshots/examples/industry-wellness-creator/index-1440.jpg; screenshots/examples/site-single-page-signal/index-1440.jpg; contact-sheets/variants/sheet-03.jpg",
+      "status": "open"
+    },
+    {
+      "severity": "minor",
+      "target": "call-to-action directly above footer",
+      "observation": "When a call-to-action is the last section, it has the same background as the footer with no divider, so the two read as one tall block.",
+      "evidence": "screenshots/examples/industry-home-services/index-1440.jpg; screenshots/examples/industry-professional-services/index-1440.jpg; screenshots/examples/site-multi-page-fieldnote/index-1440.jpg",
+      "status": "open"
+    },
+    {
+      "severity": "minor",
+      "target": "isolated module preview page titles",
+      "observation": "The Isolated module fixture title ignores the content column at 1440, and in the navigation previews it now sits directly on the screen edge with no padding. This affects the preview page only, not the six samples.",
+      "evidence": "contact-sheets/variants/sheet-01.jpg, sheet-03.jpg",
+      "status": "open"
     }
   ],
   "status": "accepted"

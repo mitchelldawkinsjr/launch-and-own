@@ -244,7 +244,7 @@ test('preview command writes deterministic offline preview files, refuses overwr
     const manifest = JSON.parse(readFileSync(join(out, 'preview-manifest.json'), 'utf8'));
     assert.equal(manifest.schema, PREVIEW_MANIFEST_SCHEMA);
     assert.equal(manifest.version, 1);
-    assert.equal(manifest.files.length, 1);
+    assert.equal(manifest.files.length, 2);
     assert.equal(manifest.files[0].localPath, 'index.html');
     assert.equal(manifest.files[0].sha256, sha256(html));
     assert.equal(manifest.files[0].bytes, Buffer.byteLength(html, 'utf8'));
@@ -328,6 +328,7 @@ test('build command emits deterministic static site, export manifest, build mani
       'index.html',
       'robots.txt',
       'services/index.html',
+      'site.css',
       'sitemap.xml'
     ]);
     const exportManifest = JSON.parse(readFileSync(join(outA, 'design-export.json'), 'utf8'));
@@ -496,6 +497,11 @@ test('local preview server serves only the fixed preview routes on loopback with
     assert.equal(home.headers['x-content-type-options'], 'nosniff');
     assert.match(home.body, /<title>Northline Works \| Fabrication and repair for small studios<\/title>/);
     assert.equal(home.body, readFileSync(join(out, 'index.html'), 'utf8'));
+    assert.match(home.headers['content-security-policy'], /style-src 'self';/);
+    const stylesheet = await httpRequest({ port, path: '/site.css' });
+    assert.equal(stylesheet.status, 200);
+    assert.equal(stylesheet.headers['content-type'], 'text/css; charset=utf-8');
+    assert.equal(stylesheet.body, readFileSync(join(out, 'site.css'), 'utf8'));
 
     const about = await httpRequest({ port, path: '/about/' });
     assert.equal(about.status, 200);

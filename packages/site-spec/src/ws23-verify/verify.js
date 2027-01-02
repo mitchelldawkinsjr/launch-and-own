@@ -481,14 +481,16 @@ export function verifyM2Acceptance(input) {
   });
 }
 
-// Resolve a revision-specific M4 approval baseline. Historical and WS35
-// candidate baselines are distinct; an approval is only ever checked against
+// Resolve a revision-specific M4 approval baseline. Historical, WS35
+// and WS36 candidate baselines are distinct; an approval is only ever checked against
 // the baseline selected for that exact evidence revision.
 function resolveM4Baseline(value) {
   if (value === undefined || value === null) return WS23_M4_ACTIVE_BASELINE;
   if (typeof value === 'string') {
     if (value === 'historical' || value === 'accepted' || value === 'm4-accepted') return WS23_M4_ACCEPTED_BASELINE;
-    if (value === 'candidate' || value === 'active' || value === 'ws35' || value === 'WS35') return WS23_M4_ACTIVE_BASELINE;
+    if (value === 'ws35' || value === 'WS35') return WS23_M4_APPROVAL_BASELINES.ws35;
+    if (value === 'ws36' || value === 'WS36') return WS23_M4_APPROVAL_BASELINES.ws36;
+    if (value === 'candidate' || value === 'active') return WS23_M4_ACTIVE_BASELINE;
     return null;
   }
   if (isPlainObject(value)) {

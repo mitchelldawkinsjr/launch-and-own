@@ -130,7 +130,7 @@ function rootScopeId(html) {
 // Proves the frozen WS2 scoped-CSS contract plus responsive/focus/touch/reduced
 // motion rules for one composed page. allowedVars comes from the validated
 // appearance/brand tokens, never caller input.
-export function auditScopedCssHtml(html, { appearance, label = 'page' } = {}) {
+export function auditScopedCssHtml(html, { appearance, stylesheet, label = 'page' } = {}) {
   const failures = [];
   const authenticAppearance = resolveAppearance({
     preset: appearance?.preset,
@@ -141,6 +141,9 @@ export function auditScopedCssHtml(html, { appearance, label = 'page' } = {}) {
   const rootId = rootScopeId(html);
   if (!rootId) failures.push('missing_root_scope_id');
   const blocks = findStyleBlocks(html);
+  if (stylesheet && html.includes('rel="stylesheet"')) {
+    blocks.push({ attributes: '', css: stylesheet.content });
+  }
   if (blocks.length === 0) failures.push('missing_style_block');
   const allCss = blocks.map(block => block.css).join('\n');
   for (const block of blocks) {
@@ -238,7 +241,7 @@ export function auditMarkupA11y(html, {
     ['javascript_url_forbidden', /javascript:/i],
     ['positive_tabindex', /\btabindex\s*=\s*["']?[1-9]/i]
   ]) {
-    if (pattern.test(html)) failures.push(code);
+    if (pattern.test(html.replace(/<link rel="stylesheet" href="(?:\.\.\/){0,2}site\.css" integrity="sha256-[A-Za-z0-9+/]{43}=">/, ''))) failures.push(code);
   }
   return {
     ok: failures.length === 0,
@@ -520,6 +523,7 @@ export function auditIndustryPreset({
   const appearance = appearanceFromBundle(bundle);
   const cssAudits = pages.map(page => auditScopedCssHtml(page.html, {
     appearance,
+    stylesheet: bundle.renderResult.stylesheet,
     label: `${preset.id}:${page.path}`
   }));
   add('scoped-css', 'scoped-css-valid', cssAudits.every(entry => entry.ok), {
@@ -745,6 +749,7 @@ export function auditRouteBundle({
   };
   const cssAudits = bundle.renderResult.pages.map(page => auditScopedCssHtml(page.html, {
     appearance,
+    stylesheet: bundle.renderResult.stylesheet,
     label: `${fixture.id}:${page.path}`
   }));
   add('scoped-css', 'scoped-css-valid', cssAudits.every(entry => entry.ok), {

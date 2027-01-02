@@ -29,7 +29,7 @@ const CORE_FILES = [
   'catalog.mjs'
 ];
 const NODE_ADAPTERS = ['cli.mjs', 'demo.mjs', 'browser-evidence.mjs'];
-const ALLOWED_CORE_IMPORT = /^(?:\.\/[a-z0-9-]+\.mjs|\.\.\/ws[5-8]-implement\/index\.mjs|\.\.\/\.\.\/design-system\/index\.mjs|\.\.\/\.\.\/\.\.\/\.\.\/src\/ws[23]-define\/index\.mjs)$/;
+const ALLOWED_CORE_IMPORT = /^(?:\.\.\/\.\.\/\.\.\/\.\.\/src\/ws3-define\/safety\.mjs|\.\.\/ws6-implement\/local-assets\.mjs|\.\/[a-z0-9-]+\.mjs|\.\.\/ws[5-8]-implement\/index\.mjs|\.\.\/\.\.\/design-system\/index\.mjs|\.\.\/\.\.\/\.\.\/\.\.\/src\/ws[23]-define\/index\.mjs)$/;
 
 test('WS9 contract exposes ten shared WS7/WS8 components, accessibility, proof policy and boundaries', () => {
   assert.equal(ws9.WS9_SCHEMA, 'launch-and-own/ws9-compose');

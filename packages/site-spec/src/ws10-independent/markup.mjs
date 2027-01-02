@@ -70,11 +70,12 @@ export function scanUnsafeMarkup(html, options = {}) {
   const seen = new Set();
   const add = (code, at, message) => pushUnique(errors, seen, error(code, at, message));
 
+  const markup = html.replace(/<link rel="stylesheet" href="(?:\.\.\/){0,2}site\.css" integrity="sha256-[A-Za-z0-9+/]{43}=">/, '');
   for (const rule of WS10_UNSAFE_HTML_RULES) {
-    if (rule.regex.test(html)) add(rule.code, path, rule.message);
+    if (rule.regex.test(markup)) add(rule.code, path, rule.message);
   }
 
-  for (const match of html.matchAll(/\b(href|src|action|poster|srcset)\s*=\s*"([^"]*)"/gi)) {
+  for (const match of markup.matchAll(/\b(href|src|action|poster|srcset)\s*=\s*"([^"]*)"/gi)) {
     const attribute = match[1].toLowerCase();
     const value = match[2];
     if (attribute === 'src' || attribute === 'poster' || attribute === 'srcset') {

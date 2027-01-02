@@ -205,6 +205,12 @@ test('loopback preview server serves only the verified preview bytes', async (t)
     assert.match(response.headers.get('content-security-policy') ?? '', /default-src 'none'/);
     assert.equal(await response.text(), preview.files[0].content);
 
+    assert.match(response.headers.get('content-security-policy'), /style-src 'self';/);
+    const stylesheet = await fetch(new URL('/site.css', serving.url));
+    assert.equal(stylesheet.status, 200);
+    assert.equal(stylesheet.headers.get('content-type'), 'text/css; charset=utf-8');
+    assert.equal(await stylesheet.text(), preview.files.find(file => file.localPath === 'site.css').content);
+
     // F-001: replacing the file on disk after startup must not change what is served.
     await writeFile(join(out, 'index.html'), '<p>replaced</p>', 'utf8');
     for (const path of ['/', '/index.html']) {

@@ -1,3 +1,5 @@
+import { stylesheetLink } from '../../../../src/ws3-define/safety.mjs';
+import { siteStylesheet } from './local-assets.mjs';
 // WS6 deterministic static composition target (M2 hub #313, work thread #332).
 //
 // Validates a v2 spec through WS5, resolves required/optional module
@@ -329,7 +331,7 @@ function buildRootCss(appearance, rootId) {
 }
 
 function buildCsp(hasForm, contactForm) {
-  if (!hasForm) return renderCspDirectives(CSP_CONTRACT.baseDirectives);
+  if (!hasForm) return renderCspDirectives({ ...CSP_CONTRACT.baseDirectives, 'style-src': ["'self'"] });
   if (!isPlainObject(contactForm) || typeof contactForm.workerUrl !== 'string') {
     throw new SiteCompositionError('missing_contact_form_attachment', 'Contact form page requires a validated contactForm attachment', [
       makeError({
@@ -343,7 +345,7 @@ function buildCsp(hasForm, contactForm) {
   const additions = CSP_CONTRACT.contactFormAdditions;
   const directives = {
     'default-src': CSP_CONTRACT.baseDirectives['default-src'],
-    'style-src': CSP_CONTRACT.baseDirectives['style-src'],
+    'style-src': ["'self'"],
     'script-src': additions['script-src'],
     'connect-src': additions['connect-src'],
     'base-uri': CSP_CONTRACT.baseDirectives['base-uri'],
@@ -444,7 +446,7 @@ function invokeRenderer(rendererMap, context) {
 
 function composeDocument({
   rootId,
-  rootCss,
+  pagePath, stylesheet,
   metadata,
   header,
   main,
@@ -462,7 +464,7 @@ function composeDocument({
     '<meta name="description" content="' + escapeHtml(metadata.description) + '">',
     '<meta http-equiv="Content-Security-Policy" content="' + escapeHtml(csp) + '">',
     '<title>' + escapeHtml(metadata.title) + '</title>',
-    '<style>' + rootCss + '</style>',
+    stylesheetLink(pagePath, stylesheet.sha256),
     '</head>',
     '<body>',
     '<div class="lo-root" data-lo-scope="' + escapeHtml(rootId) + '">',
@@ -605,7 +607,7 @@ export function composeSite(input, options = {}) {
     throw new SiteCompositionError(code, message, [makeError({ code, message, path: 'spec.preset' })]);
   }
   const rootId = slots.root.instanceId;
-  const rootCss = buildRootCss(appearance, rootId);
+  const stylesheet = siteStylesheet(buildRootCss(appearance, rootId));
   const recorder = createLocalAssetRecorder();
 
   const headerDescriptor = registry.get(slots.header.moduleId);
@@ -761,7 +763,7 @@ export function composeSite(input, options = {}) {
     const hasForm = pageSlot.slots.some(slot => slot.moduleId === 'contact.form');
     const html = composeDocument({
       rootId,
-      rootCss,
+      pagePath: pageSlot.path, stylesheet,
       metadata,
       header: headerMarkup,
       main: mainMarkup,
@@ -779,6 +781,7 @@ export function composeSite(input, options = {}) {
     specVersion: 2,
     mode: renderPlan.mode,
     pages,
+    stylesheet,
     digest: computeApprovalDigest(pages),
     provenance: renderPlan.provenance,
     slots: renderPlan.slots
@@ -864,7 +867,7 @@ export function composeSite(input, options = {}) {
     sha256: file.sha256,
     bytes: file.bytes
   }));
-  const files = Object.freeze([...pageFiles, ...seoFiles]);
+  const files = Object.freeze([...pageFiles, stylesheet, ...seoFiles]);
   const localAssets = Object.freeze({
     schema: LOCAL_RESPONSIVE_ASSETS_SCHEMA,
     version: LOCAL_RESPONSIVE_ASSETS_VERSION,

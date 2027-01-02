@@ -108,6 +108,7 @@ test('WS20 core files are pure ESM and Node-only adapters stay isolated', () => 
       .map(match => match[1]);
     for (const specifier of specifiers) {
       assert.doesNotMatch(specifier, /node:/);
+      if (file === 'validation.mjs' && specifier === '../../../../src/ws3-define/safety.mjs') continue;
       if (file === 'repository.mjs') {
         assert.match(specifier, /^(?:\.\/|\.\.\/)/, file + ' has unexpected import: ' + specifier);
       } else {

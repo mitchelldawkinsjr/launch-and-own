@@ -1,3 +1,5 @@
+import { MAX_PAGE_HTML_BYTES } from '../../../../src/ws3-define/render-contract.mjs';
+import { stylesheetLink } from '../../../../src/ws3-define/safety.mjs';
 // WS27 pure validation: path traversal refusal, exact output/source allowlists,
 // malicious link/markup refusal, secret/customer-data scanning and archive size
 // limits. No Node built-ins, no network, no writes and no callback invocation.
@@ -137,6 +139,7 @@ function scanHtmlLinks(html, path, errors) {
   while ((tagMatch = tagPattern.exec(html)) !== null) {
     const tag = tagMatch[1].toLowerCase();
     const attrs = tagMatch[2];
+    if (tagMatch[0].match(/^<link rel="stylesheet" href="site\.css" integrity="sha256-[A-Za-z0-9+/]{43}=">$/)) continue;
     if (DANGEROUS_TAGS.has(tag) || tag.startsWith('on')) {
       pushError(errors, EC.forbiddenMarkup, path, 'Disallowed HTML tag or asset element refused: ' + tag);
     }
@@ -247,6 +250,9 @@ export function validateStandaloneOutputFiles(files, { expectedLocalPaths } = {}
         pushError(errors, EC.outputNotAllowed, path, 'Output path is not in the approved preview manifest allowlist');
       }
       const bytes = byteLength(file.content);
+      if (ext === 'html' && bytes > MAX_PAGE_HTML_BYTES) {
+        pushError(errors, EC.fileTooLarge, path, 'Static HTML exceeds the page byte limit');
+      }
       if (bytes > WS27_LIMITS.maxStaticFileBytes) {
         pushError(errors, EC.fileTooLarge, path, 'Static output file exceeds the 2 MiB limit');
       }
@@ -258,12 +264,27 @@ export function validateStandaloneOutputFiles(files, { expectedLocalPaths } = {}
         pushError(errors, EC.outputMismatch, path, 'Output file byte count does not match its content');
       }
       for (const finding of scanStandaloneContent(path, file.content)) errors.push(finding);
+      if (path.endsWith('.css') && (path !== 'site.css' ||
+          /[<>\\]|@import|@font-face|url\s*\(|expression\s*\(/i.test(file.content))) {
+        pushError(errors, EC.unsafePath, path, 'Only the generated local stylesheet is allowed');
+      }
       if (path === 'index.html') hasIndex = true;
       records.push(Object.freeze({
         path,
         sha256: sha256Hex(file.content),
         bytes
       }));
+    }
+    const stylesheet = records.find(record => record.path === 'site.css');
+    for (const file of files) {
+      if (typeof file?.content !== 'string' || typeof file.path !== 'string' || !file.path.endsWith('.html')) continue;
+      if (!stylesheet && !/<link\b/i.test(file.content)) continue;
+      const expectedLink = stylesheet && stylesheetLink('public/' + file.path, stylesheet.sha256);
+      if (!expectedLink || !file.content.includes(expectedLink) ||
+          file.content.indexOf(expectedLink) > file.content.indexOf('</head>') ||
+          /<style\b|<link\b/i.test(file.content.replace(expectedLink, ''))) {
+        pushError(errors, EC.outputMismatch, file.path, 'Expected exactly one matching local stylesheet');
+      }
     }
     if (!hasIndex) pushError(errors, EC.missingIndex, 'files', 'Static output must include index.html at its top level');
     if (expected) {

@@ -572,7 +572,7 @@ test('adapted WS25 output composes with WS28 and stays inside the WS24 approved 
     site: { tenantId: 't', ownerId: 'u', id: 's', revision: '1' },
     config: enabledConfig
   }, adapted.specJson);
-  assert.equal(preview.files.length, 1);
+  assert.deepEqual(preview.files.map(file => file.localPath), ['index.html', 'site.css']);
   assert.equal(live.contactForm.sitekey, SITEKEY);
 
   // Contact adapter configuration never leaks into the site spec or HTML.

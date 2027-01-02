@@ -105,7 +105,7 @@ test('applyWs20BrandControls edits WS18/WS19 appearance without mutating the inp
   assert.equal(composedIndustry.appearance.preset, 'signal');
   assert.equal(composedIndustry.appearance.colorMode, 'light');
   assert.equal(composedIndustry.appearance.brandName, 'Edited Demo');
-  assert.equal(composedIndustry.files.find(file => file.localPath === 'index.html').content.includes('#0b3a67'), true);
+  assert.equal(composedIndustry.files.find(file => file.localPath === 'site.css').content.includes('#0b3a67'), true);
   assert.equal(composedIndustry.files.some(file => file.content.includes('site:ws20-edited-industry')), false);
 
   const originalSite = JSON.stringify(multi);

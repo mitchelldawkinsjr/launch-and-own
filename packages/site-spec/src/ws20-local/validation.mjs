@@ -1,3 +1,4 @@
+import { stylesheetLink } from '../../../../src/ws3-define/safety.mjs';
 // WS20 validation: site input validation, brand control overrides, catalog /
 // registry / generated config / preview bundle and content policy checks.
 // Pure ESM: no Node built-ins, DOM globals, dynamic imports or network calls.
@@ -871,6 +872,7 @@ function fileExtension(localPath) {
 }
 
 function expectedContentType(extension) {
+  if (extension === '.css') return 'text/css; charset=utf-8';
   if (extension === '.html') return 'text/html; charset=utf-8';
   if (extension === '.xml') return 'application/xml; charset=utf-8';
   if (extension === '.txt') return 'text/plain; charset=utf-8';
@@ -953,13 +955,34 @@ export function validateWs20PreviewPolicy(preview, options) {
     }
     if (extension === '.html') {
       counts.html += 1;
-      const encoded = encodedUrlFindings(file.content);
+      const root = localPath.match(/^sites\/[^/]+\//)?.[0] ?? '';
+      const css = preview.files.find(entry => entry?.localPath === root + 'site.css');
+      let markup = file.content;
+      if (root || css || /<link\b/i.test(markup)) {
+        const expected = css && typeof css.content === 'string' &&
+          stylesheetLink('public/' + localPath.slice(root.length), sha256Text(css.content));
+        if (bytes > ws3.MAX_PAGE_HTML_BYTES) errors.push(makeError({ code: 'preview_file_too_large', path: basePath, message: 'Site HTML exceeds 32768 UTF-8 bytes' }));
+        if (!expected || !markup.includes(expected) || markup.indexOf(expected) < markup.indexOf('<head>') ||
+            markup.indexOf(expected) > markup.indexOf('</head>') ||
+            /<style\b/i.test(markup)) {
+          errors.push(makeError({ code: 'invalid_stylesheet', path: basePath, message: 'Missing or substituted local stylesheet' }));
+        } else {
+          markup = markup.replace(expected, '');
+        }
+      }
+      const encoded = encodedUrlFindings(markup);
       for (const [code, pattern] of HTML_FORBIDDEN) {
-        if (encoded.has(code) || pattern.test(file.content)) {
+        if (encoded.has(code) || pattern.test(markup)) {
           errors.push(makeError({ code: 'policy_' + code, path: basePath + '.content', message: 'HTML preview file contains forbidden executable or remote content: ' + code }));
           if (code === 'external_href' || code === 'remote_css_url' || code === 'src_attribute' || code === 'media_or_image') counts.forbiddenRemote += 1;
           else counts.forbiddenExecutable += 1;
         }
+      }
+    } else if (extension === '.css') {
+      counts.data += 1;
+      if (!/^(?:sites\/[a-z0-9-]+\/)?site\.css$/.test(localPath) ||
+          /[<>\\@]|url\s*\(|expression\s*\(/i.test(file.content.replace(/@media\b/g, ''))) {
+        errors.push(makeError({ code: 'invalid_stylesheet', path: basePath, message: 'Unsafe local stylesheet' }));
       }
     } else if (extension === '.xml' || extension === '.txt') {
       counts.data += 1;
