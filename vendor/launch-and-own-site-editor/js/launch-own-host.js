@@ -205,7 +205,9 @@
       const response = await fetch(savePath, {
         method: 'POST',
         credentials: 'same-origin',
-        redirect: 'manual',
+        // Follow the redirect rather than posting again: a form post rewrites line endings, so
+        // the page's own scripts look new and the save is refused.
+        redirect: mirrorKind === 'hosted' ? 'follow' : 'manual',
         headers,
         body: JSON.stringify({ csrf, id, page, html: packed.html, images: packed.images })
       });
@@ -218,17 +220,9 @@
         goToReview(reviewUrl);
         return;
       }
-      if (mirrorKind === 'hosted') {
-        if (response.status >= 300 && response.status < 400) {
-          const location = response.headers.get('location');
-          if (!location) throw new Error('Preview succeeded but no review link was returned.');
-          goToReview(location);
-          return;
-        }
-        if (response.type === 'opaqueredirect') {
-          submitPreviewForm(packed);
-          return;
-        }
+      if (mirrorKind === 'hosted' && response.redirected) {
+        goToReview(response.url);
+        return;
       }
       const text = await response.text();
       throw new Error(errorMessageFromBody(text));
@@ -240,31 +234,6 @@
         : (error.message || 'Preview failed');
       toast(message, 'error');
     }
-  }
-
-  function submitPreviewForm(packed) {
-    clearDirty();
-    showLeavingOverlay();
-    const form = document.createElement('form');
-    form.method = 'POST';
-    form.action = savePath;
-    form.target = '_top';
-    form.enctype = 'multipart/form-data';
-    form.hidden = true;
-    const fields = {
-      csrf, id, page,
-      html: packed.html,
-      images: JSON.stringify(packed.images)
-    };
-    Object.keys(fields).forEach(name => {
-      const input = document.createElement('input');
-      input.type = 'hidden';
-      input.name = name;
-      input.value = fields[name];
-      form.appendChild(input);
-    });
-    document.body.appendChild(form);
-    form.submit();
   }
 
   document.addEventListener('DOMContentLoaded', async () => {
