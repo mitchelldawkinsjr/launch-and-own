@@ -37,7 +37,7 @@ test('only a verified live one-page site offers editing; no provider write on op
   await approvePreview(h,tenant.cookie,tenant.csrf,unfinished);
   await post(h,'/verify',tenant.cookie,{csrf:tenant.csrf,id:unfinished});
   const history=await (await h.request('/history',{cookie:tenant.cookie})).text();
-  assert.match(history,/Update this website/);
+  assert.match(history,/href=\"\/imported-edit\?id=[^\"]+\">Edit website/);
   const editor=await h.request('/site-update?id='+unfinished,{cookie:tenant.cookie});
   assert.equal(editor.status,200);
   assert.match(await editor.text(),/Original|welcoming place/);

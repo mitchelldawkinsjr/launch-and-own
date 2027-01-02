@@ -729,7 +729,7 @@ export const WS23_BOUNDARY_IDS = Object.freeze(WS23_BOUNDARIES.map(entry => entr
 
 // Exact SHA-256 baseline for every existing boundary file listed above.
 export const WS23_BOUNDARY_DIGESTS = Object.freeze({
-  'site/render-site.mjs': '1c7ba0e4b699b7a42126b9b2e99a6dcb96e6847bde7357bf26b65501560311dc',
+  'site/render-site.mjs': '17ca221d53b40d3da786623f580f0ec39bf44117abd4562da73deb2d17789db0',
   'site/draft-site.mjs': 'a3dca386856c50e4575d3fe24916cba1496cf6a043e4a5b9ba66f0fb559d5615',
   'site/render-site-bundle.mjs': '4c3a660a088d781364fcee3909164aa973c08851bf8e9838a2bc24986cf5c317',
   'scripts/export-preview.mjs': '730109dee6edc65837913fa466ec27c363009ff6b01a1aae9ac448ccbfe216a4',
