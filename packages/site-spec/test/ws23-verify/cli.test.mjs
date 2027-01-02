@@ -251,8 +251,8 @@ test('F-001: CLI verify passes only with exact M2 and M4 owner records', () => {
     role: 'Repository owner (test fixture)',
     decision: 'approved',
     recordedAt: '2026-12-31',
-    handoffDigest: ws23.WS23_M4_ACCEPTED_BASELINE.handoffDigest,
-    catalogRevision: ws23.WS23_M4_ACCEPTED_BASELINE.catalogRevision,
+    handoffDigest: ws23.WS23_M4_ACTIVE_BASELINE.handoffDigest,
+    catalogRevision: ws23.WS23_M4_ACTIVE_BASELINE.catalogRevision,
     notes: 'Test-only synthetic approval fixture; not a real owner approval.'
   };
   const dir = mkdtempSync(join(tmpdir(), 'ws23-f001-'));
@@ -293,6 +293,11 @@ test('F-001: CLI verify passes only with exact M2 and M4 owner records', () => {
       'stale M2 commit': [...m2Args, '--commit', OTHER_COMMIT, '--digest', proof.proofDigest, ...m4Args(m4)],
       'substituted M2 digest': [...m2Args, '--commit', COMMIT, '--digest', 'f'.repeat(64), ...m4Args(m4)],
       'substituted handoff digest': [...m2Args, ...binding, ...m4Args({ ...m4, handoffDigest: 'f'.repeat(64) })],
+      'historical pre-WS35 handoff approval': [...m2Args, ...binding, ...m4Args({
+        ...m4,
+        handoffDigest: ws23.WS23_M4_ACCEPTED_BASELINE.handoffDigest,
+        catalogRevision: ws23.WS23_M4_ACCEPTED_BASELINE.catalogRevision
+      })],
       'stale catalog revision': [...m2Args, ...binding, ...m4Args({ ...m4, catalogRevision: { ...m4.catalogRevision, ws20PreviewDigest: '0'.repeat(64) } })],
       'rejected M4': [...m2Args, ...binding, ...m4Args({ ...m4, decision: 'rejected' })],
       'automated self-approval': [...m2Args, ...binding, ...m4Args({ ...m4, reviewer: 'ws22-independent-integration-reviewer (automated read-only gate)' })],

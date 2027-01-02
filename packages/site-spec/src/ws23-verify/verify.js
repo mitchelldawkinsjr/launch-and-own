@@ -18,6 +18,8 @@ import {
   WS23_M2_ACCEPTANCE_SCHEMA,
   WS23_M2_ACCEPTANCE_VERSION,
   WS23_M4_ACCEPTED_BASELINE,
+  WS23_M4_ACTIVE_BASELINE,
+  WS23_M4_APPROVAL_BASELINES,
   WS23_M4_ACCEPTANCE_POLICY,
   WS23_M4_ACCEPTANCE_SCHEMA,
   WS23_M4_ACCEPTANCE_VERSION,
@@ -479,8 +481,60 @@ export function verifyM2Acceptance(input) {
   });
 }
 
-// The record is bound to the pinned baseline, never to caller-supplied evidence.
-function ownerApprovalErrors(record) {
+// Resolve a revision-specific M4 approval baseline. Historical and WS35
+// candidate baselines are distinct; an approval is only ever checked against
+// the baseline selected for that exact evidence revision.
+function resolveM4Baseline(value) {
+  if (value === undefined || value === null) return WS23_M4_ACTIVE_BASELINE;
+  if (typeof value === 'string') {
+    if (value === 'historical' || value === 'accepted' || value === 'm4-accepted') return WS23_M4_ACCEPTED_BASELINE;
+    if (value === 'candidate' || value === 'active' || value === 'ws35' || value === 'WS35') return WS23_M4_ACTIVE_BASELINE;
+    return null;
+  }
+  if (isPlainObject(value)) {
+    const json = canonicalJson(value);
+    for (const baseline of Object.values(WS23_M4_APPROVAL_BASELINES)) {
+      if (canonicalJson(baseline) === json) return baseline;
+    }
+  }
+  return null;
+}
+
+function baselineSummary(baseline) {
+  return freezeDeep({
+    schema: baseline.schema,
+    version: baseline.version,
+    candidateId: baseline.candidateId ?? 'historical-m4',
+    handoffDigest: baseline.handoffDigest,
+    catalogRevision: baseline.catalogRevision
+  });
+}
+
+// Validate an owner approval record against one exact revision baseline. The
+// record is bound to the pinned baseline, never to caller-supplied evidence.
+export function validateM4OwnerApproval(record, options) {
+  const opts = checkOptions(options, 'validateM4OwnerApproval', ['baseline']);
+  const resolved = resolveM4Baseline(opts.baseline);
+  if (!resolved) {
+    return freezeDeep({
+      schema: 'launch-and-own/ws23-m4-owner-approval-validation',
+      version: 1,
+      ok: false,
+      baseline: null,
+      errors: [makeError({ code: 'invalid_m4_baseline', path: 'baseline', message: 'Unknown or invalid M4 acceptance baseline' })]
+    });
+  }
+  const errors = ownerApprovalErrors(record, resolved);
+  return freezeDeep({
+    schema: 'launch-and-own/ws23-m4-owner-approval-validation',
+    version: 1,
+    ok: errors.length === 0,
+    baseline: baselineSummary(resolved),
+    errors
+  });
+}
+
+function ownerApprovalErrors(record, baseline = WS23_M4_ACTIVE_BASELINE) {
   const errors = [];
   const push = (code, path, message) => errors.push(makeError({ code, path: 'ownerApproval' + path, message }));
   if (!isPlainObject(record)) {
@@ -508,10 +562,10 @@ function ownerApprovalErrors(record) {
   if (automated.includes(record.reviewer) || automated.includes(record.role)) {
     push('handoff_self_approval', '.reviewer', 'The automated WS22 reviewer cannot approve its own handoff');
   }
-  if (record.handoffDigest !== WS23_M4_ACCEPTED_BASELINE.handoffDigest) {
+  if (record.handoffDigest !== baseline.handoffDigest) {
     push('stale_or_substituted_handoff_digest', '.handoffDigest', 'Owner approval is not bound to the pinned WS22 handoff');
   }
-  if (canonicalJson(record.catalogRevision) !== canonicalJson(WS23_M4_ACCEPTED_BASELINE.catalogRevision)) {
+  if (canonicalJson(record.catalogRevision) !== canonicalJson(baseline.catalogRevision)) {
     push('stale_or_substituted_catalog_revision', '.catalogRevision', 'Owner approval is not bound to the pinned catalog revision');
   }
   return errors;
@@ -520,8 +574,38 @@ function ownerApprovalErrors(record) {
 export function verifyM4Acceptance(input) {
   const opts = checkOptions(input, 'verifyM4Acceptance', [
     'performanceReport', 'reviewReport', 'handoff', 'handoffMarkdown', 'ws22Snapshot',
-    'expectedCatalogRevision', 'expectedMatrixDigest', 'ownerApproval'
+    'expectedCatalogRevision', 'expectedMatrixDigest', 'ownerApproval', 'baseline'
   ]);
+  const resolvedBaseline = resolveM4Baseline(opts.baseline);
+  if (!resolvedBaseline && opts.baseline !== undefined) {
+    return freezeDeep({
+      schema: WS23_M4_ACCEPTANCE_SCHEMA,
+      version: WS23_M4_ACCEPTANCE_VERSION,
+      notice: WS23_NOTICE,
+      policy: WS23_M4_ACCEPTANCE_POLICY,
+      ok: false,
+      status: 'refused',
+      evidencePresent: false,
+      ownerApprovalPresent: opts.ownerApproval !== undefined,
+      accepted: false,
+      acceptanceRecorded: false,
+      selfApproved: false,
+      readyForOwnerReleaseReview: false,
+      baseline: null,
+      reviewDigest: null,
+      performanceDigest: null,
+      handoffDigest: null,
+      catalogRevision: null,
+      matrixDigest: null,
+      freshness: { liveFresh: false, handoffFresh: false, markdownFresh: false },
+      errors: [makeError({
+        code: 'invalid_m4_baseline',
+        path: 'baseline',
+        message: 'Unknown or invalid M4 acceptance baseline'
+      })]
+    });
+  }
+  const baseline = resolvedBaseline ?? WS23_M4_ACTIVE_BASELINE;
   const ownerApproval = opts.ownerApproval === undefined ? null : opts.ownerApproval;
   const performanceReport = opts.performanceReport === undefined ? null : opts.performanceReport;
   const reviewReport = opts.reviewReport === undefined ? null : opts.reviewReport;
@@ -545,6 +629,7 @@ export function verifyM4Acceptance(input) {
       acceptanceRecorded: false,
       selfApproved: false,
       readyForOwnerReleaseReview: false,
+      baseline: baselineSummary(baseline),
       reviewDigest: null,
       performanceDigest: null,
       handoffDigest: null,
@@ -585,10 +670,10 @@ export function verifyM4Acceptance(input) {
   const expectedMatrixDigest = opts.expectedMatrixDigest === undefined
     ? (matrix?.matrixDigest ?? null)
     : opts.expectedMatrixDigest;
-  if (expectedMatrixDigest !== null && matrix && matrix.matrixDigest !== WS23_M4_ACCEPTED_BASELINE.matrixDigest) {
+  if (expectedMatrixDigest !== null && matrix && matrix.matrixDigest !== baseline.matrixDigest) {
     push('m4_baseline_matrix_mismatch', 'matrixDigest', 'Live WS21 matrix digest differs from the pinned M4 acceptance baseline');
   }
-  if (expectedCatalogRevision !== null && canonicalJson(expectedCatalogRevision) !== canonicalJson(WS23_M4_ACCEPTED_BASELINE.catalogRevision)) {
+  if (expectedCatalogRevision !== null && canonicalJson(expectedCatalogRevision) !== canonicalJson(baseline.catalogRevision)) {
     push('m4_baseline_catalog_revision_mismatch', 'catalogRevision', 'Live catalog revision differs from the pinned M4 acceptance baseline');
   }
   let performanceValidation = null;
@@ -655,28 +740,28 @@ export function verifyM4Acceptance(input) {
     push('stale_release_handoff_markdown', 'handoffMarkdown', 'Committed handoff Markdown does not match the rendered live handoff');
   }
   if (isPlainObject(liveReview)) {
-    if (liveReview.reviewDigest !== WS23_M4_ACCEPTED_BASELINE.reviewDigest) {
+    if (liveReview.reviewDigest !== baseline.reviewDigest) {
       push('m4_baseline_review_mismatch', 'liveReview.reviewDigest', 'Live review digest differs from the pinned M4 acceptance baseline');
     }
-    if (canonicalJson(liveReview.catalogRevision) !== canonicalJson(WS23_M4_ACCEPTED_BASELINE.catalogRevision)) {
+    if (canonicalJson(liveReview.catalogRevision) !== canonicalJson(baseline.catalogRevision)) {
       push('m4_baseline_catalog_revision_mismatch', 'liveReview.catalogRevision', 'Live review catalog revision differs from the pinned M4 acceptance baseline');
     }
-    if (liveReview.matrixDigest !== WS23_M4_ACCEPTED_BASELINE.matrixDigest) {
+    if (liveReview.matrixDigest !== baseline.matrixDigest) {
       push('m4_baseline_matrix_mismatch', 'liveReview.matrixDigest', 'Live review matrix digest differs from the pinned M4 acceptance baseline');
     }
   }
-  if (performanceReport?.performanceDigest !== WS23_M4_ACCEPTED_BASELINE.performanceDigest) {
+  if (performanceReport?.performanceDigest !== baseline.performanceDigest) {
     push('m4_baseline_performance_mismatch', 'performanceReport.performanceDigest', 'Performance evidence digest differs from the pinned M4 acceptance baseline');
   }
-  if (reviewReport?.reviewDigest !== WS23_M4_ACCEPTED_BASELINE.reviewDigest) {
+  if (reviewReport?.reviewDigest !== baseline.reviewDigest) {
     push('m4_baseline_review_mismatch', 'reviewReport.reviewDigest', 'Review evidence digest differs from the pinned M4 acceptance baseline');
   }
-  if (handoff?.handoffDigest !== WS23_M4_ACCEPTED_BASELINE.handoffDigest) {
+  if (handoff?.handoffDigest !== baseline.handoffDigest) {
     push('m4_baseline_handoff_mismatch', 'handoff.handoffDigest', 'Handoff digest differs from the pinned M4 acceptance baseline');
   }
   if (handoff !== null) {
-    if (handoff.status !== WS23_M4_ACCEPTED_BASELINE.status) {
-      push('m4_status_mismatch', 'handoff.status', 'Handoff status must be ' + WS23_M4_ACCEPTED_BASELINE.status);
+    if (handoff.status !== baseline.status) {
+      push('m4_status_mismatch', 'handoff.status', 'Handoff status must be ' + baseline.status);
     }
     if (handoff.selfApproved !== false) push('acceptance_claim_not_allowed', 'handoff.selfApproved', 'Handoff must never self-approve');
     if (handoff.acceptanceRecorded !== false) push('acceptance_claim_not_allowed', 'handoff.acceptanceRecorded', 'Handoff must never record owner acceptance');
@@ -689,13 +774,13 @@ export function verifyM4Acceptance(input) {
     handoffValidation?.ok === true &&
     liveReview?.ok === true;
   const evidenceValid = errors.length === 0 && validationsOk && liveFresh && handoffFresh && markdownFresh;
-  if (ownerApproval !== null) errors.push(...ownerApprovalErrors(ownerApproval));
+  if (ownerApproval !== null) errors.push(...ownerApprovalErrors(ownerApproval, baseline));
   const ok = evidenceValid && errors.length === 0;
   const accepted = ok && ownerApproval !== null;
   return freezeDeep({
     ...base,
     ok,
-    status: !ok ? 'refused' : accepted ? 'owner-accepted' : WS23_M4_ACCEPTED_BASELINE.status,
+    status: !ok ? 'refused' : accepted ? 'owner-accepted' : baseline.status,
     handoffStatus: handoff?.status ?? null,
     evidencePresent: performanceReport !== null || reviewReport !== null || handoff !== null,
     evidenceValid,
@@ -703,7 +788,8 @@ export function verifyM4Acceptance(input) {
     accepted,
     acceptanceRecorded: accepted,
     selfApproved: false,
-    readyForOwnerReleaseReview: evidenceValid && handoff?.status === WS23_M4_ACCEPTED_BASELINE.status,
+    readyForOwnerReleaseReview: evidenceValid && handoff?.status === baseline.status,
+    baseline: baselineSummary(baseline),
     reviewDigest: reviewReport?.reviewDigest ?? null,
     performanceDigest: performanceReport?.performanceDigest ?? null,
     handoffDigest: handoff?.handoffDigest ?? null,

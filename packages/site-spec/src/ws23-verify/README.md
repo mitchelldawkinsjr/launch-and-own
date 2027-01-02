@@ -59,16 +59,25 @@ invoking callbacks.
 `verifyM4Acceptance(...)` verifies the committed WS22 performance report,
 nine-area review report, release handoff and handoff Markdown against the live
 WS20 preview, live WS21 matrix and freshly recomputed WS22 review/performance/
-handoff digests. It also pins the exact accepted M4 baseline
-(`WS23_M4_ACCEPTED_BASELINE`: matrix `68762ad10c4b1025`, review
-`3fa5cb8a…`, performance `9fc76df0…`, handoff `9eeaff1f…` and the full 35/18
-catalog revision digests). The handoff must stay
+handoff digests. The historical accepted M4 baseline
+(`WS23_M4_ACCEPTED_BASELINE`: matrix `1eedae7022481484`, review `1d6bbcc1…`,
+performance `6f2321cb…`, handoff `652208db…` and the original 35/18 catalog
+revision) is preserved unchanged for the exact historical approval path.
+
+WS35 changes rendered bytes, so its regenerated WS22 evidence is versioned
+separately as `WS23_M4_WS35_CANDIDATE` (matrix `68762ad10c4b1025`, review
+`3fa5cb8a…`, performance `9fc76df0…`, handoff `9eeaff1f…` and its own catalog
+revision digests). Live verification (`WS23_M4_ACTIVE_BASELINE`) verifies the
+candidate evidence against that candidate pin. The handoff must stay
 `ready-for-owner-release-review` with `selfApproved: false`,
 `ownerReleaseApprovalRequired: true` and `acceptanceRecorded: false`.
 Tampered, stale, missing, substituted or self-approving evidence is refused.
+`verifyM4Acceptance(..., { baseline: 'historical' | 'candidate' })` and
+`validateM4OwnerApproval(record, { baseline })` select one exact revision
+baseline; an approval is only valid for the baseline it names.
 
 M4 is **accepted** only with a separate owner release approval supplied as
-`--m4-approval <file>`:
+`--m4-approval <file>` bound to the active candidate revision:
 
 ```json
 {
@@ -78,11 +87,15 @@ M4 is **accepted** only with a separate owner release approval supplied as
   "role": "<owner role>",
   "decision": "approved",
   "recordedAt": "YYYY-MM-DD",
-  "handoffDigest": "<WS23_M4_ACCEPTED_BASELINE.handoffDigest>",
-  "catalogRevision": { "...": "exact WS23_M4_ACCEPTED_BASELINE.catalogRevision" },
+  "handoffDigest": "<WS23_M4_ACTIVE_BASELINE.handoffDigest>",
+  "catalogRevision": { "...": "exact WS23_M4_ACTIVE_BASELINE.catalogRevision" },
   "notes": "<what was reviewed>"
 }
 ```
+
+An approval bound to the historical `WS23_M4_ACCEPTED_BASELINE` handoff or
+original catalog revision is refused for the WS35 candidate and never carries
+over to an export sink; fresh owner approval is required for changed bytes.
 
 No such record is committed, the automated WS22 reviewer cannot sign it, and the
 handoff itself still never self-approves. The record is not signed, so who wrote
@@ -212,12 +225,14 @@ All commands are offline and read-only. `verify`, `map`, `adapter` and
 ## Pure API
 
 - `evaluateContractVersions`, `evaluateBoundaryMap`, `verifyM2Acceptance`,
-  `verifyM4Acceptance`, `evaluateNativeAdapterPosture`,
+  `verifyM4Acceptance`, `validateM4OwnerApproval`, `evaluateNativeAdapterPosture`,
   `evaluateRollbackPlan`, `buildWs23VerificationReport`,
   `validateWs23VerificationReport`, `computeWs23VerificationDigest`,
   `formatWs23VerificationSummary`
 - `validateNativeSiteSpecAdapterConfig`, `resolveNativeSiteSpecAdapter`
 - `WS23_CONTRACT_VERSIONS`, `WS23_M4_ACCEPTED_BASELINE`,
+  `WS23_M4_WS35_CANDIDATE`, `WS23_M4_ACTIVE_BASELINE`,
+  `WS23_M4_APPROVAL_BASELINES`,
   `WS23_M2_ACCEPTANCE_POLICY`, `WS23_M4_ACCEPTANCE_POLICY`, `WS23_BOUNDARIES`,
   `WS23_BOUNDARY_DIGESTS`, `WS23_PRODUCTION_ISOLATION`,
   `WS23_NATIVE_ADAPTER_DEFAULT_CONFIG`, `WS23_NATIVE_ADAPTER_ALLOWED_KEYS`,

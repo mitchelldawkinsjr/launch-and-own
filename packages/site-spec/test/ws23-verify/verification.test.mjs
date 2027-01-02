@@ -126,11 +126,12 @@ test('live verification verifies exact M0-M4 contract versions, M2/M4 acceptance
   assert.equal(m4.acceptanceRecorded, false);
   assert.equal(m4.selfApproved, false);
   assert.deepEqual(m4.freshness, { liveFresh: true, handoffFresh: true, markdownFresh: true });
-  assert.equal(m4.reviewDigest, ws23.WS23_M4_ACCEPTED_BASELINE.reviewDigest);
-  assert.equal(m4.performanceDigest, ws23.WS23_M4_ACCEPTED_BASELINE.performanceDigest);
-  assert.equal(m4.handoffDigest, ws23.WS23_M4_ACCEPTED_BASELINE.handoffDigest);
-  assert.equal(m4.matrixDigest, ws23.WS23_M4_ACCEPTED_BASELINE.matrixDigest);
-  assert.deepEqual(m4.catalogRevision, ws23.WS23_M4_ACCEPTED_BASELINE.catalogRevision);
+  assert.equal(m4.reviewDigest, ws23.WS23_M4_ACTIVE_BASELINE.reviewDigest);
+  assert.equal(m4.performanceDigest, ws23.WS23_M4_ACTIVE_BASELINE.performanceDigest);
+  assert.equal(m4.handoffDigest, ws23.WS23_M4_ACTIVE_BASELINE.handoffDigest);
+  assert.equal(m4.matrixDigest, ws23.WS23_M4_ACTIVE_BASELINE.matrixDigest);
+  assert.deepEqual(m4.catalogRevision, ws23.WS23_M4_ACTIVE_BASELINE.catalogRevision);
+  assert.equal(m4.baseline.handoffDigest, ws23.WS23_M4_ACTIVE_BASELINE.handoffDigest);
 
   // Native adapter default disabled/opt-in contract and rollback plan.
   assert.equal(report.nativeAdapter.ok, true);
@@ -456,7 +457,7 @@ test('M4 acceptance verifies live fresh evidence and refuses tampered, stale, se
     handoff: evidence.handoff,
     handoffMarkdown: evidence.handoffMarkdown,
     ws22Snapshot: snapshot.ws22Snapshot,
-    expectedCatalogRevision: { ...ws23.WS23_M4_ACCEPTED_BASELINE.catalogRevision, ws20PreviewDigest: '0'.repeat(64) }
+    expectedCatalogRevision: { ...ws23.WS23_M4_ACTIVE_BASELINE.catalogRevision, ws20PreviewDigest: '0'.repeat(64) }
   });
   assert.equal(staleRevision.ok, false);
   assert.ok(staleRevision.errors.some(error => /stale_catalog_revision|baseline_catalog_revision_mismatch/.test(error.code)));
