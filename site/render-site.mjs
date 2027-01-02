@@ -80,7 +80,7 @@ export function renderSite(input,{contactForm}={}){
   '<p>Have a question? We would love to hear from you.</p><a class="btn" href="mailto:'+escapeHtml(site.contactEmail)+'">Email us</a>':
   '<p>Thanks for visiting. Contact details will appear here once the owner adds them.</p>';
  const name=escapeHtml(site.name),about=escapeHtml(site.about);
- return '<!doctype html><html lang="en"><head><meta charset="utf-8">'+
+ const html='<!doctype html><html lang="en"><head><meta charset="utf-8">'+
   '<meta name="viewport" content="width=device-width,initial-scale=1">'+
   '<meta name="description" content="'+escapeHtml(site.about.slice(0,155))+'">'+
   (form
@@ -96,4 +96,6 @@ export function renderSite(input,{contactForm}={}){
   '<section class="content contact" id="contact"><div class="container"><p class="eyebrow">Get in touch</p><h2>Let us connect</h2>'+(form?formHtml(form):contact)+'</div></section></main>'+
   '<footer><div class="container">'+name+' · Created with Launch &amp; Own</div></footer>'+
   (form?'<script src="'+TURNSTILE+'/turnstile/v0/api.js" async defer></script>':'')+'</body></html>';
+  // One line would read as minified code, which the visual editor refuses to change. User text is escaped, so only template tags match.
+  return html.replace(/<\/(?:head|title|style|nav|header|div|section|h1|h2|h3|p|li|ul|main|footer)>/g,'$&\n');
 }

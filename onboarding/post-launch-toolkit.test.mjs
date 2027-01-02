@@ -58,7 +58,7 @@ test('the toolkit displays exact launch evidence only for complete successful re
 
   const live = projectToolkitCard({...record, display_status: 'live'}, {canEdit: true});
   assert.equal(live.recordedWebsite, 'https://esp-willow-studio-site.pages.dev/');
-  assert.equal(live.editPath, '/site-update?id=11111111-1111-4111-8111-111111111111');
+  assert.equal(live.editPath, '/imported-edit?id=11111111-1111-4111-8111-111111111111');
   assert.equal(live.optionsPath, '/site-options?id=11111111-1111-4111-8111-111111111111');
   assert.equal(live.verifiedAt, new Date(record.updated_at * 1000).toISOString());
   assert.equal(live.expiresAt, new Date(record.expires_at * 1000).toISOString());
@@ -174,7 +174,7 @@ test('GET /toolkit fences retained history, uses a bounded display query and mak
   const card = html.slice(html.indexOf('<section class="tk-site">'), html.indexOf('</section>', html.indexOf('<section class="tk-site">')));
   assert.match(card, /In your accounts now/);
   assert.match(card, /href="https:\/\/github\.com\/tester\/esp-willow-studio"/);
-  assert.match(html, /Update this website/);
+  assert.match(html, /Edit website/);
   assert.match(html, /Visitor insights/);
   const writesAfter = h.calls.filter(c =>
     c.method === 'POST' || c.method === 'PUT' || c.method === 'PATCH' ||
@@ -188,7 +188,7 @@ test('GET /toolkit fences retained history, uses a bounded display query and mak
   h.sqlite.prepare("UPDATE onboarding_launch_jobs SET plan_json = json_set(plan_json, '$.zip', json('{}'))").run();
   const zip = await (await toolkit()).text();
   assert.doesNotMatch(zip, /Update this website/);
-  assert.match(zip, /Edit imported website/);
+  assert.match(zip, /Edit website/);
   assert.match(zip, /Open the visual editor, preview the exact page/i);
   assert.match(zip, /Safe website updates/);
 
@@ -223,7 +223,7 @@ test('toolkit page without Cloudflare account stays a soft prompt', () => {
 test('toolkit groups each site into Overview, Updates, Services and Settings without losing evidence or actions', () => {
   const card = {name: 'Willow <b>', statusLabel: 'Live and checked', statusDetail: 'Recorded live.',
     recordedWebsite: 'https://willow.pages.dev/', verifiedAt: '2026-11-25T10:00:00.000Z', verifiedCommitSha: 'a'.repeat(40),
-    approvalFingerprint: 'b'.repeat(64), editPath: '/site-update?id=x', optionsPath: '/options?id=x',
+    approvalFingerprint: 'b'.repeat(64), editPath: '/imported-edit?id=x', optionsPath: '/options?id=x',
     capabilities: {website_updates: {state: 'available_opt_in', detail: 'Change the copy safely.'},
       static_hosting: {state: 'included_verified', detail: 'Recorded hosting'}}};
   const html = renderToolkitPage([card, {...card, name: 'Second'}], {cloudflare_account_id: 'test'},
@@ -236,7 +236,7 @@ test('toolkit groups each site into Overview, Updates, Services and Settings wit
   assert.equal((html.match(/ checked>/g) || []).length, 2, 'Overview selected per site');
   assert.match(html, /<legend class="lo-sr">Sections for Willow &lt;b><\/legend>/);
   assert.match(panel('overview'), /Public address when checked[\s\S]*Last checked <time/);
-  assert.match(panel('updates'), /href="\/site-update\?id=x">Update this website[\s\S]*Change the copy safely/);
+  assert.match(panel('updates'), /href="\/imported-edit\?id=x">Edit website[\s\S]*Change the copy safely/);
   assert.match(panel('services'), /Review optional requests \(store only\)[\s\S]*Explore your website services/);
   assert.match(panel('settings'), /Approval fingerprint <code>bbbbbbbbbbbb…[\s\S]*What this site includes/);
   assert.doesNotMatch(html, /<script|\bon[a-z]+=/i);

@@ -320,7 +320,7 @@ test('an AI proposal too large for a review ticket fails clearly as too large', 
 test('visual title edit on a large page opens exact review without writing and publishes only after approval', async () => {
   // The canvas needs the ASSETS binding (hosted upgrade uploads it); without it the page says so and offers a read-only preview.
   const bare = await (await (await world()).call('/')).text();
-  assert.match(bare, /Visual canvas is not on this Worker yet/);
+  assert.match(bare, /The visual editor can’t be shown/);
   assert.doesNotMatch(bare, /\/site-editor\/index\.html\?id=site/);
   const original = SITE['public/index.html'].replace('</head>', '<!--' + '\n page metadata'.repeat(6000) + ' --></head>');
   const edited = original.replace('<title>Willow</title>', '<title>Harbor Lane</title>');

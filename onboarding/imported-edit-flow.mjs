@@ -148,7 +148,7 @@ export function createImportedEditRoutes({view,fail,button,escape,formData,asser
       return fail('The stored website files could not be read for this preview. Return to the toolkit and try again.',409);
     return fail('The imported edit could not be prepared. No pull request was opened.',409);
   }
-  async function ownedZip(env,current,id){
+  async function ownedSite(env,current,id){
     if(!current?.cloudflare_account_id||!current.cloudflare_token_ct||!isLaunchId(id))return null;
     const job=await getOwnedJob(env,current,id,now());
     if(!job||job.status!=='live'||job.production_branch!=='main'||
@@ -158,9 +158,10 @@ export function createImportedEditRoutes({view,fail,button,escape,formData,asser
        job.github_login?.toLowerCase()!==current.github_login?.toLowerCase())return null;
     let plan;
     try{plan=JSON.parse(job.plan_json);}catch{return null;}
-    if(!plan||plan.site||plan.customer!==job.site_slug||!isZipArtifact(plan.zip))return null;
+    // The visual editor is the editor for generated and uploaded sites alike.
+    if(!plan||plan.customer!==job.site_slug||(!plan.site&&!isZipArtifact(plan.zip)))return null;
     const grants=await assertHistoryAccess(env,current);
-    return {job,grants};
+    return {job,grants,generated:Boolean(plan.site)};
   }
   function ticketAad(kind,current){
     return kind==='review'?'imported-edit-review:'+current.hash:'imported-edit-status';
@@ -292,8 +293,8 @@ export function createImportedEditRoutes({view,fail,button,escape,formData,asser
     'x-content-type-options':'nosniff','referrer-policy':'same-origin','content-security-policy':editorCsp
   };
   async function editor(env,current,id,url){
-    const item=await ownedZip(env,current,id);
-    if(!item)return fail('Open a live imported website you own from your launches.',404);
+    const item=await ownedSite(env,current,id);
+    if(!item)return fail('Open a live website you own from your launches.',404);
     let inspection,revision,files;
     try{
       const fetchFn=fencedFetch(env,current);
@@ -307,9 +308,11 @@ export function createImportedEditRoutes({view,fail,button,escape,formData,asser
     const notes=reasonLines(inspection).map(line=>'<p>'+escape(line)+'</p>').join('');
     const heading='<p><strong>Repository:</strong> '+escape('esp-'+item.job.site_slug)+'</p>';
     if(inspection.classification!=='static'&&inspection.classification!=='static_multipage'){
-      return view('Edit imported website',heading+notes+'<p><a href="/history">Back to your launches</a></p>');
+      return view('Edit website',heading+notes+'<p><a href="/history">Back to your launches</a></p>');
     }
     const pages=editablePages(inspection);
+    // Sites generated before line breaks have nothing the visual editor may change; one form save rewrites them.
+    if(!pages.length&&item.generated)return new Response(null,{status:303,headers:{location:'/site-update?id='+encodeURIComponent(id),'cache-control':'no-store'}});
     const rawPage=url?.searchParams?.get('page');
     const page=typeof rawPage==='string'&&pages.includes(rawPage)?rawPage:defaultEditorPage(pages);
     const targets=listEditTargets(files,inspection);
@@ -323,14 +326,15 @@ export function createImportedEditRoutes({view,fail,button,escape,formData,asser
       jobId:id,page,pages,iframeSrc,previewView,liveSiteSrc,targets,picked,csrf:current.csrf,
       previewAction:'/imported-edit-preview',editorPath:'/imported-edit',aiBlock,
       siteSlug:item.job.site_slug,
+      canvas:Boolean(env.ASSETS)&&url?.searchParams?.get('exact')!=='1',
       meta:'Repository: esp-'+item.job.site_slug,
       notes:'<p>When you approve, we publish exactly that change. You can choose to open a pull request instead and merge it yourself.</p>'+
         '<p class="muted">Turn on Preview (eye icon) to view your live pages.dev site with JavaScript on — menus, carousels, and other features. Editing keeps scripts off so your Launch &amp; Own session stays separate.</p>'
     })+'<p><a href="/history">Back to your launches</a></p>';
-    return view('Edit imported website',body,200,editorHeaders,{wide:true,css:VISUAL_EDITOR_CSS,omitTitle:true});
+    return view('Edit website',body,200,editorHeaders,{wide:true,css:VISUAL_EDITOR_CSS,omitTitle:true});
   }
   async function projectFiles(env,current,id){
-    const item=await ownedZip(env,current,id);
+    const item=await ownedSite(env,current,id);
     if(!item)return fail('This live imported website is not available for editing.',404);
     try{
       const fetchFn=fencedFetch(env,current);
@@ -351,7 +355,7 @@ export function createImportedEditRoutes({view,fail,button,escape,formData,asser
     const id=decodeURIComponent(rest.slice(0,split));
     const relative=decodeURIComponent(rest.slice(split+1))||'index.html';
     if(!isLaunchId(id)||!structuralPath(relative))return fail('This preview page is not available.',404);
-    const item=await ownedZip(env,current,id);
+    const item=await ownedSite(env,current,id);
     if(!item)return fail('This preview is not available.',404);
     try{
       const fetchFn=fencedFetch(env,current);
@@ -410,7 +414,7 @@ export function createImportedEditRoutes({view,fail,button,escape,formData,asser
     const images=Array.isArray(body.images)?body.images:[];
     if(!isLaunchId(id)||!structuralPath(page)||!html||html.length>1_500_000||images.length>8)
       return fail('Enter the page to preview.',400);
-    const item=await ownedZip(env,current,id);
+    const item=await ownedSite(env,current,id);
     if(!item)return fail('This live imported website is not available for editing.',404);
     try{
       const fetchFn=fencedFetch(env,current);
@@ -472,7 +476,7 @@ export function createImportedEditRoutes({view,fail,button,escape,formData,asser
   async function prepare(request,env,current){
     await limitAttempts(request,env);
     const form=await formData(request);assertCsrf(request,form,current,baseUrl(env));
-    const item=await ownedZip(env,current,oneField(form,'id',80));
+    const item=await ownedSite(env,current,oneField(form,'id',80));
     if(!item)return fail('This live imported website is not available for editing.',404);
     if(form.get('mode')==='ai')return fail('A described change is prepared in the customer-owned assistant. Use Preview in the editor, or Advanced, on this page.',400);
     const kind=oneField(form,'kind',40);
@@ -541,7 +545,7 @@ export function createImportedEditRoutes({view,fail,button,escape,formData,asser
         if(!Array.isArray(ticket.edits)||ticket.edits.length<1||ticket.edits.some(edit=>edit?.kind!=='page_snapshot'))
           throw new ImportedEditError('approval-digest-mismatch');
       }else if(!Array.isArray(ticket.edits)||ticket.edits.length!==1)throw new ImportedEditError('approval-digest-mismatch');
-      const item=await ownedZip(env,current,ticket.jobId);
+      const item=await ownedSite(env,current,ticket.jobId);
       if(!item)return fail('This imported edit preview expired or the website is no longer yours.',404);
       await reviewedTree(env,current,ticket,item);
       const screen=editReviewMarkup({
@@ -588,7 +592,7 @@ export function createImportedEditRoutes({view,fail,button,escape,formData,asser
   async function file(env,current,url){
     try{
       const ticket=await decodeTicket(env,'review',current,url.searchParams.get('ticket'));
-      const item=await ownedZip(env,current,ticket.jobId);
+      const item=await ownedSite(env,current,ticket.jobId);
       if(!item)return fail('This exact file preview is unavailable.',404);
       const {validated}=await reviewedTree(env,current,ticket,item);
       const response=previewResponse({credentialsIncluded:false,files:validated.files},'/'+(url.searchParams.get('path')||''));
@@ -603,7 +607,7 @@ export function createImportedEditRoutes({view,fail,button,escape,formData,asser
     const form=await formData(request);assertCsrf(request,form,current,baseUrl(env));
     try{
       const ticket=await decodeTicket(env,'review',current,oneField(form,'ticket',6000));
-      const item=await ownedZip(env,current,ticket.jobId);
+      const item=await ownedSite(env,current,ticket.jobId);
       if(!item)return fail('This approval does not match a website you own.',404);
       if(oneField(form,'approvalId',32)!==ticket.approvalId||oneField(form,'proposalDigest',64)!==ticket.proposalDigest||
          oneField(form,'artifactDigest',64)!==ticket.artifactDigest)throw new ImportedEditError('approval_mismatch');
@@ -671,7 +675,7 @@ export function createImportedEditRoutes({view,fail,button,escape,formData,asser
       ticket=await decodeTicket(env,'status',current,raw);
       if(!DIGEST.test(ticket.approvalDigest||'')||!Number.isSafeInteger(ticket.number)||ticket.number<1||
          !SHA.test(ticket.headCommitSha||''))return fail('This update receipt is invalid.',400);
-      const item=await ownedZip(env,current,ticket.jobId);
+      const item=await ownedSite(env,current,ticket.jobId);
       if(!item||item.job.repository_id!==ticket.repositoryId)
         return fail('This update does not belong to your connected accounts.',404);
       const fetchFn=fencedFetch(env,current);
@@ -758,9 +762,9 @@ export function createImportedEditRoutes({view,fail,button,escape,formData,asser
       inlineScript:/<script\b(?![^>]*\bsrc\s*=)[^>]*>\s*\S[\s\S]*?<\/script>/i.test(utf8(source.bytes))};
   }
   async function connectForm(env,current,id){
-    const item=await ownedZip(env,current,id);
+    const item=await ownedSite(env,current,id);
     // Sites Launch & Own created get the built-in contact form through their normal update preview.
-    if(!item)return isLaunchId(id)?new Response(null,{status:303,headers:{location:'/site-update?id='+encodeURIComponent(id),'cache-control':'no-store'}})
+    if(!item||item.generated)return isLaunchId(id)?new Response(null,{status:303,headers:{location:'/site-update?id='+encodeURIComponent(id),'cache-control':'no-store'}})
       :fail('Open a live website you own from your toolkit.',404);
     try{
       const tree=await connectedTree(env,current,item);
@@ -793,7 +797,7 @@ export function createImportedEditRoutes({view,fail,button,escape,formData,asser
     try{
       const ticket=await decodeTicket(env,'review',current,oneField(form,'ticket',6000));
       if(!ticket.connect||typeof ticket.connect!=='object')throw new ImportedEditError('approval-digest-mismatch');
-      const item=await ownedZip(env,current,ticket.jobId);
+      const item=await ownedSite(env,current,ticket.jobId);
       if(!item)return fail('This approval does not match a website you own.',404);
       if(oneField(form,'approvalId',32)!==ticket.approvalId||oneField(form,'proposalDigest',64)!==ticket.proposalDigest||
          oneField(form,'artifactDigest',64)!==ticket.artifactDigest)throw new ImportedEditError('approval_mismatch');

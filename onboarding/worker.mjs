@@ -3,7 +3,6 @@ import {beginGitHubAppOAuth,completeGitHubAppOAuth} from '../pipeline/github-app
 import {
   CLOUDFLARE_WORKERS_PAGES_APP_SLUG,
   githubAppCanCreateRepositories,
-  githubAppInstalledOnUser,
   githubAppInstallUrl,
   listUserGithubAppInstallations
 } from '../pipeline/github-app-installation.mjs';
@@ -43,6 +42,7 @@ import {createSiteFilesRoutes} from './site-files-flow.mjs';
 import {loadToolkitCards,renderToolkitPage} from './post-launch-toolkit.mjs';
 import {providerConnectionCards,providerHelpCss} from './provider-connection-help.mjs';
 import {pageShell} from './ui.mjs';
+import {dashboardMarkup,editPath,DASHBOARD_CSS} from './dashboard.mjs';
 import {landingCss,landingMarkup,zipCompatibilityHtml} from './landing.mjs';
 import {connectPagesAccess,getPagesAccess,removePagesAccess,PagesAccessChanged} from './pages-access.mjs';
 import {isPagesAccessError,pagesAccessLink,pagesAccessPath,renderPagesAccess} from './pages-access-view.mjs';
@@ -80,7 +80,7 @@ const redirect=(path,setCookie)=>{
 };
 // opts are UI-only (pageShell); never pass them as the headers argument.
 const view=(title,body,status=200,headers=textHeaders,opts={})=>new Response(
-  pageShell({title,body,...opts,css:providerHelpCss+(opts.css||''),
+  pageShell({title,body,current:requestUi.getStore()?.path,...opts,css:providerHelpCss+(opts.css||''),
     analyticsToken:opts.analyticsToken??requestUi.getStore()?.analyticsToken??''}),
   {status,headers:headers||textHeaders});
 const fail=(message,status=400)=>view('Setup could not continue',`<p>${escape(message)}</p><p><a href="/">Return to setup</a></p>`,status);
@@ -310,23 +310,18 @@ async function home(env,current,notice,request){
       {css:providerHelpCss+landingCss,wide:true,omitTitle:true,nav:'marketing'});
   }
   let appInstalled=false;
-  let pagesAppInstalled=false;
   try{
     const githubToken=await getFreshAccessToken({env,session:current,provider:'github'});
     const installations=await listUserGithubAppInstallations({accessToken:githubToken});
     appInstalled=await githubAppCanCreateRepositories({
       accessToken:githubToken,appSlug:env.GH_APP_SLUG,githubLogin:current.github_login,installations
     });
-    pagesAppInstalled=githubAppInstalledOnUser({
-      installations,appSlug:CLOUDFLARE_WORKERS_PAGES_APP_SLUG,githubLogin:current.github_login
-    });
-  }catch{appInstalled=false;pagesAppInstalled=false;}
-  // Required callout only when the Workers & Pages app is missing. Once installed, stay quiet.
-  const pagesHint=appInstalled&&!pagesAppInstalled
-    ?`<div class="lo-callout lo-callout-warn" role="status"><p class="eyebrow"><span class="lo-badge">Required</span></p>`+
-      `<p><strong>Install Cloudflare's Workers &amp; Pages GitHub app</strong> on this account (separate from Launch &amp; Own). Without it, Pages cannot publish your site.</p>`+
-      `<p class="tk-actions"><a class="btn" href="${escape(githubAppInstallUrl(CLOUDFLARE_WORKERS_PAGES_APP_SLUG))}">Install Workers &amp; Pages app</a></p>`+
-      `<p class="muted">Install once with access to each site folder, then refresh this page.</p></div>`
+  }catch{appInstalled=false;}
+  // GitHub only lists our own app to this sign-in, so Cloudflare's can't be detected. A live launch proves it.
+  const pagesHint=appInstalled
+    ?`<div class="lo-callout lo-callout-warn" role="status"><p class="eyebrow"><span class="lo-badge">Before your first launch</span></p>`+
+      `<p><strong>Install Cloudflare's Workers &amp; Pages GitHub app</strong> on this account (separate from Launch &amp; Own). Pages needs it to publish your site. We can't check this for you, so carry on if you already have.</p>`+
+      `<p class="tk-actions"><a class="btn" href="${escape(githubAppInstallUrl(CLOUDFLARE_WORKERS_PAGES_APP_SLUG))}">Install Workers &amp; Pages app</a></p></div>`
     :'';
   const installHtml=appInstalled?'':`<p role="alert">One more GitHub step: install the Launch &amp; Own app so it can create a private place for your website files. Signing in alone is not enough.</p><p><a href="${escape(githubAppInstallUrl(env.GH_APP_SLUG))}">Install Launch &amp; Own on GitHub</a></p><p>After you install it, come back here and refresh the page.</p>`;
   const connected=!!current.cloudflare_token_ct;
@@ -373,11 +368,31 @@ async function home(env,current,notice,request){
   const cloudflareLine=connected
     ?(current.cloudflare_account_id?'Cloudflare connected · hosting account selected':'Cloudflare connected · choose your hosting account next')
     :'Cloudflare not connected yet';
+  // Same ownership check as Launches; if it fails, Home falls back to setup.
+  let dashboard='';
+  if(ready){
+    try{
+      await assertHistoryAccess(env,current);
+      dashboard=dashboardMarkup(await listOwnedJobs(env,current,now()),env);
+    }catch{dashboard='';}
+  }
+  const createSite=`${zipEntry}${aiEntry}${next}`;
   const dashboardHero=ready
     ?`<div class="lo-hero" aria-labelledby="dash-hero-title"><p class="eyebrow"><span class="lo-badge lo-badge-lo">Direct provider ownership</span><span class="lo-badge lo-badge-gh">GitHub</span><span class="lo-badge lo-badge-cf">Cloudflare</span></p><h2 id="dash-hero-title">Your digital footprint</h2><p>Accounts connected. Create or upload a site, then own it from the toolkit after launch.</p></div><div class="lo-stat-grid" role="group" aria-label="Connection status"><div class="lo-stat"><span>GitHub</span><strong>${escape(current.github_login)}</strong><p>Connected</p></div><div class="lo-stat"><span>Cloudflare</span><strong>${current.cloudflare_account_id?'Selected':'Next'}</strong><p>${escape(cloudflareLine)}</p></div><div class="lo-stat"><span>Ownership</span><strong>Yours</strong><p>No stored passwords · direct provider control</p></div></div>`
     :`<p class="pill">GitHub connected: ${escape(current.github_login)}</p>`;
-  return view('Website setup',`${dashboardHero}${installHtml}${pagesHint}${providerConnectionCards({githubStatus:'connected',githubLogin:current.github_login,githubAppInstalled:appInstalled,cloudflareStatus:connected?'connected':appInstalled?'next':'later',cloudflareAccountSelected:Boolean(current.cloudflare_account_id)})}${ready?'':`<p>${cloudflareLine}</p>`}${accountHtml}${zipEntry}${aiEntry}${next}${historyLink}<section class="lo-disconnect">${button('/logout','Disconnect and sign out',current.csrf)}</section>`,200,textHeaders,
+  if(dashboard)return view('Home',`${dashboard}<details><summary>Launch another website</summary>${createSite}</details><details><summary>Connected accounts</summary>${providerConnectionCards({githubStatus:'connected',githubLogin:current.github_login,githubAppInstalled:appInstalled,cloudflareStatus:connected?'connected':appInstalled?'next':'later',cloudflareAccountSelected:Boolean(current.cloudflare_account_id)})}${historyLink}</details><section class="lo-disconnect">${button('/logout','Disconnect and sign out',current.csrf)}</section>`,200,{...textHeaders,'content-security-policy':textHeaders['content-security-policy']+'; frame-src https://*.pages.dev'},
+    {css:DASHBOARD_CSS,wide:true,omitTitle:true,current:'/'});
+  return view('Website setup',`${dashboardHero}${installHtml}${pagesHint}${providerConnectionCards({githubStatus:'connected',githubLogin:current.github_login,githubAppInstalled:appInstalled,cloudflareStatus:connected?'connected':appInstalled?'next':'later',cloudflareAccountSelected:Boolean(current.cloudflare_account_id)})}${ready?'':`<p>${cloudflareLine}</p>`}${accountHtml}${createSite}${historyLink}<section class="lo-disconnect">${button('/logout','Disconnect and sign out',current.csrf)}</section>`,200,textHeaders,
     {step:ready?'create':'connect',current:'/'});
+}
+
+// Sidebar shortcuts: open the page for the owner's newest live site.
+async function openForLiveSite(env,current,pathname){
+  if(!current?.cloudflare_account_id)return redirect('/');
+  await assertHistoryAccess(env,current);
+  const site=(await listOwnedJobs(env,current,now())).find(job=>job.display_status==='live');
+  if(!site)return redirect('/');
+  return redirect(pathname==='/messages'?'/form-messages?id='+encodeURIComponent(site.id):editPath(site));
 }
 
 async function toolkit(env,current,request){
@@ -650,13 +665,11 @@ async function launchHistory(env,current){
     const live=item.display_status==='live'?`<p>Verified site: <a href="${escape(website)}">${escape(website)}</a></p>`:'';
     const action=item.can_restore?button('/restore','Review and continue this launch',current.csrf,launchIdField(item.id)):'';
     const deletion=item.can_delete?button('/delete-launch-history','Remove from this list',current.csrf,launchIdField(item.id)):'';
-    const update=item.can_edit?
-      '<p><a href="/site-update?id='+encodeURIComponent(item.id)+'">Update this website</a></p>':'';
-    const imported=Number(item.uploaded_zip)===1&&item.display_status==='live'?
-      '<p><a href="/imported-edit?id='+encodeURIComponent(item.id)+'">Edit imported website</a></p>':'';
+    const edit=item.display_status==='live'&&item.can_edit!==undefined?
+      '<p><a href="/imported-edit?id='+encodeURIComponent(item.id)+'">Edit website</a></p>':'';
     const diagnostic=item.error_code?`<p>Last result code: <code>${escape(item.error_code)}</code> (share this if you need help)</p>`:'';
     const pagesHelp=isPagesAccessError(item.error_code)?'<p>'+pagesAccessLink+' to continue this launch.</p>':'';
-    return `<section><h2>${escape(item.customer_name)}</h2><p>Status: ${escape(item.display_status)}</p>${diagnostic}${pagesHelp}${live}${update}${imported}${action}${deletion}</section>`;
+    return `<section><h2>${escape(item.customer_name)}</h2><p>Status: ${escape(item.display_status)}</p>${diagnostic}${pagesHelp}${live}${edit}${action}${deletion}</section>`;
   }).join('');
   return view('Your launches',
     '<div class="lo-page"><header class="lo-hero"><h1>Your launches</h1>'+
@@ -776,14 +789,8 @@ async function review(env,current,id){
   const website='https://esp-'+slug+'-site.pages.dev';
   const pagesAccess=item.status==='preview'?await getPagesAccess(env,current):null;
   const verifyExisting=pagesAccess?.mode==='read';
-  let pagesAppInstalled=false;
-  try{
-    const githubToken=await getFreshAccessToken({env,session:current,provider:'github'});
-    const installations=await listUserGithubAppInstallations({accessToken:githubToken});
-    pagesAppInstalled=githubAppInstalledOnUser({
-      installations,appSlug:CLOUDFLARE_WORKERS_PAGES_APP_SLUG,githubLogin:current.github_login
-    });
-  }catch{pagesAppInstalled=false;}
+  const launchedBefore=Boolean(current.cloudflare_account_id)&&
+    (await listOwnedJobs(env,current,now())).some(job=>job.display_status==='live');
   const statusLabel={
     preview:'Ready for your approval',
     queued:'Creating your site',
@@ -793,9 +800,10 @@ async function review(env,current,id){
     needs_reauthorization:'Reconnect required'
   };
   const analyticsOn=JSON.parse(item.plan_json).analytics===true;
-  const pagesAppHint=pagesAppInstalled?'':
-    `<div class="lo-callout lo-callout-warn" role="status"><p class="eyebrow"><span class="lo-badge">Required</span></p>`+
-    `<p><strong>Install Cloudflare's Workers &amp; Pages GitHub app</strong> with access to that private folder. Without it, Pages cannot publish.</p>`+
+  // Shown again on a failed launch: the app may not have access to this new folder.
+  const pagesAppHint=launchedBefore&&item.status!=='failed'?'':
+    `<div class="lo-callout lo-callout-warn" role="status"><p class="eyebrow"><span class="lo-badge">Check before publishing</span></p>`+
+    `<p><strong>Install Cloudflare's Workers &amp; Pages GitHub app</strong> with access to that private folder. Pages needs it to publish; we can't check this for you.</p>`+
     `<p class="tk-actions"><a class="btn" href="${escape(githubAppInstallUrl(CLOUDFLARE_WORKERS_PAGES_APP_SLUG))}">Install Workers &amp; Pages app</a> `+
     `<a class="btn-secondary btn" href="https://github.com/settings/installations">Review GitHub app installs</a></p></div>`;
   const details=`<p><strong>Website name:</strong> ${escape(item.customer_name)}</p>`+
@@ -1144,6 +1152,7 @@ async function handleFetch(request,env,context){
           return await importBridgeDraft(env,current,url.searchParams.get('draft'),{redirect,fail,now});
         if(url.pathname==='/review')return await review(env,current,url.searchParams.get('id'));
         if(url.pathname==='/history')return await launchHistory(env,current);
+        if(url.pathname==='/editor'||url.pathname==='/messages')return await openForLiveSite(env,current,url.pathname);
         if(url.pathname==='/toolkit')return await toolkit(env,current,request);
         if(url.pathname==='/toolkit/source')return await toolkitSource(env,current,request);
         if(url.pathname==='/form-messages')return await formMessages(env,current,url.searchParams.get('id'));
@@ -1219,7 +1228,7 @@ export default {
   async fetch(request,env,context){
     const analyticsToken=/^[a-f0-9]{32}$/i.test(env.ONBOARD_WEB_ANALYTICS_TOKEN||'')
       ?env.ONBOARD_WEB_ANALYTICS_TOKEN:'';
-    return requestUi.run({analyticsToken},()=>handleFetch(request,env,context));
+    return requestUi.run({analyticsToken,path:new URL(request.url).pathname},()=>handleFetch(request,env,context));
   },
   async scheduled(_event,env){
     try{
