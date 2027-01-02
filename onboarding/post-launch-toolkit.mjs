@@ -224,8 +224,8 @@ export function projectToolkitCard(job, {canEdit = false, uploadedZip = false, e
     approvalFingerprint: typeof job.approval_digest === 'string' && DIGEST.test(job.approval_digest)
       ? job.approval_digest.toLowerCase() : null,
     errorCode: typeof job.error_code === 'string' ? job.error_code : null,
-    editPath: editable ? '/site-update?id=' + encodeURIComponent(job.id)
-      : zip && verified ? '/imported-edit?id=' + encodeURIComponent(job.id) : null,
+    // Rows kept only as receipts have no job for the editor to open.
+    editPath: verified && (editable || zip || job.can_edit === 0) ? '/imported-edit?id=' + encodeURIComponent(job.id) : null,
     optionsPath: optionsPathForJob(job.id, status),
     capabilities: historyToolkitCapabilities({
       verified, canEdit: editable, uploadedZip: zip, env
@@ -306,7 +306,7 @@ function renderCard(card, escape, index = 0, found = '') {
     ? '<p>Last result code <code>' + escape(card.errorCode) + '</code></p>' : '';
   const edit = card.editPath
     ? '<a class="btn" href="' + escape(card.editPath) + '">' +
-      (card.editPath.startsWith('/imported-edit') ? 'Edit imported website' : 'Update this website') +
+      'Edit website' +
       '</a>' : '';
   const options = card.optionsPath
     ? '<p class="tk-actions"><a class="btn-secondary btn" href="' + escape(card.optionsPath) +

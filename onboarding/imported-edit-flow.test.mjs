@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {base64Decode, base64Encode, gitBlobSha} from '../imported/bytes.mjs';
+import {renderSite} from '../site/render-site.mjs';
+import {inspectSite} from '../imported/index.mjs';
+import {editablePages} from '../imported/targets.mjs';
 import previewWorker from './zip-preview-worker.mjs';
 import {approvePreview, connectTenant, harness, newPreview, originalFetch, post} from './worker-test-support.mjs';
 
@@ -130,10 +133,12 @@ test('a live imported site can preview and approve one pull request without merg
   globalThis.fetch = h.fetchFn;
   try {
     const tenant = await liveSite(h);
-    assert.equal((await h.request('/imported-edit?id=' + tenant.id, {cookie: tenant.cookie})).status, 404);
+    // Generated sites open in the same editor; their contact form still goes through the update preview.
+    assert.match(await (await h.request('/history', {cookie: tenant.cookie})).text(), /href="\/imported-edit\?id=[^"]+">Edit website/);
+    assert.match((await h.request('/form-connect?id=' + tenant.id, {cookie: tenant.cookie})).headers.get('location'), /^\/site-update\?id=/);
     markImported(h, tenant.id);
     const history = await (await h.request('/history', {cookie: tenant.cookie})).text();
-    assert.match(history, /Edit imported website/);
+    assert.match(history, /Edit website/);
     assert.doesNotMatch(history, /Update this website/);
 
     const html = text('<!doctype html><html><body><h1>Willow Studio</h1></body></html>');
@@ -162,6 +167,15 @@ test('a live imported site can preview and approve one pull request without merg
       {path: 'public/styles.css', mode: '100644', type: 'blob', sha: cssSha}
     ];
     const state = installGit(h, files);
+    // No canvas (missing assets, or the editor sent us here): the exact-text form is shown already open.
+    const assets = h.env.ASSETS;
+    delete h.env.ASSETS;
+    for (const path of ['/imported-edit?id=' + tenant.id, '/imported-edit?id=' + tenant.id + '&exact=1']) {
+      const plain = await (await h.request(path, {cookie: tenant.cookie})).text();
+      assert.match(plain, /<details class="ve-fallback" open>/);
+      assert.doesNotMatch(plain, /<iframe title="Visual page editor"/);
+      h.env.ASSETS = assets;
+    }
     const editor = await h.request('/imported-edit?id=' + tenant.id, {cookie: tenant.cookie});
     assert.equal(editor.status, 200);
     const editorHtml = await editor.text();
@@ -641,4 +655,9 @@ test('a visual save with a new image opens a pull request only after approval', 
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('a generated homepage is editable in the visual editor, not treated as minified',async()=>{
+  const html=renderSite({name:'Willow Studio'});
+  assert.deepEqual(editablePages(await inspectSite([{path:'index.html',bytes:text(html)}])),['index.html']);
 });

@@ -274,12 +274,28 @@
       navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(reg => reg.unregister())).catch(() => {});
     }
     const hostedCss = document.createElement('style');
-    hostedCss.textContent = ':root{--sidebar-w:240px;--sidebar-r-w:280px}' +
-      'html,body{height:100%;margin:0;background:#0a0a0a}' +
+    hostedCss.textContent = ':root{--sidebar-w:240px;--sidebar-r-w:280px;--toolbar-h:64px}' +
+      'html,body{height:100%;margin:0}' +
+      // Stitch "Launch & Own" editor: light surfaces, cobalt actions, one 64px top bar.
+      'html[data-theme="light"]{--bg:#fff;--bg-2:#fff;--bg-3:#f5f5f0;--bg-hover:#efefe9;--border:#e2e8f0;--border-strong:#e2e8f0;' +
+      '--text:#0f172a;--text-dim:#475569;--text-faint:#64748b;--accent:#2563eb;--accent-2:#1d4ed8;--accent-soft:#eff6ff;--accent-on:#fff}' +
+      'html[data-theme="light"] .canvas-wrap{background:#f5f5f0}' +
+      '.tool-btn{border-radius:10px}' +
+      '.lo-back,.lo-site,.lo-page{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:10px;font-size:13px;font-weight:650;color:var(--text);white-space:nowrap}' +
+      '.lo-back,.lo-page{border:1px solid var(--border);background:var(--bg);text-decoration:none}' +
+      '.lo-site{background:var(--bg-3)}.lo-site::before{content:"";width:8px;height:8px;border-radius:50%;background:#15803d}' +
+      '.lo-page{min-width:7rem}#tb-theme{display:none}' +
+      '.device-toggle{background:var(--bg-3);border-radius:12px;padding:3px}.device-btn[data-device="tablet"],.brand-mark{display:none}' +
+      '.device-btn.active{background:var(--bg);border-color:var(--border)}' +
+      '#tb-save{height:40px;padding:0 20px;font-weight:700;border-radius:12px}' +
+      '.toolbar-left{flex:0 0 auto}.toolbar-right{margin-left:auto}.brand-text.lo-page{text-transform:none;letter-spacing:0}' +
       '.editor{height:100vh}' +
       '.file-info{display:none}' +
       '.toolbar{overflow-x:auto}' +
-      '@media(max-width:820px){.workspace{grid-template-columns:minmax(0,1fr)!important}.left-sidebar,.right-sidebar{display:none}}';
+      '@media(max-width:1100px){.toolbar-center>:not(.device-toggle),.mode-toggle,.lo-site,#tb-git-diff{display:none}}' +
+      '@media(max-width:820px){.workspace{grid-template-columns:minmax(0,1fr)!important}.left-sidebar,.right-sidebar{display:none}' +
+      '.lo-site,.mode-toggle,.toolbar-center,#tb-git-diff,#tb-theme{display:none}.lo-page{min-width:0}' +
+      '.lo-back{font-size:0}.lo-back::before{content:"‹";font-size:18px}#tb-save{padding:0 12px}}';
     document.head.appendChild(hostedCss);
     HIDE.forEach(elementId => {
       const el = document.getElementById(elementId);
@@ -288,7 +304,7 @@
     const save = document.getElementById('tb-save');
     if (save) {
       const label = save.querySelector('span');
-      if (label) label.textContent = 'Preview';
+      if (label) label.textContent = 'Review and publish';
       save.title = 'Preview for approval. Publishing happens on the next screen when you Approve and publish.';
     }
     const eye = document.getElementById('tb-preview');
@@ -334,18 +350,40 @@
       await window.DiffViewer._renderModal(head, current, 'GitHub', 'editor', { hideApplyButtons: true });
     };
 
+    // Light by default, as designed; the theme button still wins once used.
+    if (!localStorage.getItem('html-editor.theme')) document.documentElement.setAttribute('data-theme', 'light');
     const brand = document.querySelector('.brand-text');
-    if (brand) brand.textContent = page;
-    const response = await fetch(pageUrl, { credentials: 'same-origin' });
-    if (!response.ok) { toast('This page could not be loaded from GitHub.', 'error'); return; }
-    const html = await response.text();
-    window.__loBaseHtml = html;
-    document.getElementById('empty-state').hidden = true;
-    document.getElementById('editor').hidden = false;
-    await window.ModeSwitch.loadIntoInitialMode(html);
+    if (brand) { brand.textContent = page; brand.classList.add('lo-page'); }
+    const bar = document.querySelector('.toolbar-left');
+    if (bar && mirrorKind === 'hosted') {
+      const back = document.createElement('a');
+      back.className = 'lo-back';
+      back.href = '/';
+      back.target = '_top';
+      back.textContent = '‹ Dashboard';
+      bar.prepend(back);
+      if (siteSlug) {
+        const site = document.createElement('span');
+        site.className = 'lo-site';
+        site.textContent = siteSlug;
+        back.after(site);
+      }
+    }
+    try {
+      const response = await fetch(pageUrl, { credentials: 'same-origin' });
+      if (!response.ok) throw new Error('page unavailable');
+      const html = await response.text();
+      window.__loBaseHtml = html;
+      document.getElementById('empty-state').hidden = true;
+      document.getElementById('editor').hidden = false;
+      await window.ModeSwitch.loadIntoInitialMode(html);
+    } catch {
+      // The hosted page has an exact-text form that needs no canvas.
+      if (mirrorKind === 'hosted') (window.top || window).location.replace('/imported-edit?id=' + encodeURIComponent(id) + '&page=' + encodeURIComponent(page) + '&exact=1');
+      else toast('This page could not be loaded from GitHub.', 'error');
+      return;
+    }
     await showGithubProject();
-    // Gallery/menus need the live site's JS — open pages.dev Preview once loaded.
-    if (liveSiteUrl) document.getElementById('tb-preview')?.click();
   });
 
   function fileButton(path, current) {
@@ -379,6 +417,19 @@
     hint.textContent = 'This is the project already in the repository. The editor opens those files.';
     box.append(title, hint);
     const pages = files.filter(path => /\.html?$/i.test(path));
+    const name = document.querySelector('.brand-text');
+    if (name && pages.length > 1) {
+      const select = document.createElement('select');
+      select.className = 'brand-text lo-page';
+      select.setAttribute('aria-label', 'Page');
+      pages.forEach(path => select.add(new Option(path, path, false, path === page)));
+      select.addEventListener('change', () => {
+        const target = new URL(window.top.location.href);
+        target.searchParams.set('page', select.value);
+        window.top.location.href = target.toString();
+      });
+      name.replaceWith(select);
+    }
     const assets = files.filter(path => !/\.html?$/i.test(path));
     const addGroup = (label, paths, clickable) => {
       if (!paths.length) return;

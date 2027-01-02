@@ -26,7 +26,7 @@ p{overflow-wrap:anywhere}code{font-size:.9em;background:#F1F5F9;padding:1px 5px;
 .skip{position:absolute;left:12px;top:-60px;z-index:50;background:var(--ink);color:#fff;padding:8px 14px;border-radius:8px}.skip:focus{top:12px;color:#fff}
 .site-header{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);box-shadow:0 1px 8px rgba(0,0,0,.03)}
 .site-header-inner{max-width:1024px;margin:0 auto;min-height:64px;padding:12px clamp(16px,3vw,28px);display:flex;align-items:center;justify-content:space-between;gap:10px 18px;flex-wrap:wrap}
-.header-trust{margin-left:8px}
+.header-trust{margin:0;max-width:34ch;font-size:.8rem;line-height:1.4;color:var(--muted)}
 .brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font-weight:750;letter-spacing:-.01em}
 .brand-studio{font-weight:600;font-size:.82rem;color:var(--muted);letter-spacing:0}
 .brand-home{display:inline-flex;align-items:center;gap:10px;color:inherit;text-decoration:none}.studio-link{color:inherit}.brand .studio-link{text-decoration:none}.brand .studio-link:hover{text-decoration:underline}
@@ -62,7 +62,7 @@ summary{cursor:pointer;font-weight:700;color:var(--blue)}details[open]>summary{m
 .lp-compat .ok strong{color:var(--green)}.lp-compat .limited strong{color:#8a5300}.lp-compat .no strong{color:#9b2c1f}
 @media(max-width:700px){.lp-compat{grid-template-columns:1fr}}
 .ir-type{margin:0 0 12px}.ir-rows{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px}.ir-row{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start;padding:12px;border:1px solid var(--line);border-radius:var(--r);background:#fff}.ir-row p{margin:2px 0 0;color:var(--muted);font-size:.92rem}.ir-mark{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;font-weight:800}.ir-row.ok .ir-mark{background:var(--green-soft);color:var(--green)}.ir-row.no .ir-mark{background:var(--warn-soft);color:var(--warn)}.ir-future{margin:12px 0;padding:12px 14px;border-radius:var(--r);background:#FFFEFA;border:1px dashed #c9d5e3}.ir-future p{margin:6px 0 0;color:var(--muted);font-size:.92rem}.ir-files{padding-left:18px}.ir-files li{margin:2px 0}
-.er-summary{font-size:1.1rem;font-weight:650;margin:0 0 12px}.er-changes{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:10px}.er-change{border:1px solid var(--line);border-radius:var(--r);background:#fff;padding:12px}.er-meta{margin-bottom:8px}.er-diff{display:grid;gap:4px}.er-diff p{margin:0;padding:8px 10px;border-radius:8px;font-size:.95rem}.er-old{background:#fdf0ee}.er-old del{color:#8f2a1d}.er-new{background:var(--green-soft)}.er-new ins{color:#0f4d3d;text-decoration:none;font-weight:650}.er-steps{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px;padding:0}.er-steps li{font-size:.8rem;padding:4px 10px;border-radius:999px;background:#F1F5F9;color:var(--muted)}.er-steps li.is-done{background:var(--green-soft);color:var(--green)}.er-steps li.is-active{background:var(--blue);color:#fff;font-weight:700}.er-note{font-size:.92rem;color:var(--muted)}.er-swatch{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid #0003;margin-right:6px;vertical-align:-2px}.er-facts{padding-left:18px;margin:0}.er-group-label{margin:12px 0 6px;font-size:.8rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}.er-files{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:6px;max-height:min(40vh,360px);overflow:auto}.er-file{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);background:#fff}.er-file .badge{flex:0 0 auto}.er-file code{overflow-wrap:anywhere}.er-file-links{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:6px}.er-file-links a{display:inline-block}
+.er-summary{font-size:1.1rem;font-weight:650;margin:0 0 12px}.er-changes{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:10px}.er-change{border:1px solid var(--line);border-radius:var(--r);background:#fff;padding:12px}.er-meta{margin-bottom:8px}.er-diff{display:grid;gap:4px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}.er-diff p{margin:0;padding:8px 10px;border-radius:8px;font-size:.95rem}.er-old{background:#fdf0ee}.er-old del{color:#8f2a1d}.er-new{background:var(--green-soft)}.er-new ins{color:#0f4d3d;text-decoration:none;font-weight:650}.er-steps{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px;padding:0}.er-steps li{font-size:.8rem;padding:4px 10px;border-radius:999px;background:#F1F5F9;color:var(--muted)}.er-steps li.is-done{background:var(--green-soft);color:var(--green)}.er-steps li.is-active{background:var(--blue);color:#fff;font-weight:700}.er-note{font-size:.92rem;color:var(--muted)}.er-swatch{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid #0003;margin-right:6px;vertical-align:-2px}.er-facts{padding-left:18px;margin:0}.er-group-label{margin:12px 0 6px;font-size:.8rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}.er-files{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:6px;max-height:min(40vh,360px);overflow:auto}.er-file{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);background:#fff}.er-file .badge{flex:0 0 auto}.er-file code{overflow-wrap:anywhere}.er-file-links{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:6px}.er-file-links a{display:inline-block}
 .stepper{margin:0 0 18px;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow)}
 .stepper ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;counter-reset:s}
 .step{display:grid;justify-items:center;text-align:center;gap:2px;font-size:.8rem;color:var(--muted);position:relative}
@@ -75,6 +75,14 @@ summary{cursor:pointer;font-weight:700;color:var(--blue)}details[open]>summary{m
 @media(max-width:560px){.step-label,.step-hint{display:none}.stepper-now{display:block}}
 .site-footer{border-top:1px solid var(--line);background:#fff}
 .site-footer-inner{max-width:1024px;margin:0 auto;padding:18px clamp(16px,3vw,28px);display:flex;justify-content:space-between;gap:8px 20px;flex-wrap:wrap;font-size:.84rem;color:var(--muted)}
+@media(max-width:899px){.header-trust{display:none}}
+@media(min-width:900px){
+body.lo-app:not(:has(.ve-stage)){padding-left:256px}
+body.lo-app:not(:has(.ve-stage)) .site-header{position:fixed;inset:0 auto 0 0;width:256px;overflow:auto;border-bottom:0;border-right:1px solid var(--line)}
+body.lo-app:not(:has(.ve-stage)) .site-header-inner,body.lo-app:not(:has(.ve-stage)) .header-end,body.lo-app:not(:has(.ve-stage)) .header-nav{flex-direction:column;align-items:stretch;justify-content:flex-start}
+body.lo-app:not(:has(.ve-stage)) .brand{flex-wrap:wrap}
+body.lo-app:not(:has(.ve-stage)) .header-trust{margin:16px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r)}
+}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 ${STITCH_SURFACE_CSS}`;
 
@@ -97,7 +105,7 @@ export function stepperHtml(activeId='connect',{complete=false}={}){
 }
 
 const NAVS={
-  app:[['/','Setup'],['/toolkit','Toolkit'],['/history','Launches']],
+  app:[['/','Home'],['/editor','Editor'],['/history','Launches'],['/toolkit','Toolkit'],['/messages','Messages']],
   marketing:[['#explore','How it works'],['#faq','FAQ'],['#get-started','Toolkit after sign-in'],['#get-started','Get started','nav-cta']]
 };
 
@@ -120,10 +128,10 @@ export function analyticsBeacon(token){
 export function pageShell({title,body,css='',step,stepComplete=false,wide=false,nav='app',current,omitTitle=false,analyticsToken=''}={}){
   const links=(NAVS[nav]||NAVS.app).map(([href,label,cls])=>
     `<a href="${href}"${cls?` class="${cls}"`:''}${href===current?' aria-current="page"':''}>${label}</a>`).join('');
-  const trust=nav==='app'?'<span class="lo-badge lo-badge-lo header-trust">Direct provider ownership</span>':'';
+  const trust=nav==='app'?'<p class="header-trust"><strong>You own this site.</strong> Files and hosting stay in your GitHub and Cloudflare accounts.</p>':'';
   body=providerLinksInNewTab(body);
   const content=omitTitle?body:`<div class="card"><h1 class="page-title">${escape(title)}</h1>${body}</div>`;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} | Launch & Own</title><style>${UI_CSS}${css}</style></head><body><a class="skip" href="#main">Skip to content</a><header class="site-header"><div class="site-header-inner"><div class="brand"><a class="brand-home" href="/">${brandMark}<span>Launch &amp; Own</span></a><span class="brand-studio">by ${studioLink}</span><span class="badge">Beta</span></div><div class="header-end"><nav class="header-nav" aria-label="Primary">${links}</nav>${trust}</div></div></header><main id="main" class="shell${wide?' shell-wide':''}">${step?stepperHtml(step,{complete:stepComplete}):''}${content}</main><footer class="site-footer"><div class="site-footer-inner"><span>Customer-controlled hosting · No paid email service · Beta onboarding · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · by ${studioLink}</span><span>Describe it. Launch it. Own it.</span></div></footer>${analyticsBeacon(analyticsToken)}</body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} | Launch & Own</title><style>${UI_CSS}${css}</style></head><body class="${nav==='app'?'lo-app':'lo-site'}"><a class="skip" href="#main">Skip to content</a><header class="site-header"><div class="site-header-inner"><div class="brand"><a class="brand-home" href="/">${brandMark}<span>Launch &amp; Own</span></a><span class="brand-studio">by ${studioLink}</span><span class="badge">Beta</span></div><div class="header-end"><nav class="header-nav" aria-label="Primary">${links}</nav>${trust}</div></div></header><main id="main" class="shell${wide?' shell-wide':''}">${step?stepperHtml(step,{complete:stepComplete}):''}${content}</main><footer class="site-footer"><div class="site-footer-inner"><span>Customer-controlled hosting · No paid email service · Beta onboarding · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · by ${studioLink}</span><span>Describe it. Launch it. Own it.</span></div></footer>${analyticsBeacon(analyticsToken)}</body></html>`;
 }
 
 export {escape};
