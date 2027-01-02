@@ -1,21 +1,26 @@
 # `packages/site-spec/`
 
-Owned Launch & Own `site-spec` package (milestones M2, M3, M4, M5 and M6, hub
-[#313](https://github.com/mitchelldawkinsjr/launch-and-own/issues/313)).
+Owned Launch & Own `site-spec` package (milestones M2, M3, M4, M5 and M6, plus the M1
+design-cleanup pass, hub [#313](https://github.com/mitchelldawkinsjr/launch-and-own/issues/313)).
+The M1 design cleanup ([#433](https://github.com/mitchelldawkinsjr/launch-and-own/issues/433), work
+thread [#439](https://github.com/mitchelldawkinsjr/launch-and-own/issues/439)) is recorded in
+[docs/M1_DESIGN_WIRING.md](../../docs/M1_DESIGN_WIRING.md).
 
 The package provides the boundary, configuration, unchanged area router, test layout and CI job
-plus the M1 WS4 design system, the M2 WS5–WS10 offline engine/variant/proof slices, the M3
+plus the M1 WS4 design system, the M1 design-cleanup suites (WS33–WS36), the M2 WS5–WS10 offline engine/variant/proof slices, the M3
 WS11–WS17 offline 35-variant component catalog and registry reconciliation, the M4
 WS18–WS22 industry presets, multi-page composition, local catalog/preview, visual QA and
 independent review, the M5 WS23–WS28 integration verification, security review scope, brief
 adapter, deterministic exact preview, standalone customer-owned export and opt-in contact adapter,
 and the M6 WS29–WS32 integration QA, independent adversarial review, owner review handoff and
 owner acceptance gate. Wiring is recorded in
+[docs/M1_DESIGN_WIRING.md](../../docs/M1_DESIGN_WIRING.md),
 [docs/M2_ENGINE_WIRING.md](../../docs/M2_ENGINE_WIRING.md),
 [docs/M3_CATALOG_WIRING.md](../../docs/M3_CATALOG_WIRING.md),
 [docs/M4_WEBSITE_WIRING.md](../../docs/M4_WEBSITE_WIRING.md),
 [docs/M5_WEBSITE_WIRING.md](../../docs/M5_WEBSITE_WIRING.md) and
 [docs/M6_WEBSITE_WIRING.md](../../docs/M6_WEBSITE_WIRING.md), guarded by
+[tests/m1-design-wiring-check.mjs](../../tests/m1-design-wiring-check.mjs),
 [tests/m2-engine-wiring-check.mjs](../../tests/m2-engine-wiring-check.mjs),
 [tests/m3-catalog-wiring-check.mjs](../../tests/m3-catalog-wiring-check.mjs),
 [tests/m4-website-wiring-check.mjs](../../tests/m4-website-wiring-check.mjs),
@@ -60,8 +65,12 @@ owner acceptance gate. Wiring is recorded in
 | [`src/ws30-independent/`](src/ws30-independent/README.md) | WS30 independent adversarial review of tenant/account/owner, stale approval, archive privacy/provenance, unavailable integration and duplicate confirmation/replay guardrails |
 | [`src/ws31-write/`](src/ws31-write/README.md) | WS31 exact-commit owner review handoff with registry/CLI/docs, preview/source examples, compatibility/performance reports, consent, flags/rollback, blockers and non-started proposals |
 | [`src/ws32-owner/`](src/ws32-owner/README.md) | WS32 owner acceptance gate reviewing the exact WS31 artifact/designs/ownership/rollback and recording a separate owner-supplied decision with no auto-promotion |
+| [`test/ws33-remove/`](test/ws33-remove/) | M1 WS33 renderer caption/panel-label cleanup suite |
+| [`test/ws34-give/`](test/ws34-give/) | M1 WS34 container-edge, card-row, heading-spacing and title-alignment suite |
+| [`test/ws35-use/`](test/ws35-use/) | M1 WS35 phone Menu disclosure and single-slide `hero.slider` suite |
+| [`test/ws36-move/`](test/ws36-move/) | M1 WS36 shared local stylesheet, CSP and digest-binding suite |
 | [`test/`](test/README.md) | Matching `test/<area>/` suites discovered by `node --test`; `test/scaffold/` holds the skeleton check |
-| [`design-system/`](design-system/README.md) | Existing M1 WS4 design-system slice (unchanged) |
+| [`design-system/`](design-system/README.md) | Existing M1 WS4 design-system slice; WS33–WS36 edit its existing styles/primitives without adding a competing package |
 
 WS11 assigned several later stream directories with longer slugs (`ws12-shell-hero`,
 `ws13-service-story`, `ws14-trust-projects`, `ws16-people-editorial`, `ws17-reconcile`). Those
@@ -86,13 +95,28 @@ npm --prefix packages/site-spec test
 ```
 
 The CI job `site-spec` in [`.github/workflows/test.yml`](../../.github/workflows/test.yml) runs
-both commands on Node 22 with no install step, discovering every `test/**/*.test.mjs` suite. The
-root `npm test` run includes [tests/m2-engine-wiring-check.mjs](../../tests/m2-engine-wiring-check.mjs),
+both commands on Node 22 with no install step, discovering every `test/**/*.test.mjs` suite,
+including the M1 cleanup suites under `test/ws33-remove/` through `test/ws36-move/`. Their browser
+specs run in the existing browser workflow: [tests/m1-acceptance/browser.spec.mjs](../../tests/m1-acceptance/browser.spec.mjs),
+[tests/ws34-give/alignment.spec.mjs](../../tests/ws34-give/alignment.spec.mjs),
+[tests/ws35-use/menu-slider.spec.mjs](../../tests/ws35-use/menu-slider.spec.mjs) and
+[tests/ws36-move/shared-stylesheet.spec.mjs](../../tests/ws36-move/shared-stylesheet.spec.mjs). The
+root `npm test` run includes [tests/m1-design-wiring-check.mjs](../../tests/m1-design-wiring-check.mjs),
+[tests/m2-engine-wiring-check.mjs](../../tests/m2-engine-wiring-check.mjs),
 [tests/m3-catalog-wiring-check.mjs](../../tests/m3-catalog-wiring-check.mjs),
 [tests/m4-website-wiring-check.mjs](../../tests/m4-website-wiring-check.mjs),
 [tests/m5-website-wiring-check.mjs](../../tests/m5-website-wiring-check.mjs) and
 [tests/m6-website-wiring-check.mjs](../../tests/m6-website-wiring-check.mjs) through the
-existing `tests/*-check.mjs` glob.
+existing `tests/*-check.mjs` glob, plus the acceptance check
+[tests/m1-acceptance-check.mjs](../../tests/m1-acceptance-check.mjs).
+
+M1 design cleanup keeps the same offline boundary: WS33–WS36 edit existing renderers,
+design-system styles/primitives and composition/CSP/export checks without adding a source slice,
+package export/script, production route, Worker import, Wrangler key/binding, D1 migration,
+runtime dependency, npm workspace or release-matrix change. See
+[docs/M1_DESIGN_WIRING.md](../../docs/M1_DESIGN_WIRING.md); WS35/WS36 candidate evidence requires
+fresh owner approval and a green offline/browser suite is not owner approval, deployment or
+live-service acceptance.
 
 M4 keeps the same offline boundary: no production route, Worker import, Wrangler key/binding,
 D1 migration, runtime dependency, npm workspace or release-matrix change. The WS21 visual/
