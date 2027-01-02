@@ -61,10 +61,12 @@ export function createGithubSignInRoutes({
     return response;
   };
 
-  async function page({ env, current, job, state, back }) {
+  async function page({ env, current, job, state, back, waiting = false }) {
     const plan = (label, note = '') => view('Private website assistant', note +
       planMarkup({ siteSlug: job.site_slug, jobId: job.id, csrf: current.csrf, escape, label }) + back);
     if (!state) return plan('Add private assistant');
+    // Someone who reloaded or left during the setup still goes on to GitHub by themselves.
+    if (state.step === 'ready' && waiting) return moveOn('Your private assistant', 'Your assistant is set up. GitHub opens next.', state.workerOrigin + '/setup/github/start');
     if (state.step === 'ready')
       return view('Your private assistant', '<p>Your assistant is in your Cloudflare account. If you have not finished on GitHub, it continues where you left off.</p>' +
         '<p class="tk-actions"><a class="btn" rel="noopener" href="' + escape(state.workerOrigin) + '/">Open your assistant</a></p>' +
@@ -79,7 +81,7 @@ export function createGithubSignInRoutes({
         '<p class="tk-actions"><a class="btn" href="' + escape(connectPath(job.id)) + '">Allow in Cloudflare</a></p>' + back);
     }
     if (state.step === 'create' && state.updatedAt > now() - STALE_SECONDS)
-      return moveOn('Setting up your assistant', 'Still setting up your assistant.', setupPath(job.id), 5);
+      return moveOn('Setting up your assistant', 'Still setting up your assistant.', setupPath(job.id) + '&waiting=1', 5);
     const code = state.step === 'create' ? 'interrupted' : state.errorCode;
     return plan('Try again', '<p role="status">' + escape(PROBLEMS[code] || 'Setup did not finish.') + ' Trying again continues from what already exists.' +
       (PROBLEMS[code] ? '' : ' <code>' + escape(code || 'unknown') + '</code>') + '</p>');
@@ -108,13 +110,19 @@ export function createGithubSignInRoutes({
   }
 
   /** Runs once after press 2. A GET is safe here: it only carries out the plan the owner approved, and only one request can claim it. */
-  async function run(env, current, request) {
+  async function run(env, current, request, context) {
     const loaded = await loadLiveJob(env, current, new URL(request.url).searchParams.get('id'));
     if (loaded.error) return loaded.error;
     const { job } = loaded, store = makeStore(env, current), state = await store.read(job.id);
     const runId = githubSignInEnabled(env, current.github_user_id) && usesGithubSignIn(state) && state.step === 'cf_grant' && granted(current) &&
       await store.claimRun(job.id, state.runId);
     if (!runId) return redirect(setupPath(job.id));
+    const work = provisionAndSave({ env, current, job, store, state, runId });
+    context?.waitUntil?.(work); // Cloudflare stops a request when the browser leaves; this lets the setup finish.
+    return await work;
+  }
+
+  async function provisionAndSave({ env, current, job, store, state, runId }) {
     try {
       const [cloudflareToken, githubToken] = await Promise.all([
         freshToken({ env, session: current, provider: 'cloudflare' }), freshToken({ env, session: current, provider: 'github' })
