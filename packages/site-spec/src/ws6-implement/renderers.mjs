@@ -49,22 +49,27 @@ function primaryAction(context, label) {
   });
 }
 
-function navMarkup(context) {
+function navMarkup(context, { inline = false } = {}) {
   const items = Array.isArray(context.navPages) ? context.navPages : [];
-  return items.map(item => {
+  const links = items.map(item => {
     const href = safeRouteHref(item.href);
     const current = item.page === context.page ? ' aria-current="page"' : '';
     return '<a href="' + escapeHtml(href) + '"' + current + '>' + escapeHtml(item.label) + '</a>';
   }).join('');
+  if (inline) return '<div class="lo-actions">' + links + '</div>';
+  return links;
 }
 
 function renderShellHeader(variant) {
   return function renderHeader(context) {
     const name = pick(context.props.name, context.normalized.name);
     const variantClass = variant === 'centered' ? 'lo-header-centered' : 'lo-header-bar';
+    const links = navMarkup(context, { inline: true });
+    const disclosure = '<details class="lo-card"><summary>Menu</summary>' +
+      '<div class="lo-stack">' + navMarkup(context) + '</div></details>';
     const html = '<nav class="lo-nav" aria-label="Main navigation">' +
       renderBrand({ text: name, href: '/' }) +
-      navMarkup(context) +
+      links + disclosure +
       '</nav>';
     return {
       tag: 'header',

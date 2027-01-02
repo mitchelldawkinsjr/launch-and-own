@@ -273,6 +273,7 @@ test('keyboard, mobile, touch-target, contrast and reduced-motion behavior is gu
   assert.match(css, /@media \(max-width: 640px\)[\s\S]*\.lo-footer-columns[\s\S]*grid-template-columns: 1fr/);
   assert.match(css, /@media \(min-width: 720px\)[\s\S]*\.lo-header-centered \.lo-nav \.lo-actions[\s\S]*display: flex/);
   assert.match(css, /@media \(min-width: 720px\)[\s\S]*\.lo-header-centered \.lo-nav details[\s\S]*display: none/);
+  assert.match(css, /\.lo-header-centered \.lo-nav details summary:focus-visible/);
   assert.match(css, /@media \(min-width: 720px\)[\s\S]*\.lo-footer-columns \.lo-grid[\s\S]*repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(css, /@media \(min-width: 1024px\)[\s\S]*\.lo-footer-columns \.lo-grid[\s\S]*repeat\(3, minmax\(0, 1fr\)\)/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*--lo-motion-reduced-duration/);
@@ -284,8 +285,9 @@ test('keyboard, mobile, touch-target, contrast and reduced-motion behavior is gu
   const signalCss = styleBlock(signal.renderResult.pages[0].html);
   const aboutHtml = signal.renderResult.pages.find(page => page.path.includes('about')).html;
   assert.match(signalCss, /@media \(min-width: 720px\)[\s\S]*\.lo-header-bar \.lo-nav details[\s\S]*display: none/);
-  assert.match(signalCss, /@media \(min-width: 720px\)[\s\S]*\.lo-hero \.lo-grid[\s\S]*grid-auto-columns: minmax\(0, 70%\)/);
-  assert.match(signalCss, /@media \(min-width: 1024px\)[\s\S]*\.lo-hero \.lo-grid[\s\S]*grid-auto-columns: minmax\(0, 55%\)/);
+  // WS35: hero.slider shows one slide at a time at every breakpoint.
+  assert.match(signalCss, /\.lo-hero \.lo-grid\s*\{[^}]*grid-auto-columns: 100%/);
+  assert.doesNotMatch(signalCss, /grid-auto-columns: minmax\(0, (?:70|55)%\)/);
   assert.match(signalCss, /\.lo-hero \.lo-action:focus-visible/);
   assert.match(signalCss, /\.lo-hero \.lo-action/);
   assert.equal((aboutHtml.match(/<nav class="lo-actions" aria-label="Hero slide controls">/g) || []).length, 1);

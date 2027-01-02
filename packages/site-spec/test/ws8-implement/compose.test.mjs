@@ -101,7 +101,7 @@ test('fieldnote single-page composes all five WS8 variants deterministically wit
 
   // Variant-specific accessible content.
   assert.match(html, /class="lo-section lo-content"[^>]*><h2 class="lo-heading">Questions from the counter<\/h2>/);
-  assert.equal((html.match(/<details class="lo-card"><summary>/g) || []).length, 2);
+  assert.equal((html.match(/<details class="lo-card"><summary>(?!Menu<)/g) || []).length, 2);
   assert.match(html, /Fixture answer: two days ahead is plenty for a standard box\./);
   assert.match(html, /Kind words from the fixture/);
   assert.equal((html.match(/<article class="lo-card"><p class="lo-prose">/g) || []).length, 2);

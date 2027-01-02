@@ -103,7 +103,7 @@ function acceptedReport() {
     recordedAt: '2026-12-31',
     notes: 'Synthetic WS29 stale-approval probe only; not real acceptance.'
   };
-  const { handoffDigest, catalogRevision } = ws23.WS23_M4_ACCEPTED_BASELINE;
+  const { handoffDigest, catalogRevision } = ws23.WS23_M4_ACTIVE_BASELINE;
   return ws23.buildWs23VerificationReport({
     snapshot: {
       ...snapshot,

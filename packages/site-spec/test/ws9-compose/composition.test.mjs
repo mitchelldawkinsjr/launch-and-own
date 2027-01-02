@@ -293,7 +293,7 @@ test('home-services multi-page proof is distinct, uses the same components and e
   assert.match(servicesHtml, /aria-current="page">Services<\/a>/);
   assert.match(contactHtml, /aria-current="page">Contact<\/a>/);
   assert.equal((indexHtml.match(/class="lo-grid"/g) || []).length, 2);
-  assert.equal((indexHtml.match(/<details class="lo-card"><summary>/g) || []).length, 2);
+  assert.equal((indexHtml.match(/<details class="lo-card"><summary>(?!Menu<)/g) || []).length, 2);
   assert.match(indexHtml, /Typical work areas/);
   assert.match(indexHtml, /Seasonal checklist panels/);
   assert.match(aboutHtml, /About Copper Latch Home Services/);

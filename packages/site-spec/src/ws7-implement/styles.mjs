@@ -145,16 +145,9 @@ export function buildVariantSupplementalCss({ instanceId }) {
     'color: var(--lo-text-primary)'
   ]));
 
-  // Mobile-first responsive behavior.
+  // Mobile-first responsive behavior. The classic header uses the shared
+  // Menu disclosure pattern from the design-system stylesheet on phones.
   blocks.push(media('(max-width: ' + WS7_BREAKPOINTS.narrowMaxPx + 'px)', [
-    rule(scope, '.lo-header-bar .lo-nav', [
-      'flex-direction: column',
-      'align-items: stretch'
-    ]),
-    rule(scope, '.lo-header-bar .lo-nav a', [
-      'min-height: var(--lo-density-touch-target)',
-      'width: 100%'
-    ]),
     rule(scope, '.lo-footer-minimal', [
       'flex-direction: column',
       'align-items: flex-start'
@@ -168,19 +161,6 @@ export function buildVariantSupplementalCss({ instanceId }) {
     ]),
     rule(scope, '.lo-hero-split .lo-heading', [
       'max-width: none'
-    ])
-  ]));
-  // Keep the composed classic header compact on phones: wrap links under the
-  // brand instead of stacking a tall full-width link column.
-  blocks.push(media('(max-width: ' + WS7_BREAKPOINTS.narrowMaxPx + 'px)', [
-    rule(scope, '.lo-header-bar .lo-nav', [
-      'flex-direction: row',
-      'flex-wrap: wrap',
-      'align-items: center',
-      'gap: var(--lo-space-xs)'
-    ]),
-    rule(scope, '.lo-header-bar .lo-nav a', [
-      'width: auto'
     ])
   ]));
   blocks.push(media('(min-width: ' + WS7_BREAKPOINTS.mediumMinPx + 'px)', [

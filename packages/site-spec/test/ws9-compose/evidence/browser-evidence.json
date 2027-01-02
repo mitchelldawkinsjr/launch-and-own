@@ -40,7 +40,7 @@
       },
       "brandName": "Cedar Ring Learning Garden",
       "specDigest": "47dd6ceb66222d042d47362f6e1c6af9a7a0fd0b7afa5d079537cc7cd89020df",
-      "approvalDigest": "514f1e6bb81642bba7e7fb29a3921eeebd6cbb7b7e4470d89669a3607f8fab73",
+      "approvalDigest": "e6916bc6eef2577c1c8f9e8fd5ba1cd43caa9eeb2e1c5f53bab234ea157eba64",
       "moduleOrder": [
         "navigation.classic",
         "hero.split",
@@ -91,8 +91,8 @@
           "page": "index",
           "urlPath": "/",
           "localPath": "index.html",
-          "sha256": "03690508a2deed4f4f6f250461c4600d16bcf5533e6d965f1a58443907e01654",
-          "bytes": 26868
+          "sha256": "ad913a156b01c55c4c1f4326d0347bc89a203aee743a0f9c012a15e60bda87a0",
+          "bytes": 28489
         }
       ],
       "localAssetCount": 2,
@@ -100,8 +100,8 @@
         {
           "path": "public/index.html",
           "localPath": "index.html",
-          "sha256": "03690508a2deed4f4f6f250461c4600d16bcf5533e6d965f1a58443907e01654",
-          "bytes": 26868
+          "sha256": "ad913a156b01c55c4c1f4326d0347bc89a203aee743a0f9c012a15e60bda87a0",
+          "bytes": 28489
         },
         {
           "path": "public/sitemap.xml",
@@ -132,7 +132,7 @@
       },
       "brandName": "Copper Latch Home Services",
       "specDigest": "1d143b19c3d1bde00d04ab1f54d45c428a6f9b7a8424cad0e627a2df99588a98",
-      "approvalDigest": "d05db27c3d942500363dcd6fef6ebb6465b2354c6c55b87a00c0733c1dc3cace",
+      "approvalDigest": "e78663503a5573d8be29c31d122f9e4674ebabf74098683ac74dc00c1a2f43cf",
       "moduleOrder": [
         "navigation.classic",
         "hero.split",
@@ -195,29 +195,29 @@
           "page": "index",
           "urlPath": "/",
           "localPath": "index.html",
-          "sha256": "fa9afefe9cf48a4cda6659996f50de31c9091d95bf4e93ce833fe8829be36b63",
-          "bytes": 25639
+          "sha256": "5560eccda4335886f943cc3c2ff938d8966dffc0ea23abbc80082801a56cef04",
+          "bytes": 27276
         },
         {
           "page": "about",
           "urlPath": "/about/",
           "localPath": "about/index.html",
-          "sha256": "dbf6edf169bedbd6e6a50b44ad6f66e23c7e8aa14901dc3079805009b88691bc",
-          "bytes": 23587
+          "sha256": "615d9b3874be0131609c0b69d2f631d1e45e71fb93a7a518eb30512cc60a6e11",
+          "bytes": 25224
         },
         {
           "page": "services",
           "urlPath": "/services/",
           "localPath": "services/index.html",
-          "sha256": "6b8de817147e0cfb31298a82088b258f4c9e5a8d24a91b6282b005317f59cac9",
-          "bytes": 23277
+          "sha256": "3ce70319b6a88d01a0eae5a7caba787f9b70c1608b2f65eb2578560186fecd05",
+          "bytes": 24914
         },
         {
           "page": "contact",
           "urlPath": "/contact/",
           "localPath": "contact/index.html",
-          "sha256": "aaa1879aaf615cd9dc56fda4563b6be259ea671b31cae914c4485b4613696f08",
-          "bytes": 22640
+          "sha256": "91a2103ab0dbacc266978cf21259806ff873e03d0204c83aa86a3a0d3691ed2c",
+          "bytes": 24277
         }
       ],
       "localAssetCount": 4,
@@ -225,26 +225,26 @@
         {
           "path": "public/index.html",
           "localPath": "index.html",
-          "sha256": "fa9afefe9cf48a4cda6659996f50de31c9091d95bf4e93ce833fe8829be36b63",
-          "bytes": 25639
+          "sha256": "5560eccda4335886f943cc3c2ff938d8966dffc0ea23abbc80082801a56cef04",
+          "bytes": 27276
         },
         {
           "path": "public/about/index.html",
           "localPath": "about/index.html",
-          "sha256": "dbf6edf169bedbd6e6a50b44ad6f66e23c7e8aa14901dc3079805009b88691bc",
-          "bytes": 23587
+          "sha256": "615d9b3874be0131609c0b69d2f631d1e45e71fb93a7a518eb30512cc60a6e11",
+          "bytes": 25224
         },
         {
           "path": "public/services/index.html",
           "localPath": "services/index.html",
-          "sha256": "6b8de817147e0cfb31298a82088b258f4c9e5a8d24a91b6282b005317f59cac9",
-          "bytes": 23277
+          "sha256": "3ce70319b6a88d01a0eae5a7caba787f9b70c1608b2f65eb2578560186fecd05",
+          "bytes": 24914
         },
         {
           "path": "public/contact/index.html",
           "localPath": "contact/index.html",
-          "sha256": "aaa1879aaf615cd9dc56fda4563b6be259ea671b31cae914c4485b4613696f08",
-          "bytes": 22640
+          "sha256": "91a2103ab0dbacc266978cf21259806ff873e03d0204c83aa86a3a0d3691ed2c",
+          "bytes": 24277
         },
         {
           "path": "public/sitemap.xml",
@@ -269,8 +269,8 @@
       "width": 375,
       "height": 900,
       "screenshot": "screenshots/nonprofit/index-375.png",
-      "screenshotBytes": 298462,
-      "screenshotSha256": "c618307feb91f75cc0e734c1940e9aceea545b854a027b621950c6135a4555b1",
+      "screenshotBytes": 298115,
+      "screenshotSha256": "fb6b5a400695f0088ba4e3d34785cabe15f7385e4a1dc783072a1f449033bfbb",
       "passed": true,
       "checks": {
         "statusOk": true,
@@ -299,8 +299,8 @@
         "mainCount": 1,
         "footerCount": 1,
         "h1Count": 1,
-        "detailCount": 4,
-        "currentPageLinks": 1,
+        "detailCount": 5,
+        "currentPageLinks": 2,
         "hasContactFallback": true
       },
       "keyboard": {
@@ -374,8 +374,8 @@
       "width": 768,
       "height": 1024,
       "screenshot": "screenshots/nonprofit/index-768.png",
-      "screenshotBytes": 291161,
-      "screenshotSha256": "c8d9b734cb5b8a7ec3b862f10e67c263ed3f942470758ea3eb73990b166f5664",
+      "screenshotBytes": 291548,
+      "screenshotSha256": "97b8761f80d9c73caca66f1c98a230bf7eb0af6484ef62c14784be7053f64e6a",
       "passed": true,
       "checks": {
         "statusOk": true,
@@ -404,8 +404,8 @@
         "mainCount": 1,
         "footerCount": 1,
         "h1Count": 1,
-        "detailCount": 4,
-        "currentPageLinks": 1,
+        "detailCount": 5,
+        "currentPageLinks": 2,
         "hasContactFallback": true
       },
       "keyboard": {
@@ -479,8 +479,8 @@
       "width": 1440,
       "height": 1000,
       "screenshot": "screenshots/nonprofit/index-1440.png",
-      "screenshotBytes": 435576,
-      "screenshotSha256": "b6c6563a3fbd213be9abc35c3b171f5dede2cd58d42f9937f102743aba575023",
+      "screenshotBytes": 435825,
+      "screenshotSha256": "8d0d0c4c787353ba4671f21b2f31291f6ee040270533051a068fccca4c904060",
       "passed": true,
       "checks": {
         "statusOk": true,
@@ -509,8 +509,8 @@
         "mainCount": 1,
         "footerCount": 1,
         "h1Count": 1,
-        "detailCount": 4,
-        "currentPageLinks": 1,
+        "detailCount": 5,
+        "currentPageLinks": 2,
         "hasContactFallback": true
       },
       "keyboard": {
@@ -584,8 +584,8 @@
       "width": 375,
       "height": 900,
       "screenshot": "screenshots/home-services/index-375.png",
-      "screenshotBytes": 236703,
-      "screenshotSha256": "4b9c9966fd523b694bf6e0c40a4ac1f3631ce8a484ffe5f7e9d525863b2bf3fe",
+      "screenshotBytes": 234574,
+      "screenshotSha256": "55ff688e3e0bbff4df39cafda66eee9f8077038bee390336c91900fa79d31931",
       "passed": true,
       "checks": {
         "statusOk": true,
@@ -614,8 +614,8 @@
         "mainCount": 1,
         "footerCount": 1,
         "h1Count": 1,
-        "detailCount": 2,
-        "currentPageLinks": 1,
+        "detailCount": 3,
+        "currentPageLinks": 2,
         "hasContactFallback": false
       },
       "keyboard": {
@@ -689,8 +689,8 @@
       "width": 768,
       "height": 1024,
       "screenshot": "screenshots/home-services/index-768.png",
-      "screenshotBytes": 231743,
-      "screenshotSha256": "7127b40f140e3bdb0fba11fd843330230bce4e44a704d028aa9f9b19e02b1976",
+      "screenshotBytes": 231881,
+      "screenshotSha256": "8bf60a644e347d5ce49dc1c9e00fa13659f825d69a78cb5d91372d4627994f70",
       "passed": true,
       "checks": {
         "statusOk": true,
@@ -719,8 +719,8 @@
         "mainCount": 1,
         "footerCount": 1,
         "h1Count": 1,
-        "detailCount": 2,
-        "currentPageLinks": 1,
+        "detailCount": 3,
+        "currentPageLinks": 2,
         "hasContactFallback": false
       },
       "keyboard": {
@@ -794,8 +794,8 @@
       "width": 1440,
       "height": 1000,
       "screenshot": "screenshots/home-services/index-1440.png",
-      "screenshotBytes": 368061,
-      "screenshotSha256": "8ac54616b620381c8e8f4b1a32f371d9749ce26eeeca671bb24ed682b251330a",
+      "screenshotBytes": 368577,
+      "screenshotSha256": "f49852026a92de19d92b993c037f6bbeaae6de1b2cdb95011d61407389489a0d",
       "passed": true,
       "checks": {
         "statusOk": true,
@@ -824,8 +824,8 @@
         "mainCount": 1,
         "footerCount": 1,
         "h1Count": 1,
-        "detailCount": 2,
-        "currentPageLinks": 1,
+        "detailCount": 3,
+        "currentPageLinks": 2,
         "hasContactFallback": false
       },
       "keyboard": {
@@ -899,8 +899,8 @@
       "width": 375,
       "height": 900,
       "screenshot": "screenshots/home-services/about-375.png",
-      "screenshotBytes": 73358,
-      "screenshotSha256": "c03445a0aa7fa714169b46215bbaf9ad2c791575e31115056a7d86ef718c886c",
+      "screenshotBytes": 70874,
+      "screenshotSha256": "26a9c43c310e3170c5ccd81fe3078974322626583612e0f930b62b52534cea16",
       "passed": true,
       "checks": {
         "statusOk": true,
@@ -929,8 +929,8 @@
         "mainCount": 1,
         "footerCount": 1,
         "h1Count": 1,
-        "detailCount": 2,
-        "currentPageLinks": 1,
+        "detailCount": 3,
+        "currentPageLinks": 2,
         "hasContactFallback": false
       },
       "keyboard": {
@@ -1004,8 +1004,8 @@
       "width": 768,
       "height": 1024,
       "screenshot": "screenshots/home-services/about-768.png",
-      "screenshotBytes": 75057,
-      "screenshotSha256": "9efad0c1d2f7b6645af3f7ea5323df77de020323b7021b8572d9561438171ebf",
+      "screenshotBytes": 75719,
+      "screenshotSha256": "28ffd95ba52faab7e22b95b7197204f9a46503bd079f83d5ca41bb5a2969bb1a",
       "passed": true,
       "checks": {
         "statusOk": true,
@@ -1034,8 +1034,8 @@
         "mainCount": 1,
         "footerCount": 1,
         "h1Count": 1,
-        "detailCount": 2,
-        "currentPageLinks": 1,
+        "detailCount": 3,
+        "currentPageLinks": 2,
         "hasContactFallback": false
       },
       "keyboard": {
@@ -1109,8 +1109,8 @@
       "width": 1440,
       "height": 1000,
       "screenshot": "screenshots/home-services/about-1440.png",
-      "screenshotBytes": 85017,
-      "screenshotSha256": "f335c8f8da26de3e7c774cd050fb98aaad6ba98a46515e000618d9d75be696ca",
+      "screenshotBytes": 85835,
+      "screenshotSha256": "a4b8cd71d6831ba0216afd2f2aa0a11d5b01a623f0a93f85dc38834946de3412",
       "passed": true,
       "checks": {
         "statusOk": true,
@@ -1139,8 +1139,8 @@
         "mainCount": 1,
         "footerCount": 1,
         "h1Count": 1,
-        "detailCount": 2,
-        "currentPageLinks": 1,
+        "detailCount": 3,
+        "currentPageLinks": 2,
         "hasContactFallback": false
       },
       "keyboard": {
@@ -1214,8 +1214,8 @@
       "width": 375,
       "height": 900,
       "screenshot": "screenshots/home-services/services-375.png",
-      "screenshotBytes": 62560,
-      "screenshotSha256": "1528eec269b05bfab32bbd0fb6e704a44a9eaa92a0aaf4e363b9517e10fcfdea",
+      "screenshotBytes": 60063,
+      "screenshotSha256": "7c1e8e8db980675ace4475531a01716d53b77edcc6f61489911f0b043262e87a",
       "passed": true,
       "checks": {
         "statusOk": true,
@@ -1244,8 +1244,8 @@
         "mainCount": 1,
         "footerCount": 1,
         "h1Count": 1,
-        "detailCount": 0,
-        "currentPageLinks": 1,
+        "detailCount": 1,
+        "currentPageLinks": 2,
         "hasContactFallback": false
       },
       "keyboard": {
@@ -1318,8 +1318,8 @@
       "width": 768,
       "height": 1024,
       "screenshot": "screenshots/home-services/services-768.png",
-      "screenshotBytes": 59075,
-      "screenshotSha256": "e1a47a248a2faf306be30bfe689134a0919bcbb6b628cd87ff5ad90c0b02108a",
+      "screenshotBytes": 59476,
+      "screenshotSha256": "6ff76be90fa1d097bcbb9abeeb15b6f534a65951fe8f19569aa72a7252349e4a",
       "passed": true,
       "checks": {
         "statusOk": true,
@@ -1348,8 +1348,8 @@
         "mainCount": 1,
         "footerCount": 1,
         "h1Count": 1,
-        "detailCount": 0,
-        "currentPageLinks": 1,
+        "detailCount": 1,
+        "currentPageLinks": 2,
         "hasContactFallback": false
       },
       "keyboard": {
@@ -1422,8 +1422,8 @@
       "width": 1440,
       "height": 1000,
       "screenshot": "screenshots/home-services/services-1440.png",
-      "screenshotBytes": 63732,
-      "screenshotSha256": "663c182a9c27785b5c64ef0b44734a4745aba43df5632f91a3bed8ef33554758",
+      "screenshotBytes": 64124,
+      "screenshotSha256": "30df98a15266997bc3570943fe6440c298a301ce466c41651fdb2d31b4e744f0",
       "passed": true,
       "checks": {
         "statusOk": true,
@@ -1452,8 +1452,8 @@
         "mainCount": 1,
         "footerCount": 1,
         "h1Count": 1,
-        "detailCount": 0,
-        "currentPageLinks": 1,
+        "detailCount": 1,
+        "currentPageLinks": 2,
         "hasContactFallback": false
       },
       "keyboard": {
@@ -1526,8 +1526,8 @@
       "width": 375,
       "height": 900,
       "screenshot": "screenshots/home-services/contact-375.png",
-      "screenshotBytes": 42001,
-      "screenshotSha256": "0d99de9300572b20e1263c33f910ee7c5de56035ed4099e330e77fbd942e30de",
+      "screenshotBytes": 39516,
+      "screenshotSha256": "179248e93637e966405757a20790aea31f6dd9dd30318a17c58c336f8c5a5f01",
       "passed": true,
       "checks": {
         "statusOk": true,
@@ -1556,8 +1556,8 @@
         "mainCount": 1,
         "footerCount": 1,
         "h1Count": 1,
-        "detailCount": 0,
-        "currentPageLinks": 1,
+        "detailCount": 1,
+        "currentPageLinks": 2,
         "hasContactFallback": true
       },
       "keyboard": {
@@ -1630,8 +1630,8 @@
       "width": 768,
       "height": 1024,
       "screenshot": "screenshots/home-services/contact-768.png",
-      "screenshotBytes": 43587,
-      "screenshotSha256": "ef6e81b6d2baeb086fe02fca85514cbc624566e31850d69f847dc5f34822b348",
+      "screenshotBytes": 44036,
+      "screenshotSha256": "299765cd8825e50748f1b2ae3c061d5bb6d2a566971e0b1d8f1a9aa926ac00a3",
       "passed": true,
       "checks": {
         "statusOk": true,
@@ -1660,8 +1660,8 @@
         "mainCount": 1,
         "footerCount": 1,
         "h1Count": 1,
-        "detailCount": 0,
-        "currentPageLinks": 1,
+        "detailCount": 1,
+        "currentPageLinks": 2,
         "hasContactFallback": true
       },
       "keyboard": {
@@ -1734,8 +1734,8 @@
       "width": 1440,
       "height": 1000,
       "screenshot": "screenshots/home-services/contact-1440.png",
-      "screenshotBytes": 50865,
-      "screenshotSha256": "4d94553c21d29cce73c9396de55cbcf12ff5f663aed24ec3f37ba6d28f95cd7f",
+      "screenshotBytes": 51428,
+      "screenshotSha256": "2445ecff39541981b9067d36b1fdef001698f0fa110c98f5b6986b7a518ad136",
       "passed": true,
       "checks": {
         "statusOk": true,
@@ -1764,8 +1764,8 @@
         "mainCount": 1,
         "footerCount": 1,
         "h1Count": 1,
-        "detailCount": 0,
-        "currentPageLinks": 1,
+        "detailCount": 1,
+        "currentPageLinks": 2,
         "hasContactFallback": true
       },
       "keyboard": {

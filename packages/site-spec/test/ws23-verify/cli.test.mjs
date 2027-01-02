@@ -94,7 +94,7 @@ test('CLI help, verify, summary, map, adapter and rollback run offline with stru
   assert.equal(report.acceptance.m4.ok, true);
   assert.equal(report.acceptance.m4.accepted, false);
   assert.equal(report.acceptance.m4.acceptanceRecorded, false);
-  assert.equal(report.acceptance.m4.handoffDigest, '652208db6de161e068148066ed9d24d1f738408246f2e95f710256ba2669ce2a');
+  assert.equal(report.acceptance.m4.handoffDigest, '9eeaff1fe8a6cba97b027f15dd7af81aa56cd4f9e26dbbf92592e6178f8685f3');
   assert.equal(report.nativeAdapter.defaultStatus, 'disabled');
   assert.equal(report.nativeAdapter.optInStatus, 'enabled-opt-in');
   assert.equal(report.nativeAdapter.importedZipStatus, 'refused');
@@ -251,8 +251,8 @@ test('F-001: CLI verify passes only with exact M2 and M4 owner records', () => {
     role: 'Repository owner (test fixture)',
     decision: 'approved',
     recordedAt: '2026-12-31',
-    handoffDigest: ws23.WS23_M4_ACCEPTED_BASELINE.handoffDigest,
-    catalogRevision: ws23.WS23_M4_ACCEPTED_BASELINE.catalogRevision,
+    handoffDigest: ws23.WS23_M4_ACTIVE_BASELINE.handoffDigest,
+    catalogRevision: ws23.WS23_M4_ACTIVE_BASELINE.catalogRevision,
     notes: 'Test-only synthetic approval fixture; not a real owner approval.'
   };
   const dir = mkdtempSync(join(tmpdir(), 'ws23-f001-'));
@@ -293,6 +293,11 @@ test('F-001: CLI verify passes only with exact M2 and M4 owner records', () => {
       'stale M2 commit': [...m2Args, '--commit', OTHER_COMMIT, '--digest', proof.proofDigest, ...m4Args(m4)],
       'substituted M2 digest': [...m2Args, '--commit', COMMIT, '--digest', 'f'.repeat(64), ...m4Args(m4)],
       'substituted handoff digest': [...m2Args, ...binding, ...m4Args({ ...m4, handoffDigest: 'f'.repeat(64) })],
+      'historical pre-WS35 handoff approval': [...m2Args, ...binding, ...m4Args({
+        ...m4,
+        handoffDigest: ws23.WS23_M4_ACCEPTED_BASELINE.handoffDigest,
+        catalogRevision: ws23.WS23_M4_ACCEPTED_BASELINE.catalogRevision
+      })],
       'stale catalog revision': [...m2Args, ...binding, ...m4Args({ ...m4, catalogRevision: { ...m4.catalogRevision, ws20PreviewDigest: '0'.repeat(64) } })],
       'rejected M4': [...m2Args, ...binding, ...m4Args({ ...m4, decision: 'rejected' })],
       'automated self-approval': [...m2Args, ...binding, ...m4Args({ ...m4, reviewer: 'ws22-independent-integration-reviewer (automated read-only gate)' })],

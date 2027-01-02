@@ -10,7 +10,7 @@ release-matrix surface or second publishing path.
 
 | Variant | Kind | Role | Props (bound from validated spec) |
 | --- | --- | --- | --- |
-| `navigation.classic` | shell header | brand-led classic header with route/section links and `aria-current="page"` | `name` |
+| `navigation.classic` | shell header | brand-led classic header with route/section links, `aria-current="page"` and the shared mobile `Menu` disclosure | `name` |
 | `footer.simple` | shell footer | quiet single-row footer with validated route/section actions | `name` |
 | `hero.split` | content hero (`h1`) | split statement plus local responsive visual panel | `name`, `tagline`, `about` |
 | `about.split-story` | content about | split story narrative plus local responsive panel | `name`, `about` |

@@ -64,7 +64,7 @@ function acceptedReport() {
   assert.ok(report.ok, JSON.stringify(report.summary));
   const proof = ws10.buildIntegrationProof({ commit, report });
   const record = { reviewer: 'Test owner', role: 'Repository owner', decision: 'approved', recordedAt: '2026-12-30', notes: 'Synthetic test' };
-  const { handoffDigest, catalogRevision } = ws23.WS23_M4_ACCEPTED_BASELINE;
+  const { handoffDigest, catalogRevision } = ws23.WS23_M4_ACTIVE_BASELINE;
   return ws23.buildWs23VerificationReport({ snapshot: {
     ...snapshot,
     m2: { proof, expectedCommit: commit, expectedProofDigest: proof.proofDigest, ownerAcceptance: { ...record, schema: ws10.WS10_OWNER_ACCEPTANCE_SCHEMA,

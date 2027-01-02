@@ -81,7 +81,7 @@ function acceptedReport() {
     recordedAt: '2026-12-30',
     notes: 'Synthetic test'
   };
-  const { handoffDigest, catalogRevision } = ws23.WS23_M4_ACCEPTED_BASELINE;
+  const { handoffDigest, catalogRevision } = ws23.WS23_M4_ACTIVE_BASELINE;
   return ws23.buildWs23VerificationReport({ snapshot: {
     ...snapshot,
     m2: {

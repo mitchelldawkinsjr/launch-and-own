@@ -20,7 +20,7 @@ provider call, release-matrix surface or second publishing path.
 | `navigation.overlay` | shell header | Single-row brand bar on desktop; native disclosure panel overlays the page below 720px without a modal focus trap or forced motion | `name` (spec-bound) |
 | `footer.multi-column` | shell footer | Brand block plus grouped Pages/Sections/Contact columns; empty groups are omitted | `name` (spec-bound) |
 | `hero.centered` | content hero (`h1`) | Centered typographic statement with optional local CSS-only visual band | `name`, `tagline`, `about` (spec-bound) |
-| `hero.slider` | content hero (`h1`) | Manual-only keyboard-operable slider with 2–4 typed slides, visible jump/previous/next anchors and required alt text | `heading`, `intro`, `slides` (module props) |
+| `hero.slider` | content hero (`h1`) | Manual-only keyboard-operable single-slide slider (one slide visible at every viewport) with 2–4 typed slides, visible jump/previous/next anchors and required alt text | `heading`, `intro`, `slides` (module props) |
 
 No other module variant is registered in `WS12_MODULE_REGISTRY`. WS7/WS8 variants and the 14 frozen
 base variants are outside this slice and are refused with `unknown_module_id` or

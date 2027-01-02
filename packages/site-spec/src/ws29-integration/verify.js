@@ -533,7 +533,7 @@ export function auditIndustryPreset({
   });
 
   // Responsive/keyboard markup proof.
-  const responsiveNav = presetMeta.shell.some(id => id === 'navigation.centered' || id === 'navigation.overlay');
+  const responsiveNav = presetMeta.shell.some(id => id.startsWith('navigation.'));
   const a11yAudits = pages.map(page => auditMarkupA11y(page.html, {
     label: `${preset.id}:${page.path}`,
     layout: preset.layout,
@@ -757,7 +757,7 @@ export function auditRouteBundle({
     failures: cssAudits.flatMap(entry => entry.failures.map(failure => entry.label + ':' + failure)).slice(0, 8)
   });
 
-  const responsiveNav = ['navigation.centered', 'navigation.overlay'].includes(spec.shell.header.module);
+  const responsiveNav = spec.shell.header.module.startsWith('navigation.');
   const a11yAudits = bundle.renderResult.pages.map(page => auditMarkupA11y(page.html, {
     label: `${fixture.id}:${page.path}`,
     layout: fixture.layout,

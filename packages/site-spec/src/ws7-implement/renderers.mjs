@@ -142,12 +142,15 @@ export function renderNavigationClassic(context) {
     const current = item.current ? ' aria-current="page"' : '';
     return '<a href="' + escapeHtml(item.href) + '"' + current + '>' + escapeHtml(item.label) + '</a>';
   }).join('');
+  const inline = '<div class="lo-actions">' + links + '</div>';
+  const disclosure = '<details class="lo-card"><summary>Menu</summary>' +
+    '<div class="lo-stack">' + links + '</div></details>';
   return {
     tag: 'header',
     classes: ['lo-header', 'lo-header-bar'],
-    html: '<nav class="lo-nav" aria-label="Main navigation">' +
-      renderBrand({ text: name, href: '/' }) + links +
-      '</nav>'
+    html: '<div class="lo-container"><nav class="lo-nav" aria-label="Main navigation">' +
+      renderBrand({ text: name, href: '/' }) + inline + disclosure +
+      '</nav></div>'
   };
 }
 

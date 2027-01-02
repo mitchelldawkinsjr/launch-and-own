@@ -181,7 +181,8 @@ test('repeated modules, links, scoped CSS and responsive/keyboard accessibility 
     assert.equal(a11y.ok, true, route);
   }
   assert.ok(checkById(report, 'home-services:responsive-keyboard-markup')?.details.responsiveNav);
-  assert.ok(checkById(report, 'professional-services:responsive-keyboard-markup')?.details.responsiveNav === false);
+  assert.ok(checkById(report, 'professional-services:responsive-keyboard-markup')?.details.responsiveNav);
+  assert.ok(checkById(report, 'nonprofit:responsive-keyboard-markup')?.details.responsiveNav);
 });
 
 test('preview and standalone export SHA manifests match and clean-environment build is byte-exact', async () => {

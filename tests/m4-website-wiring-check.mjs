@@ -573,8 +573,19 @@ test('the wiring record maps index, router, app config and migration surfaces an
     '1eedae7022481484',
     '652208db6de161e068148066ed9d24d1f738408246f2e95f710256ba2669ce2a'
   ]) {
-    assert.ok(doc.includes(digest), `wiring record must record accepted catalog/handoff digest ${digest}`);
+    assert.ok(doc.includes(digest), `wiring record must preserve the historical accepted catalog/handoff digest ${digest}`);
   }
+  for (const digest of [
+    '8afcdb65f5191c4081b0922a64f550bac3006eea35957bab260d37d638d42f23',
+    '473ef9bd25397382084f2eaa0fca2fc7fd2c550b09644146aa44c762111b76a7',
+    '68762ad10c4b1025',
+    '9eeaff1fe8a6cba97b027f15dd7af81aa56cd4f9e26dbbf92592e6178f8685f3'
+  ]) {
+    assert.ok(doc.includes(digest), `wiring record must record the WS35 candidate catalog/handoff digest ${digest}`);
+  }
+  assert.ok(doc.includes('WS23_M4_ACCEPTED_BASELINE'), 'wiring record must name the historical baseline');
+  assert.ok(doc.includes('WS23_M4_WS35_CANDIDATE'), 'wiring record must name the separately versioned WS35 candidate');
+  assert.match(doc, /fresh owner approval/i, 'wiring record must require fresh owner approval for candidate bytes');
   for (const path of [...REUSED_PATHS, ...REQUIRED_DOC_LINKS]) {
     assert.ok(existsSync(join(ROOT, path)), `existing wired/reused path ${path} must still exist`);
   }

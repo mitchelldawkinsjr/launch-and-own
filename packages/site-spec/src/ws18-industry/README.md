@@ -47,12 +47,12 @@ ordinary editable `version: 2` JSON documents.
 
 ## Responsive navigation, accessible CTA and editable specs
 
-- **Responsive navigation**: WS12 `navigation.centered` and
-  `navigation.overlay` emit a native keyboard-operable `details`/`summary`
-  `Menu` disclosure below 720px and inline links above; WS7
-  `navigation.classic` wraps/stacks below 640px. Multi-page demos mark the
-  current page with `aria-current="page"`; the single-page demo links to
-  emitted section anchors (`#lo-<12 hex>`).
+- **Responsive navigation**: every navigation variant (`navigation.classic`,
+  `navigation.centered`, `navigation.overlay`) emits the same native
+  keyboard-operable `details`/`summary` `Menu` disclosure below 720px and
+  inline links above. Multi-page demos mark the current page with
+  `aria-current="page"`; the single-page demo links to emitted section anchors
+  (`#lo-<12 hex>`).
 - **Accessible primary CTA**: every demo index contains one `cta.banner` or
   `cta.split` rendered as a native focusable anchor with a descriptive action
   label and validated destination (`mailto:` on the single-page demo,

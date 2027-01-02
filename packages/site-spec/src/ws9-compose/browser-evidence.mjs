@@ -166,6 +166,7 @@ async function auditCase(browser, { baseUrl, siteId, manifestPage, width, height
       mainId: document.querySelector('main')?.getAttribute('id') ?? null,
       detailCount: document.querySelectorAll('details').length,
       summaryCount: document.querySelectorAll('summary').length,
+      faqSummaryCount: document.querySelectorAll('main details summary').length,
       mailtoLinks: links.filter(link => (link.getAttribute('href') ?? '').startsWith('mailto:')).length,
       telLinks: links.filter(link => (link.getAttribute('href') ?? '').startsWith('tel:')).length,
       externalLinks: links.filter(link => /^https?:/i.test(link.getAttribute('href') ?? '')).length,
@@ -208,10 +209,10 @@ async function auditCase(browser, { baseUrl, siteId, manifestPage, width, height
     hash: window.location.hash,
     mainExists: Boolean(document.querySelector('#main'))
   }));
-  let faq = { applicable: measurements.summaryCount > 0, opened: null, closed: null };
-  if (measurements.summaryCount > 0) {
-    const summary = page.locator('summary').first();
-    const details = page.locator('details').first();
+  let faq = { applicable: measurements.faqSummaryCount > 0, opened: null, closed: null };
+  if (measurements.faqSummaryCount > 0) {
+    const summary = page.locator('main details summary').first();
+    const details = page.locator('main details').first();
     await summary.focus();
     const beforeOpen = await details.evaluate(el => el.hasAttribute('open'));
     await page.keyboard.press('Enter');
@@ -303,7 +304,9 @@ async function auditCase(browser, { baseUrl, siteId, manifestPage, width, height
     noTestimonials: measurements.testimonialMarkers === 0 && noTestimonialCopy,
     selfContained: measurements.mediaImages === 0 && measurements.scripts === 0 &&
       measurements.forms === 0 && measurements.noInlineStyle && measurements.noTabindex && measurements.noHiddenContent,
-    currentPageNav: measurements.currentPageLinks === 1
+    // Navigation renders the current page once in inline desktop links and
+    // once in the shared phone Menu disclosure.
+    currentPageNav: measurements.currentPageLinks >= 1 && measurements.currentPageLinks <= 2
   };
   const passed = Object.values(checks).every(Boolean);
   await context.close();

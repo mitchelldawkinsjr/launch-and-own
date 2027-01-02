@@ -60,57 +60,14 @@ export function buildWs12SupplementalCss({ instanceId }) {
   ]));
   blocks.push(rule(scope, [
     '.lo-header-centered .lo-nav a:focus-visible',
-    '.lo-header-bar .lo-nav a:focus-visible',
-    '.lo-header-centered .lo-nav details summary:focus-visible',
-    '.lo-header-bar .lo-nav details summary:focus-visible'
+    '.lo-header-bar .lo-nav a:focus-visible'
   ], [
     'outline: 3px solid var(--lo-focus-ring)',
     'outline-offset: 3px'
   ]));
-  blocks.push(rule(scope, [
-    '.lo-header-centered .lo-nav details summary',
-    '.lo-header-bar .lo-nav details summary'
-  ], [
-    'display: inline-flex',
-    'align-items: center',
-    'justify-content: center',
-    'min-height: var(--lo-density-touch-target)',
-    'min-width: var(--lo-density-touch-target)',
-    'padding: var(--lo-space-xs) var(--lo-space-md)',
-    'border: 1px solid var(--lo-border-subtle)',
-    'border-radius: var(--lo-radius-sm)',
-    'background: var(--lo-surface-canvas)',
-    'color: var(--lo-text-primary)',
-    'font-family: var(--lo-type-body-family)',
-    'font-weight: var(--lo-type-strong-weight)',
-    'cursor: pointer'
-  ]));
-  blocks.push(rule(scope, [
-    '.lo-header-centered .lo-nav details',
-    '.lo-header-bar .lo-nav details'
-  ], [
-    'padding: 0',
-    'border: 0',
-    'background: transparent',
-    'gap: var(--lo-space-xs)',
-    'min-width: 0'
-  ]));
-  blocks.push(rule(scope, [
-    '.lo-header-centered .lo-nav details .lo-stack a',
-    '.lo-header-bar .lo-nav details .lo-stack a'
-  ], [
-    'display: flex',
-    'align-items: center',
-    'justify-content: flex-start',
-    'min-height: var(--lo-density-touch-target)',
-    'width: 100%',
-    'padding: var(--lo-space-xs) var(--lo-space-sm)',
-    'border-radius: var(--lo-radius-xs)',
-    'overflow-wrap: anywhere'
-  ]));
 
   // navigation.centered — brand centered on top, inline links beneath on
-  // medium/wide screens; native disclosure on mobile.
+  // medium/wide screens; the shared Menu disclosure on mobile.
   blocks.push(rule(scope, '.lo-header-centered .lo-nav', [
     'flex-direction: column',
     'align-items: stretch',
@@ -119,17 +76,10 @@ export function buildWs12SupplementalCss({ instanceId }) {
     'gap: var(--lo-space-sm)',
     'min-width: 0'
   ]));
-  blocks.push(rule(scope, '.lo-header-centered .lo-nav .lo-actions', [
-    'display: none'
-  ]));
-  blocks.push(rule(scope, '.lo-header-centered .lo-nav details', [
-    'display: block',
-    'width: 100%'
-  ]));
 
   // navigation.overlay — single-row header on desktop; below 720px the
-  // disclosure panel overlays the page beneath the header without a modal
-  // focus trap or forced motion.
+  // shared Menu disclosure panel overlays the page beneath the header without
+  // a modal focus trap or forced motion.
   blocks.push(rule(scope, '.lo-header-bar .lo-nav', [
     'position: relative',
     'flex-direction: row',
@@ -137,26 +87,6 @@ export function buildWs12SupplementalCss({ instanceId }) {
     'align-items: center',
     'justify-content: space-between',
     'gap: var(--lo-space-sm)',
-    'min-width: 0'
-  ]));
-  blocks.push(rule(scope, '.lo-header-bar .lo-nav .lo-actions', [
-    'display: none'
-  ]));
-  blocks.push(rule(scope, '.lo-header-bar .lo-nav details', [
-    'display: block'
-  ]));
-  blocks.push(rule(scope, '.lo-header-bar .lo-nav details .lo-stack', [
-    'position: absolute',
-    'top: 100%',
-    'left: 0',
-    'right: 0',
-    'z-index: 10',
-    'padding: var(--lo-space-md)',
-    'border: 1px solid var(--lo-border-strong)',
-    'border-radius: var(--lo-radius-md)',
-    'background: var(--lo-surface-card)',
-    'color: var(--lo-text-primary)',
-    'gap: var(--lo-space-xs)',
     'min-width: 0'
   ]));
 
@@ -214,7 +144,9 @@ export function buildWs12SupplementalCss({ instanceId }) {
     'min-width: 0'
   ]));
 
-  // hero.slider — manual-only scroll-snap track and focusable anchor controls.
+  // hero.slider — manual-only single-slide scroll-snap track at every
+  // breakpoint (one slide visible on phones, tablets and desktops) and
+  // focusable anchor controls.
   blocks.push(rule(scope, '.lo-hero .lo-grid', [
     'display: grid',
     'grid-template-columns: none',
@@ -224,6 +156,12 @@ export function buildWs12SupplementalCss({ instanceId }) {
     'overflow-x: auto',
     'scroll-snap-type: x mandatory',
     'min-width: 0'
+  ]));
+  // Beat the shared card-row count-fit columns on desktop so the slider never
+  // lays two slides beside each other.
+  blocks.push(rule(scope, '.lo-hero .lo-grid.lo-grid', [
+    'grid-template-columns: none',
+    'grid-auto-columns: 100%'
   ]));
   blocks.push(rule(scope, '.lo-hero .lo-grid .lo-card', [
     'scroll-snap-align: start',
@@ -248,9 +186,6 @@ export function buildWs12SupplementalCss({ instanceId }) {
     ]),
     rule(scope, '.lo-footer-columns .lo-action', [
       'width: 100%'
-    ]),
-    rule(scope, '.lo-hero .lo-grid', [
-      'grid-auto-columns: 100%'
     ])
   ]));
   blocks.push(media('(min-width: ' + WS12_BREAKPOINTS.mediumMinPx + 'px)', [
@@ -283,17 +218,11 @@ export function buildWs12SupplementalCss({ instanceId }) {
     ]),
     rule(scope, '.lo-footer-columns .lo-grid', [
       'grid-template-columns: repeat(2, minmax(0, 1fr))'
-    ]),
-    rule(scope, '.lo-hero .lo-grid', [
-      'grid-auto-columns: minmax(0, 70%)'
     ])
   ]));
   blocks.push(media('(min-width: ' + WS12_BREAKPOINTS.wideMinPx + 'px)', [
     rule(scope, '.lo-footer-columns .lo-grid', [
       'grid-template-columns: repeat(3, minmax(0, 1fr))'
-    ]),
-    rule(scope, '.lo-hero .lo-grid', [
-      'grid-auto-columns: minmax(0, 55%)'
     ])
   ]));
 

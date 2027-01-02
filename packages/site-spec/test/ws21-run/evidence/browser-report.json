@@ -11,10 +11,10 @@
     "ws17CatalogDigest": "5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5",
     "variantCount": 35,
     "familyCount": 18,
-    "ws20CatalogDigest": "bcd76831dab6cdfe82f9838a492ed5f6ff91d854439a3f666463fce72e38a747",
-    "ws20ConfigDigest": "92eb5b2fecc7121ecd19baf0989599a480efcebe0698786a7130f6cf519919ef",
-    "ws20RegistryDigest": "67f30aef4af55e389cb9a5b1eae1ae28d8cf49472a114766eae393d6c83f17eb",
-    "ws20PreviewDigest": "3026128d240d420ab0ac22ecbf737983a664b60522968a7022d46287746bc4b1",
+    "ws20CatalogDigest": "8afcdb65f5191c4081b0922a64f550bac3006eea35957bab260d37d638d42f23",
+    "ws20ConfigDigest": "36c3d116f6679e10f33875a02e6b7791d3f3fdea2fdf4b427862e4415732de61",
+    "ws20RegistryDigest": "64dfc23dafa8c077c2882d3f7fc9fd7cba0f784c5150a4cebc2e1935fbb0bb84",
+    "ws20PreviewDigest": "473ef9bd25397382084f2eaa0fca2fc7fd2c550b09644146aa44c762111b76a7",
     "bundledSiteIds": [
       "industry-nonprofit",
       "industry-home-services",
@@ -49,7 +49,7 @@
       "wideMinPx": 1024
     }
   },
-  "matrixDigest": "1eedae7022481484",
+  "matrixDigest": "68762ad10c4b1025",
   "viewports": [
     {
       "id": "mobile",
@@ -123,38 +123,38 @@
   "contactSheets": [
     {
       "path": "contact-sheets/examples/industry-nonprofit.jpg",
-      "bytes": 105769,
-      "sha256": "ad633da1c4d2a7584de79dbfe26ae58cd665b8b4132456c7bd7cd15ce9c02c54"
+      "bytes": 103478,
+      "sha256": "9baf4dceb3f649e857f955ab784373795e9c6d6d8db19e55ee550e7aafa10448"
     },
     {
       "path": "contact-sheets/examples/industry-home-services.jpg",
-      "bytes": 243592,
-      "sha256": "2a3ef0914b823db4d151cc2373b22c54eeb32d62847ba443f6838712ff3a1be0"
+      "bytes": 235596,
+      "sha256": "dada19394b61921d21960e74be34ed3268efe536265b952c8d1537267da390dd"
     },
     {
       "path": "contact-sheets/examples/industry-wellness-creator.jpg",
-      "bytes": 227523,
-      "sha256": "f36b29924df24a86eba2f4d20aef76b8f68b0c228ff5e9b013de0e52b6503ba7"
+      "bytes": 223296,
+      "sha256": "3ae20ea3bce6b963762d307dc04fd254cf56248dababbaae70f748d35f4a80bd"
     },
     {
       "path": "contact-sheets/examples/industry-professional-services.jpg",
-      "bytes": 234770,
-      "sha256": "caaf7e3224eefe536ea050648e2062a1259c404177d2d70db25943f1b826e148"
+      "bytes": 220768,
+      "sha256": "f83dfc6d276dcc829c6cd067f2a756dc106cbc111a39a7a79f1e6dc411ab1e75"
     },
     {
       "path": "contact-sheets/examples/site-multi-page-fieldnote.jpg",
-      "bytes": 393017,
-      "sha256": "fe6cbefb46ea11ca6ef1903d412909372933264e61bb8da1c097876845a849ca"
+      "bytes": 384672,
+      "sha256": "7418431151bea5bc947a9da18dd2be945b0209a1c8d3e333dbc528dda654441a"
     },
     {
       "path": "contact-sheets/examples/site-single-page-signal.jpg",
-      "bytes": 104415,
-      "sha256": "74df4982bb9f377cd4285b2687161a9002b7380de079d859a566f7bc3d4ce812"
+      "bytes": 104722,
+      "sha256": "28e1117c71e28cf36340f53a30e8265ebaeb5eb83bce5dc80eff8beb1f296c75"
     },
     {
       "path": "contact-sheets/variants/sheet-01.jpg",
-      "bytes": 285584,
-      "sha256": "04a741198a7ba208cbd00e47911f9a3a6d8c35903393fa0df1dbb39d74ce1e03"
+      "bytes": 282707,
+      "sha256": "f0ea7522b56d2a68236d13f2e1948f0e1ed968d4bfb1575c74d430b1608d6b90"
     },
     {
       "path": "contact-sheets/variants/sheet-02.jpg",
@@ -163,8 +163,8 @@
     },
     {
       "path": "contact-sheets/variants/sheet-03.jpg",
-      "bytes": 286939,
-      "sha256": "9d13c7294c284189f1a9f071b6a09b6e47c42c91197f5438fce186a8228dd03f"
+      "bytes": 285807,
+      "sha256": "8dd995a08c503651e67bacd23c8bc355182cb0023ed972fbd349fad8cac98282"
     },
     {
       "path": "contact-sheets/variants/sheet-04.jpg",
@@ -221,8 +221,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-nonprofit/index-375.jpg",
-        "bytes": 242044,
-        "sha256": "d3171d571ff171e6b155e8bc001ed8bb6998c9682c35b6c7b7c20f83bffaa025",
+        "bytes": 241049,
+        "sha256": "6beb3e7aa9b3d30e408868f585dff5e8c82ce6b2cdfb6bcc709b2aa339cb7e7a",
         "retained": true
       },
       "measurements": {
@@ -233,14 +233,14 @@
         "footerCount": 1,
         "navCount": 1,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 1,
-        "fragmentLinks": 5,
+        "currentPageLinks": 2,
+        "currentPageCount": 2,
+        "fragmentLinks": 7,
         "primaryCtaCount": 1,
         "visibleNavLinkCount": 4,
-        "visibleSummaryCount": 2,
-        "visibleFocusableCount": 13,
-        "detailsCount": 2,
+        "visibleSummaryCount": 3,
+        "visibleFocusableCount": 14,
+        "detailsCount": 3,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -272,10 +272,10 @@
           },
           {
             "body": false,
-            "tag": "A",
+            "tag": "SUMMARY",
             "className": "",
-            "href": "index.html",
-            "text": "Home",
+            "href": null,
+            "text": "Menu",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -283,9 +283,9 @@
           {
             "body": false,
             "tag": "A",
-            "className": "",
-            "href": "#lo-1e766a583518",
-            "text": "About",
+            "className": "lo-action",
+            "href": "mailto:hello@lantern-square.example",
+            "text": "Start a demo conversation",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -354,8 +354,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-home-services/index-375.jpg",
-        "bytes": 69314,
-        "sha256": "8929080d507bebfe653ab9ac0a8e999dc252be08bcc52f3caf6932bbb33b8f93",
+        "bytes": 71361,
+        "sha256": "f7419b1203d8189535bbc8f89db7ffa2341a36e8ab2204a648e6ea07a1cfa7d9",
         "retained": true
       },
       "measurements": {
@@ -487,8 +487,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-home-services/about-375.jpg",
-        "bytes": 126398,
-        "sha256": "ac571141a498b4dd546f10729119906d1a5de092e2bac72db0ab5f8fa9873806",
+        "bytes": 126210,
+        "sha256": "b9c5d2eeb46ec3b85b986c45cd5a8e0c610dd7081aed4031d6c7734183b13a9b",
         "retained": false
       },
       "measurements": {
@@ -610,8 +610,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-home-services/services-375.jpg",
-        "bytes": 112489,
-        "sha256": "a7a86cfcfce6f4e6b6544783afcc8a77ed81dbf14d992d67000d03de0ebe78e6",
+        "bytes": 111225,
+        "sha256": "0dcf13a34f418b75b8a326b608dd40c4e6a2aed8564920c6482149de0366500e",
         "retained": false
       },
       "measurements": {
@@ -743,8 +743,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-home-services/contact-375.jpg",
-        "bytes": 78531,
-        "sha256": "ffe3c6431e4943cbd98ac102b577c34617160255566e686da8e13d0d7dcdee3b",
+        "bytes": 79625,
+        "sha256": "c670fc6a863d411aecf0f307bf543f4e4519ae80d85029f98b03dbd68870ab87",
         "retained": false
       },
       "measurements": {
@@ -876,8 +876,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-wellness-creator/index-375.jpg",
-        "bytes": 115779,
-        "sha256": "6555ca5cddf574e305bbf53129c959c193daebd815ff26e818e3e1ffa8cf8a37",
+        "bytes": 116570,
+        "sha256": "61703852a37a2cb42d0f86982957b12153952f65bd76d82cea167bf479534ecb",
         "retained": true
       },
       "measurements": {
@@ -1009,8 +1009,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-wellness-creator/about-375.jpg",
-        "bytes": 133254,
-        "sha256": "89568fea1402e40bdec623cb2b64835cbcc6377417c6f31cf648c7e8c4f594ae",
+        "bytes": 133678,
+        "sha256": "7bf823341bdb3100323461211e107d86661ee0ae6ba2f6b92eff808c5df363d9",
         "retained": false
       },
       "measurements": {
@@ -1142,8 +1142,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-wellness-creator/services-375.jpg",
-        "bytes": 170998,
-        "sha256": "299f3aac20256cda7b28ef1f0fbea33196308b2b18843f99b50d7034d205f123",
+        "bytes": 171695,
+        "sha256": "cf9a9f2569d729be3aa56ce884c5fe4fe5da1660d35d0ddd4bddd0036a02b5da",
         "retained": false
       },
       "measurements": {
@@ -1275,8 +1275,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-wellness-creator/contact-375.jpg",
-        "bytes": 57789,
-        "sha256": "8168cb7b84a67525371d129ef7bf4ef0d783cc685299a562bb5a1b25d6a01f89",
+        "bytes": 58791,
+        "sha256": "4afb221566d96b1a05f00a20c19748991e368ed7922088f2cd05c6727a6848f8",
         "retained": false
       },
       "measurements": {
@@ -1408,8 +1408,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-professional-services/index-375.jpg",
-        "bytes": 206746,
-        "sha256": "fdd499542b2cd60180bea4e57c8ac5f3bf169f6a97e08999aaccff649e6d88be",
+        "bytes": 206088,
+        "sha256": "cebed44a8e48788b51f1a634a1e2327adf0904d2cc7b131e7ec6f10099637d8c",
         "retained": true
       },
       "measurements": {
@@ -1420,14 +1420,14 @@
         "footerCount": 1,
         "navCount": 1,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 1,
+        "currentPageLinks": 2,
+        "currentPageCount": 2,
         "fragmentLinks": 1,
         "primaryCtaCount": 1,
         "visibleNavLinkCount": 5,
-        "visibleSummaryCount": 0,
-        "visibleFocusableCount": 13,
-        "detailsCount": 0,
+        "visibleSummaryCount": 1,
+        "visibleFocusableCount": 14,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -1459,10 +1459,10 @@
           },
           {
             "body": false,
-            "tag": "A",
+            "tag": "SUMMARY",
             "className": "",
-            "href": "index.html",
-            "text": "Home",
+            "href": null,
+            "text": "Menu",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -1470,9 +1470,9 @@
           {
             "body": false,
             "tag": "A",
-            "className": "",
-            "href": "about/index.html",
-            "text": "About",
+            "className": "lo-action",
+            "href": "contact/index.html",
+            "text": "Ask about demo check-in",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -1487,9 +1487,10 @@
           "skipFocusOutline": "solid"
         },
         "summaryToggle": {
-          "applicable": false,
-          "opened": null,
-          "closed": null
+          "applicable": true,
+          "beforeOpen": false,
+          "opened": true,
+          "closed": true
         }
       },
       "reducedMotion": {
@@ -1540,8 +1541,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-professional-services/about-375.jpg",
-        "bytes": 75940,
-        "sha256": "dd7f747f85960ab28d3027fba9d48ed7fc8d6065e2bef4539d5487af046cafa3",
+        "bytes": 75263,
+        "sha256": "32eb477dc190fd4ecbae195a45f380a9002ed257068fce414b090715a38d305f",
         "retained": false
       },
       "measurements": {
@@ -1552,14 +1553,14 @@
         "footerCount": 1,
         "navCount": 2,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 2,
+        "currentPageLinks": 2,
+        "currentPageCount": 3,
         "fragmentLinks": 1,
         "primaryCtaCount": 0,
         "visibleNavLinkCount": 5,
-        "visibleSummaryCount": 0,
-        "visibleFocusableCount": 11,
-        "detailsCount": 0,
+        "visibleSummaryCount": 1,
+        "visibleFocusableCount": 12,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -1591,10 +1592,10 @@
           },
           {
             "body": false,
-            "tag": "A",
+            "tag": "SUMMARY",
             "className": "",
-            "href": "../index.html",
-            "text": "Home",
+            "href": null,
+            "text": "Menu",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -1603,8 +1604,8 @@
             "body": false,
             "tag": "A",
             "className": "",
-            "href": "../about/index.html",
-            "text": "About",
+            "href": "../index.html",
+            "text": "Home",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -1619,9 +1620,10 @@
           "skipFocusOutline": "solid"
         },
         "summaryToggle": {
-          "applicable": false,
-          "opened": null,
-          "closed": null
+          "applicable": true,
+          "beforeOpen": false,
+          "opened": true,
+          "closed": true
         }
       },
       "reducedMotion": {
@@ -1672,8 +1674,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-professional-services/services-375.jpg",
-        "bytes": 127465,
-        "sha256": "fb63f557140012dff83774ec4fae029a7af3a307cebf65de488ce29e417d7e49",
+        "bytes": 127371,
+        "sha256": "581266a2a556cf64275073721c7d316cb442101c580bdcd166e5c87f5943bdcd",
         "retained": false
       },
       "measurements": {
@@ -1684,14 +1686,14 @@
         "footerCount": 1,
         "navCount": 1,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 1,
+        "currentPageLinks": 2,
+        "currentPageCount": 2,
         "fragmentLinks": 1,
         "primaryCtaCount": 1,
         "visibleNavLinkCount": 5,
-        "visibleSummaryCount": 0,
-        "visibleFocusableCount": 13,
-        "detailsCount": 0,
+        "visibleSummaryCount": 1,
+        "visibleFocusableCount": 14,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -1723,10 +1725,10 @@
           },
           {
             "body": false,
-            "tag": "A",
+            "tag": "SUMMARY",
             "className": "",
-            "href": "../index.html",
-            "text": "Home",
+            "href": null,
+            "text": "Menu",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -1734,9 +1736,9 @@
           {
             "body": false,
             "tag": "A",
-            "className": "",
-            "href": "../about/index.html",
-            "text": "About",
+            "className": "lo-action",
+            "href": "../contact/index.html",
+            "text": "Ask about demo check-in",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -1751,9 +1753,10 @@
           "skipFocusOutline": "solid"
         },
         "summaryToggle": {
-          "applicable": false,
-          "opened": null,
-          "closed": null
+          "applicable": true,
+          "beforeOpen": false,
+          "opened": true,
+          "closed": true
         }
       },
       "reducedMotion": {
@@ -1804,8 +1807,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-professional-services/contact-375.jpg",
-        "bytes": 66858,
-        "sha256": "4ca833b535cc45d6a499509b9e4c7d21d363af8798b5d6522164674d9677ae2a",
+        "bytes": 64227,
+        "sha256": "119572a106bab60b934852f9fb408c16dfc9a9fc8dce121a5a17c5330ce7249b",
         "retained": false
       },
       "measurements": {
@@ -1816,14 +1819,14 @@
         "footerCount": 1,
         "navCount": 2,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 2,
+        "currentPageLinks": 2,
+        "currentPageCount": 3,
         "fragmentLinks": 1,
         "primaryCtaCount": 0,
         "visibleNavLinkCount": 5,
-        "visibleSummaryCount": 2,
-        "visibleFocusableCount": 15,
-        "detailsCount": 2,
+        "visibleSummaryCount": 3,
+        "visibleFocusableCount": 16,
+        "detailsCount": 3,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -1855,10 +1858,10 @@
           },
           {
             "body": false,
-            "tag": "A",
+            "tag": "SUMMARY",
             "className": "",
-            "href": "../index.html",
-            "text": "Home",
+            "href": null,
+            "text": "Menu",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -1867,8 +1870,8 @@
             "body": false,
             "tag": "A",
             "className": "",
-            "href": "../about/index.html",
-            "text": "About",
+            "href": "../index.html",
+            "text": "Home",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -1937,8 +1940,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/index-375.jpg",
-        "bytes": 78300,
-        "sha256": "7c22811866cd34df2e58cfb53ecf636c37fdb21fe49dac86430e74d1ea40ec9f",
+        "bytes": 77577,
+        "sha256": "0b5dcc63faed1c27ee22f3347bcd644acce75ab6bf91037bb5ea9e5916f77508",
         "retained": true
       },
       "measurements": {
@@ -1949,14 +1952,14 @@
         "footerCount": 1,
         "navCount": 1,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 1,
+        "currentPageLinks": 2,
+        "currentPageCount": 2,
         "fragmentLinks": 1,
         "primaryCtaCount": 1,
         "visibleNavLinkCount": 6,
-        "visibleSummaryCount": 3,
-        "visibleFocusableCount": 19,
-        "detailsCount": 3,
+        "visibleSummaryCount": 4,
+        "visibleFocusableCount": 20,
+        "detailsCount": 4,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -1988,22 +1991,22 @@
           },
           {
             "body": false,
-            "tag": "A",
+            "tag": "SUMMARY",
             "className": "",
-            "href": "index.html",
-            "text": "Home",
+            "href": null,
+            "text": "Menu",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
           },
           {
             "body": false,
-            "tag": "A",
+            "tag": "SUMMARY",
             "className": "",
-            "href": "about/index.html",
-            "text": "About",
-            "outlineStyle": "solid",
-            "outlineWidth": "3px",
+            "href": null,
+            "text": "Is this a real studio?",
+            "outlineStyle": "auto",
+            "outlineWidth": "1px",
             "boxShadow": "none"
           }
         ],
@@ -2070,8 +2073,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/about-375.jpg",
-        "bytes": 48555,
-        "sha256": "d654ae1c69adb2dd755901b6aaa890ae1f434d1f551d9ba52e8c182221c78b72",
+        "bytes": 47867,
+        "sha256": "bdf7ca0d1c437ac51bbb69dff52ce93f157b62ab309e7056af3914702f8c9aca",
         "retained": false
       },
       "measurements": {
@@ -2082,14 +2085,14 @@
         "footerCount": 1,
         "navCount": 2,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 2,
+        "currentPageLinks": 2,
+        "currentPageCount": 3,
         "fragmentLinks": 1,
         "primaryCtaCount": 0,
         "visibleNavLinkCount": 6,
-        "visibleSummaryCount": 1,
-        "visibleFocusableCount": 16,
-        "detailsCount": 1,
+        "visibleSummaryCount": 2,
+        "visibleFocusableCount": 17,
+        "detailsCount": 2,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -2121,10 +2124,10 @@
           },
           {
             "body": false,
-            "tag": "A",
+            "tag": "SUMMARY",
             "className": "",
-            "href": "../index.html",
-            "text": "Home",
+            "href": null,
+            "text": "Menu",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -2133,8 +2136,8 @@
             "body": false,
             "tag": "A",
             "className": "",
-            "href": "../about/index.html",
-            "text": "About",
+            "href": "../index.html",
+            "text": "Home",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -2203,8 +2206,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/services-375.jpg",
-        "bytes": 55802,
-        "sha256": "e74619bae14bcb9c3287f39126fb37d47ba5d66b1f7fb1f27d3f9908273fccff",
+        "bytes": 52330,
+        "sha256": "4fd103c5e3e06679a95b5ae0173d7e13471fd01e3095eabb17c48d7526384df5",
         "retained": false
       },
       "measurements": {
@@ -2215,14 +2218,14 @@
         "footerCount": 1,
         "navCount": 2,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 2,
+        "currentPageLinks": 2,
+        "currentPageCount": 3,
         "fragmentLinks": 1,
         "primaryCtaCount": 0,
         "visibleNavLinkCount": 6,
-        "visibleSummaryCount": 0,
-        "visibleFocusableCount": 16,
-        "detailsCount": 0,
+        "visibleSummaryCount": 1,
+        "visibleFocusableCount": 17,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -2254,10 +2257,10 @@
           },
           {
             "body": false,
-            "tag": "A",
+            "tag": "SUMMARY",
             "className": "",
-            "href": "../index.html",
-            "text": "Home",
+            "href": null,
+            "text": "Menu",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -2266,8 +2269,8 @@
             "body": false,
             "tag": "A",
             "className": "",
-            "href": "../about/index.html",
-            "text": "About",
+            "href": "../index.html",
+            "text": "Home",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -2282,9 +2285,10 @@
           "skipFocusOutline": "solid"
         },
         "summaryToggle": {
-          "applicable": false,
-          "opened": null,
-          "closed": null
+          "applicable": true,
+          "beforeOpen": false,
+          "opened": true,
+          "closed": true
         }
       },
       "reducedMotion": {
@@ -2335,8 +2339,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/services-workshops-375.jpg",
-        "bytes": 51651,
-        "sha256": "5ab1c738c00ce281adbef0c5c8c182496183346a7b6e8e200ebd1773ae9d2f54",
+        "bytes": 51686,
+        "sha256": "143b4e472e681475f688288c4706558f536e35787d988698ab2ed8599bc98eb7",
         "retained": false
       },
       "measurements": {
@@ -2352,9 +2356,9 @@
         "fragmentLinks": 1,
         "primaryCtaCount": 1,
         "visibleNavLinkCount": 6,
-        "visibleSummaryCount": 0,
-        "visibleFocusableCount": 17,
-        "detailsCount": 0,
+        "visibleSummaryCount": 1,
+        "visibleFocusableCount": 18,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -2386,10 +2390,10 @@
           },
           {
             "body": false,
-            "tag": "A",
+            "tag": "SUMMARY",
             "className": "",
-            "href": "../../index.html",
-            "text": "Home",
+            "href": null,
+            "text": "Menu",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -2398,8 +2402,8 @@
             "body": false,
             "tag": "A",
             "className": "",
-            "href": "../../about/index.html",
-            "text": "About",
+            "href": "../../index.html",
+            "text": "Home",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -2414,9 +2418,10 @@
           "skipFocusOutline": "solid"
         },
         "summaryToggle": {
-          "applicable": false,
-          "opened": null,
-          "closed": null
+          "applicable": true,
+          "beforeOpen": false,
+          "opened": true,
+          "closed": true
         }
       },
       "reducedMotion": {
@@ -2467,8 +2472,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/services-custom-print-375.jpg",
-        "bytes": 48247,
-        "sha256": "b44b3bfc39edc0b3f44fd04c20af6a00b6dea7159c77a881cd83fc46019a5756",
+        "bytes": 47413,
+        "sha256": "82c95d38f04da8fa97d4c82760f17ef7505a77f06ece4e7a9e89f29c34d74d06",
         "retained": false
       },
       "measurements": {
@@ -2484,9 +2489,9 @@
         "fragmentLinks": 1,
         "primaryCtaCount": 1,
         "visibleNavLinkCount": 6,
-        "visibleSummaryCount": 0,
-        "visibleFocusableCount": 17,
-        "detailsCount": 0,
+        "visibleSummaryCount": 1,
+        "visibleFocusableCount": 18,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -2518,10 +2523,10 @@
           },
           {
             "body": false,
-            "tag": "A",
+            "tag": "SUMMARY",
             "className": "",
-            "href": "../../index.html",
-            "text": "Home",
+            "href": null,
+            "text": "Menu",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -2530,8 +2535,8 @@
             "body": false,
             "tag": "A",
             "className": "",
-            "href": "../../about/index.html",
-            "text": "About",
+            "href": "../../index.html",
+            "text": "Home",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -2546,9 +2551,10 @@
           "skipFocusOutline": "solid"
         },
         "summaryToggle": {
-          "applicable": false,
-          "opened": null,
-          "closed": null
+          "applicable": true,
+          "beforeOpen": false,
+          "opened": true,
+          "closed": true
         }
       },
       "reducedMotion": {
@@ -2599,8 +2605,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/contact-375.jpg",
-        "bytes": 37890,
-        "sha256": "cb098c817e98a2a03f8f90c746455a39769964f42547ea60be237cc3f71f4bf1",
+        "bytes": 37359,
+        "sha256": "fcf84e8fef4ea3dd5350f6be3684ee224645e2efa9a636d2f0d5c4676a1ab89b",
         "retained": false
       },
       "measurements": {
@@ -2611,14 +2617,14 @@
         "footerCount": 1,
         "navCount": 2,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 2,
+        "currentPageLinks": 2,
+        "currentPageCount": 3,
         "fragmentLinks": 1,
         "primaryCtaCount": 0,
         "visibleNavLinkCount": 6,
-        "visibleSummaryCount": 0,
-        "visibleFocusableCount": 15,
-        "detailsCount": 0,
+        "visibleSummaryCount": 1,
+        "visibleFocusableCount": 16,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -2650,10 +2656,10 @@
           },
           {
             "body": false,
-            "tag": "A",
+            "tag": "SUMMARY",
             "className": "",
-            "href": "../index.html",
-            "text": "Home",
+            "href": null,
+            "text": "Menu",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -2662,8 +2668,8 @@
             "body": false,
             "tag": "A",
             "className": "",
-            "href": "../about/index.html",
-            "text": "About",
+            "href": "../index.html",
+            "text": "Home",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -2678,9 +2684,10 @@
           "skipFocusOutline": "solid"
         },
         "summaryToggle": {
-          "applicable": false,
-          "opened": null,
-          "closed": null
+          "applicable": true,
+          "beforeOpen": false,
+          "opened": true,
+          "closed": true
         }
       },
       "reducedMotion": {
@@ -2731,8 +2738,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/blog-375.jpg",
-        "bytes": 61676,
-        "sha256": "446f07ac051cb13f73e87abb71394852bbbc14a3236ffa3dc26dba6a3a6035a7",
+        "bytes": 60161,
+        "sha256": "d7c1c7d77808e627ac9d9e5ab74f077e531ff4af808fddfd2d4cb3b987668945",
         "retained": false
       },
       "measurements": {
@@ -2743,14 +2750,14 @@
         "footerCount": 1,
         "navCount": 2,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 2,
+        "currentPageLinks": 2,
+        "currentPageCount": 3,
         "fragmentLinks": 1,
         "primaryCtaCount": 0,
         "visibleNavLinkCount": 6,
-        "visibleSummaryCount": 0,
-        "visibleFocusableCount": 16,
-        "detailsCount": 0,
+        "visibleSummaryCount": 1,
+        "visibleFocusableCount": 17,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -2782,10 +2789,10 @@
           },
           {
             "body": false,
-            "tag": "A",
+            "tag": "SUMMARY",
             "className": "",
-            "href": "../index.html",
-            "text": "Home",
+            "href": null,
+            "text": "Menu",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -2794,8 +2801,8 @@
             "body": false,
             "tag": "A",
             "className": "",
-            "href": "../about/index.html",
-            "text": "About",
+            "href": "../index.html",
+            "text": "Home",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -2810,9 +2817,10 @@
           "skipFocusOutline": "solid"
         },
         "summaryToggle": {
-          "applicable": false,
-          "opened": null,
-          "closed": null
+          "applicable": true,
+          "beforeOpen": false,
+          "opened": true,
+          "closed": true
         }
       },
       "reducedMotion": {
@@ -2863,8 +2871,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/blog-paper-notes-375.jpg",
-        "bytes": 48876,
-        "sha256": "d784f9340e028e59c471a509640422d7006bdaee747e34f22bfa3f0c854ba4ec",
+        "bytes": 50844,
+        "sha256": "1204e255bfb828298f114020e7a195b9f8960422b8c6e2d1437bda398a6ea5b3",
         "retained": false
       },
       "measurements": {
@@ -2880,9 +2888,9 @@
         "fragmentLinks": 1,
         "primaryCtaCount": 1,
         "visibleNavLinkCount": 6,
-        "visibleSummaryCount": 0,
-        "visibleFocusableCount": 17,
-        "detailsCount": 0,
+        "visibleSummaryCount": 1,
+        "visibleFocusableCount": 18,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -2914,10 +2922,10 @@
           },
           {
             "body": false,
-            "tag": "A",
+            "tag": "SUMMARY",
             "className": "",
-            "href": "../../index.html",
-            "text": "Home",
+            "href": null,
+            "text": "Menu",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -2926,8 +2934,8 @@
             "body": false,
             "tag": "A",
             "className": "",
-            "href": "../../about/index.html",
-            "text": "About",
+            "href": "../../index.html",
+            "text": "Home",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -2942,9 +2950,10 @@
           "skipFocusOutline": "solid"
         },
         "summaryToggle": {
-          "applicable": false,
-          "opened": null,
-          "closed": null
+          "applicable": true,
+          "beforeOpen": false,
+          "opened": true,
+          "closed": true
         }
       },
       "reducedMotion": {
@@ -2995,8 +3004,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/blog-studio-rhythm-375.jpg",
-        "bytes": 46679,
-        "sha256": "5483c388ec57e5c9d4944c2820c980c5f12bb19307fbdd6f5c9e9e9ee31eca02",
+        "bytes": 48703,
+        "sha256": "b61bfbab45957d6c6789fd2337980c31caf77b9025facd8cf4fcec6f5f58acc4",
         "retained": false
       },
       "measurements": {
@@ -3012,9 +3021,9 @@
         "fragmentLinks": 1,
         "primaryCtaCount": 1,
         "visibleNavLinkCount": 6,
-        "visibleSummaryCount": 0,
-        "visibleFocusableCount": 17,
-        "detailsCount": 0,
+        "visibleSummaryCount": 1,
+        "visibleFocusableCount": 18,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -3046,10 +3055,10 @@
           },
           {
             "body": false,
-            "tag": "A",
+            "tag": "SUMMARY",
             "className": "",
-            "href": "../../index.html",
-            "text": "Home",
+            "href": null,
+            "text": "Menu",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -3058,8 +3067,8 @@
             "body": false,
             "tag": "A",
             "className": "",
-            "href": "../../about/index.html",
-            "text": "About",
+            "href": "../../index.html",
+            "text": "Home",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -3074,9 +3083,10 @@
           "skipFocusOutline": "solid"
         },
         "summaryToggle": {
-          "applicable": false,
-          "opened": null,
-          "closed": null
+          "applicable": true,
+          "beforeOpen": false,
+          "opened": true,
+          "closed": true
         }
       },
       "reducedMotion": {
@@ -3127,8 +3137,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-single-page-signal/index-375.jpg",
-        "bytes": 108193,
-        "sha256": "22d3b16011229a6dcaed2c117350b3480985713ecb6278a8ebadab14cf40ab7e",
+        "bytes": 107073,
+        "sha256": "7b08a209f95ec85d2aa956d18d2bbcd56e367baa8fd31ceefe6286c2d25c1f15",
         "retained": true
       },
       "measurements": {
@@ -3260,8 +3270,8 @@
       },
       "screenshot": {
         "path": "screenshots/variants/navigation.classic/fieldnote-375.jpg",
-        "bytes": 13467,
-        "sha256": "0fd111806823133d81e549d72be946315bb9443a4958aed9899acaec850517f8",
+        "bytes": 13956,
+        "sha256": "665749762419d0862dfac32f8f6d4beafff250718fab74f1e8d61324fed80cd4",
         "retained": false
       },
       "measurements": {
@@ -3272,14 +3282,14 @@
         "footerCount": 1,
         "navCount": 1,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 1,
+        "currentPageLinks": 2,
+        "currentPageCount": 2,
         "fragmentLinks": 0,
         "primaryCtaCount": 0,
         "visibleNavLinkCount": 5,
-        "visibleSummaryCount": 0,
-        "visibleFocusableCount": 5,
-        "detailsCount": 0,
+        "visibleSummaryCount": 1,
+        "visibleFocusableCount": 6,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -3301,30 +3311,10 @@
           },
           {
             "body": false,
-            "tag": "A",
+            "tag": "SUMMARY",
             "className": "",
-            "href": "index.html",
-            "text": "Home",
-            "outlineStyle": "solid",
-            "outlineWidth": "3px",
-            "boxShadow": "none"
-          },
-          {
-            "body": false,
-            "tag": "A",
-            "className": "",
-            "href": "index.html",
-            "text": "About",
-            "outlineStyle": "solid",
-            "outlineWidth": "3px",
-            "boxShadow": "none"
-          },
-          {
-            "body": false,
-            "tag": "A",
-            "className": "",
-            "href": "index.html",
-            "text": "Services",
+            "href": null,
+            "text": "Menu",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -3336,9 +3326,10 @@
           "mainExists": null
         },
         "summaryToggle": {
-          "applicable": false,
-          "opened": null,
-          "closed": null
+          "applicable": true,
+          "beforeOpen": false,
+          "opened": true,
+          "closed": true
         }
       },
       "reducedMotion": {
@@ -3389,8 +3380,8 @@
       },
       "screenshot": {
         "path": "screenshots/variants/navigation.classic/signal-375.jpg",
-        "bytes": 14086,
-        "sha256": "e26e168da04e6504a6c77f4f8b54bb054189d1d5e54d3f1bf83ec7c8e56e8726",
+        "bytes": 13834,
+        "sha256": "72a69426f80e76b873f451925113ac00a32452f97e0d014db6fa7f30959e4a92",
         "retained": false
       },
       "measurements": {
@@ -3401,14 +3392,14 @@
         "footerCount": 1,
         "navCount": 1,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 1,
+        "currentPageLinks": 2,
+        "currentPageCount": 2,
         "fragmentLinks": 0,
         "primaryCtaCount": 0,
         "visibleNavLinkCount": 5,
-        "visibleSummaryCount": 0,
-        "visibleFocusableCount": 5,
-        "detailsCount": 0,
+        "visibleSummaryCount": 1,
+        "visibleFocusableCount": 6,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -3430,30 +3421,10 @@
           },
           {
             "body": false,
-            "tag": "A",
+            "tag": "SUMMARY",
             "className": "",
-            "href": "index.html",
-            "text": "Home",
-            "outlineStyle": "solid",
-            "outlineWidth": "3px",
-            "boxShadow": "none"
-          },
-          {
-            "body": false,
-            "tag": "A",
-            "className": "",
-            "href": "index.html",
-            "text": "About",
-            "outlineStyle": "solid",
-            "outlineWidth": "3px",
-            "boxShadow": "none"
-          },
-          {
-            "body": false,
-            "tag": "A",
-            "className": "",
-            "href": "index.html",
-            "text": "Services",
+            "href": null,
+            "text": "Menu",
             "outlineStyle": "solid",
             "outlineWidth": "3px",
             "boxShadow": "none"
@@ -3465,9 +3436,10 @@
           "mainExists": null
         },
         "summaryToggle": {
-          "applicable": false,
-          "opened": null,
-          "closed": null
+          "applicable": true,
+          "beforeOpen": false,
+          "opened": true,
+          "closed": true
         }
       },
       "reducedMotion": {
@@ -5292,8 +5264,8 @@
       },
       "screenshot": {
         "path": "screenshots/variants/navigation.centered/fieldnote-375.jpg",
-        "bytes": 12988,
-        "sha256": "cc200dc2ee4676f5c7b95789089e5e838ac4b4ac7cc20a0262568677f549c37a",
+        "bytes": 14377,
+        "sha256": "241da2fa5ebc56012e7c8096b9bd2aec88efb48ead4d108687aaa28cbe2fccfa",
         "retained": false
       },
       "measurements": {
@@ -5402,8 +5374,8 @@
       },
       "screenshot": {
         "path": "screenshots/variants/navigation.centered/signal-375.jpg",
-        "bytes": 12804,
-        "sha256": "87223dec039c71a77171e10432f21c5d92d730f1e94012c70c95a0fe65cfd907",
+        "bytes": 14181,
+        "sha256": "7193a467e4c729f4562e4506d31faef7ffb5be0854b77fe198ed7f38bd0fd6cd",
         "retained": false
       },
       "measurements": {
@@ -5512,8 +5484,8 @@
       },
       "screenshot": {
         "path": "screenshots/variants/navigation.overlay/fieldnote-375.jpg",
-        "bytes": 13128,
-        "sha256": "793ca6a8cfc2666dbd5be87b867bb6a1d373c896d41c7e3467ddecffa044321b",
+        "bytes": 14251,
+        "sha256": "5045d6144cc8f09f3678f4db82858fda84144042b5a431bc545fa67069ae9d8f",
         "retained": false
       },
       "measurements": {
@@ -5622,8 +5594,8 @@
       },
       "screenshot": {
         "path": "screenshots/variants/navigation.overlay/signal-375.jpg",
-        "bytes": 13004,
-        "sha256": "57c4b5b6c8ccd13aef170f461fff518ca13a1607658080277bec50464fe09d67",
+        "bytes": 14083,
+        "sha256": "85787018745942d5c05d6e418c45cc173a5b1ee8620d1f93003d27c95e2994a0",
         "retained": false
       },
       "measurements": {
@@ -10156,8 +10128,8 @@
       },
       "screenshot": {
         "path": "screenshots/catalog/index-375.jpg",
-        "bytes": 1031373,
-        "sha256": "f490c438341c158cdff015e6d430cb0ecd63d9542f8f3b2dd820fa1fbb3e15f4",
+        "bytes": 1032537,
+        "sha256": "b56f89baa059928d31d692a602dcb59b05af1436ff26c83a0426bbbac06f9691",
         "retained": true
       },
       "measurements": {
@@ -10285,8 +10257,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-nonprofit/index-768.jpg",
-        "bytes": 256466,
-        "sha256": "84abaff0f9dad385a232aa51b595208768aa568a0aa81a53acf52c0c8d81fba2",
+        "bytes": 256561,
+        "sha256": "61ded39141b899c7c02b224b8b3aa59434d32d340141e87961705c7ba2bb8890",
         "retained": true
       },
       "measurements": {
@@ -10297,14 +10269,14 @@
         "footerCount": 1,
         "navCount": 1,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 1,
-        "fragmentLinks": 5,
+        "currentPageLinks": 2,
+        "currentPageCount": 2,
+        "fragmentLinks": 7,
         "primaryCtaCount": 1,
         "visibleNavLinkCount": 4,
         "visibleSummaryCount": 2,
         "visibleFocusableCount": 13,
-        "detailsCount": 2,
+        "detailsCount": 3,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -10947,8 +10919,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-wellness-creator/index-768.jpg",
-        "bytes": 143544,
-        "sha256": "d0be35593d6fbf00278c57c1346f3548a49a3d03206050e5935809cb782d7471",
+        "bytes": 162714,
+        "sha256": "b7f41e6712a80ce1e282526b710673cffe71ed1fc2aa14d0c015e16eb4335835",
         "retained": true
       },
       "measurements": {
@@ -11476,8 +11448,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-professional-services/index-768.jpg",
-        "bytes": 209245,
-        "sha256": "37ea5e68ea08638efe089dedab07955de3bc40966360c36603002879d0b45b19",
+        "bytes": 209083,
+        "sha256": "515d3421c298858c3ddda7d844cc5bd2fa8221d4ed5ab0d3ed73180bacf5477e",
         "retained": true
       },
       "measurements": {
@@ -11488,14 +11460,14 @@
         "footerCount": 1,
         "navCount": 1,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 1,
+        "currentPageLinks": 2,
+        "currentPageCount": 2,
         "fragmentLinks": 1,
         "primaryCtaCount": 1,
         "visibleNavLinkCount": 5,
         "visibleSummaryCount": 0,
         "visibleFocusableCount": 13,
-        "detailsCount": 0,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -11608,8 +11580,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-professional-services/about-768.jpg",
-        "bytes": 78462,
-        "sha256": "f7d79e99b51aca7ab0267552eb0032b92a9c390c855983fa10ff39b199f4af50",
+        "bytes": 78659,
+        "sha256": "dda49b56e2680866f7932a66a9c0aadbaded55c4e1eb2a473caa0f294d3af131",
         "retained": false
       },
       "measurements": {
@@ -11620,14 +11592,14 @@
         "footerCount": 1,
         "navCount": 2,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 2,
+        "currentPageLinks": 2,
+        "currentPageCount": 3,
         "fragmentLinks": 1,
         "primaryCtaCount": 0,
         "visibleNavLinkCount": 5,
         "visibleSummaryCount": 0,
         "visibleFocusableCount": 11,
-        "detailsCount": 0,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -11740,8 +11712,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-professional-services/services-768.jpg",
-        "bytes": 132576,
-        "sha256": "7c0f431c35c6e9f1ae23b3cd808f2e564c697cf92ea5799eeaf6dadea8b8246f",
+        "bytes": 131965,
+        "sha256": "bd7bdc12501c7db301b19d26a613fb61f07eb8bff34ceec63b7b8c14f1f36d36",
         "retained": false
       },
       "measurements": {
@@ -11752,14 +11724,14 @@
         "footerCount": 1,
         "navCount": 1,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 1,
+        "currentPageLinks": 2,
+        "currentPageCount": 2,
         "fragmentLinks": 1,
         "primaryCtaCount": 1,
         "visibleNavLinkCount": 5,
         "visibleSummaryCount": 0,
         "visibleFocusableCount": 13,
-        "detailsCount": 0,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -11872,8 +11844,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-professional-services/contact-768.jpg",
-        "bytes": 70411,
-        "sha256": "3a340792fdf35dbad97f3c967c80518a544a394dc22756f06d93709e08c647cf",
+        "bytes": 70140,
+        "sha256": "8f925c40a24783dd1472f684e9ba11ed89b17a708362a5e4cec465b8639873e3",
         "retained": false
       },
       "measurements": {
@@ -11884,14 +11856,14 @@
         "footerCount": 1,
         "navCount": 2,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 2,
+        "currentPageLinks": 2,
+        "currentPageCount": 3,
         "fragmentLinks": 1,
         "primaryCtaCount": 0,
         "visibleNavLinkCount": 5,
         "visibleSummaryCount": 2,
         "visibleFocusableCount": 15,
-        "detailsCount": 2,
+        "detailsCount": 3,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -12005,8 +11977,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/index-768.jpg",
-        "bytes": 82969,
-        "sha256": "8a20f0e3244b5b52737f1d3b78c022458d36b0342205a6ad38adfd0f2685372a",
+        "bytes": 83092,
+        "sha256": "bf23932c75f1abd909a1001df593db2a6e700fca4ac956b423cc674e20297b13",
         "retained": true
       },
       "measurements": {
@@ -12017,14 +11989,14 @@
         "footerCount": 1,
         "navCount": 1,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 1,
+        "currentPageLinks": 2,
+        "currentPageCount": 2,
         "fragmentLinks": 1,
         "primaryCtaCount": 1,
         "visibleNavLinkCount": 6,
         "visibleSummaryCount": 3,
         "visibleFocusableCount": 19,
-        "detailsCount": 3,
+        "detailsCount": 4,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -12138,8 +12110,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/about-768.jpg",
-        "bytes": 52104,
-        "sha256": "48a8363cf79a26f5cfc94c521cf982b971fdba31db0b9239c7402ec1ed81d54b",
+        "bytes": 52238,
+        "sha256": "4f37889a60b499cf58558481e0199fd40260064dce476d4f5ce062cf97f380f1",
         "retained": false
       },
       "measurements": {
@@ -12150,14 +12122,14 @@
         "footerCount": 1,
         "navCount": 2,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 2,
+        "currentPageLinks": 2,
+        "currentPageCount": 3,
         "fragmentLinks": 1,
         "primaryCtaCount": 0,
         "visibleNavLinkCount": 6,
         "visibleSummaryCount": 1,
         "visibleFocusableCount": 16,
-        "detailsCount": 1,
+        "detailsCount": 2,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -12271,8 +12243,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/services-768.jpg",
-        "bytes": 57702,
-        "sha256": "8458cb3cecdeb75a0e849c52e209a30c6a7e06a91bacb6a9da5e4d360f4eeec4",
+        "bytes": 58036,
+        "sha256": "818122f57ea7590acbf3699e17ceca5ead1686bf6131a905fd8cf53da292a404",
         "retained": false
       },
       "measurements": {
@@ -12283,14 +12255,14 @@
         "footerCount": 1,
         "navCount": 2,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 2,
+        "currentPageLinks": 2,
+        "currentPageCount": 3,
         "fragmentLinks": 1,
         "primaryCtaCount": 0,
         "visibleNavLinkCount": 6,
         "visibleSummaryCount": 0,
         "visibleFocusableCount": 16,
-        "detailsCount": 0,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -12403,8 +12375,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/services-workshops-768.jpg",
-        "bytes": 53419,
-        "sha256": "1e4770024131c03b8d44eef26f51f21465b28bbe66943917a890304a35c12c4a",
+        "bytes": 53648,
+        "sha256": "c76d15d15412c4a144010a1d094f3c86ca6892cd5f751bef1c775fa035d075a4",
         "retained": false
       },
       "measurements": {
@@ -12422,7 +12394,7 @@
         "visibleNavLinkCount": 6,
         "visibleSummaryCount": 0,
         "visibleFocusableCount": 17,
-        "detailsCount": 0,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -12535,8 +12507,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/services-custom-print-768.jpg",
-        "bytes": 51005,
-        "sha256": "3017a32be9e3bfd2b5ebb805b62b98aa270445d4884f7949af2d0986c55625a5",
+        "bytes": 51392,
+        "sha256": "32618b5eb2397b4a7166beb1e99ef6bc4d13626c1fe6e9e8a659c5a160aff3a8",
         "retained": false
       },
       "measurements": {
@@ -12554,7 +12526,7 @@
         "visibleNavLinkCount": 6,
         "visibleSummaryCount": 0,
         "visibleFocusableCount": 17,
-        "detailsCount": 0,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -12667,8 +12639,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/contact-768.jpg",
-        "bytes": 40450,
-        "sha256": "9c841ff7817f486837affca7808d5052a6068e9741e8ac658a94631fd71dcfaf",
+        "bytes": 40873,
+        "sha256": "c76d0affd13ea65391e286daf0dd4031227ada2fa75d111d559cec5fc952ef08",
         "retained": false
       },
       "measurements": {
@@ -12679,14 +12651,14 @@
         "footerCount": 1,
         "navCount": 2,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 2,
+        "currentPageLinks": 2,
+        "currentPageCount": 3,
         "fragmentLinks": 1,
         "primaryCtaCount": 0,
         "visibleNavLinkCount": 6,
         "visibleSummaryCount": 0,
         "visibleFocusableCount": 15,
-        "detailsCount": 0,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -12799,8 +12771,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/blog-768.jpg",
-        "bytes": 66457,
-        "sha256": "e433e4bedc8c9e82f78b1518f20e67063fd653abd99823f469d3af115c5c8304",
+        "bytes": 66531,
+        "sha256": "f9c95b5d76da4f5d48445957a2bb4a2c566aabd808daa1469f9e49ff09eb4fad",
         "retained": false
       },
       "measurements": {
@@ -12811,14 +12783,14 @@
         "footerCount": 1,
         "navCount": 2,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 2,
+        "currentPageLinks": 2,
+        "currentPageCount": 3,
         "fragmentLinks": 1,
         "primaryCtaCount": 0,
         "visibleNavLinkCount": 6,
         "visibleSummaryCount": 0,
         "visibleFocusableCount": 16,
-        "detailsCount": 0,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -12931,8 +12903,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/blog-paper-notes-768.jpg",
-        "bytes": 50903,
-        "sha256": "c1a29d8cdc3ce2d8c8b574d967ac1c4d9f4598844ed9e2f535f3d6d32674830e",
+        "bytes": 51590,
+        "sha256": "93c4962c96d223b138bc9b73f244fa6c15767e29fa63d10940d21394bec45d85",
         "retained": false
       },
       "measurements": {
@@ -12950,7 +12922,7 @@
         "visibleNavLinkCount": 6,
         "visibleSummaryCount": 0,
         "visibleFocusableCount": 17,
-        "detailsCount": 0,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -13063,8 +13035,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/blog-studio-rhythm-768.jpg",
-        "bytes": 51165,
-        "sha256": "9c86a73f289d9d8a9a722b331dfc2f29643d253cea5305b1e4d1c33468d096ba",
+        "bytes": 51246,
+        "sha256": "bb3e7e16a4f9ddff766d34a4cb6aea45b195cdd1f5b9b7f59acc9c4090c939d5",
         "retained": false
       },
       "measurements": {
@@ -13082,7 +13054,7 @@
         "visibleNavLinkCount": 6,
         "visibleSummaryCount": 0,
         "visibleFocusableCount": 17,
-        "detailsCount": 0,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -13328,8 +13300,8 @@
       },
       "screenshot": {
         "path": "screenshots/variants/navigation.classic/fieldnote-768.jpg",
-        "bytes": 18539,
-        "sha256": "7523915b2fcd0fc0e49a20a7f6c32da7a3f4289398a15a67cc38a4adb37bb2e0",
+        "bytes": 18672,
+        "sha256": "eb925b635114f1aa63c2e55a387743acdc7dac4675729e47b39390c780cfc2c5",
         "retained": false
       },
       "measurements": {
@@ -13340,14 +13312,14 @@
         "footerCount": 1,
         "navCount": 1,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 1,
+        "currentPageLinks": 2,
+        "currentPageCount": 2,
         "fragmentLinks": 0,
         "primaryCtaCount": 0,
         "visibleNavLinkCount": 5,
         "visibleSummaryCount": 0,
         "visibleFocusableCount": 5,
-        "detailsCount": 0,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -13457,8 +13429,8 @@
       },
       "screenshot": {
         "path": "screenshots/variants/navigation.classic/signal-768.jpg",
-        "bytes": 16566,
-        "sha256": "c581bc796064874e9a4fc628c693668cc79d1d109ddf7761f7e1cd84151f9d26",
+        "bytes": 16258,
+        "sha256": "063cb2ee17ddedfd6cba9bf950eb6144edf0ee4517d87ef0d95d9f5bdd2a132d",
         "retained": false
       },
       "measurements": {
@@ -13469,14 +13441,14 @@
         "footerCount": 1,
         "navCount": 1,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 1,
+        "currentPageLinks": 2,
+        "currentPageCount": 2,
         "fragmentLinks": 0,
         "primaryCtaCount": 0,
         "visibleNavLinkCount": 5,
         "visibleSummaryCount": 0,
         "visibleFocusableCount": 5,
-        "detailsCount": 0,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -16310,8 +16282,8 @@
       },
       "screenshot": {
         "path": "screenshots/variants/hero.slider/fieldnote-768.jpg",
-        "bytes": 42662,
-        "sha256": "60b9252d4c0d27cbb5f5067c02b7577afaada0b2a294e1d993def40aa6e7eb01",
+        "bytes": 37071,
+        "sha256": "a08a70b9827b6caee52776355f44012884420661620a2706c2749273a934ef3b",
         "retained": false
       },
       "measurements": {
@@ -16439,8 +16411,8 @@
       },
       "screenshot": {
         "path": "screenshots/variants/hero.slider/signal-768.jpg",
-        "bytes": 40632,
-        "sha256": "241d9ce1bf02b7d772ba7ee9af8dddbf72fc354574b33e754e9eb11de2328e5e",
+        "bytes": 34134,
+        "sha256": "f6a5a645abe3dd802d5ec4563a1a9eb0d4b683b32564bd6bd0ff2cc11ebf5947",
         "retained": false
       },
       "measurements": {
@@ -20300,8 +20272,8 @@
       },
       "screenshot": {
         "path": "screenshots/catalog/index-768.jpg",
-        "bytes": 930083,
-        "sha256": "14ab56a79ebc38474ada02db3a07122da6375cf2e791f4f96fbfb5e1a2c04f79",
+        "bytes": 930267,
+        "sha256": "e25bd2dbbb4db28810a049c2cde77c055996896805ccdc9c9cb6cfc6124a7cf3",
         "retained": false
       },
       "measurements": {
@@ -20429,8 +20401,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-nonprofit/index-1440.jpg",
-        "bytes": 412269,
-        "sha256": "d9166686965646f513e457c5bd146d7d7896c503d9e70ad42e799a6a6f055211",
+        "bytes": 412712,
+        "sha256": "42410a77a96a778ea0739e1dac0d54f6a77c07c34f9f5862d7fab87390530181",
         "retained": true
       },
       "measurements": {
@@ -20441,14 +20413,14 @@
         "footerCount": 1,
         "navCount": 1,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 1,
-        "fragmentLinks": 5,
+        "currentPageLinks": 2,
+        "currentPageCount": 2,
+        "fragmentLinks": 7,
         "primaryCtaCount": 1,
         "visibleNavLinkCount": 4,
         "visibleSummaryCount": 2,
         "visibleFocusableCount": 13,
-        "detailsCount": 2,
+        "detailsCount": 3,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -21091,8 +21063,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-wellness-creator/index-1440.jpg",
-        "bytes": 263609,
-        "sha256": "6128d74aa7fb4c9438bb67218934208637a8006d36b8101dab8895e0e847cb1d",
+        "bytes": 333560,
+        "sha256": "9e58a6f745ad6cec3b8876ba38f98f8c82cef7578e3f85551f2db4d17777b819",
         "retained": true
       },
       "measurements": {
@@ -21620,8 +21592,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-professional-services/index-1440.jpg",
-        "bytes": 259827,
-        "sha256": "8cfd028f459bce2f530a28e169cfb163293b2a0b2e474329f589097273432279",
+        "bytes": 258893,
+        "sha256": "87618243cc58eedb7cd0168c807c9e0475d43fd942e50601ce4a8ee8f3ce8d9f",
         "retained": true
       },
       "measurements": {
@@ -21632,14 +21604,14 @@
         "footerCount": 1,
         "navCount": 1,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 1,
+        "currentPageLinks": 2,
+        "currentPageCount": 2,
         "fragmentLinks": 1,
         "primaryCtaCount": 1,
         "visibleNavLinkCount": 5,
         "visibleSummaryCount": 0,
         "visibleFocusableCount": 13,
-        "detailsCount": 0,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -21752,8 +21724,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-professional-services/about-1440.jpg",
-        "bytes": 110550,
-        "sha256": "93a27ca94ef61e2db6c91901672cd9cbd5426c4f7a598b537d6c5cd3354de627",
+        "bytes": 110134,
+        "sha256": "5782124ceb859b8a3da8b38e9102257559ca301d2539164492204f08216ba7b9",
         "retained": false
       },
       "measurements": {
@@ -21764,14 +21736,14 @@
         "footerCount": 1,
         "navCount": 2,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 2,
+        "currentPageLinks": 2,
+        "currentPageCount": 3,
         "fragmentLinks": 1,
         "primaryCtaCount": 0,
         "visibleNavLinkCount": 5,
         "visibleSummaryCount": 0,
         "visibleFocusableCount": 11,
-        "detailsCount": 0,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -21884,8 +21856,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-professional-services/services-1440.jpg",
-        "bytes": 168876,
-        "sha256": "28ea09875cbd7ba85892fb1ba9f65793e65e5055360a50c970a6e945bf94c8ee",
+        "bytes": 169546,
+        "sha256": "7fd25e972e871dea170e52a1a99fea1754a835794c2f3ae2473d9d7a1f3ea0d5",
         "retained": false
       },
       "measurements": {
@@ -21896,14 +21868,14 @@
         "footerCount": 1,
         "navCount": 1,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 1,
+        "currentPageLinks": 2,
+        "currentPageCount": 2,
         "fragmentLinks": 1,
         "primaryCtaCount": 1,
         "visibleNavLinkCount": 5,
         "visibleSummaryCount": 0,
         "visibleFocusableCount": 13,
-        "detailsCount": 0,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -22016,8 +21988,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/industry-professional-services/contact-1440.jpg",
-        "bytes": 95753,
-        "sha256": "a5e87b35b77502b00b2c76408b8c1cb186f3647358064dfb45860c811c598b6c",
+        "bytes": 95951,
+        "sha256": "2ab598d2e41ccd95541605644473efef6e506a6a4053218691370288b63b1fea",
         "retained": false
       },
       "measurements": {
@@ -22028,14 +22000,14 @@
         "footerCount": 1,
         "navCount": 2,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 2,
+        "currentPageLinks": 2,
+        "currentPageCount": 3,
         "fragmentLinks": 1,
         "primaryCtaCount": 0,
         "visibleNavLinkCount": 5,
         "visibleSummaryCount": 2,
         "visibleFocusableCount": 15,
-        "detailsCount": 2,
+        "detailsCount": 3,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -22149,8 +22121,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/index-1440.jpg",
-        "bytes": 125791,
-        "sha256": "269177e1018a6c388ae52a7e12bbcc2d6aadc11a55fb8293654d59f998519696",
+        "bytes": 126260,
+        "sha256": "0faa9e303d9334a223c54c6aa6896b71f04c9c4c039dac8f6105f589f9e2782b",
         "retained": true
       },
       "measurements": {
@@ -22161,14 +22133,14 @@
         "footerCount": 1,
         "navCount": 1,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 1,
+        "currentPageLinks": 2,
+        "currentPageCount": 2,
         "fragmentLinks": 1,
         "primaryCtaCount": 1,
         "visibleNavLinkCount": 6,
         "visibleSummaryCount": 3,
         "visibleFocusableCount": 19,
-        "detailsCount": 3,
+        "detailsCount": 4,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -22282,8 +22254,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/about-1440.jpg",
-        "bytes": 71620,
-        "sha256": "f7140e2e7579a1ed5ecacc6c6adf49ce04896e7223f0c2c14ce0b8beafd6489e",
+        "bytes": 71582,
+        "sha256": "0edddaedb191528c1ec55496b867e8ed13ffc34f532e2238f12418ca56030fe7",
         "retained": false
       },
       "measurements": {
@@ -22294,14 +22266,14 @@
         "footerCount": 1,
         "navCount": 2,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 2,
+        "currentPageLinks": 2,
+        "currentPageCount": 3,
         "fragmentLinks": 1,
         "primaryCtaCount": 0,
         "visibleNavLinkCount": 6,
         "visibleSummaryCount": 1,
         "visibleFocusableCount": 16,
-        "detailsCount": 1,
+        "detailsCount": 2,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -22415,8 +22387,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/services-1440.jpg",
-        "bytes": 76327,
-        "sha256": "9cd2ce80ea98542468c3b971205b3d33d8d7f8e9545566611fc589dcff9870e0",
+        "bytes": 77462,
+        "sha256": "4ed21eca14ef515c9e8d30b38db6a4699c2f6cba66d3e20eba23a1e249670413",
         "retained": false
       },
       "measurements": {
@@ -22427,14 +22399,14 @@
         "footerCount": 1,
         "navCount": 2,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 2,
+        "currentPageLinks": 2,
+        "currentPageCount": 3,
         "fragmentLinks": 1,
         "primaryCtaCount": 0,
         "visibleNavLinkCount": 6,
         "visibleSummaryCount": 0,
         "visibleFocusableCount": 16,
-        "detailsCount": 0,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -22547,8 +22519,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/services-workshops-1440.jpg",
-        "bytes": 67886,
-        "sha256": "9fa7f98f60471b36fc02eedea06c5c6265b530b98daaa673a8051b2c4e4a819f",
+        "bytes": 68841,
+        "sha256": "3b5c615a0b368052b354d26aed578127536eb1daabb40042848a8894a33a1cf0",
         "retained": false
       },
       "measurements": {
@@ -22566,7 +22538,7 @@
         "visibleNavLinkCount": 6,
         "visibleSummaryCount": 0,
         "visibleFocusableCount": 17,
-        "detailsCount": 0,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -22679,8 +22651,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/services-custom-print-1440.jpg",
-        "bytes": 67113,
-        "sha256": "ffbf145b47f4e75f6d325155bb56775adb199132a840e8b998aba36d242f18ac",
+        "bytes": 68094,
+        "sha256": "4880d88f3efba49db09786ff000569b2bed1e42d9498a9f4ffd4283c9448fc3f",
         "retained": false
       },
       "measurements": {
@@ -22698,7 +22670,7 @@
         "visibleNavLinkCount": 6,
         "visibleSummaryCount": 0,
         "visibleFocusableCount": 17,
-        "detailsCount": 0,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -22811,8 +22783,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/contact-1440.jpg",
-        "bytes": 50152,
-        "sha256": "c4cf4f70b766e70aa02198e17f2a5d218da3ba5993b8eacb0c8209ec831b4fb9",
+        "bytes": 51608,
+        "sha256": "982b545a5610b749b19ffcaa028dde8037596d8d0275584bbcae547c70eef732",
         "retained": false
       },
       "measurements": {
@@ -22823,14 +22795,14 @@
         "footerCount": 1,
         "navCount": 2,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 2,
+        "currentPageLinks": 2,
+        "currentPageCount": 3,
         "fragmentLinks": 1,
         "primaryCtaCount": 0,
         "visibleNavLinkCount": 6,
         "visibleSummaryCount": 0,
         "visibleFocusableCount": 15,
-        "detailsCount": 0,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -22943,8 +22915,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/blog-1440.jpg",
-        "bytes": 85626,
-        "sha256": "2542295680692507793ce6f6db3fa4bb4c73fbc742203b02bc3d4cbc19e35488",
+        "bytes": 86196,
+        "sha256": "3658bbec1cae8d605f3dab4fd746481b8b7a9dbae19390af2957c71e1e78a568",
         "retained": false
       },
       "measurements": {
@@ -22955,14 +22927,14 @@
         "footerCount": 1,
         "navCount": 2,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 2,
+        "currentPageLinks": 2,
+        "currentPageCount": 3,
         "fragmentLinks": 1,
         "primaryCtaCount": 0,
         "visibleNavLinkCount": 6,
         "visibleSummaryCount": 0,
         "visibleFocusableCount": 16,
-        "detailsCount": 0,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -23075,8 +23047,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/blog-paper-notes-1440.jpg",
-        "bytes": 71804,
-        "sha256": "d88fcaac70f9b55dad67726e80910e42711d51bc22b7be554bbceb46dd72a1b6",
+        "bytes": 72640,
+        "sha256": "69ddbc5520ca95317ed7c0f0b29363b796148b26c0e20572abefcbdf6fb205c8",
         "retained": false
       },
       "measurements": {
@@ -23094,7 +23066,7 @@
         "visibleNavLinkCount": 6,
         "visibleSummaryCount": 0,
         "visibleFocusableCount": 17,
-        "detailsCount": 0,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -23207,8 +23179,8 @@
       },
       "screenshot": {
         "path": "screenshots/examples/site-multi-page-fieldnote/blog-studio-rhythm-1440.jpg",
-        "bytes": 65079,
-        "sha256": "f186dd21c964f84e527154e1d4010ae41b2128f6ec958effad01f8218c0ccad7",
+        "bytes": 64739,
+        "sha256": "d2bd61ebae29dd0b41602e0dfb48dfc548988e0b05ff338f7ec778fd8c09f473",
         "retained": false
       },
       "measurements": {
@@ -23226,7 +23198,7 @@
         "visibleNavLinkCount": 6,
         "visibleSummaryCount": 0,
         "visibleFocusableCount": 17,
-        "detailsCount": 0,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -23472,8 +23444,8 @@
       },
       "screenshot": {
         "path": "screenshots/variants/navigation.classic/fieldnote-1440.jpg",
-        "bytes": 31299,
-        "sha256": "14dc18a6c92848cc98548a89a565f0d1a27618794404dc13bfda3a463cec80c9",
+        "bytes": 31706,
+        "sha256": "1561501d0e66f62f9d8207187e442b63f4d95edc2192e3d4726045cb270667cf",
         "retained": false
       },
       "measurements": {
@@ -23484,14 +23456,14 @@
         "footerCount": 1,
         "navCount": 1,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 1,
+        "currentPageLinks": 2,
+        "currentPageCount": 2,
         "fragmentLinks": 0,
         "primaryCtaCount": 0,
         "visibleNavLinkCount": 5,
         "visibleSummaryCount": 0,
         "visibleFocusableCount": 5,
-        "detailsCount": 0,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -23601,8 +23573,8 @@
       },
       "screenshot": {
         "path": "screenshots/variants/navigation.classic/signal-1440.jpg",
-        "bytes": 28804,
-        "sha256": "11d3893afd20488be35b4882d591cdddaf2314358de14c50f789f39f3c107135",
+        "bytes": 28660,
+        "sha256": "3c97185e9c477d25c039c2d33fef003891e411570a0a5d71bff184bc124a3061",
         "retained": false
       },
       "measurements": {
@@ -23613,14 +23585,14 @@
         "footerCount": 1,
         "navCount": 1,
         "h1Count": 1,
-        "currentPageLinks": 1,
-        "currentPageCount": 1,
+        "currentPageLinks": 2,
+        "currentPageCount": 2,
         "fragmentLinks": 0,
         "primaryCtaCount": 0,
         "visibleNavLinkCount": 5,
         "visibleSummaryCount": 0,
         "visibleFocusableCount": 5,
-        "detailsCount": 0,
+        "detailsCount": 1,
         "mediaImages": 0,
         "scripts": 0,
         "forms": 0,
@@ -26454,8 +26426,8 @@
       },
       "screenshot": {
         "path": "screenshots/variants/hero.slider/fieldnote-1440.jpg",
-        "bytes": 64250,
-        "sha256": "8e9147d516ba891a33a5017b0c58b820ecf9cb9fe6f11b50bc26b175918259e1",
+        "bytes": 59154,
+        "sha256": "8db3223e7296a6a97b78ccd92695f7bf5dae6135724c28415f208cf84452d04b",
         "retained": false
       },
       "measurements": {
@@ -26583,8 +26555,8 @@
       },
       "screenshot": {
         "path": "screenshots/variants/hero.slider/signal-1440.jpg",
-        "bytes": 57862,
-        "sha256": "3971a58c1003f47f516c670575463aac5b1ffdf48e195b48b09dda88e1db183c",
+        "bytes": 55020,
+        "sha256": "563c2c1e4e89b8c597c3d56a45279f3975a7aa9ca4adcf475a783c38f15a3a92",
         "retained": false
       },
       "measurements": {
@@ -30444,8 +30416,8 @@
       },
       "screenshot": {
         "path": "screenshots/catalog/index-1440.jpg",
-        "bytes": 968982,
-        "sha256": "93b7abb1e0f1c616b05416ed75b917acb010debc06d031c101287f23bff7be21",
+        "bytes": 968886,
+        "sha256": "a952f8990d0bc7fb1deecf5c58f19c6a7a50c97d5b8dc62c8d26834274cfef1f",
         "retained": false
       },
       "measurements": {

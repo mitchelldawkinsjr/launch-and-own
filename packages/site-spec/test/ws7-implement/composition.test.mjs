@@ -172,11 +172,15 @@ test('all five original variants emit their distinctive accessible markup', () =
   assert.match(html, /<header class="lo-header lo-header-bar" data-lo-scope="lo-[a-f0-9]{12}">/);
   assert.match(html, /<nav class="lo-nav" aria-label="Main navigation">/);
   assert.match(html, /<a class="lo-brand" href="\/">Alder &amp; Rye<\/a>/);
-  assert.match(html, /<a href="\/" aria-current="page">Home<\/a>/);
+  assert.match(html, /<div class="lo-actions"><a href="\/" aria-current="page">Home<\/a>/);
   assert.match(html, /<a href="#lo-[a-f0-9]{12}">About<\/a>/);
   assert.match(html, /<a href="#lo-[a-f0-9]{12}">Services<\/a>/);
+  assert.match(html, /<details class="lo-card"><summary>Menu<\/summary><div class="lo-stack">/);
+  assert.match(html, /<details class="lo-card"><summary>Menu<\/summary>[\s\S]*<a href="\/" aria-current="page">Home<\/a>/);
   assert.match(css, /\.lo-header-bar \.lo-nav a\[aria-current="page"\]/);
   assert.match(css, /\.lo-header-bar \.lo-nav a:focus-visible/);
+  assert.match(css, /\.lo-header \.lo-nav details summary/);
+  assert.match(css, /\.lo-header \.lo-nav \.lo-actions\s*\{\s*display: none/);
 
   // footer.simple
   assert.match(html, /<footer class="lo-footer lo-footer-minimal" data-lo-scope="lo-[a-f0-9]{12}">/);
@@ -237,8 +241,9 @@ test('keyboard and mobile behavior is guaranteed by markup and scoped CSS', () =
   assert.match(css, /outline: 3px solid var\(--lo-focus-ring\)/);
   assert.match(css, /outline: 3px solid var\(--lo-text-inverse\)/);
   assert.match(css, /min-height: var\(--lo-density-touch-target\)/);
-  assert.match(css, /@media \(max-width: 640px\)[\s\S]*\.lo-header-bar \.lo-nav[\s\S]*flex-direction: column/);
   assert.match(css, /@media \(max-width: 640px\)[\s\S]*\.lo-footer-minimal[\s\S]*flex-direction: column/);
+  assert.match(css, /@media \(min-width: 720px\)[\s\S]*\.lo-header-centered \.lo-nav \.lo-actions[\s\S]*display: flex/);
+  assert.doesNotMatch(css, /\.lo-header-bar \.lo-nav a\s*\{[^}]*width: 100%/);
   assert.match(css, /@media \(min-width: 720px\)[\s\S]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(css, /@media \(min-width: 1024px\)[\s\S]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*--lo-motion-reduced-duration/);

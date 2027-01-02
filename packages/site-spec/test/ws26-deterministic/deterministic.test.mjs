@@ -44,7 +44,7 @@ function approvedOutput() {
   return ws25.adaptManualBriefToSiteSpec(briefFixture, { config: { ...hostFixture.config } });
 }
 
-function acceptedReport() {
+function acceptedReport(m4Binding = {}) {
   const snapshot = collectWs23Snapshot();
   const source = collectRepositorySnapshot();
   const commit = 'a'.repeat(40);
@@ -73,7 +73,7 @@ function acceptedReport() {
     recordedAt: '2026-12-30',
     notes: 'Synthetic test'
   };
-  const { handoffDigest, catalogRevision } = ws23.WS23_M4_ACCEPTED_BASELINE;
+  const { handoffDigest, catalogRevision } = ws23.WS23_M4_ACTIVE_BASELINE;
   return ws23.buildWs23VerificationReport({ snapshot: {
     ...snapshot,
     m2: {
@@ -96,7 +96,8 @@ function acceptedReport() {
         schema: ws23.WS23_M4_ACCEPTANCE_POLICY.ownerApprovalSchema,
         version: 1,
         handoffDigest,
-        catalogRevision
+        catalogRevision,
+        ...m4Binding
       }
     }
   } });
@@ -398,6 +399,142 @@ test('exact preview verification refuses stale, substituted or mismatched eviden
     const result = ws26.verifyExactPreview({ host, approvedOutput: approved, preview: tampered });
     assert.equal(result.ok, false);
   }
+});
+
+test('F-001: the historical M4 baseline stays pinned and its approval never authorizes WS35 export', () => {
+  // Historical accepted baseline preserved independently of regenerated
+  // WS35 candidate evidence.
+  const historical = ws23.WS23_M4_ACCEPTED_BASELINE;
+  assert.equal(historical.handoffDigest, '652208db6de161e068148066ed9d24d1f738408246f2e95f710256ba2669ce2a');
+  assert.equal(historical.matrixDigest, '1eedae7022481484');
+  assert.equal(historical.reviewDigest, '1d6bbcc17611d561608a411ec201921c5f29f9e8022bf967d33acc8195c0885f');
+  assert.equal(historical.performanceDigest, '6f2321cb3d68da422eb9cbad52b01925cd02eb3640e4c33c5b781a0b7d664f92');
+  assert.deepEqual(historical.catalogRevision, {
+    ws17RegistryId: 'launch-and-own/ws17-reconciled-registry',
+    ws17RegistrySchema: 'launch-and-own/module-registry',
+    ws17RegistryVersion: 1,
+    ws17RegistryDigest: '91d372772d133fe2024ee94f76375ee9973407e0d7d43d44bf560d294ecef405',
+    ws17CatalogDigest: '5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5',
+    variantCount: 35,
+    familyCount: 18,
+    ws20CatalogDigest: 'bcd76831dab6cdfe82f9838a492ed5f6ff91d854439a3f666463fce72e38a747',
+    ws20ConfigDigest: '92eb5b2fecc7121ecd19baf0989599a480efcebe0698786a7130f6cf519919ef',
+    ws20RegistryDigest: '67f30aef4af55e389cb9a5b1eae1ae28d8cf49472a114766eae393d6c83f17eb',
+    ws20PreviewDigest: '3026128d240d420ab0ac22ecbf737983a664b60522968a7022d46287746bc4b1',
+    bundledSiteIds: [
+      'industry-nonprofit',
+      'industry-home-services',
+      'industry-wellness-creator',
+      'industry-professional-services',
+      'site-multi-page-fieldnote',
+      'site-single-page-signal'
+    ],
+    deviceWidths: [
+      { id: 'mobile', label: 'Mobile', width: 375, height: 900 },
+      { id: 'tablet', label: 'Tablet', width: 768, height: 1024 },
+      { id: 'desktop', label: 'Desktop', width: 1440, height: 1000 }
+    ],
+    breakpoints: { narrowMaxPx: 640, mediumMinPx: 720, wideMinPx: 1024 }
+  });
+  const candidate = ws23.WS23_M4_WS35_CANDIDATE;
+  assert.equal(candidate.candidateId, 'WS35');
+  assert.equal(candidate.handoffDigest, '9eeaff1fe8a6cba97b027f15dd7af81aa56cd4f9e26dbbf92592e6178f8685f3');
+  assert.notEqual(candidate.handoffDigest, historical.handoffDigest);
+  assert.notEqual(candidate.catalogRevision.ws20PreviewDigest,
+    historical.catalogRevision.ws20PreviewDigest);
+  assert.equal(ws23.WS23_M4_ACTIVE_BASELINE, candidate);
+  assert.equal(historical.selfApproved, false);
+  assert.equal(historical.acceptanceRecorded, false);
+  assert.equal(candidate.selfApproved, false);
+  assert.equal(candidate.acceptanceRecorded, false);
+
+  // Revision-specific approval paths: the historical approval is valid only
+  // for the historical baseline, and the candidate approval only for WS35.
+  const record = {
+    schema: ws23.WS23_M4_ACCEPTANCE_POLICY.ownerApprovalSchema,
+    version: 1,
+    reviewer: 'Test owner',
+    role: 'Repository owner',
+    decision: 'approved',
+    recordedAt: '2026-12-30',
+    notes: 'Synthetic test'
+  };
+  const historicalApproval = {
+    ...record,
+    handoffDigest: historical.handoffDigest,
+    catalogRevision: historical.catalogRevision
+  };
+  const candidateApproval = {
+    ...record,
+    handoffDigest: candidate.handoffDigest,
+    catalogRevision: candidate.catalogRevision
+  };
+  assert.equal(ws23.validateM4OwnerApproval(historicalApproval, { baseline: 'historical' }).ok, true);
+  assert.equal(ws23.validateM4OwnerApproval(historicalApproval, { baseline: 'candidate' }).ok, false);
+  assert.deepEqual(
+    ws23.validateM4OwnerApproval(historicalApproval, { baseline: 'candidate' }).errors.map(entry => entry.code),
+    ['stale_or_substituted_handoff_digest', 'stale_or_substituted_catalog_revision']);
+  assert.equal(ws23.validateM4OwnerApproval(candidateApproval, { baseline: 'candidate' }).ok, true);
+  assert.equal(ws23.validateM4OwnerApproval(candidateApproval, { baseline: 'historical' }).ok, false);
+
+  // Historical approval never authorizes the WS35 candidate report or export.
+  const report = acceptedReport({
+    handoffDigest: historical.handoffDigest,
+    catalogRevision: historical.catalogRevision
+  });
+  assert.equal(report.ok, false);
+  assert.equal(report.acceptance.m4.accepted, false);
+  assert.equal(report.acceptance.m4.baseline.handoffDigest, candidate.handoffDigest);
+  assert.deepEqual(report.acceptance.m4.errors.map(entry => entry.code),
+    ['stale_or_substituted_handoff_digest', 'stale_or_substituted_catalog_revision']);
+
+  const host = makeHost();
+  const approved = approvedOutput();
+  const preview = ws26.generateExactPreview({ host, approvedOutput: approved });
+  let calls = 0;
+  assert.throws(() => ws26.exportApprovedModular({
+    host: {
+      ...host,
+      report,
+      approval: {
+        ownerId: host.site.ownerId,
+        action: 'export',
+        scope: ws26.WS26_APPROVED_SCOPE,
+        digest: preview.digest,
+        reportHash: createHash('sha256').update(canonicalJson(report)).digest('hex')
+      },
+      decision: { adr: 'ADR-WS24-001', scope: ws26.WS26_APPROVED_SCOPE, status: 'owner-approved' }
+    },
+    approvedOutput: approved,
+    preview,
+    sink: () => { calls += 1; }
+  }), /approval_required/);
+  assert.equal(calls, 0);
+
+  // Fresh candidate approval is accepted and reaches the sink exactly once.
+  const freshReport = acceptedReport();
+  assert.equal(freshReport.ok, true, JSON.stringify(freshReport.acceptance.m4.errors));
+  assert.equal(freshReport.acceptance.m4.accepted, true);
+  assert.equal(freshReport.acceptance.m4.baseline.handoffDigest, candidate.handoffDigest);
+  let freshCalls = 0;
+  ws26.exportApprovedModular({
+    host: {
+      ...host,
+      report: freshReport,
+      approval: {
+        ownerId: host.site.ownerId,
+        action: 'export',
+        scope: ws26.WS26_APPROVED_SCOPE,
+        digest: preview.digest,
+        reportHash: createHash('sha256').update(canonicalJson(freshReport)).digest('hex')
+      },
+      decision: { adr: 'ADR-WS24-001', scope: ws26.WS26_APPROVED_SCOPE, status: 'owner-approved' }
+    },
+    approvedOutput: approved,
+    preview,
+    sink: () => { freshCalls += 1; }
+  });
+  assert.equal(freshCalls, 1);
 });
 
 test('only exact approved bytes reach the sink and every stale approval is refused', () => {

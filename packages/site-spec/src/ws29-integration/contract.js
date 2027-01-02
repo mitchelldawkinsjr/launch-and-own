@@ -71,7 +71,7 @@ export const WS29_VERTICAL_PRESETS = Object.freeze([
     pageCount: 1,
     routePaths: Object.freeze(['public/index.html']),
     expectedRepeatedModules: Object.freeze([]),
-    responsiveNav: false
+    responsiveNav: true
   }),
   Object.freeze({
     id: 'home-services',
@@ -128,7 +128,7 @@ export const WS29_VERTICAL_PRESETS = Object.freeze([
       Object.freeze({ moduleId: 'pricing.plan-grid', count: 2, scope: 'across-pages' }),
       Object.freeze({ moduleId: 'page-introduction.breadcrumb-banner', count: 2, scope: 'across-pages' })
     ]),
-    responsiveNav: false
+    responsiveNav: true
   })
 ]);
 
@@ -193,7 +193,7 @@ export const WS29_ROUTE_FIXTURES = Object.freeze([
       Object.freeze({ moduleId: 'cta.banner', pageCount: 2 })
     ]),
     expectedCollectionRoutes: 4,
-    responsiveNav: false
+    responsiveNav: true
   }),
   Object.freeze({
     id: 'single-page-signal',

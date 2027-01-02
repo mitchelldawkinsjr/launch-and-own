@@ -39,6 +39,12 @@ with digests in
 [review-report.json](../packages/site-spec/test/ws22-independent/evidence/review-report.json) and
 [performance-report.json](../packages/site-spec/test/ws22-independent/evidence/performance-report.json).
 
+### Historical M4 acceptance baseline (preserved)
+
+`WS23_M4_ACCEPTED_BASELINE` preserves the original accepted M4 owner-approval baseline byte-for-byte,
+including its original catalog revision. Later byte-changing milestones must not replace this pin or
+carry its approval forward.
+
 | Field | Digest / value |
 | --- | --- |
 | WS17 registry | `91d372772d133fe2024ee94f76375ee9973407e0d7d43d44bf560d294ecef405` |
@@ -51,6 +57,25 @@ with digests in
 | WS22 review | `1d6bbcc17611d561608a411ec201921c5f29f9e8022bf967d33acc8195c0885f` |
 | WS22 handoff | `652208db6de161e068148066ed9d24d1f738408246f2e95f710256ba2669ce2a` |
 | Catalog size / bundled examples | 35 variants / 18 families across 6 examples (`industry-nonprofit`, `industry-home-services`, `industry-wellness-creator`, `industry-professional-services`, `site-multi-page-fieldnote`, `site-single-page-signal`) |
+
+### WS35 candidate evidence (versioned separately, fresh owner approval required)
+
+WS35 changes rendered bytes (shared phone Menu navigation pattern and single-slide `hero.slider`), so
+the regenerated committed WS22 evidence is versioned as `WS23_M4_WS35_CANDIDATE` rather than
+rewriting the historical baseline. It remains `ready-for-owner-release-review` with
+`selfApproved: false` and `acceptanceRecorded: false`. Fresh owner release approval must bind to this
+candidate handoff digest and catalog revision; an owner approval bound to the historical M4 baseline
+is refused for the candidate and never reaches an export sink. No owner approval is committed.
+
+| Field | Digest / value |
+| --- | --- |
+| WS20 catalog | `8afcdb65f5191c4081b0922a64f550bac3006eea35957bab260d37d638d42f23` |
+| WS20 config | `36c3d116f6679e10f33875a02e6b7791d3f3fdea2fdf4b427862e4415732de61` |
+| WS20 registry (`registry.json` SHA-256) | `64dfc23dafa8c077c2882d3f7fc9fd7cba0f784c5150a4cebc2e1935fbb0bb84` |
+| WS20 preview | `473ef9bd25397382084f2eaa0fca2fc7fd2c550b09644146aa44c762111b76a7` |
+| WS21 matrix | `68762ad10c4b1025` |
+| WS22 review | `3fa5cb8ae88643ce597ceb05a178a990ec32c662c1e0cff609aaea6638c0ae15` |
+| WS22 handoff (candidate) | `9eeaff1fe8a6cba97b027f15dd7af81aa56cd4f9e26dbbf92592e6178f8685f3` |
 
 Supporting artifacts stay linked from the slice READMEs and tests: WS18 fixtures
 ([nonprofit](../packages/site-spec/src/ws18-industry/fixtures/industry-nonprofit.json),
