@@ -3,7 +3,6 @@ import {beginGitHubAppOAuth,completeGitHubAppOAuth} from '../pipeline/github-app
 import {
   CLOUDFLARE_WORKERS_PAGES_APP_SLUG,
   githubAppCanCreateRepositories,
-  githubAppInstalledOnUser,
   githubAppInstallUrl,
   listUserGithubAppInstallations
 } from '../pipeline/github-app-installation.mjs';
@@ -311,23 +310,18 @@ async function home(env,current,notice,request){
       {css:providerHelpCss+landingCss,wide:true,omitTitle:true,nav:'marketing'});
   }
   let appInstalled=false;
-  let pagesAppInstalled=false;
   try{
     const githubToken=await getFreshAccessToken({env,session:current,provider:'github'});
     const installations=await listUserGithubAppInstallations({accessToken:githubToken});
     appInstalled=await githubAppCanCreateRepositories({
       accessToken:githubToken,appSlug:env.GH_APP_SLUG,githubLogin:current.github_login,installations
     });
-    pagesAppInstalled=githubAppInstalledOnUser({
-      installations,appSlug:CLOUDFLARE_WORKERS_PAGES_APP_SLUG,githubLogin:current.github_login
-    });
-  }catch{appInstalled=false;pagesAppInstalled=false;}
-  // Required callout only when the Workers & Pages app is missing. Once installed, stay quiet.
-  const pagesHint=appInstalled&&!pagesAppInstalled
-    ?`<div class="lo-callout lo-callout-warn" role="status"><p class="eyebrow"><span class="lo-badge">Required</span></p>`+
-      `<p><strong>Install Cloudflare's Workers &amp; Pages GitHub app</strong> on this account (separate from Launch &amp; Own). Without it, Pages cannot publish your site.</p>`+
-      `<p class="tk-actions"><a class="btn" href="${escape(githubAppInstallUrl(CLOUDFLARE_WORKERS_PAGES_APP_SLUG))}">Install Workers &amp; Pages app</a></p>`+
-      `<p class="muted">Install once with access to each site folder, then refresh this page.</p></div>`
+  }catch{appInstalled=false;}
+  // GitHub only lists our own app to this sign-in, so Cloudflare's can't be detected. A live launch proves it.
+  const pagesHint=appInstalled
+    ?`<div class="lo-callout lo-callout-warn" role="status"><p class="eyebrow"><span class="lo-badge">Before your first launch</span></p>`+
+      `<p><strong>Install Cloudflare's Workers &amp; Pages GitHub app</strong> on this account (separate from Launch &amp; Own). Pages needs it to publish your site. We can't check this for you, so carry on if you already have.</p>`+
+      `<p class="tk-actions"><a class="btn" href="${escape(githubAppInstallUrl(CLOUDFLARE_WORKERS_PAGES_APP_SLUG))}">Install Workers &amp; Pages app</a></p></div>`
     :'';
   const installHtml=appInstalled?'':`<p role="alert">One more GitHub step: install the Launch &amp; Own app so it can create a private place for your website files. Signing in alone is not enough.</p><p><a href="${escape(githubAppInstallUrl(env.GH_APP_SLUG))}">Install Launch &amp; Own on GitHub</a></p><p>After you install it, come back here and refresh the page.</p>`;
   const connected=!!current.cloudflare_token_ct;
@@ -386,7 +380,7 @@ async function home(env,current,notice,request){
   const dashboardHero=ready
     ?`<div class="lo-hero" aria-labelledby="dash-hero-title"><p class="eyebrow"><span class="lo-badge lo-badge-lo">Direct provider ownership</span><span class="lo-badge lo-badge-gh">GitHub</span><span class="lo-badge lo-badge-cf">Cloudflare</span></p><h2 id="dash-hero-title">Your digital footprint</h2><p>Accounts connected. Create or upload a site, then own it from the toolkit after launch.</p></div><div class="lo-stat-grid" role="group" aria-label="Connection status"><div class="lo-stat"><span>GitHub</span><strong>${escape(current.github_login)}</strong><p>Connected</p></div><div class="lo-stat"><span>Cloudflare</span><strong>${current.cloudflare_account_id?'Selected':'Next'}</strong><p>${escape(cloudflareLine)}</p></div><div class="lo-stat"><span>Ownership</span><strong>Yours</strong><p>No stored passwords · direct provider control</p></div></div>`
     :`<p class="pill">GitHub connected: ${escape(current.github_login)}</p>`;
-  if(dashboard)return view('Home',`${dashboard}${pagesHint}<details><summary>Launch another website</summary>${createSite}</details><details><summary>Connected accounts</summary>${providerConnectionCards({githubStatus:'connected',githubLogin:current.github_login,githubAppInstalled:appInstalled,cloudflareStatus:connected?'connected':appInstalled?'next':'later',cloudflareAccountSelected:Boolean(current.cloudflare_account_id)})}${historyLink}</details><section class="lo-disconnect">${button('/logout','Disconnect and sign out',current.csrf)}</section>`,200,{...textHeaders,'content-security-policy':textHeaders['content-security-policy']+'; frame-src https://*.pages.dev'},
+  if(dashboard)return view('Home',`${dashboard}<details><summary>Launch another website</summary>${createSite}</details><details><summary>Connected accounts</summary>${providerConnectionCards({githubStatus:'connected',githubLogin:current.github_login,githubAppInstalled:appInstalled,cloudflareStatus:connected?'connected':appInstalled?'next':'later',cloudflareAccountSelected:Boolean(current.cloudflare_account_id)})}${historyLink}</details><section class="lo-disconnect">${button('/logout','Disconnect and sign out',current.csrf)}</section>`,200,{...textHeaders,'content-security-policy':textHeaders['content-security-policy']+'; frame-src https://*.pages.dev'},
     {css:DASHBOARD_CSS,wide:true,omitTitle:true,current:'/'});
   return view('Website setup',`${dashboardHero}${installHtml}${pagesHint}${providerConnectionCards({githubStatus:'connected',githubLogin:current.github_login,githubAppInstalled:appInstalled,cloudflareStatus:connected?'connected':appInstalled?'next':'later',cloudflareAccountSelected:Boolean(current.cloudflare_account_id)})}${ready?'':`<p>${cloudflareLine}</p>`}${accountHtml}${createSite}${historyLink}<section class="lo-disconnect">${button('/logout','Disconnect and sign out',current.csrf)}</section>`,200,textHeaders,
     {step:ready?'create':'connect',current:'/'});
@@ -795,14 +789,8 @@ async function review(env,current,id){
   const website='https://esp-'+slug+'-site.pages.dev';
   const pagesAccess=item.status==='preview'?await getPagesAccess(env,current):null;
   const verifyExisting=pagesAccess?.mode==='read';
-  let pagesAppInstalled=false;
-  try{
-    const githubToken=await getFreshAccessToken({env,session:current,provider:'github'});
-    const installations=await listUserGithubAppInstallations({accessToken:githubToken});
-    pagesAppInstalled=githubAppInstalledOnUser({
-      installations,appSlug:CLOUDFLARE_WORKERS_PAGES_APP_SLUG,githubLogin:current.github_login
-    });
-  }catch{pagesAppInstalled=false;}
+  const launchedBefore=Boolean(current.cloudflare_account_id)&&
+    (await listOwnedJobs(env,current,now())).some(job=>job.display_status==='live');
   const statusLabel={
     preview:'Ready for your approval',
     queued:'Creating your site',
@@ -812,9 +800,10 @@ async function review(env,current,id){
     needs_reauthorization:'Reconnect required'
   };
   const analyticsOn=JSON.parse(item.plan_json).analytics===true;
-  const pagesAppHint=pagesAppInstalled?'':
-    `<div class="lo-callout lo-callout-warn" role="status"><p class="eyebrow"><span class="lo-badge">Required</span></p>`+
-    `<p><strong>Install Cloudflare's Workers &amp; Pages GitHub app</strong> with access to that private folder. Without it, Pages cannot publish.</p>`+
+  // Shown again on a failed launch: the app may not have access to this new folder.
+  const pagesAppHint=launchedBefore&&item.status!=='failed'?'':
+    `<div class="lo-callout lo-callout-warn" role="status"><p class="eyebrow"><span class="lo-badge">Check before publishing</span></p>`+
+    `<p><strong>Install Cloudflare's Workers &amp; Pages GitHub app</strong> with access to that private folder. Pages needs it to publish; we can't check this for you.</p>`+
     `<p class="tk-actions"><a class="btn" href="${escape(githubAppInstallUrl(CLOUDFLARE_WORKERS_PAGES_APP_SLUG))}">Install Workers &amp; Pages app</a> `+
     `<a class="btn-secondary btn" href="https://github.com/settings/installations">Review GitHub app installs</a></p></div>`;
   const details=`<p><strong>Website name:</strong> ${escape(item.customer_name)}</p>`+

@@ -29,6 +29,8 @@ test('Worker Home becomes the dashboard after a verified launch, with setup stil
     await h.request('/account',{method:'POST',cookie,body:form({csrf,accountId})});
     const preview=await h.request('/preview',{method:'POST',cookie,body:form({csrf,name:'Willow Studio'})});
     const id=new URL('https://x'+preview.headers.get('location')).searchParams.get('id');
+    // Cloudflare's GitHub app can't be detected, so the step shows until a launch has proved it works.
+    assert.match(await (await h.request('/review?id='+id,{cookie})).text(),/Install Workers &amp; Pages app/);
     await post(h,'/approve',cookie,{csrf,id,digest:await reviewDigest(h,cookie,id)});
     await h.request('/verify',{method:'POST',cookie,body:form({csrf,id})});
     assert.equal(jobRow(h).status,'live');
@@ -37,6 +39,7 @@ test('Worker Home becomes the dashboard after a verified launch, with setup stil
     assert.match(html,/Verified live/);
     assert.match(html,/<summary>Launch another website<\/summary>[\s\S]*Preview my website/);
     assert.match(html,/Disconnect and sign out/);
+    assert.doesNotMatch(html,/Workers &amp; Pages/);
     assert.match(html,/<iframe class="db-preview"[^>]*sandbox/);
     for(const path of ['/editor','/messages']){
       const res=await h.request(path,{cookie});
