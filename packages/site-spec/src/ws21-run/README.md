@@ -31,11 +31,11 @@ acceptance.
     `fieldnote`/`signal` isolated previews.
   - **Route**: 6 bundled examples / 23 pages / 23 routes, exact page-file
     digests, single-page `/` only, multi-page WS19 diagram with all seven page
-    types, and 588 internal links + 64 fragment links resolving to emitted
+    types, and 683 internal links + 66 fragment links resolving to emitted
     files/anchors with no external or scheme hrefs.
-  - **Asset**: 108 preview files, 94 HTML files scanned for scripts, active/
+  - **Asset**: 114 preview files, 94 HTML files scanned for scripts, active/
     remote elements, `src`, inline styles/events, `javascript:`, `url(`,
-    `@import` and remote resource attributes; 92 owned CSS-only artwork frames
+    `@import` and remote resource attributes; 64 owned CSS-only artwork frames
     with recomputed artwork digest, no licensing claims and `.example` demo
     emails only.
   - **Negative schema**: 12 real-entry-point refusals (`validateWs18Spec`,
@@ -45,7 +45,7 @@ acceptance.
     rights, unknown keys, script injection, unsafe slugs, tampered route plans
     and stale/tampered preview digests, plus an unknown-option callback guard
     that throws before invoking callbacks.
-- **Real browser audit** (`test/ws21-run/browser-qa.mjs`): serves the exact 108-file WS20
+- **Real browser audit** (`test/ws21-run/browser-qa.mjs`): serves the exact 114-file WS20
   preview from a loopback-only temporary directory and drives Chromium across
   94 HTML targets (23 example pages, 70 isolated module previews and the
   catalog index) × 3 viewports (375×900, 768×1024, 1440×1000) = **282 audits**.
@@ -101,11 +101,11 @@ capture for fast local runs.
 
 The committed run is pinned to the measured catalog revision:
 
-- WS20 catalog `8afcdb65f5191c4081b0922a64f550bac3006eea35957bab260d37d638d42f23`
-- WS20 config `36c3d116f6679e10f33875a02e6b7791d3f3fdea2fdf4b427862e4415732de61`
-- WS20 registry `64dfc23dafa8c077c2882d3f7fc9fd7cba0f784c5150a4cebc2e1935fbb0bb84`
-- WS20 preview `473ef9bd25397382084f2eaa0fca2fc7fd2c550b09644146aa44c762111b76a7`
-- Matrix digest `68762ad10c4b1025`
+- WS20 catalog `7d5d3ac6328c9e3841f9cf8f551fc742ebcc425ae78c02132365bc39367fda82`
+- WS20 config `0c39a3ba842586d4871eadff19bdae45f6e33d7819396a4d4ffba9f6dabf54eb`
+- WS20 registry `f24a13446bdf92fcb7d584866de23556146501f6ceabb1fd298e105b5ac028e6`
+- WS20 preview `ead2f510127634754292ca3c1fa415d9a802a38c0be14887f000f893ce6b34e2`
+- Matrix digest `7a755baea1c7fb02`
 
 The matrix passes all offline checks. The 282-audit browser run passes all
 282 audits (0 failed, 0 axe-core WCAG 2.2 AA violations) and the independent

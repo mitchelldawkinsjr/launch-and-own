@@ -3,19 +3,19 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { posix } from 'node:path';
-import { composeWs20Preview, validateWs20PreviewPolicy } from '../../packages/site-spec/src/ws20-local/index.mjs';
-import { composeWs19Site, createWs19ExactPreview } from '../../packages/site-spec/src/ws19-multi/index.mjs';
-import { review, exportApproved } from '../../packages/site-spec/src/ws24-security/index.js';
-import { WS23_NATIVE_ADAPTER_DEFAULT_CONFIG } from '../../packages/site-spec/src/ws23-verify/index.js';
-import { validateStandaloneOutputFiles } from '../../packages/site-spec/src/ws27-standalone/validate.js';
-import { validateRenderedHtml } from '../../src/ws3-define/safety.mjs';
+import { composeWs20Preview, validateWs20PreviewPolicy } from '../../src/ws20-local/index.mjs';
+import { composeWs19Site, createWs19ExactPreview } from '../../src/ws19-multi/index.mjs';
+import { review, exportApproved } from '../../src/ws24-security/index.js';
+import { WS23_NATIVE_ADAPTER_DEFAULT_CONFIG } from '../../src/ws23-verify/index.js';
+import { validateStandaloneOutputFiles } from '../../src/ws27-standalone/validate.js';
+import { validateRenderedHtml } from '../../../../src/ws3-define/safety.mjs';
 
 const host = {
     session: { authenticated: true, tenantId: 't', userId: 'u' },
     site: { tenantId: 't', ownerId: 'u', id: 's', revision: '1' },
     config: { ...WS23_NATIVE_ADAPTER_DEFAULT_CONFIG, enabled: true }
   };
-const json = readFileSync(new URL('../fixtures/ws2-define/site-spec-v2.fieldnote.json', import.meta.url), 'utf8');
+const json = readFileSync(new URL('../../../../tests/fixtures/ws2-define/site-spec-v2.fieldnote.json', import.meta.url), 'utf8');
 const preview = composeWs20Preview();
 const hash = content => createHash('sha256').update(content);
 
@@ -56,7 +56,7 @@ test('the HTML limit counts UTF-8 bytes independently of CSS', () => {
 
 test('a recomputed CSS digest cannot replace the file bound by the pages', () => {
   const spec = JSON.parse(readFileSync(new URL(
-    '../../packages/site-spec/src/ws19-multi/fixtures/multi-page-fieldnote.json', import.meta.url)));
+    '../../src/ws19-multi/fixtures/multi-page-fieldnote.json', import.meta.url)));
   const site = composeWs19Site(spec, { scopeKey: 'site:ws36-test' });
   const files = site.files.map(file => {
     if (file.kind !== 'stylesheet') return file;
@@ -82,4 +82,14 @@ test('authenticated review binds CSS and rejects substitutions before any callba
   assert.throws(() => exportApproved({ ...host, session: { ...host.session, tenantId: 'other' } },
     json, result, () => calls++), /forbidden/);
   assert.equal(calls, 0);
+});
+
+test('brand, breadcrumb, footer and section text share one edge in every site stylesheet', () => {
+  for (const { content } of preview.files.filter(file => file.kind === 'stylesheet')) {
+    const edge = 'max(var(--lo-density-gutter), calc((100% - var(--lo-spacing-container-max)) / 2))';
+    const footer = content.match(/\.lo-footer\s*\{([^}]*)\}/)[1];
+    assert.ok(footer.includes('padding-left: ' + edge) && footer.includes('padding-right: ' + edge));
+    assert.match(content, /\.lo-header-bar \.lo-brand,[^{]*\.lo-nav\.lo-section \.lo-list a\s*\{\s*padding-left:\s*0/);
+    assert.match(content, /h2\.lo-heading \+ \.lo-stack,[^{]*\{\s*margin-top:/);
+  }
 });

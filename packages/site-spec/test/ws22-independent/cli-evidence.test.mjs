@@ -136,8 +136,8 @@ test('cli review, verify, gate, handoff and help run offline and report the acce
   assert.equal(parsedGate.gate.ok, true);
   assert.equal(parsedGate.gate.status, 'ready-for-owner-release-review');
   assert.deepEqual(parsedGate.gate.acceptedCatalogRevision, parsedGate.gate.measuredCatalogRevision);
-  assert.equal(parsedGate.gate.acceptedCatalogRevision.ws20PreviewDigest, '473ef9bd25397382084f2eaa0fca2fc7fd2c550b09644146aa44c762111b76a7');
-  assert.equal(parsedGate.gate.acceptedCatalogRevision.ws20CatalogDigest, '8afcdb65f5191c4081b0922a64f550bac3006eea35957bab260d37d638d42f23');
+  assert.equal(parsedGate.gate.acceptedCatalogRevision.ws20PreviewDigest, 'ead2f510127634754292ca3c1fa415d9a802a38c0be14887f000f893ce6b34e2');
+  assert.equal(parsedGate.gate.acceptedCatalogRevision.ws20CatalogDigest, '7d5d3ac6328c9e3841f9cf8f551fc742ebcc425ae78c02132365bc39367fda82');
 
   const tempOut = mkdtempSync(join(tmpdir(), 'ws22-handoff-'));
   try {

@@ -112,7 +112,7 @@ test('fieldnote single-page composes all four WS15 variants deterministically wi
   assert.match(html, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(html, /\.lo-action:focus-visible/);
   assert.match(html, /min-height: var\(--lo-density-touch-target\)/);
-  assert.match(html, /scroll-snap-type: x proximity/);
+  assert.match(html, /scroll-snap-type: x mandatory/);
   assert.doesNotMatch(html, /@keyframes|animation\s*:|scroll-behavior\s*:\s*smooth|autoplay/i);
   assert.doesNotMatch(html, /<img\b|<picture\b|<link\b|url\s*\(/i);
   assert.doesNotMatch(html, /<script\b/i);

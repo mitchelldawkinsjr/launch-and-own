@@ -389,14 +389,58 @@ export const WS23_M4_WS35_CANDIDATE = Object.freeze({
   })
 });
 
+// Versioned WS36 candidate baseline (one shared local stylesheet per site).
+// An approval bound to the historical or WS35 baseline never carries over.
+export const WS23_M4_WS36_CANDIDATE = Object.freeze({
+  schema: 'launch-and-own/ws23-m4-candidate',
+  version: 1,
+  candidateId: 'WS36',
+  status: 'ready-for-owner-release-review',
+  selfApproved: false,
+  ownerReleaseApprovalRequired: true,
+  acceptanceRecorded: false,
+  matrixDigest: '7a755baea1c7fb02',
+  reviewDigest: '31fc8b69353bea3be778b2809dd14e47134c596e302f14db0c2a317315f0d674',
+  performanceDigest: '6392b1ae7f2735eb5c94f770e4372b97a1203d0c1f152de342d683e7b63412e7',
+  handoffDigest: 'b650ba8dfd9d885d1ff72fe6adb95727fae698ae3015ae02375d5ee822c8c11a',
+  catalogRevision: Object.freeze({
+    ws17RegistryId: 'launch-and-own/ws17-reconciled-registry',
+    ws17RegistrySchema: 'launch-and-own/module-registry',
+    ws17RegistryVersion: 1,
+    ws17RegistryDigest: '91d372772d133fe2024ee94f76375ee9973407e0d7d43d44bf560d294ecef405',
+    ws17CatalogDigest: '5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5',
+    variantCount: 35,
+    familyCount: 18,
+    ws20CatalogDigest: '7d5d3ac6328c9e3841f9cf8f551fc742ebcc425ae78c02132365bc39367fda82',
+    ws20ConfigDigest: '0c39a3ba842586d4871eadff19bdae45f6e33d7819396a4d4ffba9f6dabf54eb',
+    ws20RegistryDigest: 'f24a13446bdf92fcb7d584866de23556146501f6ceabb1fd298e105b5ac028e6',
+    ws20PreviewDigest: 'ead2f510127634754292ca3c1fa415d9a802a38c0be14887f000f893ce6b34e2',
+    bundledSiteIds: Object.freeze([
+      'industry-nonprofit',
+      'industry-home-services',
+      'industry-wellness-creator',
+      'industry-professional-services',
+      'site-multi-page-fieldnote',
+      'site-single-page-signal'
+    ]),
+    deviceWidths: Object.freeze([
+      Object.freeze({ id: 'mobile', label: 'Mobile', width: 375, height: 900 }),
+      Object.freeze({ id: 'tablet', label: 'Tablet', width: 768, height: 1024 }),
+      Object.freeze({ id: 'desktop', label: 'Desktop', width: 1440, height: 1000 })
+    ]),
+    breakpoints: Object.freeze({ narrowMaxPx: 640, mediumMinPx: 720, wideMinPx: 1024 })
+  })
+});
+
 // The baseline used to verify committed/live M4 evidence and accept fresh
 // owner approvals for the current candidate revision. Historical baseline
 // approvals remain pinned to WS23_M4_ACCEPTED_BASELINE and are refused here.
-export const WS23_M4_ACTIVE_BASELINE = WS23_M4_WS35_CANDIDATE;
+export const WS23_M4_ACTIVE_BASELINE = WS23_M4_WS36_CANDIDATE;
 
 export const WS23_M4_APPROVAL_BASELINES = Object.freeze({
   historical: WS23_M4_ACCEPTED_BASELINE,
-  ws35: WS23_M4_WS35_CANDIDATE
+  ws35: WS23_M4_WS35_CANDIDATE,
+  ws36: WS23_M4_WS36_CANDIDATE
 });
 
 export const WS23_M2_ACCEPTANCE_POLICY = Object.freeze({
@@ -437,7 +481,7 @@ export const WS23_M4_ACCEPTANCE_POLICY = Object.freeze({
   historicalApprovalCarriesOver: false,
   freshOwnerApprovalRequiredForChangedBytes: true,
   policy:
-    'M4 acceptance evidence is verified against the live WS20 preview, WS21 matrix and recomputed WS22 review/performance/handoff digests. The historical accepted M4 baseline (WS23_M4_ACCEPTED_BASELINE) is preserved unchanged; byte-changing candidates such as WS35 are versioned separately (WS23_M4_WS35_CANDIDATE) and live verification pins the active candidate. The handoff must remain ready-for-owner-release-review with selfApproved=false, acceptanceRecorded=false and ownerReleaseApprovalRequired=true; stale, substituted, tampered or self-approving evidence is refused. M4 is accepted only with a separate owner release approval record bound to the exact active handoff digest and catalog revision; a prior baseline approval never carries over, none is committed and the automated WS22 reviewer cannot sign it.'
+    'M4 acceptance evidence is verified against the live WS20 preview, WS21 matrix and recomputed WS22 review/performance/handoff digests. The historical accepted M4 baseline (WS23_M4_ACCEPTED_BASELINE) is preserved unchanged; byte-changing candidates such as WS35 and WS36 are versioned separately (WS23_M4_WS35_CANDIDATE, WS23_M4_WS36_CANDIDATE) and live verification pins the active candidate. The handoff must remain ready-for-owner-release-review with selfApproved=false, acceptanceRecorded=false and ownerReleaseApprovalRequired=true; stale, substituted, tampered or self-approving evidence is refused. M4 is accepted only with a separate owner release approval record bound to the exact active handoff digest and catalog revision; a prior baseline approval never carries over, none is committed and the automated WS22 reviewer cannot sign it.'
 });
 
 // Recorded existing boundaries and their exact baseline file SHA-256 digests.
@@ -1199,6 +1243,7 @@ export const WS23_CONTRACT = Object.freeze({
   m4AcceptancePolicy: WS23_M4_ACCEPTANCE_POLICY,
   m4AcceptedBaseline: WS23_M4_ACCEPTED_BASELINE,
   m4Ws35Candidate: WS23_M4_WS35_CANDIDATE,
+  m4Ws36Candidate: WS23_M4_WS36_CANDIDATE,
   m4ActiveBaseline: WS23_M4_ACTIVE_BASELINE,
   m4ApprovalBaselines: WS23_M4_APPROVAL_BASELINES,
   nativeAdapter: Object.freeze({

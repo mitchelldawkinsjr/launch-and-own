@@ -63,7 +63,7 @@ fixtures with isolated WS17 module previews.
   execution path.
 - **Snapshot tests**: [`../../test/ws20-local/snapshots/`](../../test/ws20-local/snapshots)
   pin a readable catalog summary, the full generated preview config, all 70
-  module preview digests/checks and the exact 108-file preview manifest. Stale
+  module preview digests/checks and the exact 114-file preview manifest. Stale
   or substituted snapshot/config/catalog/bundle evidence is refused by the pure
   validators without invoking callbacks.
 - **Authoring docs**: [`AUTHORING.md`](AUTHORING.md) covers editing specs,
@@ -83,8 +83,8 @@ fixtures with isolated WS17 module previews.
 
 All six use clearly fictional `.example` demo data and original CSS-only
 artwork through the live WS18/WS19 composition paths. They expose 23 pages,
-23 routes, 6 sitemaps, 6 robots files, 3 catalog/config/registry files and 70
-module preview files = 108 exact files.
+23 routes, 6 shared `site.css` files, 6 sitemaps, 6 robots files, 3 catalog/config/registry files and 70
+module preview files = 114 exact files.
 
 ## Pure API
 

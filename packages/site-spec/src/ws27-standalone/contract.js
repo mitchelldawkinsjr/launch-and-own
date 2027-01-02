@@ -191,7 +191,7 @@ export const WS27_ENGINE_SOURCE_PATHS = Object.freeze([
 export const WS27_ENGINE_SOURCE_SHA256 = Object.freeze({
   'packages/site-spec/design-system/index.mjs': 'ca0af78f697cb9f501e9ad4d87133def7fe443351076200d22a0ab964985d9bd',
   'packages/site-spec/design-system/primitives.mjs': 'd8dd46245eb1aeea4aa879bb591a79c4fdb6be543ed422ed5913db4cede50bf2',
-  'packages/site-spec/design-system/styles.mjs': '5c6b1c65752142fc0eacc896774d3dd70e6b04df7c3161afbf00b3eb70fdc080',
+  'packages/site-spec/design-system/styles.mjs': '8b3462863a608b7bdd3224286eb7eac6f2d4ecd9d82f6090a041a277a72e5b67',
   'packages/site-spec/design-system/system.mjs': 'f44dba687ee56327ad252574e1d0be73e3d5526d431b1fa4d820e2f12c78b014',
   'packages/site-spec/design-system/tokens.mjs': '39d001511c94a41edc202d5fbf3e6fa81aad15ef6e97a1a9b312d6f6a99da394',
   'packages/site-spec/src/ws5-implement/assets.mjs': '8a45c0bba8e7c39a36666012c6285f1aceda05ab34dd10a17381f49ef71a8f0e',

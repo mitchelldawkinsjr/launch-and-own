@@ -4,68 +4,68 @@
   "sheets": [
     {
       "path": "contact-sheets/examples/industry-nonprofit.jpg",
-      "bytes": 103478,
-      "sha256": "9baf4dceb3f649e857f955ab784373795e9c6d6d8db19e55ee550e7aafa10448"
+      "bytes": 103579,
+      "sha256": "dea6e06e86fe6e9cb0e1759d51a5183d6084017c886cb82311ec255b646e40e1"
     },
     {
       "path": "contact-sheets/examples/industry-home-services.jpg",
-      "bytes": 235596,
-      "sha256": "dada19394b61921d21960e74be34ed3268efe536265b952c8d1537267da390dd"
+      "bytes": 244370,
+      "sha256": "e1a2a1fa8939e407e035f735b03ad4391d5ee03835de601c5e876af8d4856310"
     },
     {
       "path": "contact-sheets/examples/industry-wellness-creator.jpg",
-      "bytes": 223296,
-      "sha256": "3ae20ea3bce6b963762d307dc04fd254cf56248dababbaae70f748d35f4a80bd"
+      "bytes": 229574,
+      "sha256": "4be5a4a548eabf56cce5f4d8fedee4358ea1b3e910e47ca1fbd6577165052725"
     },
     {
       "path": "contact-sheets/examples/industry-professional-services.jpg",
-      "bytes": 220768,
-      "sha256": "f83dfc6d276dcc829c6cd067f2a756dc106cbc111a39a7a79f1e6dc411ab1e75"
+      "bytes": 243636,
+      "sha256": "68859b8663078448034875f057e71724b72f274f3574fb48e2cb89287e6197db"
     },
     {
       "path": "contact-sheets/examples/site-multi-page-fieldnote.jpg",
-      "bytes": 384672,
-      "sha256": "7418431151bea5bc947a9da18dd2be945b0209a1c8d3e333dbc528dda654441a"
+      "bytes": 415991,
+      "sha256": "bdef354647c091c304f55efb15686284f45eb81ebb85e725909c2733d049240c"
     },
     {
       "path": "contact-sheets/examples/site-single-page-signal.jpg",
-      "bytes": 104722,
-      "sha256": "28e1117c71e28cf36340f53a30e8265ebaeb5eb83bce5dc80eff8beb1f296c75"
+      "bytes": 99351,
+      "sha256": "f2ae23a08cc44ba149f35727d68f105ea18b71e252d02febb94264c48edcf365"
     },
     {
       "path": "contact-sheets/variants/sheet-01.jpg",
-      "bytes": 282707,
-      "sha256": "f0ea7522b56d2a68236d13f2e1948f0e1ed968d4bfb1575c74d430b1608d6b90"
+      "bytes": 282887,
+      "sha256": "61f5bd1b9b2c6991bf2dae101857534aa2fc0b05af1a006451d81b95132c265a"
     },
     {
       "path": "contact-sheets/variants/sheet-02.jpg",
-      "bytes": 322612,
-      "sha256": "e66964c44f372a050c1aa8179cf4e25ccd8ed390bcff2d52c43b251f32bbcfd0"
+      "bytes": 333286,
+      "sha256": "ea4ce8f2a48904b46e81a9a09eecbc34216cb5414be074c3dab75777930d71d0"
     },
     {
       "path": "contact-sheets/variants/sheet-03.jpg",
-      "bytes": 285807,
-      "sha256": "8dd995a08c503651e67bacd23c8bc355182cb0023ed972fbd349fad8cac98282"
+      "bytes": 294514,
+      "sha256": "4614f813d54afe56410dae3e0b0b5d3ddbff3152c39cf89a2d5433959a147c33"
     },
     {
       "path": "contact-sheets/variants/sheet-04.jpg",
-      "bytes": 309871,
-      "sha256": "285725c228d17f229c7ea7ba3be68fad728d25997390102894a59ed2af1a8626"
+      "bytes": 314153,
+      "sha256": "13869ce5bd35a8161d745ee80714ba3f995a0b3e7a08f0eefddac3c395ea16f7"
     },
     {
       "path": "contact-sheets/variants/sheet-05.jpg",
-      "bytes": 265358,
-      "sha256": "ad08cdbc6d7e8c33890e69293bd7600a7c559e9a7a70c1c681f8c8d6860f6f41"
+      "bytes": 323362,
+      "sha256": "2c3ede6fcf71806358f0d613cc2605b02b95c6506dffcde0be87aee84973509c"
     },
     {
       "path": "contact-sheets/variants/sheet-06.jpg",
-      "bytes": 340105,
-      "sha256": "e8adb69aa6fe498cd04847d41a8251c2b937f7423835b97fef0c229bf50f1783"
+      "bytes": 347640,
+      "sha256": "2b00a5606638ce70079a7259e984a2a8b076ebc43e780f9ac9919bd2e724741e"
     },
     {
       "path": "contact-sheets/variants/sheet-07.jpg",
-      "bytes": 328353,
-      "sha256": "6728f51b82e2f134f919eb40fa7dc0858d1587989a88603ea73efd6f72c93aa1"
+      "bytes": 362234,
+      "sha256": "3861e8d1d83caad28a316e2a0f008c104bffc82a73787d9668a9cc238dc69a29"
     }
   ]
 }

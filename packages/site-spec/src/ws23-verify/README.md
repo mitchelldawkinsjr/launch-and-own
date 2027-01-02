@@ -67,12 +67,15 @@ revision) is preserved unchanged for the exact historical approval path.
 WS35 changes rendered bytes, so its regenerated WS22 evidence is versioned
 separately as `WS23_M4_WS35_CANDIDATE` (matrix `68762ad10c4b1025`, review
 `3fa5cb8a…`, performance `9fc76df0…`, handoff `9eeaff1f…` and its own catalog
-revision digests). Live verification (`WS23_M4_ACTIVE_BASELINE`) verifies the
-candidate evidence against that candidate pin. The handoff must stay
+revision digests). WS36 moves the CSS into one shared `site.css` per site, so its
+evidence is versioned again as `WS23_M4_WS36_CANDIDATE` (matrix
+`7a755baea1c7fb02`, review `31fc8b69…`, performance `6392b1ae…`, handoff
+`b650ba8d…`). Live verification (`WS23_M4_ACTIVE_BASELINE`) verifies the
+evidence against the WS36 pin; historical and WS35 approvals are refused for it. The handoff must stay
 `ready-for-owner-release-review` with `selfApproved: false`,
 `ownerReleaseApprovalRequired: true` and `acceptanceRecorded: false`.
 Tampered, stale, missing, substituted or self-approving evidence is refused.
-`verifyM4Acceptance(..., { baseline: 'historical' | 'candidate' })` and
+`verifyM4Acceptance(..., { baseline: 'historical' | 'ws35' | 'ws36' | 'candidate' })` and
 `validateM4OwnerApproval(record, { baseline })` select one exact revision
 baseline; an approval is only valid for the baseline it names.
 

@@ -17,7 +17,7 @@ migration, provider call, release-matrix surface or second publishing path.
   scopeKey + contactForm + origin + renderer registry produces byte-identical output. The
   opaque `scopeKey` is never written to HTML, CSS, manifests, SEO or local-asset metadata.
 - **Page shell** (`compose.mjs`, `renderers.mjs`): one root scope, skip link to `#main`, one
-  header landmark, one main landmark, one footer landmark, one inline root `<style>` block,
+  header landmark, one main landmark, one footer landmark, one link to the shared `site.css`,
   one `<h1>` per page (a shell-level page heading is injected when a page has no hero module),
   metadata title/description, the frozen CSP shape and deterministic scoped instance IDs.
   `header.centered`/`header.bar` emit emitted-route navigation with `aria-current="page"`;
@@ -35,8 +35,8 @@ migration, provider call, release-matrix surface or second publishing path.
   script and CSP additions to pages carrying the form. `resolveRendererRegistry` allows explicit
   overrides; extra registry modules still must exist in the frozen WS3 render manifest.
 - **Local responsive assets** (`local-assets.mjs`): the frozen asset pipeline stays disabled
-  (`ASSET_RULES.enabled === false`). Local responsive visual assets are deterministic inline
-  scoped CSS plus CSS-only responsive media frames rendered through WS4 `renderMedia` (16/9 at
+  (`ASSET_RULES.enabled === false`). Local responsive visual assets are one deterministic
+  scoped `site.css` per site plus CSS-only responsive media frames rendered through WS4 `renderMedia` (16/9 at
   desktop, 4/3 below 640px, 2-column grid ≥720px, 3-column grid ≥1024px, ≥44px touch targets,
   reduced motion). The bundle records every frame with `remote: false`, `src: null`, `file: null`;
   nothing requires network, files, fonts, images or a provider.

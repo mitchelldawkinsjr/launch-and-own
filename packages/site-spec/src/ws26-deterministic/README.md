@@ -34,9 +34,9 @@ the same frozen-WS22 source-count reason as WS23–WS25.
 - **Routes and assets included**: the build manifest contains the full emitted
   route list (`routes` with page/routeId/filePath/localPath/urlPath/aliases/
   sha256/bytes), the validated WS5 route plan digest, and the asset manifest
-  (CSS-only local responsive asset items, per-page inline style block SHA-256
-  and byte counts, empty file/remote asset lists, digest). Assets remain inline
-  scoped CSS; no remote or file asset is introduced.
+  (CSS-only local responsive asset items, shared `site.css` SHA-256
+  and byte count, empty file/remote asset lists, digest). Styles live in the
+  one scoped `site.css`; no remote or media file asset is introduced.
 - **Content/build hash manifest**: `preview-manifest.json` carries
   `specDigest`, `planDigest`, per-file `sha256`/`bytes`, `contentHash`,
   `routeHash`, `assetHash`, `buildHash` and `manifestDigest`. The same manifest

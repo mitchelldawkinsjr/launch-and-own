@@ -400,9 +400,9 @@ test('exact preview verification refuses stale, substituted or mismatched eviden
   }
 });
 
-test('F-001: the historical M4 baseline stays pinned and its approval never authorizes WS35 export', () => {
+test('F-001: the historical and WS35 M4 baselines stay pinned and their approvals never authorize WS36 export', () => {
   // Historical accepted baseline preserved independently of regenerated
-  // WS35 candidate evidence.
+  // WS35 and WS36 candidate evidence.
   const historical = ws23.WS23_M4_ACCEPTED_BASELINE;
   assert.equal(historical.handoffDigest, '652208db6de161e068148066ed9d24d1f738408246f2e95f710256ba2669ce2a');
   assert.equal(historical.matrixDigest, '1eedae7022481484');
@@ -435,9 +435,13 @@ test('F-001: the historical M4 baseline stays pinned and its approval never auth
     ],
     breakpoints: { narrowMaxPx: 640, mediumMinPx: 720, wideMinPx: 1024 }
   });
-  const candidate = ws23.WS23_M4_WS35_CANDIDATE;
-  assert.equal(candidate.candidateId, 'WS35');
-  assert.equal(candidate.handoffDigest, '9eeaff1fe8a6cba97b027f15dd7af81aa56cd4f9e26dbbf92592e6178f8685f3');
+  const ws35 = ws23.WS23_M4_WS35_CANDIDATE;
+  assert.equal(ws35.candidateId, 'WS35');
+  assert.equal(ws35.handoffDigest, '9eeaff1fe8a6cba97b027f15dd7af81aa56cd4f9e26dbbf92592e6178f8685f3');
+  const candidate = ws23.WS23_M4_WS36_CANDIDATE;
+  assert.equal(candidate.candidateId, 'WS36');
+  assert.equal(candidate.handoffDigest, 'b650ba8dfd9d885d1ff72fe6adb95727fae698ae3015ae02375d5ee822c8c11a');
+  assert.notEqual(candidate.handoffDigest, ws35.handoffDigest);
   assert.notEqual(candidate.handoffDigest, historical.handoffDigest);
   assert.notEqual(candidate.catalogRevision.ws20PreviewDigest,
     historical.catalogRevision.ws20PreviewDigest);
@@ -448,7 +452,7 @@ test('F-001: the historical M4 baseline stays pinned and its approval never auth
   assert.equal(candidate.acceptanceRecorded, false);
 
   // Revision-specific approval paths: the historical approval is valid only
-  // for the historical baseline, and the candidate approval only for WS35.
+  // for the historical baseline, and each candidate approval only for its own revision.
   const record = {
     schema: ws23.WS23_M4_ACCEPTANCE_POLICY.ownerApprovalSchema,
     version: 1,
@@ -475,40 +479,48 @@ test('F-001: the historical M4 baseline stays pinned and its approval never auth
     ['stale_or_substituted_handoff_digest', 'stale_or_substituted_catalog_revision']);
   assert.equal(ws23.validateM4OwnerApproval(candidateApproval, { baseline: 'candidate' }).ok, true);
   assert.equal(ws23.validateM4OwnerApproval(candidateApproval, { baseline: 'historical' }).ok, false);
-
-  // Historical approval never authorizes the WS35 candidate report or export.
-  const report = acceptedReport({
-    handoffDigest: historical.handoffDigest,
-    catalogRevision: historical.catalogRevision
-  });
-  assert.equal(report.ok, false);
-  assert.equal(report.acceptance.m4.accepted, false);
-  assert.equal(report.acceptance.m4.baseline.handoffDigest, candidate.handoffDigest);
-  assert.deepEqual(report.acceptance.m4.errors.map(entry => entry.code),
-    ['stale_or_substituted_handoff_digest', 'stale_or_substituted_catalog_revision']);
+  const ws35Approval = { ...record, handoffDigest: ws35.handoffDigest, catalogRevision: ws35.catalogRevision };
+  assert.equal(ws23.validateM4OwnerApproval(ws35Approval, { baseline: 'ws35' }).ok, true);
+  assert.equal(ws23.validateM4OwnerApproval(ws35Approval, { baseline: 'candidate' }).ok, false);
+  assert.equal(ws23.validateM4OwnerApproval(candidateApproval, { baseline: 'ws35' }).ok, false);
+  assert.equal(ws23.validateM4OwnerApproval(candidateApproval, { baseline: 'ws36' }).ok, true);
 
   const host = makeHost();
   const approved = approvedOutput();
   const preview = ws26.generateExactPreview({ host, approvedOutput: approved });
-  let calls = 0;
-  assert.throws(() => ws26.exportApprovedModular({
-    host: {
-      ...host,
-      report,
-      approval: {
-        ownerId: host.site.ownerId,
-        action: 'export',
-        scope: ws26.WS26_APPROVED_SCOPE,
-        digest: preview.digest,
-        reportHash: createHash('sha256').update(canonicalJson(report)).digest('hex')
+
+  // A superseded approval never authorizes the WS36 candidate report or export.
+  for (const superseded of [historical, ws35]) {
+    const report = acceptedReport({
+      handoffDigest: superseded.handoffDigest,
+      catalogRevision: superseded.catalogRevision
+    });
+    assert.equal(report.ok, false);
+    assert.equal(report.acceptance.m4.accepted, false);
+    assert.equal(report.acceptance.m4.baseline.handoffDigest, candidate.handoffDigest);
+    assert.deepEqual(report.acceptance.m4.errors.map(entry => entry.code),
+      ['stale_or_substituted_handoff_digest', 'stale_or_substituted_catalog_revision']);
+
+    let calls = 0;
+    assert.throws(() => ws26.exportApprovedModular({
+      host: {
+        ...host,
+        report,
+        approval: {
+          ownerId: host.site.ownerId,
+          action: 'export',
+          scope: ws26.WS26_APPROVED_SCOPE,
+          digest: preview.digest,
+          reportHash: createHash('sha256').update(canonicalJson(report)).digest('hex')
+        },
+        decision: { adr: 'ADR-WS24-001', scope: ws26.WS26_APPROVED_SCOPE, status: 'owner-approved' }
       },
-      decision: { adr: 'ADR-WS24-001', scope: ws26.WS26_APPROVED_SCOPE, status: 'owner-approved' }
-    },
-    approvedOutput: approved,
-    preview,
-    sink: () => { calls += 1; }
-  }), /approval_required/);
-  assert.equal(calls, 0);
+      approvedOutput: approved,
+      preview,
+      sink: () => { calls += 1; }
+    }), /approval_required/);
+    assert.equal(calls, 0);
+  }
 
   // Fresh candidate approval is accepted and reaches the sink exactly once.
   const freshReport = acceptedReport();
