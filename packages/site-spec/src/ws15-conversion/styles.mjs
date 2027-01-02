@@ -25,15 +25,13 @@ export const WS15_BREAKPOINTS = Object.freeze({
 
 function formatRule(selectors, declarations) {
   const list = Array.isArray(selectors) ? selectors : [selectors];
-  return list.join(',\n') + ' {\n' +
-    declarations.map(declaration => '  ' + declaration + ';').join('\n') +
-    '\n}';
+  return list.join(',') + '{' + declarations.join(';') + '}';
 }
 
 function formatMedia(query, blocks) {
-  return '@media ' + query + ' {\n' +
-    blocks.map(block => block.split('\n').map(line => '  ' + line).join('\n')).join('\n') +
-    '\n}';
+  return '@media ' + query + '{' +
+    blocks.join('') +
+    '}';
 }
 
 function moduleScope(rootScope, instanceId) {
@@ -140,7 +138,7 @@ function pricingRules(base, planCount) {
   ]));
   blocks.push(formatMedia('(min-width: ' + WS15_BREAKPOINTS.mediumMinPx + 'px)', [
     formatRule(base + ' .lo-grid', [
-      'grid-template-columns: repeat(' + Math.min(2, count) + ', minmax(0, 1fr))'
+      'grid-template-columns: repeat(' + (count === 4 ? 2 : count) + ', minmax(0, 1fr))'
     ])
   ]));
   blocks.push(formatMedia('(min-width: ' + WS15_BREAKPOINTS.wideMinPx + 'px)', [
@@ -233,7 +231,7 @@ export function buildWs15SupplementalCss({ rootInstanceId, modules = [] } = {}) 
       blocks.push(...contactSplitRules(base));
     }
   }
-  return blocks.length > 0 ? blocks.join('\n\n') + '\n' : '';
+  return blocks.length > 0 ? blocks.join('') + '\n' : '';
 }
 
 export function buildWs15Css({ appearance, rootInstanceId, modules = [] } = {}) {

@@ -37,23 +37,22 @@ function scopedSelector(scope, selector) {
 
 function rule(scope, selectors, declarations) {
   const list = Array.isArray(selectors) ? selectors : [selectors];
-  return list.map(selector => scopedSelector(scope, selector)).join(',\n') + ' {\n' +
-    declarations.map(declaration => '  ' + declaration + ';').join('\n') +
-    '\n}';
+  return list.map(selector => scopedSelector(scope, selector)).join(',') + '{' +
+    declarations.join(';') + '}';
 }
 
 function media(query, blocks) {
-  return '@media ' + query + ' {\n' +
-    blocks.map(block => block.split('\n').map(line => '  ' + line).join('\n')).join('\n') +
-    '\n}';
+  return '@media ' + query + '{' +
+    blocks.join('') +
+    '}';
 }
 
 function aboutRules(scope) {
   return [
     rule(scope, '.lo-about.lo-content', [
-      'max-width: var(--lo-spacing-container-max)',
-      'margin-left: auto',
-      'margin-right: auto',
+      'max-width: none',
+      'margin-left: 0',
+      'margin-right: 0',
       'min-width: 0'
     ]),
     rule(scope, '.lo-about.lo-content .lo-heading', [
@@ -91,13 +90,12 @@ function aboutRules(scope) {
 function imageGridRules(scope) {
   return [
     rule(scope, '.lo-services.lo-services-grid.lo-content', [
-      'max-width: var(--lo-spacing-container-max)',
-      'margin-left: auto',
-      'margin-right: auto',
+      'max-width: none',
+      'margin-left: 0',
+      'margin-right: 0',
       'min-width: 0'
     ]),
     rule(scope, '.lo-services.lo-services-grid.lo-content .lo-grid', [
-      'grid-template-columns: 1fr',
       'gap: var(--lo-density-grid-gap)',
       'min-width: 0'
     ]),
@@ -115,16 +113,6 @@ function imageGridRules(scope) {
     rule(scope, '.lo-services.lo-services-grid.lo-content .lo-card .lo-heading', [
       'font-size: var(--lo-type-h3-size)',
       'min-width: 0'
-    ]),
-    media('(min-width: ' + WS13_BREAKPOINTS.mediumMinPx + 'px)', [
-      rule(scope, '.lo-services.lo-services-grid.lo-content .lo-grid', [
-        'grid-template-columns: repeat(2, minmax(0, 1fr))'
-      ])
-    ]),
-    media('(min-width: ' + WS13_BREAKPOINTS.wideMinPx + 'px)', [
-      rule(scope, '.lo-services.lo-services-grid.lo-content .lo-grid', [
-        'grid-template-columns: repeat(3, minmax(0, 1fr))'
-      ])
     ])
   ];
 }
@@ -132,9 +120,9 @@ function imageGridRules(scope) {
 function listRules(scope) {
   return [
     rule(scope, '.lo-services.lo-services-stack.lo-content', [
-      'max-width: var(--lo-spacing-prose-measure)',
-      'margin-left: auto',
-      'margin-right: auto',
+      'max-width: none',
+      'margin-left: 0',
+      'margin-right: 0',
       'min-width: 0'
     ]),
     rule(scope, '.lo-services.lo-services-stack.lo-content .lo-list', [
@@ -177,16 +165,15 @@ function listRules(scope) {
 function featuresBaseRules(scope) {
   return [
     rule(scope, '.lo-facts', [
-      'max-width: var(--lo-spacing-container-max)',
-      'margin-left: auto',
-      'margin-right: auto',
+      'max-width: none',
+      'margin-left: 0',
+      'margin-right: 0',
       'min-width: 0'
     ]),
     rule(scope, '.lo-facts .lo-copy', [
       'max-width: var(--lo-spacing-prose-measure)'
     ]),
     rule(scope, '.lo-facts .lo-grid', [
-      'grid-template-columns: 1fr',
       'gap: var(--lo-density-grid-gap)',
       'min-width: 0'
     ]),
@@ -205,18 +192,7 @@ function featuresBaseRules(scope) {
 }
 
 function cardGridRules(scope) {
-  return [
-    media('(min-width: ' + WS13_BREAKPOINTS.mediumMinPx + 'px)', [
-      rule(scope, '.lo-facts .lo-grid', [
-        'grid-template-columns: repeat(2, minmax(0, 1fr))'
-      ])
-    ]),
-    media('(min-width: ' + WS13_BREAKPOINTS.wideMinPx + 'px)', [
-      rule(scope, '.lo-facts .lo-grid', [
-        'grid-template-columns: repeat(3, minmax(0, 1fr))'
-      ])
-    ])
-  ];
+  return [];
 }
 
 function alternatingRules(scope) {
@@ -312,7 +288,7 @@ export function buildWs13SupplementalCss({ instanceId, variantIds } = {}) {
     ])
   ]));
 
-  return blocks.join('\n\n') + '\n';
+  return blocks.join('') + '\n';
 }
 
 export function buildWs13VariantCss({ appearance, instanceId, variantIds } = {}) {

@@ -27,15 +27,14 @@ function scopedSelector(scope, selector) {
 
 function rule(scope, selectors, declarations) {
   const list = Array.isArray(selectors) ? selectors : [selectors];
-  return list.map(selector => scopedSelector(scope, selector)).join(',\n') + ' {\n' +
-    declarations.map(declaration => '  ' + declaration + ';').join('\n') +
-    '\n}';
+  return list.map(selector => scopedSelector(scope, selector)).join(',') + '{' +
+    declarations.join(';') + '}';
 }
 
 function media(query, blocks) {
-  return '@media ' + query + ' {\n' +
-    blocks.map(block => block.split('\n').map(line => '  ' + line).join('\n')).join('\n') +
-    '\n}';
+  return '@media ' + query + '{' +
+    blocks.join('') +
+    '}';
 }
 
 export function buildWs12SupplementalCss({ instanceId }) {
@@ -195,20 +194,20 @@ export function buildWs12SupplementalCss({ instanceId }) {
     'outline-offset: 3px'
   ]));
 
-  // hero.centered — centered editorial statement with local CSS-only band.
+  // hero.centered — editorial statement aligned to the shared container edge.
   blocks.push(rule(scope, '.lo-hero-editorial', [
-    'text-align: center',
+    'text-align: left',
     'min-width: 0'
   ]));
   blocks.push(rule(scope, '.lo-hero-editorial .lo-stack', [
-    'align-items: center',
-    'max-width: var(--lo-spacing-prose-measure)',
-    'margin-left: auto',
-    'margin-right: auto',
+    'align-items: flex-start',
+    'max-width: none',
+    'margin-left: 0',
+    'margin-right: 0',
     'min-width: 0'
   ]));
   blocks.push(rule(scope, '.lo-hero-editorial .lo-copy', [
-    'text-align: center'
+    'text-align: left'
   ]));
   blocks.push(rule(scope, '.lo-hero-editorial .lo-panel[role="region"]', [
     'width: 100%',
@@ -319,7 +318,7 @@ export function buildWs12SupplementalCss({ instanceId }) {
     ])
   ]));
 
-  return blocks.join('\n\n') + '\n';
+  return blocks.join('') + '\n';
 }
 
 export function buildWs12Css({ appearance, instanceId }) {

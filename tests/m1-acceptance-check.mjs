@@ -43,7 +43,7 @@ test('AC-001/AC-002 acceptance harness: test files exist and carry their AC ids'
   assert.match(nodeSuite, /test\.skip\(/);
   const browserSuite = read('tests/m1-acceptance/browser.spec.mjs');
   assert.match(browserSuite, /AC-001:/);
-  assert.match(browserSuite, /test\.skip\(/);
+  assert.doesNotMatch(browserSuite, /test\.skip\(/);
   assert.match(browserSuite, /375|M1_ACCEPTANCE_VIEWPORTS/);
 });
 

@@ -110,6 +110,12 @@ function formatMedia(query, blocks) {
     '\n}';
 }
 
+function formatCompactRule(scope, selectors, declarations) {
+  const list = Array.isArray(selectors) ? selectors : [selectors];
+  return list.map(selector => scope + ' ' + selector).join(',') +
+    '{' + declarations.join(';') + '}';
+}
+
 export function generateScopedCss(options = {}) {
   const appearance = appearanceFromOptions(options);
   const instanceId = resolveInstanceId(options);
@@ -210,8 +216,8 @@ export function generateScopedCss(options = {}) {
   rules.push(formatRule(scope, '.lo-section', [
     'padding-top: var(--lo-density-section-pad)',
     'padding-bottom: var(--lo-density-section-pad)',
-    'padding-left: var(--lo-density-gutter)',
-    'padding-right: var(--lo-density-gutter)',
+    'padding-left: max(var(--lo-density-gutter), calc((100% - var(--lo-spacing-container-max)) / 2))',
+    'padding-right: max(var(--lo-density-gutter), calc((100% - var(--lo-spacing-container-max)) / 2))',
     'background: var(--lo-surface-page)',
     'color: var(--lo-text-primary)'
   ]));
@@ -240,6 +246,28 @@ export function generateScopedCss(options = {}) {
   rules.push(formatRule(scope, '.lo-content', [
     'min-width: 0',
     'max-width: var(--lo-spacing-prose-measure)'
+  ]));
+  // Sections share the same centered container edges; prose measure applies
+  // to inner text blocks rather than shrinking the section box.
+  rules.push(formatCompactRule(scope, [
+    '.lo-section.lo-content',
+    '.lo-section.lo-container',
+    '.lo-nav.lo-section'
+  ], [
+    'display: block',
+    'max-width: none',
+    'margin-left: 0',
+    'margin-right: 0'
+  ]));
+  rules.push(formatCompactRule(scope, '.lo-nav.lo-section .lo-list', [
+    'width: 100%'
+  ]));
+  // Add space between headings/copy and the card rows that follow them.
+  rules.push(formatCompactRule(scope, [
+    '.lo-section:not(.lo-stack) .lo-grid:not(:first-child)',
+    '.lo-section:not(.lo-stack) .lo-columns:not(:first-child)'
+  ], [
+    'margin-top: var(--lo-space-lg)'
   ]));
 
   // Header/navigation and footer.
@@ -358,19 +386,19 @@ export function generateScopedCss(options = {}) {
 
   // Hero/service/about/CTA module variants.
   rules.push(formatRule(scope, '.lo-hero-editorial', [
-    'text-align: center'
+    'text-align: left'
   ]));
   rules.push(formatRule(scope, '.lo-hero-editorial .lo-heading', [
-    'max-width: 18ch',
-    'margin-left: auto',
-    'margin-right: auto'
+    'max-width: 24ch',
+    'margin-left: 0',
+    'margin-right: 0'
   ]));
   rules.push(formatRule(scope, [
     '.lo-hero-editorial .lo-copy',
     '.lo-hero-editorial .lo-prose'
   ], [
-    'margin-left: auto',
-    'margin-right: auto'
+    'margin-left: 0',
+    'margin-right: 0'
   ]));
   rules.push(formatRule(scope, [
     '.lo-hero-split',
@@ -497,6 +525,27 @@ export function generateScopedCss(options = {}) {
       'grid-template-columns: repeat(3, minmax(0, 1fr))'
     ])
   ]));
+  // Card rows fit the number of cards rather than leaving empty grid tracks.
+  // Repeated classes raise specificity above variant defaults without !important.
+  const fitRule = (selectors, columns) => {
+    const list = Array.isArray(selectors) ? selectors : [selectors];
+    return list.map(selector => scope + ' ' + selector).join(',') +
+      '{grid-template-columns:' + columns + '}';
+  };
+  const fit = (pseudo, columns) => fitRule([
+    '.lo-grid.lo-grid.lo-grid:where(:has(.lo-card' + pseudo + '))',
+    '.lo-grid.lo-grid.lo-grid:where(:not(:has(.lo-card)):has(.lo-stack' + pseudo + '))'
+  ], columns);
+  rules.push(formatMedia('(min-width: ' + BREAKPOINTS.mediumMinPx + 'px)', [
+    fit(':nth-child(2):last-child', 'repeat(2,minmax(0,1fr))'),
+    fit(':nth-child(3):last-child', 'repeat(3,minmax(0,1fr))'),
+    fit(':nth-child(4):last-child', 'repeat(2,minmax(0,1fr))'),
+    fit(':nth-child(n+5):last-child', 'repeat(3,minmax(0,1fr))')
+  ]));
+  rules.push(formatMedia('(min-width: ' + BREAKPOINTS.wideMinPx + 'px)', [
+    fit(':nth-child(4):last-child', 'repeat(4,minmax(0,1fr))')
+  ]));
+  rules.push(fit(':only-child', 'minmax(0,1fr)'));
   rules.push(formatMedia('(max-width: ' + BREAKPOINTS.narrowMaxPx + 'px)', [
     formatRule(scope, '.lo-section', [
       'padding-top: var(--lo-space-2xl)',

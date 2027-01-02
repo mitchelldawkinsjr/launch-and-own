@@ -27,12 +27,8 @@ export const WS16_STYLE_CONTRIBUTIONS = Object.freeze({
           declarations: Object.freeze(['font-size: var(--lo-type-small-size)'])
         })
       ]),
-      medium: Object.freeze([
-        Object.freeze({ selector: '.lo-grid', declarations: Object.freeze(['grid-template-columns: repeat(2, minmax(0, 1fr))']) })
-      ]),
-      wide: Object.freeze([
-        Object.freeze({ selector: '.lo-grid', declarations: Object.freeze(['grid-template-columns: repeat(3, minmax(0, 1fr))']) })
-      ]),
+      medium: Object.freeze([]),
+      wide: Object.freeze([]),
       extraWide: Object.freeze([
         Object.freeze({ selector: '.lo-grid', declarations: Object.freeze(['grid-template-columns: repeat(4, minmax(0, 1fr))']) })
       ])
@@ -81,12 +77,8 @@ export const WS16_STYLE_CONTRIBUTIONS = Object.freeze({
           declarations: Object.freeze(['margin-top: var(--lo-space-2xs)'])
         })
       ]),
-      medium: Object.freeze([
-        Object.freeze({ selector: '.lo-grid', declarations: Object.freeze(['grid-template-columns: repeat(2, minmax(0, 1fr))']) })
-      ]),
-      wide: Object.freeze([
-        Object.freeze({ selector: '.lo-grid', declarations: Object.freeze(['grid-template-columns: repeat(3, minmax(0, 1fr))']) })
-      ])
+      medium: Object.freeze([]),
+      wide: Object.freeze([])
     })
   }),
   'blog.article-list': Object.freeze({
@@ -177,15 +169,11 @@ export const WS16_STYLE_CONTRACT = Object.freeze({
 });
 
 function formatRule(scope, selector, declarations) {
-  return scope + ' ' + selector + ' {\n' +
-    declarations.map(line => '  ' + line + ';').join('\n') +
-    '\n}';
+  return scope + ' ' + selector + '{' + declarations.join(';') + '}';
 }
 
 function formatMedia(query, blocks) {
-  return '@media ' + query + ' {\n' +
-    blocks.map(block => block.split('\n').map(line => '  ' + line).join('\n')).join('\n') +
-    '\n}';
+  return '@media ' + query + '{' + blocks.join('') + '}';
 }
 
 export function buildWs16StyleCss({
@@ -217,5 +205,5 @@ export function buildWs16StyleCss({
         formatRule(moduleScope, rule.selector, rule.declarations))));
     }
   }
-  return blocks.length === 0 ? '' : blocks.join('\n\n') + '\n';
+  return blocks.length === 0 ? '' : blocks.join('') + '\n';
 }

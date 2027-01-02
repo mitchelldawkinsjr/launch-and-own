@@ -43,13 +43,13 @@ with digests in
 | --- | --- |
 | WS17 registry | `91d372772d133fe2024ee94f76375ee9973407e0d7d43d44bf560d294ecef405` |
 | WS17 catalog | `5e68de7b08a72a2fad7c626e4cad143c035d0d4406c99c31f3a23ed6b0c355b5` |
-| WS20 catalog | `44e0443fbffcc6bb358b1551db6178e3fb71226c6b60ae1980413b81cf37d2ef` |
-| WS20 config | `d45018649932e1b835f026f5b6b0eec7530007c0fedaa2fcb33eb5463c98e1a4` |
-| WS20 registry (`registry.json` SHA-256) | `979d9d8d25b8e86ef97b27d23e9985e111cfe085aa54143f8e14f492000496c5` |
-| WS20 preview | `21273dbe60e280df536b94b9696461ecd90ebe9c74caf0e9f984168f5de67793` |
-| WS21 matrix | `6a0892c1e91fb301` |
-| WS22 review | `ddae3aa093a71d6af659c23f498d579f422c655d31d2fd7a8b2cb8f143240baa` |
-| WS22 handoff | `eb0e426fb220fff0c53141035f1e7653de2172c3b392463d543c888618cee9bf` |
+| WS20 catalog | `bcd76831dab6cdfe82f9838a492ed5f6ff91d854439a3f666463fce72e38a747` |
+| WS20 config | `92eb5b2fecc7121ecd19baf0989599a480efcebe0698786a7130f6cf519919ef` |
+| WS20 registry (`registry.json` SHA-256) | `67f30aef4af55e389cb9a5b1eae1ae28d8cf49472a114766eae393d6c83f17eb` |
+| WS20 preview | `3026128d240d420ab0ac22ecbf737983a664b60522968a7022d46287746bc4b1` |
+| WS21 matrix | `1eedae7022481484` |
+| WS22 review | `1d6bbcc17611d561608a411ec201921c5f29f9e8022bf967d33acc8195c0885f` |
+| WS22 handoff | `652208db6de161e068148066ed9d24d1f738408246f2e95f710256ba2669ce2a` |
 | Catalog size / bundled examples | 35 variants / 18 families across 6 examples (`industry-nonprofit`, `industry-home-services`, `industry-wellness-creator`, `industry-professional-services`, `site-multi-page-fieldnote`, `site-single-page-signal`) |
 
 Supporting artifacts stay linked from the slice READMEs and tests: WS18 fixtures
