@@ -179,7 +179,7 @@ export function createAssistantSetupRoutes({
     const back = '<p><a href="/toolkit">Back to toolkit</a></p>';
 
     if (githubSignInEnabled(env, current.github_user_id) ? !state || usesGithubSignIn(state) : usesGithubSignIn(state))
-      return github.page({ env, current, job, state, back });
+      return github.page({ env, current, job, state, back, waiting: new URL(request.url).searchParams.get('waiting') === '1' });
 
     if (!state) {
       return view('Set up private assistant',

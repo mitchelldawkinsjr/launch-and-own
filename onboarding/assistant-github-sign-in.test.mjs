@@ -207,6 +207,8 @@ test('the run is claimed once, saves only receipts and then shows one link', asy
     assert.deepEqual(saved.createdThisRun.map(r => r.id), ['owner_auth', 'worker']);
     const shown = await (await routes.page(s.h.env, current, new Request(origin + '/assistant-setup?id=' + ID))).text();
     assert.match(shown, /https:\/\/lo-assistant-site\.acct\.workers\.dev\//);
+    const polled = await routes.page(s.h.env, current, new Request(origin + '/assistant-setup?waiting=1&id=' + ID));
+    assert.equal(polled.headers.get('refresh'), '0;url=https://lo-assistant-site.acct.workers.dev/setup/github/start', 'a reloaded tab goes on to GitHub by itself');
     await add(); await go();
     assert.equal(calls, 2, 'a finished setup never runs again by itself');
 
@@ -227,6 +229,18 @@ test('the run is claimed once, saves only receipts and then shows one link', asy
     assert.deepEqual((await store.read(ID)).createdThisRun.map(r => r.id), ['owner_auth', 'worker']);
     assert.equal(await store.advance(ID, { runId: stale, step: 'failed', errorCode: 'late' }), null);
     assert.equal((await store.read(ID)).step, 'ready', 'a late run cannot overwrite a newer result');
+
+    // Reloading or leaving during the run: the work is kept alive, and the tab polls until it is done.
+    await add(); await routes.github.add(new Request(origin, { method: 'POST', body: new URLSearchParams({ id: ID, again: '1' }) }), s.h.env, current);
+    let finish; const made = await outcome({}), kept = [];
+    outcome = () => new Promise(resolve => { finish = () => resolve(made); });
+    const left = routes.github.run(s.h.env, current, new Request(origin + '/assistant-setup/run?id=' + ID), { waitUntil: p => kept.push(p) });
+    while (!finish) await new Promise(resolve => setImmediate(resolve));
+    assert.equal(kept.length, 1);
+    const still = await routes.page(s.h.env, current, new Request(origin + '/assistant-setup?id=' + ID));
+    assert.equal(still.headers.get('refresh'), '5;url=/assistant-setup?id=' + ID + '&waiting=1');
+    finish(); await kept[0]; await left;
+    assert.equal((await store.read(ID)).step, 'ready');
   } finally { globalThis.fetch = originalFetch; }
 });
 

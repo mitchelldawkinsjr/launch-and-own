@@ -1175,7 +1175,7 @@ async function handleFetch(request,env,context){
         if(url.pathname==='/form-connect')return await importedEdits.connectForm(env,current,url.searchParams.get('id'));
         if(url.pathname==='/site-options')return await siteOptions.page(env,current,url.searchParams.get('id'));
         if(url.pathname==='/assistant-setup')return await assistantSetup.page(env,current,request);
-        if(url.pathname==='/assistant-setup/run')return await assistantSetup.github.run(env,current,request);
+        if(url.pathname==='/assistant-setup/run')return await assistantSetup.github.run(env,current,request,context);
       }
       if(request.method==='POST'){
         if(url.pathname==='/agent-link')return await confirmAgentLink(request,env,current,{view,fail,escape},{assertCsrf,formData,now});
